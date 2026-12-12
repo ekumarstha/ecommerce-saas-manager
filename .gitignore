@@ -1,0 +1,11 @@
+/vendor/
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+build/
+dist/
+tests/coverage/
+*.zip

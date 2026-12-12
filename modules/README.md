@@ -1,0 +1,29 @@
+# Modules
+
+One directory per spec module (section 52). In Phase 1 these are stubs:
+each module is implemented in its own phase and registers itself through
+the core services (tenant context, capabilities, logger, migrator).
+
+Module / phase map:
+
+- Dashboard — Phase 9 (Super Admin dashboard; Phase 1 ships the network
+  Dashboard page with live counts only).
+- Websites, Provisioning — Phase 4.
+- BusinessOwners — Phase 1 (ownership checks live in
+  `includes/Permissions/Capabilities.php`); full management UI in Phase 9.
+- Plans, Features, Limits — Phase 2.
+- Subscriptions, Payments (Stripe, PayPal, Square, Manual), Invoices,
+  Coupons — Phase 3.
+- Themes, Plugins — Phase 5.
+- Customers — Phase 6.
+- Authentication (Email, Google, Apple, OTP) — Phase 7.
+- SMTP, Email, EmailTemplates, Notifications, NotificationTemplates —
+  Phase 8.
+- API, Integrations, Webhooks, Addons, Domains — Phase 10.
+- Reports — Phases 9 and 11.
+- Support, Backup, Storage, Security, Logs, ScheduledJobs, Settings —
+  Phases 9 and 11.
+
+Rules: modules must not modify WordPress core, WooCommerce core, or
+third-party plugin files. Use actions/filters, the central tenant
+context, and server-side capability checks.

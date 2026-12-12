@@ -1,0 +1,35 @@
+<?php
+/**
+ * PHPUnit bootstrap.
+ *
+ * Loads the Composer autoloader when present. Tests that need WordPress
+ * functions are skipped unless the WP test suite is available; pure
+ * unit tests (for example Logger redaction) run without WordPress.
+ *
+ * @package EcommerceSaasManager\Tests
+ */
+
+$autoload = dirname( __DIR__ ) . '/vendor/autoload.php';
+if ( file_exists( $autoload ) ) {
+	require_once $autoload;
+}
+
+// Fallback PSR-4 autoloader, mirroring the plugin bootstrap.
+spl_autoload_register(
+	function ( $class ) {
+		$prefix = 'EcommerceSaasManager\\';
+		if ( 0 !== strpos( $class, $prefix ) ) {
+			return;
+		}
+		$relative = str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) );
+		$file     = dirname( __DIR__ ) . '/includes/' . $relative . '.php';
+		if ( file_exists( $file ) ) {
+			require_once $file;
+		}
+	}
+);
+
+// Minimal ABSPATH stub so class files can load outside WordPress.
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', dirname( __DIR__ ) . '/' );
+}

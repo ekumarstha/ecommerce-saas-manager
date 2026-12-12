@@ -1,0 +1,17 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: eCommerce SaaS Manager 1.0.0\n"
+"Report-Msgid-Bugs-To: https://myecommercey.com/\n"
+"Last-Translator: MyEcommercey\n"
+"Language-Team: MyEcommercey\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-11T17:10:00-08:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: manual\n"
+"X-Domain: ecommerce-saas-manager\n"
+
+# Translator strings are extracted with WP-CLI:
+#   wp i18n make-pot . languages/ecommerce-saas-manager.pot
+# This header-only file is a placeholder until the first extraction.

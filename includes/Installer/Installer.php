@@ -1,0 +1,84 @@
+<?php
+/**
+ * Activation / deactivation handling.
+ *
+ * Activation requires WordPress Multisite and runs the database
+ * migrations plus default settings seeding. Deactivation never deletes
+ * business or customer data (see uninstall.php for the explicit
+ * opt-in removal path).
+ *
+ * @package EcommerceSaasManager\Installer
+ */
+
+namespace EcommerceSaasManager\Installer;
+
+use EcommerceSaasManager\Database\Migrator;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Installer service.
+ */
+class Installer {
+
+	/**
+	 * Run on plugin activation.
+	 */
+	public static function activate() {
+		if ( ! is_multisite() ) {
+			deactivate_plugins( plugin_basename( ECOMMERCE_SAAS_MANAGER_PLUGIN_FILE ) );
+			wp_die(
+				esc_html__( 'eCommerce SaaS Manager requires WordPress Multisite. Please convert this installation to Multisite first, then network-activate the plugin.', 'ecommerce-saas-manager' ),
+				esc_html__( 'Multisite required', 'ecommerce-saas-manager' ),
+				array( 'back_link' => true )
+			);
+		}
+
+		$migrator = new Migrator();
+		$result   = $migrator->run();
+
+		if ( null !== $result['failed'] ) {
+			wp_die(
+				sprintf(
+					/* translators: %s: migration version. */
+					esc_html__( 'eCommerce SaaS Manager could not finish its database setup (migration %s failed). Please check the system logs and try again.', 'ecommerce-saas-manager' ),
+					esc_html( $result['failed'] )
+				),
+				esc_html__( 'Database setup failed', 'ecommerce-saas-manager' ),
+				array( 'back_link' => true )
+			);
+		}
+
+		self::seed_default_settings();
+	}
+
+	/**
+	 * Run on plugin deactivation. Deliberately removes nothing.
+	 */
+	public static function deactivate() {
+		// No data is deleted on deactivation, by design (spec section 53).
+		// Scheduled jobs, if any are registered in later phases, are
+		// unscheduled here.
+	}
+
+	/**
+	 * Seed the default network settings (only when not already set).
+	 */
+	private static function seed_default_settings() {
+		$defaults = array(
+			'platform_name'    => get_site_option( 'site_name', 'MyEcommercey' ),
+			'default_currency' => 'USD',
+			'default_language' => get_locale(),
+			'default_timezone' => 'UTC',
+		);
+
+		$existing = get_site_option( 'ecommerce_saas_manager_settings', array() );
+		if ( ! is_array( $existing ) ) {
+			$existing = array();
+		}
+
+		update_site_option( 'ecommerce_saas_manager_settings', array_merge( $defaults, $existing ) );
+	}
+}

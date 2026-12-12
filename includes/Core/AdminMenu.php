@@ -1,0 +1,229 @@
+<?php
+/**
+ * Network admin menu: "eCommerce SaaS Manager".
+ *
+ * Full submenu structure per spec section 06. The Dashboard renders
+ * real statistics from the network tables (zeros are fine on a fresh
+ * install). All other submenu pages render a short placeholder until
+ * their phase is built.
+ *
+ * @package EcommerceSaasManager\Core
+ */
+
+namespace EcommerceSaasManager\Core;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Admin menu service.
+ */
+class AdminMenu {
+
+	/**
+	 * Parent menu slug.
+	 */
+	const PARENT_SLUG = 'ecommerce-saas-manager';
+
+	/**
+	 * Plugin instance (for service access).
+	 *
+	 * @var Plugin
+	 */
+	private $plugin;
+
+	/**
+	 * Submenu definitions: slug => title (spec section 06 order).
+	 *
+	 * @var array
+	 */
+	private $pages = array(
+		'saas-websites'              => 'Websites',
+		'saas-owners'                => 'Business Owners',
+		'saas-plans'                 => 'Plans',
+		'saas-subscriptions'         => 'Subscriptions',
+		'saas-payments'              => 'Payments',
+		'saas-invoices'              => 'Invoices',
+		'saas-coupons'               => 'Coupons',
+		'saas-themes'                => 'Themes',
+		'saas-plugins'               => 'Plugins',
+		'saas-templates'             => 'Website Templates',
+		'saas-addons'                => 'Add-ons',
+		'saas-domains'               => 'Domains',
+		'saas-login-signup'          => 'Login & Signup',
+		'saas-authentication'        => 'Authentication',
+		'saas-email-smtp'            => 'Email & SMTP',
+		'saas-email-templates'       => 'Email Templates',
+		'saas-notifications'         => 'Notifications',
+		'saas-notification-templates' => 'Notification Templates',
+		'saas-api'                   => 'API Settings',
+		'saas-webhooks'              => 'Webhooks',
+		'saas-reports'               => 'Reports',
+		'saas-support'               => 'Support',
+		'saas-security'              => 'Security',
+		'saas-backup'                => 'Backup & Restore',
+		'saas-logs'                  => 'System Logs',
+		'saas-jobs'                  => 'Scheduled Jobs',
+		'saas-settings'              => 'Settings',
+		'saas-status'                => 'System Status',
+	);
+
+	/**
+	 * Constructor.
+	 *
+	 * @param Plugin $plugin Plugin instance.
+	 */
+	public function __construct( Plugin $plugin ) {
+		$this->plugin = $plugin;
+	}
+
+	/**
+	 * Register the network admin menu and submenus.
+	 */
+	public function register() {
+		add_menu_page(
+			__( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' ),
+			__( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' ),
+			'manage_network',
+			self::PARENT_SLUG,
+			array( $this, 'render_dashboard' ),
+			'dashicons-store',
+			25
+		);
+
+		add_submenu_page(
+			self::PARENT_SLUG,
+			__( 'Dashboard', 'ecommerce-saas-manager' ),
+			__( 'Dashboard', 'ecommerce-saas-manager' ),
+			'manage_network',
+			self::PARENT_SLUG,
+			array( $this, 'render_dashboard' )
+		);
+
+		foreach ( $this->pages as $slug => $title ) {
+			add_submenu_page(
+				self::PARENT_SLUG,
+				$title,
+				$title,
+				'manage_network',
+				$slug,
+				array( $this, 'render_placeholder_page' )
+			);
+		}
+	}
+
+	/**
+	 * Enqueue admin CSS/JS on our own network admin pages only.
+	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
+	 */
+	public function enqueue_assets( $hook_suffix ) {
+		if ( false === strpos( $hook_suffix, 'ecommerce-saas-manager' ) && false === strpos( $hook_suffix, 'saas-' ) ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'ecommerce-saas-manager-admin',
+			ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'assets/css/admin.css',
+			array(),
+			ECOMMERCE_SAAS_MANAGER_VERSION
+		);
+
+		wp_enqueue_script(
+			'ecommerce-saas-manager-admin',
+			ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'assets/js/admin.js',
+			array(),
+			ECOMMERCE_SAAS_MANAGER_VERSION,
+			true
+		);
+	}
+
+	/**
+	 * Render the Dashboard page with real statistics.
+	 */
+	public function render_dashboard() {
+		$stats = $this->get_dashboard_stats();
+
+		include ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR . 'templates/admin/dashboard.php';
+	}
+
+	/**
+	 * Render a placeholder page for modules not built yet.
+	 */
+	public function render_placeholder_page() {
+		$slug  = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$title = isset( $this->pages[ $slug ] ) ? $this->pages[ $slug ] : __( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' );
+
+		include ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR . 'templates/admin/placeholder.php';
+	}
+
+	/**
+	 * Collect Dashboard statistics from the network tables.
+	 *
+	 * @return array Stat key => value.
+	 */
+	private function get_dashboard_stats() {
+		global $wpdb;
+
+		$base = $wpdb->base_prefix;
+
+		$stores_total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$base}saas_stores" );
+
+		$stores_by_status = array();
+		foreach ( array( 'active', 'trial', 'suspended', 'expired', 'archived' ) as $status ) {
+			$stores_by_status[ $status ] = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$base}saas_stores WHERE status = %s",
+					$status
+				)
+			);
+		}
+
+		$subscriptions_active = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$base}saas_subscriptions WHERE status = %s",
+				'active'
+			)
+		);
+
+		$subscriptions_trialing = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$base}saas_subscriptions WHERE status = %s",
+				'trialing'
+			)
+		);
+
+		$subscriptions_cancelled = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$base}saas_subscriptions WHERE status = %s",
+				'cancelled'
+			)
+		);
+
+		$total_revenue = (float) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COALESCE(SUM(amount), 0) FROM {$base}saas_payments WHERE status = %s",
+				'completed'
+			)
+		);
+
+		$owners_total = (int) $wpdb->get_var( "SELECT COUNT(DISTINCT owner_id) FROM {$base}saas_stores" );
+		$plans_total  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$base}saas_plans" );
+
+		return array(
+			'stores_total'            => $stores_total,
+			'stores_active'           => $stores_by_status['active'],
+			'stores_trial'            => $stores_by_status['trial'],
+			'stores_suspended'        => $stores_by_status['suspended'],
+			'stores_expired'          => $stores_by_status['expired'],
+			'stores_archived'         => $stores_by_status['archived'],
+			'subscriptions_active'    => $subscriptions_active,
+			'subscriptions_trialing'  => $subscriptions_trialing,
+			'subscriptions_cancelled' => $subscriptions_cancelled,
+			'total_revenue'           => $total_revenue,
+			'owners_total'            => $owners_total,
+			'plans_total'             => $plans_total,
+		);
+	}
+}

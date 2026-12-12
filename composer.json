@@ -1,0 +1,1 @@
+{"autoload":{"psr-4":{"EcommerceSaasManager\\":"includes/"}},"config":{"optimize-autoloader":true},"description":"Network-activated SaaS manager for the MyEcommercey WordPress Multisite + WooCommerce platform.","license":"GPL-2.0-or-later","name":"myecommercey/ecommerce-saas-manager","require":{"php":">=7.4"},"require-dev":{"phpunit/phpunit":"^9.5"},"type":"wordpress-plugin"}
