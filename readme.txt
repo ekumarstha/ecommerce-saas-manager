@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.15.4
+Stable tag: 1.15.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.15.5 =
+* Admin footer cleanup: "Thank you for creating with WordPress" text and the WordPress version string removed from wp-admin for non-super-admins — store owners see no WordPress branding/version in their store admin. Super admins keep the default footer.
 
 = 1.15.4 =
 * Dashboard logout fix: sidebar + topbar Logout are now plain nonce-protected wp_logout_url links — the old REST-endpoint button could fail silently (stale nonce) and redirect home with the session still alive. Get Started wizard: one automatic retry without the stale REST nonce after a logout/login switch ("Cookie check failed").

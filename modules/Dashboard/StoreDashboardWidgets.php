@@ -15,10 +15,16 @@
  * on the main site, so without this the My Sites menu would list
  * the main site alongside their store.
  *
+ * User directive (v1.15.5): "Remove" — strip the wp-admin
+ * footer ("Thank you for creating with WordPress. Version x.y")
+ * for non-super-admins so store owners never see WordPress
+ * branding/version in their store admin.
+ *
  * Scope: dashboard widgets — store subsites only; the main site
- * (blog_id 1) dashboard is never touched. Admin bar — every site
- * where a non-super-admin sees it. Super admins always keep both
- * the full dashboard and My Sites (they need network access).
+ * (blog_id 1) dashboard is never touched. Admin bar and admin
+ * footer — every site where a non-super-admin sees them. Super
+ * admins always keep the full dashboard, My Sites, and the
+ * default footer (they need network access/version info).
  *
  * @package EcommerceSaasManager\Modules\Dashboard
  */
@@ -45,6 +51,26 @@ class StoreDashboardWidgets {
 		// Late priority: core adds "My Sites" at priority 20, so
 		// strip it after every node is registered.
 		add_action( 'admin_bar_menu', array( $this, 'remove_my_sites_menu' ), 999 );
+		// Late priority so no other plugin/theme footer text wins.
+		add_filter( 'admin_footer_text', array( $this, 'remove_admin_footer_text' ), 999 );
+		add_filter( 'update_footer', array( $this, 'remove_admin_footer_text' ), 999 );
+	}
+
+	/**
+	 * Remove the wp-admin footer text ("Thank you for creating
+	 * with WordPress.") and the version string ("Version x.y")
+	 * for non-super-admins, on every site. Super admins keep
+	 * the default footer.
+	 *
+	 * @param string $text Default footer text / version string.
+	 * @return string Empty for non-super-admins, default otherwise.
+	 */
+	public function remove_admin_footer_text( $text ) {
+		if ( ! is_user_logged_in() || is_super_admin() ) {
+			return $text;
+		}
+
+		return '';
 	}
 
 	/**
