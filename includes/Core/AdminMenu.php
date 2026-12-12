@@ -1,6 +1,6 @@
 <?php
 /**
- * Network admin menu: "eCommerce SaaS Manager".
+ * Network admin menu: "System Manager".
  *
  * Full submenu structure per spec section 06. The Dashboard renders
  * real statistics from the network tables (zeros are fine on a fresh
@@ -227,8 +227,8 @@ class AdminMenu {
 	 */
 	public function register() {
 		add_menu_page(
-			__( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' ),
-			__( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' ),
+			__( 'System Manager', 'ecommerce-saas-manager' ),
+			__( 'System Manager', 'ecommerce-saas-manager' ),
 			'manage_network',
 			self::PARENT_SLUG,
 			array( $this, 'render_dashboard' ),
@@ -387,7 +387,7 @@ class AdminMenu {
 	 */
 	public function render_placeholder_page() {
 		$slug  = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-		$title = isset( $this->pages[ $slug ] ) ? $this->pages[ $slug ] : __( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' );
+		$title = isset( $this->pages[ $slug ] ) ? $this->pages[ $slug ] : __( 'System Manager', 'ecommerce-saas-manager' );
 
 		PlatformAdminPages::render( $slug, $title );
 	}

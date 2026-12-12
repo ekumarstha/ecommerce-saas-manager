@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.13
+Stable tag: 1.19.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,7 +36,7 @@ website provisioning engine:
 * Server-side capability and permission helpers.
 * Security helpers (nonces, sanitization, credential encryption).
 * Centralized logging with secret redaction.
-* Network admin menu (eCommerce SaaS Manager) with a live Dashboard
+* Network admin menu (System Manager) with a live Dashboard
   and placeholders for the later-phase modules.
 
 Phase 2 adds:
@@ -175,7 +175,7 @@ secret configured under Payments before card billing can run.
    (optional — a PSR-4 fallback autoloader is included).
 3. From Network Admin > Plugins, choose **Network Activate**.
 4. Activation runs the database migrations and seeds the default
-   platform settings. Open Network Admin > eCommerce SaaS Manager
+   platform settings. Open Network Admin > System Manager
    to see the Dashboard.
 
 == Frequently Asked Questions ==
@@ -206,10 +206,13 @@ site prefix, for example `wp_2_saas_customers`,
 = Where do I configure plans and subscriptions? =
 
 Plans, Subscriptions, Payments (including Stripe settings),
-Invoices and Coupons are managed in Network Admin > eCommerce SaaS
+Invoices and Coupons are managed in Network Admin > System
 Manager.
 
 == Changelog ==
+
+= 1.19.14 =
+* Top Network Admin menu and Dashboard page title renamed from eCommerce SaaS Manager to System Manager; menu slug unchanged.
 
 = 1.19.13 =
 * Description text hidden on the inbuilt Network Themes and Plugins list pages (scoped admin CSS); theme/plugin name, version, author and actions stay visible.

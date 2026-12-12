@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 ?>
 <div class="wrap esm-dashboard" data-esm-noun="stats">
-	<h1><?php esc_html_e( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' ); ?></h1>
+	<h1><?php esc_html_e( 'System Manager', 'ecommerce-saas-manager' ); ?></h1>
 
 	<div class="esm-stat-grid">
 		<div class="esm-stat-card">
