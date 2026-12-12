@@ -223,6 +223,12 @@ Manager.
   state links to /get-started/#login. Server-rendered Bootstrap
   5.3.3 (jsDelivr CDN, dashboard page only) + small custom CSS
   for the navy/blue brand colours. No new payment flows.
+* New stores: customers choose their own username + password at
+  registration (woocommerce_registration_generate_username /
+  _generate_password = 'no') instead of WooCommerce emailing a
+  generated password, which cannot be relied on until platform
+  SMTP is configured. Existing stores keep their current options
+  until updated.
 
 = 1.10.0 =
 * Stores auto-activate after sign-up: live and indexable as

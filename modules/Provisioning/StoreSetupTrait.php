@@ -432,6 +432,12 @@ trait StoreSetupTrait {
 			'woocommerce_enable_guest_checkout'                => $this->bool_answer( $ctx, 'allow_guest_checkout', true ) ? 'yes' : 'no',
 			'woocommerce_enable_signup_and_login_from_checkout' => $this->bool_answer( $ctx, 'allow_registration', true ) ? 'yes' : 'no',
 			'woocommerce_enable_myaccount_registration'         => $this->bool_answer( $ctx, 'allow_registration', true ) ? 'yes' : 'no',
+			// Customers choose their own username + password at
+			// registration. WooCommerce defaults generate both and
+			// email the password, which locks customers out after
+			// logout while platform SMTP is not configured.
+			'woocommerce_registration_generate_username'       => 'no',
+			'woocommerce_registration_generate_password'       => 'no',
 			'woocommerce_default_customer_address'             => 'geolocation',
 		);
 
