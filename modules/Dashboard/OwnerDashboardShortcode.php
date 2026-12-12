@@ -387,7 +387,13 @@ class OwnerDashboardShortcode {
 			$sub   = ! empty( $store['subscription_id'] ) && isset( $subscriptions_by_id[ $store['subscription_id'] ] )
 				? $subscriptions_by_id[ $store['subscription_id'] ] : null;
 			$store['subscription'] = $sub;
-			$store['expires_on']   = $this->store_expiry( $store, $sub );
+			if ( $sub && ! empty( $sub['plan_name'] ) ) {
+				// My Websites Plan column derives from the
+				// subscription, never the stale store plan.
+				$store['plan_id']   = (int) $sub['plan_id'];
+				$store['plan_name'] = $sub['plan_name'];
+			}
+			$store['expires_on'] = $this->store_expiry( $store, $sub );
 			$store['is_expired']   = $sub
 				? in_array( $sub['status'], array( 'expired', 'cancelled' ), true )
 				: in_array( $store['status'], array( 'suspended', 'archived' ), true );

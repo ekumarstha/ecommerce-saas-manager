@@ -472,7 +472,9 @@ class NetworkListColumns {
 	 * @return string Escaped HTML.
 	 */
 	private function plan_link( $store ) {
-		$plan_name = $store->plan_name ? $store->plan_name : $store->subscription_plan_name;
+		// Subscription plan wins: store plan_id is creation-time
+		// only and goes stale after a plan change/renewal.
+		$plan_name = $store->subscription_plan_name ? $store->subscription_plan_name : $store->plan_name;
 
 		if ( ! $plan_name ) {
 			return '—';

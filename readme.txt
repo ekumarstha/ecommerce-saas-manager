@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.25
+Stable tag: 1.20.26
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,10 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.26 =
+* My Websites Plan column (and store plan everywhere) now derives from the linked subscription, so a plan change/renewal shows immediately instead of the stale creation-time plan.
+* Email wrapper header now always shows the actual platform logo image: main site custom logo, else main theme logo file (assets/images/logo.png), else a bundled copy of the platform logo shipped with the plugin. No more text-only header when no custom logo is set.
 
 = 1.20.25 =
 * Stripe success return uses short random token (no cs_test_/cs_live_ session ID in URL, LiteSpeed WAF-safe), mapped server-side and verified via Stripe API.

@@ -51,14 +51,18 @@ class EmailWrapper {
 	}
 
 	/**
-	 * Platform logo URL: main site custom logo, else main
-	 * site icon, else '' (text header is used).
+	 * Platform logo URL: main site custom logo, else the
+	 * main theme's bundled logo file (assets/images/logo.png,
+	 * the same image the platform header shows), else this
+	 * plugin's bundled copy of the platform logo, else the
+	 * main site icon. The actual logo image is always used;
+	 * text is only a last resort if every file is missing.
 	 *
 	 * @return string
 	 */
 	public static function logo_url() {
-		$url     = '';
-		$main_id = function_exists( 'get_main_site_id' ) ? (int) get_main_site_id() : 0;
+		$url      = '';
+		$main_id  = function_exists( 'get_main_site_id' ) ? (int) get_main_site_id() : 0;
 		$switched = false;
 		if ( $main_id > 0 && function_exists( 'switch_to_blog' ) && get_current_blog_id() !== $main_id ) {
 			switch_to_blog( $main_id );
@@ -71,11 +75,26 @@ class EmailWrapper {
 				$url = (string) $src[0];
 			}
 		}
-		if ( '' === $url && function_exists( 'get_site_icon_url' ) ) {
-			$url = (string) get_site_icon_url( 512 );
+		if ( '' === $url ) {
+			// Main theme logo file (platform header image).
+			foreach ( array( get_stylesheet_directory(), get_template_directory() ) as $theme_dir ) {
+				if ( $theme_dir && file_exists( $theme_dir . '/assets/images/logo.png' ) ) {
+					$theme_uri = ( get_stylesheet_directory() === $theme_dir )
+						? get_stylesheet_directory_uri()
+						: get_template_directory_uri();
+					$url = $theme_uri . '/assets/images/logo.png';
+					break;
+				}
+			}
 		}
 		if ( $switched ) {
 			restore_current_blog();
+		}
+		if ( '' === $url && defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL' ) ) {
+			// Bundled copy of the platform logo shipped with
+			// this plugin, so the header image never depends
+			// on theme/customizer state.
+			$url = ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'assets/images/logo.png';
 		}
 		return $url;
 	}

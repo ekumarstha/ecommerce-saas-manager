@@ -1854,8 +1854,13 @@ class WebsiteProvisioningService {
 		}
 		$type     = $store->website_type_id ? $this->website_types->get_type( (int) $store->website_type_id ) : null;
 		$category = $store->business_category_id ? $this->website_types->get_category( (int) $store->business_category_id ) : null;
-		$plan     = $store->plan_id ? $this->plans->get_plan( (int) $store->plan_id ) : null;
-		$owner    = get_userdata( (int) $store->owner_id );
+		// Plan comes from the linked subscription (source of
+		// truth after renewals/plan changes); the store row's
+		// plan_id is only the plan at creation and goes stale.
+		$subscription = $store->subscription_id ? $this->subscriptions->get( (int) $store->subscription_id ) : null;
+		$plan_id      = $subscription ? (int) $subscription->plan_id : ( $store->plan_id ? (int) $store->plan_id : null );
+		$plan         = $plan_id ? $this->plans->get_plan( $plan_id ) : null;
+		$owner        = get_userdata( (int) $store->owner_id );
 
 		return array(
 			'id'                      => (int) $store->id,
@@ -1869,7 +1874,7 @@ class WebsiteProvisioningService {
 			'custom_domain'           => $store->custom_domain,
 			'url'                     => $this->store_url( $store ),
 			'dashboard_url'           => $store->blog_id ? get_admin_url( (int) $store->blog_id ) : null,
-			'plan_id'                 => $store->plan_id ? (int) $store->plan_id : null,
+			'plan_id'                 => $plan_id,
 			'plan_name'               => $plan ? $plan->name : null,
 			'subscription_id'         => $store->subscription_id ? (int) $store->subscription_id : null,
 			'website_type_id'         => $store->website_type_id ? (int) $store->website_type_id : null,
