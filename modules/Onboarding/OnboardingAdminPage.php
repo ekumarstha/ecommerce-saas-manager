@@ -318,50 +318,78 @@ class OnboardingAdminPage {
 		if ( ! $add_only ) {
 			echo '<div class="esm-type-modal-backdrop" id="esm-question-modal-backdrop" hidden>';
 		}
-		echo '<section class="esm-type-form-card' . ( $add_only ? '' : ' esm-type-modal' ) . '" id="esm-question-form"' . ( $add_only ? '' : ' role="dialog" aria-modal="true" aria-labelledby="esm-question-form-title" hidden' ) . ( $editing && ! $add_only ? ' data-auto-open="1"' : '' ) . '>';
-		echo '<div class="esm-type-form-head"><h2 id="esm-question-form-title">' . ( $editing ? esc_html__( 'Edit Question', 'ecommerce-saas-manager' ) : esc_html__( 'Add Question', 'ecommerce-saas-manager' ) ) . '</h2>';
+		echo '<section class="esm-type-form-card esm-question-form-card' . ( $add_only ? '' : ' esm-type-modal esm-question-modal' ) . '" id="esm-question-form"' . ( $add_only ? '' : ' role="dialog" aria-modal="true" aria-labelledby="esm-question-form-title" hidden' ) . ( $editing && ! $add_only ? ' data-auto-open="1"' : '' ) . '>';
+		echo '<div class="esm-type-form-head esm-question-form-head"><span class="esm-question-form-icon" aria-hidden="true">?</span><div class="esm-question-form-heading"><h2 id="esm-question-form-title">' . ( $editing ? esc_html__( 'Edit Question', 'ecommerce-saas-manager' ) : esc_html__( 'Add Question', 'ecommerce-saas-manager' ) ) . '</h2><p>' . esc_html__( 'Wizard question settings — grouped, clean and easy to scan.', 'ecommerce-saas-manager' ) . '</p></div>';
 		if ( ! $add_only ) {
 			echo '<button type="button" class="esm-type-modal-close" data-esm-question-close aria-label="' . esc_attr__( 'Close', 'ecommerce-saas-manager' ) . '">&times;</button>';
 		}
 		echo '</div>';
-		echo '<form method="post" action="' . esc_url( self::url( self::PAGE_SLUG ) ) . '">';
+		echo '<form class="esm-question-form" method="post" action="' . esc_url( self::url( self::PAGE_SLUG ) ) . '">';
 		wp_nonce_field( 'esm_onboarding_save_question_' . $id );
 		echo '<input type="hidden" name="esm_onboarding_action" value="save_question">';
 		echo '<input type="hidden" name="record_id" value="' . esc_attr( $id ) . '">';
-		echo '<table class="form-table"><tbody>';
+		echo '<div class="esm-question-form-body">';
+		$this->question_group_open( __( 'Question basics', 'ecommerce-saas-manager' ), __( 'Title, field name, type and group.', 'ecommerce-saas-manager' ) );
 		$this->text_row( 'question[title]', __( 'Question title', 'ecommerce-saas-manager' ), $editing ? $editing->title : '', true );
 		$this->text_row( 'question[field_name]', __( 'Field name', 'ecommerce-saas-manager' ), $editing ? $editing->field_name : '', false, __( 'Unique within its scope. Leave empty to generate from the title.', 'ecommerce-saas-manager' ) );
 		$this->select_row( 'question[field_type]', __( 'Field type', 'ecommerce-saas-manager' ), $field_types, $editing ? $editing->field_type : 'text' );
 		$this->select_row( 'question[group_key]', __( 'Question group', 'ecommerce-saas-manager' ), $group_options, $editing ? $editing->group_key : 'business_information' );
+		$this->question_group_close();
+		$this->question_group_open( __( 'Display & help', 'ecommerce-saas-manager' ), __( 'How the question looks and helps the owner.', 'ecommerce-saas-manager' ) );
 		$this->textarea_row( 'question[description]', __( 'Description', 'ecommerce-saas-manager' ), $editing ? $editing->description : '' );
 		$this->text_row( 'question[placeholder]', __( 'Placeholder', 'ecommerce-saas-manager' ), $editing ? $editing->placeholder : '' );
 		$this->textarea_row( 'question[help_text]', __( 'Help text', 'ecommerce-saas-manager' ), $editing ? $editing->help_text : '' );
 		$this->text_row( 'question[default_value]', __( 'Default value', 'ecommerce-saas-manager' ), $editing ? $editing->default_value : '' );
-		$this->checkbox_row( 'question[is_required]', __( 'Required', 'ecommerce-saas-manager' ), $editing ? (bool) $editing->is_required : false );
+		echo '<tr class="esm-q-required-row"><th scope="row">' . esc_html__( 'Required', 'ecommerce-saas-manager' ) . '</th><td><label class="esm-switch"><input id="esm-question-is-required" name="question[is_required]" type="checkbox" value="1"' . checked( $editing ? (bool) $editing->is_required : false, true, false ) . '><span class="esm-switch-track" aria-hidden="true"><span class="esm-switch-knob"></span></span><span class="esm-switch-label">' . esc_html__( 'Required answer', 'ecommerce-saas-manager' ) . '</span></label><p class="description">' . esc_html__( 'Owner must answer before continuing.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+		$this->question_group_close();
+		$this->question_group_open( __( 'Options & validation', 'ecommerce-saas-manager' ), __( 'Choices, limits and validation rules.', 'ecommerce-saas-manager' ) );
 		$this->textarea_row( 'question[options]', __( 'Options (one per line, value|label)', 'ecommerce-saas-manager' ), trim( $options_text ), 5 );
 		$this->number_row( 'question[min_value]', __( 'Minimum value', 'ecommerce-saas-manager' ), $editing ? $editing->min_value : '', 'any' );
 		$this->number_row( 'question[max_value]', __( 'Maximum value', 'ecommerce-saas-manager' ), $editing ? $editing->max_value : '', 'any' );
 		$this->textarea_row( 'question[validation_json]', __( 'Validation rules (JSON)', 'ecommerce-saas-manager' ), $editing ? $editing->validation_json : '', 3, __( 'Example: {"max_length":191} or {"format":"url"} or {"pattern":"^[a-z0-9-]+$"}', 'ecommerce-saas-manager' ) );
+		$this->question_group_close();
+		$this->question_group_open( __( 'Scope & rules', 'ecommerce-saas-manager' ), __( 'Where this question shows, and when.', 'ecommerce-saas-manager' ) );
 		$this->select_row( 'question[website_type_id]', __( 'Website type scope', 'ecommerce-saas-manager' ), $type_options, $editing && $editing->website_type_id ? $editing->website_type_id : '' );
 		$this->select_row( 'question[business_category_id]', __( 'Business category scope', 'ecommerce-saas-manager' ), $category_options, $editing && $editing->business_category_id ? $editing->business_category_id : '' );
 		$this->textarea_row( 'question[conditional_rules]', __( 'Conditional rules (JSON)', 'ecommerce-saas-manager' ), $editing ? $editing->conditional_rules_json : '', 4, __( 'Example: [{"rule_type":"show","source_field":"shipping_methods","operator":"contains","comparison_value":"flat_rate","logic":"and"}]', 'ecommerce-saas-manager' ) );
+		$this->question_group_close();
+		$this->question_group_open( __( 'Mapping & order', 'ecommerce-saas-manager' ), __( 'Where the answer is saved, plus order and status.', 'ecommerce-saas-manager' ) );
 		$this->text_row( 'question[woocommerce_mapping]', __( 'WooCommerce mapping', 'ecommerce-saas-manager' ), $editing ? $editing->woocommerce_mapping : '', false, __( 'WooCommerce option name, e.g. woocommerce_currency.', 'ecommerce-saas-manager' ) );
 		$this->text_row( 'question[wordpress_mapping]', __( 'WordPress mapping', 'ecommerce-saas-manager' ), $editing ? $editing->wordpress_mapping : '' );
 		$this->text_row( 'question[custom_mapping]', __( 'Custom settings mapping', 'ecommerce-saas-manager' ), $editing ? $editing->custom_mapping : '' );
 		$this->number_row( 'question[display_order]', __( 'Display order', 'ecommerce-saas-manager' ), $editing ? $editing->display_order : 0 );
 		$this->select_row( 'question[status]', __( 'Status', 'ecommerce-saas-manager' ), array( 'active' => 'Active', 'inactive' => 'Inactive' ), $editing ? $editing->status : 'active' );
-		echo '</tbody></table>';
-		echo '<div class="esm-type-form-actions">';
-		submit_button( $editing ? __( 'Save Question', 'ecommerce-saas-manager' ) : __( 'Add Question', 'ecommerce-saas-manager' ), 'primary', 'submit', false );
+		$this->question_group_close();
+		echo '</div>';
+		echo '<div class="esm-type-form-actions esm-question-form-actions">';
 		if ( ! $add_only ) {
-			echo '<button type="button" class="button" data-esm-question-close>' . esc_html__( 'Cancel', 'ecommerce-saas-manager' ) . '</button>';
+			echo '<button type="button" class="button esm-question-cancel" data-esm-question-close>' . esc_html__( 'Cancel', 'ecommerce-saas-manager' ) . '</button>';
 		}
+		submit_button( $editing ? __( 'Save Question', 'ecommerce-saas-manager' ) : __( 'Add Question', 'ecommerce-saas-manager' ), 'primary esm-question-save', 'submit', false );
 		echo '</div>';
 		echo '</form></section>';
 		if ( ! $add_only ) {
 			echo '</div>';
 		}
 	}
+	/**
+	 * Open a grouped fieldset in the question form popup.
+	 *
+	 * @param string $title Group title.
+	 * @param string $description Group description.
+	 */
+	private function question_group_open( $title, $description ) {
+		echo '<fieldset class="esm-question-group"><legend><span class="esm-question-group-title">' . esc_html( $title ) . '</span><span class="esm-question-group-desc">' . esc_html( $description ) . '</span></legend>';
+		echo '<table class="form-table"><tbody>';
+	}
+
+	/**
+	 * Close a grouped fieldset in the question form popup.
+	 */
+	private function question_group_close() {
+		echo '</tbody></table></fieldset>';
+	}
+
 	/**
 	 * Question groups form.
 	 */

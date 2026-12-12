@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.16
+Stable tag: 1.18.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.17 =
+* Onboarding Question Add/Edit form popup modern design: navy header with icon/subtitle, grouped fields (Question basics, Display & help, Options & validation, Scope & rules, Mapping & order), clean labels/inputs/selects, Required switch toggle, sticky footer Cancel/Save buttons, mobile full-screen sheet with 16px inputs. All fields/function kept. Onboarding Questions table pagination verified: 12/page, Prev/Next + page numbers, Showing count, search/group-filter aware.
 
 = 1.18.16 =
 * Onboarding Questions Add button label is now "+ Qn" (top-right, opens Add/Edit question popup; Add Question submenu stays hidden).
