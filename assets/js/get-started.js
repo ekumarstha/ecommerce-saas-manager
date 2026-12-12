@@ -49,7 +49,7 @@
 			n.toFixed(2).replace(/\.00$/, '');
 	}
 
-	function api(path, options) {
+	function api(path, options, retried) {
 		options = options || {};
 		var headers = { 'Content-Type': 'application/json' };
 		if (nonce) { headers['X-WP-Nonce'] = nonce; }
@@ -61,6 +61,12 @@
 		}).then(function (res) {
 			return res.json().catch(function () { return {}; }).then(function (data) {
 				if (!res.ok) {
+					// Stale nonce after a logout/login switch in the same
+					// browser ("Cookie check failed"): drop it, retry once.
+					if (!retried && data.code === 'rest_cookie_invalid_nonce') {
+						nonce = '';
+						return api(path, options, true);
+					}
 					var err = new Error(data.message || 'Something went wrong. Please try again.');
 					err.data = data;
 					err.status = res.status;

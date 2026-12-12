@@ -133,17 +133,6 @@ class OwnerDashboardShortcode {
 		wp_enqueue_style( 'esm-owner-dashboard' );
 		if ( is_user_logged_in() ) {
 			wp_enqueue_script( 'esm-owner-dashboard' );
-			wp_add_inline_script(
-				'esm-owner-dashboard',
-				'window.esmOwnerDashboardConfig = ' . wp_json_encode(
-					array(
-						'logoutUrl' => esc_url_raw( rest_url( 'saas/v1/owner/logout' ) ),
-						'nonce'     => wp_create_nonce( 'wp_rest' ),
-						'homeUrl'   => home_url( '/' ),
-					)
-				) . ';',
-				'before'
-			);
 		}
 	}
 
@@ -560,16 +549,18 @@ class OwnerDashboardShortcode {
 	}
 
 	/**
-	 * Log out button (JS endpoint) + no-JS fallback link.
+	 * Log out link (wp_logout_url, nonce-protected).
 	 *
 	 * @param string $class Button classes.
 	 * @return string HTML.
 	 */
 	private function logout_button( $class = 'btn btn-outline-secondary esm-dash-btn-ghost' ) {
+		// Plain nonce-protected WP logout link (v1.15.4): the old
+		// REST-endpoint button could fail silently (stale nonce) and
+		// still redirect home with the session alive.
 		ob_start();
 		?>
-		<button type="button" class="<?php echo esc_attr( $class ); ?>" data-esm-logout><span aria-hidden="true">↩</span> <?php esc_html_e( 'Logout', 'ecommerce-saas-manager' ); ?></button>
-		<noscript><a class="<?php echo esc_attr( $class ); ?>" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>"><?php esc_html_e( 'Logout', 'ecommerce-saas-manager' ); ?></a></noscript>
+		<a class="<?php echo esc_attr( $class ); ?>" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>"><span aria-hidden="true">↩</span> <?php esc_html_e( 'Logout', 'ecommerce-saas-manager' ); ?></a>
 		<?php
 		return ob_get_clean();
 	}
