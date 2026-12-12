@@ -962,6 +962,11 @@ trait StoreSetupTrait {
 		$styles['version'] = 3;
 		$styles['isGlobalStylesUserThemeJSON'] = true;
 
+		// Color precedence: explicit user branding colors > chosen
+		// color pattern > template palette. The Get Started wizard
+		// has no branding-color fields, so a wizard store's pattern
+		// always wins over template/default colors; only genuinely
+		// user-supplied branding answers (admin flow) override it.
 		// Chosen color pattern overrides the template palette (all 8
 		// storefront contract slugs). No pattern answer (for example
 		// admin-created stores) keeps the template palette as-is.
@@ -1109,6 +1114,52 @@ trait StoreSetupTrait {
 			$css = TemplatePackage::package_text( $template_slug, $manifest['custom_css'] );
 			if ( is_string( $css ) && '' !== trim( $css ) ) {
 				$template_css = substr( str_ireplace( '</style', '', $css ), 0, 102400 );
+			}
+		}
+		// Pattern enforcement CSS: hero/announcement blocks render
+		// inline default navy backgrounds and .saas-button is
+		// hardcoded blue in the blocks plugin, so palette presets
+		// alone never recolored the visible brand elements (live
+		// bug 2026-12-11: Royal Purple store rendered blue). Print
+		// explicit pattern colors (after branding overrides, so
+		// precedence above holds) scoped to this template body
+		// class; theme prints this after its custom.css.
+		if ( '' !== $color_pattern && $palette ) {
+			$hex = array();
+			foreach ( $palette as $entry ) {
+				$hex[ $entry['slug'] ] = $entry['color'];
+			}
+			$scope = 'body.saas-template-' . $template_slug;
+			$css_rules = array();
+			if ( ! empty( $hex['secondary'] ) ) {
+				$css_rules[] = $scope . ' .saas-announcement-bar{background-color:' . $hex['secondary'] . '!important;color:#fff!important}';
+				$css_rules[] = $scope . ' .saas-site-footer{background-color:' . $hex['secondary'] . '!important;color:#fff!important}';
+				$css_rules[] = $scope . ' .saas-site-footer a{color:#fff!important}';
+				$css_rules[] = $scope . ' .saas-announcement-bar a{color:#fff!important}';
+			}
+			if ( ! empty( $hex['primary'] ) && ! empty( $hex['secondary'] ) ) {
+				$css_rules[] = $scope . ' .saas-hero-banner:not([style*="background-image"]){background:linear-gradient(135deg,' . $hex['primary'] . ' 0%,' . $hex['secondary'] . ' 100%)!important;color:#fff!important}';
+				$css_rules[] = $scope . ' .saas-hero-banner[style*="background-image"]{background-color:' . $hex['primary'] . '!important}';
+			}
+			if ( ! empty( $hex['primary'] ) ) {
+				$css_rules[] = $scope . ' .saas-button{background-color:' . $hex['primary'] . '!important;color:#fff!important}';
+				$css_rules[] = $scope . ' .wp-block-button__link{background-color:' . $hex['primary'] . '!important;color:#fff!important}';
+				$css_rules[] = $scope . ' a{color:' . $hex['primary'] . '}';
+			}
+			if ( ! empty( $hex['secondary'] ) ) {
+				$css_rules[] = $scope . ' .saas-button:hover,' . $scope . ' .saas-button:focus{background-color:' . $hex['secondary'] . '!important;color:#fff!important}';
+				$css_rules[] = $scope . ' .wp-block-site-title a,' . $scope . ' .wp-block-navigation a{color:' . $hex['secondary'] . '!important}';
+				$css_rules[] = $scope . ' h1,' . $scope . ' h2,' . $scope . ' h3{color:' . $hex['secondary'] . '}';
+			}
+			if ( ! empty( $hex['accent'] ) ) {
+				$css_rules[] = $scope . ' .saas-product-card__badge{background-color:' . $hex['accent'] . '!important;color:#fff!important}';
+			}
+			if ( ! empty( $hex['surface'] ) ) {
+				$css_rules[] = $scope . ' .saas-section-alt{background-color:' . $hex['surface'] . '!important}';
+			}
+			if ( $css_rules ) {
+				$template_css = trim( $template_css . "\n/* Color pattern: " . $color_pattern . " */\n" . implode( "\n", $css_rules ) );
+				$template_css = substr( $template_css, 0, 102400 );
 			}
 		}
 		if ( '' !== $template_css ) {

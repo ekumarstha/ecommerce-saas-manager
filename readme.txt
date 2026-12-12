@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.13.0
+Stable tag: 1.13.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,19 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.13.1 =
+* Fix: onboarding color pattern now actually recolors the store.
+  Palette presets were written, but hero/announcement blocks
+  rendered inline default navy backgrounds and buttons were
+  hardcoded blue, so a Royal Purple store still looked blue.
+  Provisioning now also prints explicit pattern colors (top bar,
+  hero gradient, buttons, links, headings, footer, badges,
+  section alt) scoped to the template body class. Precedence:
+  explicit user branding > color pattern > template palette.
+* Fix: dashboard white-pill buttons (Log out, View website,
+  Manage websites) rendered white text on white. Button colors
+  are now explicit in all states, not Bootstrap vars only.
 
 = 1.13.0 =
 * Owner dashboard rebuilt as a complete separate app layout,

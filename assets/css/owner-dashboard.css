@@ -52,6 +52,18 @@
 	--bs-btn-hover-border-color: #0758d6;
 	--bs-btn-active-bg: #0758d6;
 	--bs-btn-active-border-color: #0758d6;
+	--bs-btn-color: #fff;
+	--bs-btn-hover-color: #fff;
+	--bs-btn-active-color: #fff;
+	background-color: #0866f5;
+	border-color: #0866f5;
+	color: #fff;
+}
+.esm-dash .btn-primary.esm-dash-btn-primary:hover,
+.esm-dash .btn-primary.esm-dash-btn-primary:focus {
+	background-color: #0758d6;
+	border-color: #0758d6;
+	color: #fff;
 }
 .esm-dash .btn-outline-secondary.esm-dash-btn-ghost {
 	--bs-btn-color: #09285d;
@@ -62,7 +74,34 @@
 	--bs-btn-active-color: #09285d;
 	--bs-btn-active-bg: #e6eefc;
 	--bs-btn-active-border-color: #d9e2f0;
-	background: #fff;
+	/* Explicit colors, not only Bootstrap vars: theme/global
+	   button styles rendered these white-on-white live. */
+	background-color: #fff;
+	border: 1px solid #d9e2f0;
+	color: #09285d;
+}
+.esm-dash .btn-outline-secondary.esm-dash-btn-ghost:hover,
+.esm-dash .btn-outline-secondary.esm-dash-btn-ghost:focus {
+	background-color: #f4f7fc;
+	border-color: #d9e2f0;
+	color: #09285d;
+}
+.esm-dash .btn-outline-secondary.esm-dash-btn-ghost:active {
+	background-color: #e6eefc;
+	border-color: #d9e2f0;
+	color: #09285d;
+}
+/* Top-bar log out sits on navy: white pill needs navy text. */
+.esm-dash-topbar .btn-outline-secondary.esm-dash-btn-ghost {
+	background-color: #fff;
+	border-color: #fff;
+	color: #09285d;
+}
+.esm-dash-topbar .btn-outline-secondary.esm-dash-btn-ghost:hover,
+.esm-dash-topbar .btn-outline-secondary.esm-dash-btn-ghost:focus {
+	background-color: #e6eefc;
+	border-color: #e6eefc;
+	color: #09285d;
 }
 
 .esm-dash-empty { padding: 24px 12px; margin-bottom: 0; }
