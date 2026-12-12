@@ -329,7 +329,11 @@ class ColorPatterns {
 			$rules[] = $scope . ' .saas-button{background-color:' . $clean['primary'] . '!important;color:#fff!important}';
 			$rules[] = $scope . ' .wp-block-button__link{background-color:' . $clean['primary'] . '!important;color:#fff!important}';
 			$rules[] = $scope . ' .wp-block-search__button{background-color:' . $clean['primary'] . '!important;border-color:' . $clean['primary'] . '!important;color:#fff!important}';
-			$rules[] = $scope . ' a{color:' . $clean['primary'] . '}';
+			// Link color must never hit filled buttons (2026-12-12:
+			// cart Proceed to Checkout rendered navy text on navy).
+			$rules[] = $scope . ' a:not(.wp-element-button):not(.button):not(.wc-block-components-button):not(.saas-button):not(.wp-block-button__link){color:' . $clean['primary'] . '}';
+			$rules[] = $scope . ' .wc-block-cart__submit-button,' . $scope . ' .wc-block-components-checkout-place-order-button,' . $scope . ' .wc-block-components-button:not(.is-link),' . $scope . ' .woocommerce a.button.alt,' . $scope . ' .woocommerce button.button.alt,' . $scope . ' .woocommerce .single_add_to_cart_button,' . $scope . ' .woocommerce a.add_to_cart_button,' . $scope . ' a.checkout-button,' . $scope . ' #place_order{background-color:' . $clean['primary'] . '!important;border-color:' . $clean['primary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' .wc-block-components-button:not(.is-link) *,' . $scope . ' .wc-block-cart__submit-button *,' . $scope . ' .wc-block-components-checkout-place-order-button *{color:inherit!important}';
 		}
 		if ( ! empty( $clean['secondary'] ) ) {
 			$rules[] = $scope . ' .saas-button:hover,' . $scope . ' .saas-button:focus{background-color:' . $clean['secondary'] . '!important;color:#fff!important}';
@@ -338,7 +342,7 @@ class ColorPatterns {
 			$rules[] = $scope . ' h1,' . $scope . ' h2,' . $scope . ' h3{color:' . $clean['secondary'] . '}';
 		}
 		if ( ! empty( $clean['accent'] ) ) {
-			$rules[] = $scope . ' .saas-product-card__badge{background-color:' . $clean['accent'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' .saas-product-card__badge{background-color:' . $clean['accent'] . '!important;color:' . ( ! empty( $clean['secondary'] ) ? $clean['secondary'] : '#0a1e46' ) . '!important}';
 			// StyleWear hero CTA + script accent use the accent color
 			// (yellow in the default navy/yellow pattern), not primary.
 			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__button{background-color:' . $clean['accent'] . '!important;color:' . ( ! empty( $clean['secondary'] ) ? $clean['secondary'] : '#0a1e46' ) . '!important}';
