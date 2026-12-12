@@ -308,15 +308,47 @@ body.esm-dash-body { margin: 0; background: #f6f7fb; }
 .esm-dash-switch { padding-top: 8px; padding-bottom: 8px; }
 .esm-dash .form-check-input:checked { background-color: #7c3aed; border-color: #7c3aed; }
 
+.esm-dash-close-btn { display: none; }
+.esm-dash-backdrop { display: none; }
+body.esm-dash-no-scroll { overflow: hidden; }
+
 @media (max-width: 991.98px) {
 	.esm-dash-menu-btn { display: inline-block; }
 	.esm-dash-topbar-name { display: none; }
 	.esm-dash-app { display: block; }
-	.esm-dash-sidebar { display: none; width: 100%; height: auto; position: static; }
-	.esm-dash-sidebar.is-open { display: flex; }
+	/* v1.15.11: menu slides in from the left as a drawer over the
+	   content (user: "open toggle left right not down") — never
+	   drops down or pushes the page content. */
+	.esm-dash-sidebar {
+		position: fixed; top: 0; left: 0; z-index: 1050;
+		width: min(280px, 85vw); height: 100dvh;
+		transform: translateX(-105%); visibility: hidden;
+		transition: transform .28s ease, visibility 0s linear .28s;
+		box-shadow: 16px 0 40px rgba(11,16,48,.35);
+	}
+	.esm-dash-sidebar.is-open {
+		transform: translateX(0); visibility: visible;
+		transition: transform .28s ease;
+	}
+	.esm-dash-close-btn {
+		display: inline-flex; align-items: center; justify-content: center;
+		position: absolute; top: 12px; right: 12px;
+		width: 34px; height: 34px; border-radius: 9px;
+		background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+		color: #fff; font-size: 15px; cursor: pointer;
+	}
+	.esm-dash-backdrop {
+		display: block; position: fixed; inset: 0; z-index: 1045;
+		background: rgba(11,16,48,.55);
+		opacity: 0; pointer-events: none; transition: opacity .28s ease;
+	}
+	.esm-dash-backdrop.is-open { opacity: 1; pointer-events: auto; }
 	.esm-dash-content { padding: 18px 14px; }
 	.esm-dash-settings { flex-direction: column; }
 	.esm-dash-settings-menu { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.esm-dash-sidebar, .esm-dash-backdrop { transition: none; }
 }
 
 /* Profile avatar camera badge (visual, sample design) */

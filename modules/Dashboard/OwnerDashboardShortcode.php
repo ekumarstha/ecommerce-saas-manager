@@ -470,7 +470,8 @@ class OwnerDashboardShortcode {
 		ob_start();
 		?>
 		<div class="esm-dash esm-dash-app<?php echo $standalone ? ' esm-dash-standalone' : ''; ?>">
-			<aside class="esm-dash-sidebar" data-esm-sidebar>
+			<aside class="esm-dash-sidebar" id="esm-dash-sidebar" data-esm-sidebar>
+				<button type="button" class="esm-dash-close-btn" data-esm-menu-close aria-label="<?php esc_attr_e( 'Close menu', 'ecommerce-saas-manager' ); ?>">✕</button>
 				<a class="esm-dash-brand" href="<?php echo esc_url( $this->section_url( 'overview' ) ); ?>">
 					<?php if ( $logo_id ) : ?>
 						<?php echo wp_get_attachment_image( $logo_id, 'thumbnail', false, array( 'class' => 'esm-dash-logo' ) ); ?>
@@ -496,10 +497,11 @@ class OwnerDashboardShortcode {
 				</div>
 				<?php echo $this->logout_button( 'esm-dash-nav-link esm-dash-nav-logout' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
 			</aside>
+			<div class="esm-dash-backdrop" data-esm-backdrop aria-hidden="true"></div>
 
 			<div class="esm-dash-main">
 				<header class="esm-dash-topbar">
-					<button type="button" class="esm-dash-menu-btn" data-esm-menu-toggle aria-label="<?php esc_attr_e( 'Open menu', 'ecommerce-saas-manager' ); ?>" aria-expanded="false">☰</button>
+					<button type="button" class="esm-dash-menu-btn" data-esm-menu-toggle aria-label="<?php esc_attr_e( 'Open menu', 'ecommerce-saas-manager' ); ?>" aria-expanded="false" aria-controls="esm-dash-sidebar">☰</button>
 					<div class="esm-dash-topbar-user">
 						<a class="esm-dash-bell" href="<?php echo esc_url( $this->section_url( 'billing' ) ); ?>" aria-label="<?php esc_attr_e( 'Billing notifications', 'ecommerce-saas-manager' ); ?>">
 							<span aria-hidden="true">🔔</span>
