@@ -188,7 +188,12 @@ class WebsiteTypesAdminPage {
 			if ( empty( $types ) ) {
 				echo '<div class="esm-types-empty"><strong>' . esc_html__( 'No website types yet.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Add your first website type with the Add button above.', 'ecommerce-saas-manager' ) . '</span></div>';
 			} else {
-				echo '<div class="esm-types-grid" id="esm-types-grid">';
+				echo '<div class="esm-types-table-wrap"><table class="wp-list-table widefat striped esm-types-table" id="esm-types-table">';
+				echo '<thead><tr>';
+				foreach ( array( 'Name', 'Slug', 'Template Category', 'Sample Dataset', 'Order', 'Status', 'Actions' ) as $heading ) {
+					echo '<th scope="col">' . esc_html( $heading ) . '</th>';
+				}
+				echo '</tr></thead><tbody>';
 				foreach ( $types as $type ) {
 					$status = sanitize_key( $type->status );
 					$search = strtolower( implode( ' ', array( $type->name, $type->slug, $type->description, $type->default_template_category, $type->default_sample_dataset, $status ) ) );
@@ -212,29 +217,18 @@ class WebsiteTypesAdminPage {
 						'display_order'             => (int) $type->display_order,
 						'status'                    => $status,
 					);
-					echo '<article class="esm-type-card' . ( $editing && (int) $editing->id === (int) $type->id ? ' is-editing' : '' ) . '" data-search="' . esc_attr( $search ) . '" data-status="' . esc_attr( $status ) . '" data-category="' . esc_attr( $type->default_template_category ) . '">';
-					if ( '' !== trim( (string) $type->preview_image ) ) {
-						echo '<div class="esm-type-thumb"><img src="' . esc_url( $type->preview_image ) . '" alt="" loading="lazy"></div>';
-					} else {
-						echo '<div class="esm-type-thumb is-placeholder" aria-hidden="true"><span>' . esc_html( '' !== trim( (string) $type->icon ) ? $type->icon : '🛍️' ) . '</span></div>';
-					}
-					echo '<div class="esm-type-card-top"><span class="esm-type-icon" aria-hidden="true">' . esc_html( '' !== trim( (string) $type->icon ) ? $type->icon : '🛍️' ) . '</span>';
-					echo '<span class="esm-type-status is-' . esc_attr( sanitize_html_class( $status ) ) . '">' . esc_html( ucfirst( $status ) ) . '</span></div>';
-					echo '<h2><a href="' . esc_url( $edit_url ) . '" data-esm-type-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html( $type->name ) . '</a></h2>';
-					echo '<code class="esm-type-slug">' . esc_html( $type->slug ) . '</code>';
-					if ( '' !== trim( (string) $type->description ) ) {
-						echo '<p class="esm-type-description">' . esc_html( $type->description ) . '</p>';
-					}
-					echo '<dl class="esm-type-meta">';
-					echo '<div><dt>' . esc_html__( 'Template Category', 'ecommerce-saas-manager' ) . '</dt><dd>' . esc_html( '' !== trim( (string) $type->default_template_category ) ? $type->default_template_category : '—' ) . '</dd></div>';
-					echo '<div><dt>' . esc_html__( 'Sample Dataset', 'ecommerce-saas-manager' ) . '</dt><dd>' . esc_html( '' !== trim( (string) $type->default_sample_dataset ) ? $type->default_sample_dataset : '—' ) . '</dd></div>';
-					echo '<div><dt>' . esc_html__( 'Order', 'ecommerce-saas-manager' ) . '</dt><dd>' . esc_html( number_format_i18n( (int) $type->display_order ) ) . '</dd></div>';
-					echo '</dl>';
-					echo '<div class="esm-type-actions"><a class="button button-primary" href="' . esc_url( $edit_url ) . '#esm-type-form" data-esm-type-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html__( 'Edit', 'ecommerce-saas-manager' ) . '</a>';
+					echo '<tr class="esm-type-row' . ( $editing && (int) $editing->id === (int) $type->id ? ' is-editing' : '' ) . '" data-search="' . esc_attr( $search ) . '" data-status="' . esc_attr( $status ) . '" data-category="' . esc_attr( $type->default_template_category ) . '">';
+					echo '<td class="esm-type-name"><span class="esm-type-icon" aria-hidden="true">' . esc_html( '' !== trim( (string) $type->icon ) ? $type->icon : '🛍️' ) . '</span><strong><a href="' . esc_url( $edit_url ) . '" data-esm-type-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html( $type->name ) . '</a></strong></td>';
+					echo '<td><code class="esm-type-slug">' . esc_html( $type->slug ) . '</code></td>';
+					echo '<td>' . esc_html( '' !== trim( (string) $type->default_template_category ) ? $type->default_template_category : '—' ) . '</td>';
+					echo '<td>' . esc_html( '' !== trim( (string) $type->default_sample_dataset ) ? $type->default_sample_dataset : '—' ) . '</td>';
+					echo '<td>' . esc_html( number_format_i18n( (int) $type->display_order ) ) . '</td>';
+					echo '<td><span class="esm-type-status is-' . esc_attr( sanitize_html_class( $status ) ) . '">' . esc_html( ucfirst( $status ) ) . '</span></td>';
+					echo '<td><div class="esm-type-actions"><a class="button button-primary button-small" href="' . esc_url( $edit_url ) . '#esm-type-form" data-esm-type-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html__( 'Edit', 'ecommerce-saas-manager' ) . '</a>';
 					echo $this->delete_form( 'delete_type', (int) $type->id, '', $type->name ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
-					echo '</div></article>';
+					echo '</div></td></tr>';
 				}
-				echo '</div>';
+				echo '</tbody></table></div>';
 				echo '<div class="esm-types-empty" id="esm-types-no-results" hidden><strong>' . esc_html__( 'No matching website types.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Try a different search or filter.', 'ecommerce-saas-manager' ) . '</span></div>';
 				echo '<nav class="esm-types-pagination" id="esm-types-pagination" aria-label="' . esc_attr__( 'Website types pages', 'ecommerce-saas-manager' ) . '" hidden></nav>';
 				echo '<div class="esm-type-delete-backdrop" id="esm-type-delete-backdrop" hidden>';

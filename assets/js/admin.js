@@ -14,25 +14,25 @@
 	} );
 })();
 
-/* Website Types search/filter + pagination (v1.18.3, pagination v1.18.4). */
+/* Website Types table search/filter + pagination (10/page). */
 (function () {
 	'use strict';
-	var grid = document.getElementById( 'esm-types-grid' );
-	if ( ! grid ) { return; }
+	var table = document.getElementById( 'esm-types-table' );
+	if ( ! table ) { return; }
 	var search = document.getElementById( 'esm-types-search' );
 	var status = document.getElementById( 'esm-types-status' );
 	var category = document.getElementById( 'esm-types-category' );
 	var count = document.getElementById( 'esm-types-count' );
 	var empty = document.getElementById( 'esm-types-no-results' );
 	var pagination = document.getElementById( 'esm-types-pagination' );
-	var cards = Array.prototype.slice.call( grid.querySelectorAll( '.esm-type-card' ) );
-	var perPage = 12;
+	var rows = Array.prototype.slice.call( table.querySelectorAll( '.esm-type-row' ) );
+	var perPage = 10;
 	var page = 1;
 	function filtered() {
 		var q = search ? search.value.trim().toLowerCase() : '';
 		var s = status ? status.value : '';
 		var c = category ? category.value : '';
-		return cards.filter( function ( card ) {
+		return rows.filter( function ( card ) {
 			return ( ! q || ( card.getAttribute( 'data-search' ) || '' ).indexOf( q ) !== -1 )
 				&& ( ! s || card.getAttribute( 'data-status' ) === s )
 				&& ( ! c || card.getAttribute( 'data-category' ) === c );
@@ -49,7 +49,7 @@
 		button.addEventListener( 'click', function () {
 			page = target;
 			apply();
-			grid.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+			table.scrollIntoView( { behavior: 'smooth', block: 'start' } );
 		} );
 		return button;
 	}
@@ -84,11 +84,11 @@
 		if ( page < 1 ) { page = 1; }
 		var start = ( page - 1 ) * perPage;
 		var visible = matches.slice( start, start + perPage );
-		cards.forEach( function ( card ) { card.hidden = visible.indexOf( card ) === -1; } );
+		rows.forEach( function ( card ) { card.hidden = visible.indexOf( card ) === -1; } );
 		if ( count ) {
 			count.textContent = matches.length
 				? 'Showing ' + ( start + 1 ) + '–' + ( start + visible.length ) + ' of ' + matches.length + ' types'
-				: '0 of ' + cards.length + ' types';
+				: '0 of ' + rows.length + ' types';
 		}
 		if ( empty ) { empty.hidden = matches.length !== 0; }
 		renderPagination( totalPages );

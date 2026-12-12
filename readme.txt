@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.4
+Stable tag: 1.18.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.5 =
+* Website Types: simple table list (Name/Slug/Template Category/Sample Dataset/Order/Status/Actions) instead of card grid; Add/Edit popup, search, filters, delete confirm kept; pagination 10 per page.
 
 = 1.18.4 =
 * Website Types admin: pagination added (12 cards per page, Prev/Next + page numbers with ellipsis, works with search/status/template-category filters and resets to page 1 on filter change; toolbar count shows "Showing X–Y of Z types"). Delete now opens an in-page modal confirm (type name, Cancel/Delete, backdrop/Esc to cancel, focus returns to the Delete button) instead of the native browser confirm; the delete form, nonce and action are unchanged.
