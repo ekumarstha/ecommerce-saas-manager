@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.8
+Stable tag: 1.18.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.9 =
+* Website Types table proper columns only: Name | Template | Sample Data | Actions (Slug, Order and Status columns removed from the list, still editable in the Add/Edit popup; hero count stats removed). Small Add button top-right corner. Mobile keeps a real compact table (columns aligned, small row height, small inline Edit/Delete buttons instead of stacked full-width rows). Search, pagination and Add/Edit/Delete popups unchanged.
 
 = 1.18.8 =
 * Website Types table proper columns only: Name | Template | Sample Data | Status | Actions, each value aligned in its column (Slug column removed; slug still editable in the Add/Edit popup). Small Add button top-right, search, pagination and Edit/Delete popups unchanged.

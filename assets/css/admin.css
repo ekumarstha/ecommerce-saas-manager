@@ -191,12 +191,11 @@ body.esm-type-modal-open{overflow:hidden}
 
 /* Website Types table (v1.18.5). */
 .esm-types-table-wrap{overflow-x:auto;background:#fff;border:1px solid #dcdcde;border-radius:14px;margin:0 0 16px;-webkit-overflow-scrolling:touch}
-.esm-types-table{border:0!important;box-shadow:none!important;min-width:680px;width:100%;table-layout:fixed}
-.esm-types-table th:nth-child(1),.esm-types-table td:nth-child(1){width:34%}
-.esm-types-table th:nth-child(2),.esm-types-table td:nth-child(2){width:18%}
-.esm-types-table th:nth-child(3),.esm-types-table td:nth-child(3){width:20%}
-.esm-types-table th:nth-child(4),.esm-types-table td:nth-child(4){width:12%}
-.esm-types-table th:nth-child(5),.esm-types-table td:nth-child(5){width:16%}
+.esm-types-table{border:0!important;box-shadow:none!important;min-width:620px;width:100%;table-layout:fixed}
+.esm-types-table th:nth-child(1),.esm-types-table td:nth-child(1){width:40%}
+.esm-types-table th:nth-child(2),.esm-types-table td:nth-child(2){width:20%}
+.esm-types-table th:nth-child(3),.esm-types-table td:nth-child(3){width:22%}
+.esm-types-table th:nth-child(4),.esm-types-table td:nth-child(4){width:18%}
 .esm-types-table thead th{background:#f6f7f7;color:#102e63;font-weight:700;padding:12px 14px;white-space:nowrap}
 .esm-types-table tbody td{padding:11px 14px;vertical-align:middle}
 .esm-type-row[hidden]{display:none!important}
@@ -210,4 +209,29 @@ body.esm-type-modal-open{overflow:hidden}
 .esm-types-table{min-width:640px}
 .esm-types-table tbody td,.esm-types-table thead th{padding:10px 12px}
 .esm-type-actions .button{min-height:36px}
+}
+
+/* Website Types compact proper columns (v1.18.9): Name|Template|Sample Data|Actions. */
+.esm-types-hero{padding:16px 20px}
+.esm-types-add.button{margin-left:auto}
+.esm-type-actions{gap:6px}
+.esm-type-actions .button{min-height:28px;padding:0 10px;font-size:12px;line-height:2.2}
+@media(max-width:782px){
+.esm-types-hero{padding:14px;gap:10px}
+.esm-types-hero h1{font-size:20px}
+.esm-types-hero p{font-size:13px}
+.esm-types-add.button{position:absolute;top:12px;right:12px;margin:0;min-height:28px;padding:0 10px;font-size:12px}
+.esm-types-hero{position:relative;padding-right:150px}
+.esm-types-table-wrap{overflow-x:auto}
+.esm-types-table{display:table!important;min-width:560px;table-layout:fixed}
+.esm-types-table thead{display:table-header-group!important}
+.esm-types-table tbody{display:table-row-group!important}
+.esm-types-table tr{display:table-row!important}
+.esm-types-table th,.esm-types-table td{display:table-cell!important;float:none!important;width:auto}
+.esm-types-table td:before{content:none!important;display:none!important}
+.esm-types-table thead th{padding:8px;font-size:12px}
+.esm-types-table tbody td{padding:7px 8px;font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.esm-type-name .esm-type-icon{width:26px;height:26px;font-size:15px;border-radius:7px;margin-right:6px}
+.esm-type-actions{display:flex;flex-wrap:nowrap;gap:5px}
+.esm-type-actions .button{flex:0 0 auto!important;width:auto!important;min-height:28px!important;padding:0 8px!important;font-size:12px}
 }
