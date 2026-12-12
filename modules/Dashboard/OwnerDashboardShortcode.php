@@ -18,7 +18,7 @@
  *
  * Settings sub-panels (?sub=): Profile (name/email/phone, real),
  * Account & Security (password change, real), Notifications
- * (toggles in user meta, real), Email (SMTP). Billing Payment Methods shows the real
+ * (toggles in user meta, real). Billing Payment Methods shows the real
  * saved-method state (none until Stripe checkout is connected).
  *
  * UI: Bootstrap 5.3.3 CDN (dashboard only) + custom CSS.
@@ -87,7 +87,7 @@ class OwnerDashboardShortcode {
 	 * @param SubscriptionService        $subscriptions Subscription service.
 	 * @param PlanRepository             $plans Plan repository.
 	 * @param InvoiceService|null        $invoices Invoice service (billing).
-	 * @param Security|null              $security Credential encryption (SMTP).
+	 * @param Security|null              $security Credential encryption.
 	 * @param GetStartedShortcode|null   $get_started Onboarding wizard (Add Website section).
 	 */
 	public function __construct(
@@ -1291,7 +1291,6 @@ class OwnerDashboardShortcode {
 			'profile'       => array( __( 'Profile', 'ecommerce-saas-manager' ), '◉' ),
 			'security'      => array( __( 'Account & Security', 'ecommerce-saas-manager' ), '🔒' ),
 			'notifications' => array( __( 'Notifications', 'ecommerce-saas-manager' ), '🔔' ),
-			'smtp'          => array( __( 'Email (SMTP)', 'ecommerce-saas-manager' ), '✉' ),
 		);
 	}
 
@@ -1329,9 +1328,6 @@ class OwnerDashboardShortcode {
 					case 'notifications':
 						$this->render_settings_notifications( $data );
 						break;
-				case 'smtp':
-					$this->render_settings_smtp( $data );
-					break;
 					default:
 						$this->render_settings_profile( $data );
 				}
@@ -1350,7 +1346,6 @@ class OwnerDashboardShortcode {
 			'profile_updated'       => array( 'success', __( 'Your profile has been updated.', 'ecommerce-saas-manager' ) ),
 			'password_updated'      => array( 'success', __( 'Your password has been changed.', 'ecommerce-saas-manager' ) ),
 			'notifications_updated' => array( 'success', __( 'Notification preferences saved.', 'ecommerce-saas-manager' ) ),
-			'smtp_updated'          => array( 'success', __( 'SMTP settings saved securely. Sending is not connected yet.', 'ecommerce-saas-manager' ) ),
 			'name_required'         => array( 'danger', __( 'Please enter your name.', 'ecommerce-saas-manager' ) ),
 			'current_password'      => array( 'danger', __( 'Your current password is incorrect.', 'ecommerce-saas-manager' ) ),
 			'password_mismatch'     => array( 'danger', __( 'The new passwords do not match.', 'ecommerce-saas-manager' ) ),
@@ -1470,47 +1465,6 @@ class OwnerDashboardShortcode {
 		<?php
 	}
 
-	/**
-	 * Email (SMTP) panel: settings saved encrypted; sending not yet
-	 * connected (honest note), password write-only, never echoed.
-	 *
-	 * @param array $data Owner data.
-	 */
-	private function render_settings_smtp( $data ) {
-		$saved = get_user_meta( (int) $data['user']->ID, 'ecommerce_saas_manager_smtp', true );
-		$saved = is_array( $saved ) ? $saved : array();
-		$val   = function ( $key, $default = '' ) use ( $saved ) {
-			return isset( $saved[ $key ] ) ? (string) $saved[ $key ] : $default;
-		};
-		?>
-		<h3><?php esc_html_e( 'Email (SMTP) Settings', 'ecommerce-saas-manager' ); ?></h3>
-		<p class="esm-dash-muted"><?php esc_html_e( 'Save your own SMTP details to send store emails from your address. Sending is not connected yet — until it is switched on, store emails use the platform sender and these details are only stored securely.', 'ecommerce-saas-manager' ); ?></p>
-		<form method="post" action="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => 'smtp' ) ) ); ?>">
-			<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
-			<input type="hidden" name="esm_dashboard_action" value="smtp">
-			<div class="mb-3"><label class="form-label" for="esm-smtp-host"><?php esc_html_e( 'SMTP Host', 'ecommerce-saas-manager' ); ?></label>
-			<input class="form-control" type="text" id="esm-smtp-host" name="smtp_host" value="<?php echo esc_attr( $val( 'host' ) ); ?>" placeholder="smtp.example.com"></div>
-			<div class="mb-3"><label class="form-label" for="esm-smtp-port"><?php esc_html_e( 'Port', 'ecommerce-saas-manager' ); ?></label>
-			<input class="form-control" type="number" id="esm-smtp-port" name="smtp_port" min="1" max="65535" value="<?php echo esc_attr( $val( 'port', '587' ) ); ?>"></div>
-			<div class="mb-3"><label class="form-label" for="esm-smtp-encryption"><?php esc_html_e( 'Encryption', 'ecommerce-saas-manager' ); ?></label>
-			<select class="form-select" id="esm-smtp-encryption" name="smtp_encryption">
-				<?php foreach ( array( 'tls' => 'TLS', 'ssl' => 'SSL', 'none' => __( 'None', 'ecommerce-saas-manager' ) ) as $k => $label ) : ?>
-					<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $val( 'encryption', 'tls' ), $k ); ?>><?php echo esc_html( $label ); ?></option>
-				<?php endforeach; ?>
-			</select></div>
-			<div class="mb-3"><label class="form-label" for="esm-smtp-username"><?php esc_html_e( 'Username', 'ecommerce-saas-manager' ); ?></label>
-			<input class="form-control" type="text" id="esm-smtp-username" name="smtp_username" value="<?php echo esc_attr( $val( 'username' ) ); ?>" autocomplete="off"></div>
-			<div class="mb-3"><label class="form-label" for="esm-smtp-password"><?php esc_html_e( 'Password', 'ecommerce-saas-manager' ); ?></label>
-			<input class="form-control" type="password" id="esm-smtp-password" name="smtp_password" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( ! empty( $saved['password_encrypted'] ) ? __( 'Saved — leave blank to keep', 'ecommerce-saas-manager' ) : '' ); ?>">
-			<div class="form-text"><?php esc_html_e( 'Stored encrypted, never shown again.', 'ecommerce-saas-manager' ); ?></div></div>
-			<div class="mb-3"><label class="form-label" for="esm-smtp-from-name"><?php esc_html_e( 'From Name', 'ecommerce-saas-manager' ); ?></label>
-			<input class="form-control" type="text" id="esm-smtp-from-name" name="smtp_from_name" value="<?php echo esc_attr( $val( 'from_name' ) ); ?>"></div>
-			<div class="mb-3"><label class="form-label" for="esm-smtp-from-email"><?php esc_html_e( 'From Email', 'ecommerce-saas-manager' ); ?></label>
-			<input class="form-control" type="email" id="esm-smtp-from-email" name="smtp_from_email" value="<?php echo esc_attr( $val( 'from_email' ) ); ?>"></div>
-			<div class="text-end"><button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Save Changes', 'ecommerce-saas-manager' ); ?></button></div>
-		</form>
-		<?php
-	}
 
 	/**
 	 * Handle settings POSTs (nonce + current-user only), PRG back.
@@ -1602,7 +1556,7 @@ class OwnerDashboardShortcode {
 			);
 			exit;
 		}
-		if ( ! in_array( $action, array( 'profile', 'password', 'notifications', 'smtp' ), true ) ) {
+		if ( ! in_array( $action, array( 'profile', 'password', 'notifications' ), true ) ) {
 			return;
 		}
 		check_admin_referer( 'esm_dashboard_profile' );
@@ -1626,30 +1580,6 @@ class OwnerDashboardShortcode {
 				update_user_meta( (int) $user->ID, 'ecommerce_saas_manager_phone', $phone );
 				$notice = 'profile_updated';
 			}
-		} elseif ( 'smtp' === $action ) {
-			$sub   = 'smtp';
-			$saved = get_user_meta( (int) $user->ID, 'ecommerce_saas_manager_smtp', true );
-			$saved = is_array( $saved ) ? $saved : array();
-			$enc   = isset( $_POST['smtp_encryption'] ) ? sanitize_key( wp_unslash( $_POST['smtp_encryption'] ) ) : 'tls';
-			$settings = array(
-				'host'       => isset( $_POST['smtp_host'] ) ? sanitize_text_field( wp_unslash( $_POST['smtp_host'] ) ) : '',
-				'port'       => isset( $_POST['smtp_port'] ) ? min( 65535, max( 1, absint( $_POST['smtp_port'] ) ) ) : 587, // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint sanitizes.
-				'encryption' => in_array( $enc, array( 'tls', 'ssl', 'none' ), true ) ? $enc : 'tls',
-				'username'   => isset( $_POST['smtp_username'] ) ? sanitize_text_field( wp_unslash( $_POST['smtp_username'] ) ) : '',
-				'from_name'  => isset( $_POST['smtp_from_name'] ) ? sanitize_text_field( wp_unslash( $_POST['smtp_from_name'] ) ) : '',
-				'from_email' => isset( $_POST['smtp_from_email'] ) ? sanitize_email( wp_unslash( $_POST['smtp_from_email'] ) ) : '',
-			);
-			$password = isset( $_POST['smtp_password'] ) ? (string) wp_unslash( $_POST['smtp_password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- credential, encrypted below.
-			if ( '' !== $password && $this->security ) {
-				$encrypted = $this->security->encrypt( $password );
-				if ( false !== $encrypted ) {
-					$settings['password_encrypted'] = $encrypted;
-				}
-			} elseif ( ! empty( $saved['password_encrypted'] ) ) {
-				$settings['password_encrypted'] = $saved['password_encrypted'];
-			}
-			update_user_meta( (int) $user->ID, 'ecommerce_saas_manager_smtp', $settings );
-			$notice = 'smtp_updated';
 		} elseif ( 'notifications' === $action ) {
 			$sub    = 'notifications';
 			$posted = isset( $_POST['notify'] ) && is_array( $_POST['notify'] ) ? wp_unslash( $_POST['notify'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- keys allowlisted below.
