@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.12
+Stable tag: 1.18.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.13 =
+* WordPress admin footer credit line ("Thank you for creating with WordPress" + version) removed for everyone in Network Admin, main site admin and store admin (super admin included); empty footer bar hidden.
 
 = 1.18.12 =
 * Website Types Add button label changed from small + only to small "+ Type" button in the top-right corner (tooltip/aria-label "Add Website Type" unchanged). Table, search, pagination and popups unchanged.

@@ -49,10 +49,11 @@
  * redirects in v1.15.6) — remove that submenu item too.
  *
  * Scope: dashboard widgets — store subsites only; the main site
- * (blog_id 1) dashboard is never touched. Admin bar and admin
- * footer — every site where a non-super-admin sees them. Super
- * admins always keep the full dashboard, My Sites, and the
- * default footer (they need network access/version info).
+ * (blog_id 1) dashboard is never touched. Admin bar — every site
+ * where a non-super-admin sees it; super admins keep the full
+ * dashboard and My Sites. Admin footer credit — removed for
+ * everyone (v1.18.13 user directive: also Network Admin and
+ * main site admin, super admin included).
  *
  * @package EcommerceSaasManager\Modules\Dashboard
  */
@@ -85,6 +86,8 @@ class StoreDashboardWidgets {
 		// Late priority so no other plugin/theme footer text wins.
 		add_filter( 'admin_footer_text', array( $this, 'remove_admin_footer_text' ), 999 );
 		add_filter( 'update_footer', array( $this, 'remove_admin_footer_text' ), 999 );
+		// Hide the now-empty footer bar entirely (all admins).
+		add_action( 'admin_footer', array( $this, 'hide_admin_footer_bar' ) );
 		// My Sites page: owners go to the owner dashboard instead.
 		add_action( 'load-my-sites.php', array( $this, 'redirect_my_sites_to_dashboard' ) );
 		// Late priority so WooCommerce has registered its submenu.
@@ -142,18 +145,23 @@ class StoreDashboardWidgets {
 	/**
 	 * Remove the wp-admin footer text ("Thank you for creating
 	 * with WordPress.") and the version string ("Version x.y")
-	 * for non-super-admins, on every site. Super admins keep
-	 * the default footer.
+	 * for everyone, on every admin screen — store admin, main
+	 * site admin and Network Admin, super admin included
+	 * (v1.18.13 user directive).
 	 *
 	 * @param string $text Default footer text / version string.
-	 * @return string Empty for non-super-admins, default otherwise.
+	 * @return string Always empty.
 	 */
 	public function remove_admin_footer_text( $text ) {
-		if ( ! is_user_logged_in() || is_super_admin() ) {
-			return $text;
-		}
-
 		return '';
+	}
+
+	/**
+	 * Hide the empty wp-admin footer bar so no blank credit
+	 * line remains at the bottom of any admin screen.
+	 */
+	public function hide_admin_footer_bar() {
+		echo '<style>#wpfooter{display:none!important}</style>';
 	}
 
 	/**
