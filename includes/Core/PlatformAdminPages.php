@@ -32,10 +32,43 @@ class PlatformAdminPages {
 	 * @param string $title Page title.
 	 */
 	public static function render( $slug, $title ) {
+		// Settings page tabs (v1.19.10): General | Email & SMTP | API.
+		// The Email & SMTP and API Settings pages live here as tabs;
+		// their old menu URLs redirect to the matching tab.
+		$settings_tab = '';
+		if ( 'saas-settings' === $slug ) {
+			$requested = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
+			$settings_tab = in_array( $requested, array( 'general', 'email-smtp', 'api' ), true ) ? $requested : 'general';
+			if ( 'email-smtp' === $settings_tab ) {
+				$slug = 'saas-email-smtp';
+			} elseif ( 'api' === $settings_tab ) {
+				$slug = 'saas-api';
+			}
+		}
+
 		$page = self::definition( $slug, $title );
 
 		echo '<div class="wrap esm-design-page" data-esm-noun="' . esc_attr( $page['noun'] ) . '">';
 		echo '<h1>' . esc_html( $title ) . '</h1>';
+
+		if ( '' !== $settings_tab ) {
+			$tabs = array(
+				'general'    => 'General',
+				'email-smtp' => 'Email & SMTP',
+				'api'        => 'API',
+			);
+			echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Settings tabs', 'ecommerce-saas-manager' ) . '">';
+			foreach ( $tabs as $tab_key => $tab_label ) {
+				printf(
+					'<a class="esm-onboarding-tab%s" href="%s"%s>%s</a>',
+					$tab_key === $settings_tab ? ' is-active' : '',
+					esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=' . $tab_key ) ),
+					$tab_key === $settings_tab ? ' aria-current="page"' : '',
+					esc_html( $tab_label )
+				);
+			}
+			echo '</nav>';
+		}
 
 		if ( ! empty( $page['add'] ) ) {
 			printf(
@@ -325,7 +358,7 @@ class PlatformAdminPages {
 					$rows[] = array( $setting->setting_key, $setting->autoload, $setting->updated_at ? $setting->updated_at : '—' );
 				}
 				return array(
-					'description' => 'Saved platform settings (values are never shown here — keys only, so secrets stay hidden). Edit settings on their own pages: Payments (Stripe), Wizard Settings (including Default Answers).',
+					'description' => 'Saved platform settings (values are never shown here — keys only, so secrets stay hidden). Email & SMTP and API are tabs on this page; edit other settings on their own pages: Payments (Stripe), Wizard Settings (including Default Answers).',
 					'noun'        => 'settings',
 					'table'       => array( array( 'Setting', 'Autoload', 'Updated' ), $rows ),
 					'cards'       => array(
