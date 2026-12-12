@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.15.1
+Stable tag: 1.15.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.15.2 =
+* Store wp-admin dashboard cleanup: store owners entering their site admin see only the WooCommerce Status widget — WooCommerce Setup, Recent Reviews, At a Glance, Activity, Quick Draft, Events and News, Welcome panel and all other dashboard widgets removed. Main site and super admins untouched.
 
 = 1.15.1 =
 * Dashboard completion: Email (SMTP) settings form stored encrypted (sending not yet connected), real invoice Download for paid invoices, Domains block in App Settings, profile avatar badge.

@@ -16,6 +16,7 @@ use EcommerceSaasManager\Modules\Customers\CustomerRestController;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
 use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
+use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
@@ -294,6 +295,13 @@ final class Plugin {
 	private $owner_dashboard;
 
 	/**
+	 * Store wp-admin dashboard cleanup (v1.15.2).
+	 *
+	 * @var StoreDashboardWidgets
+	 */
+	private $store_dashboard_widgets;
+
+	/**
 	 * Private constructor enforces the singleton.
 	 */
 	private function __construct() {
@@ -460,6 +468,13 @@ final class Plugin {
 			$this->security
 		);
 		$this->owner_dashboard->register();
+
+		// Store admin dashboard (v1.15.2): owners entering their
+		// store wp-admin see only the WooCommerce Status widget;
+		// all other widgets + Welcome panel removed. Main site
+		// and super admins untouched.
+		$this->store_dashboard_widgets = new StoreDashboardWidgets();
+		$this->store_dashboard_widgets->register();
 
 		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin );
 		$this->rest       = new RestController( $this );
