@@ -1,7 +1,7 @@
 {
   "id": "grocery-fresh",
   "name": "Fresh Market Grocery",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "grocery",
   "categories": [
     "grocery",

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.16.4
+Stable tag: 1.16.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.16.5 =
+* Bundled templates: product source "latest" renamed to "recent" in all patterns (LiteSpeed WAF blocked editor previews); hero script accent text accent-colored in pattern enforcement. Requires blocks 1.2.4.
 
 = 1.16.4 =
 * Owner dashboard mobile clean pass, all pages: Total/Active/Expired stat cards one row, three small compact columns; consistent headings/spacing/card padding+radius, full-width action buttons, full-width search/filters, billing tabs horizontal scroll, tables clean horizontal scroll with readable cells, 16px form inputs (no iOS zoom), no page overflow. Desktop sample design unchanged; Settings horizontal tabs + drawer intact.

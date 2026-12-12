@@ -343,7 +343,7 @@ class ColorPatterns {
 			// (yellow in the default navy/yellow pattern), not primary.
 			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__button{background-color:' . $clean['accent'] . '!important;color:' . ( ! empty( $clean['secondary'] ) ? $clean['secondary'] : '#0a1e46' ) . '!important}';
 			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__button:hover,' . $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__button:focus{background-color:' . $clean['accent'] . '!important;color:' . ( ! empty( $clean['secondary'] ) ? $clean['secondary'] : '#0a1e46' ) . '!important;filter:brightness(1.06)}';
-			$rules[] = $scope . ' .saas-hero-banner__accent{color:' . $clean['accent'] . '!important}';
+			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__accent{color:' . $clean['accent'] . '!important}';
 			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__accent::after{background:' . $clean['accent'] . '!important}';
 		}
 		// Semantic sale red wins over the navigation color rule above.
