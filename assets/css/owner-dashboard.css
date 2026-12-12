@@ -257,13 +257,17 @@ body.esm-dash-body .esm-dash-app { margin-top: 0 !important; padding-top: 0 !imp
 .esm-dash-content { padding: 26px; width: 100%; max-width: 1180px; margin: 0 auto; }
 .esm-dash-page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
 .esm-dash-page-head h2 { font-size: 27px; }
-.esm-dash-stats { margin-bottom: 20px; }
-.esm-dash .esm-dash-stat-card { display: flex; align-items: center; gap: 16px; margin-bottom: 0; padding: 20px 22px; }
-.esm-dash-stat-card small { display: block; color: var(--esm-muted); font-weight: 600; }
-.esm-dash-stat-card strong { font-size: 26px; color: var(--esm-ink); line-height: 1.1; }
+.esm-dash-stats { margin-bottom: 14px; }
+.esm-dash .card.esm-dash-card.esm-dash-stat-card {
+	display: flex; flex-direction: row; align-items: center; gap: 10px;
+	margin-bottom: 0; padding: 10px 14px; min-height: 0; height: 100%;
+}
+.esm-dash-stat-card > span:last-child { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.esm-dash-stat-card small { display: inline; color: var(--esm-muted); font-size: 13px; font-weight: 600; line-height: 1.2; }
+.esm-dash-stat-card strong { display: inline; font-size: 20px; color: var(--esm-ink); line-height: 1; }
 .esm-dash-stat-icon {
 	display: inline-flex; align-items: center; justify-content: center;
-	width: 46px; height: 46px; border-radius: 12px; font-size: 20px; font-weight: 800; flex: none;
+	width: 32px; height: 32px; border-radius: 9px; font-size: 15px; font-weight: 800; flex: none;
 	background: #e8f1fe; color: #0866f5;
 }
 .esm-dash-stat-active { background: #e2f6e9; color: #16a34a; }
@@ -377,14 +381,15 @@ body.esm-dash-no-scroll { overflow: hidden; }
    dashboard pages nice/clean; status numbers small, three column).
    Desktop sample design unchanged. */
 @media (max-width: 767.98px) {
-	.esm-dash-stats { margin-bottom: 14px; }
-	.esm-dash .card.esm-dash-stat-card {
-		flex-direction: column; align-items: center; text-align: center;
-		gap: 4px; padding: 12px 6px; height: 100%;
+	.esm-dash-stats { margin-bottom: 10px; }
+	.esm-dash .card.esm-dash-card.esm-dash-stat-card {
+		flex-direction: row; align-items: center; text-align: left;
+		gap: 6px; padding: 8px; height: 100%;
 	}
-	.esm-dash-stat-icon { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; }
-	.esm-dash-stat-card strong { font-size: 18px; }
-	.esm-dash-stat-card small { font-size: 11px; line-height: 1.25; }
+	.esm-dash-stat-card > span:last-child { gap: 5px; flex-wrap: wrap; }
+	.esm-dash-stat-icon { width: 24px; height: 24px; border-radius: 7px; font-size: 12px; }
+	.esm-dash-stat-card strong { font-size: 16px; }
+	.esm-dash-stat-card small { font-size: 11px; line-height: 1.2; }
 	/* Headings + spacing */
 	.esm-dash-content { padding: 16px 12px 28px; }
 	.esm-dash-page-head { margin-bottom: 14px; gap: 10px; }
