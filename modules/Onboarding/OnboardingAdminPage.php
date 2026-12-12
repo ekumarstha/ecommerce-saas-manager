@@ -122,6 +122,15 @@ class OnboardingAdminPage {
 		} elseif ( 'delete_rule' === $action ) {
 			$result  = $this->service->delete_rule( $id );
 			$message = __( 'Conditional rule deleted.', 'ecommerce-saas-manager' );
+		} elseif ( 'save_group' === $action ) {
+			$group    = $this->posted( 'group' );
+			$result   = $this->service->save_question_group(
+				isset( $group['key'] ) ? $group['key'] : '',
+				isset( $group['label'] ) ? $group['label'] : '',
+				isset( $group['display_order'] ) ? (int) $group['display_order'] : 0
+			);
+			$message  = __( 'Question group saved.', 'ecommerce-saas-manager' );
+			$redirect = self::url( self::PAGE_SLUG );
 		} elseif ( 'save_groups' === $action ) {
 			$result  = $this->service->save_question_groups( $this->posted( 'groups' ) );
 			$message = __( 'Question groups saved.', 'ecommerce-saas-manager' );
@@ -212,7 +221,10 @@ class OnboardingAdminPage {
 		echo '<div><h1>' . esc_html__( 'Onboarding Questions', 'ecommerce-saas-manager' ) . '</h1>';
 		echo '<p>' . esc_html__( 'Dynamic wizard questions. Scope a question to a website type, add conditional show/hide rules, and map answers to WooCommerce/WordPress settings. Payment secrets are never collected.', 'ecommerce-saas-manager' ) . '</p></div>';
 		if ( ! $add_only ) {
+			echo '<div class="esm-hero-actions">';
+			echo '<a class="button button-small esm-group-add" href="#esm-group-form" data-esm-group-add title="' . esc_attr__( 'Add / manage question groups', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add / manage question groups', 'ecommerce-saas-manager' ) . '">' . esc_html__( '+ Group', 'ecommerce-saas-manager' ) . '</a>';
 			echo '<a class="button button-primary button-small esm-types-add" href="#esm-question-form" data-esm-question-add title="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'esm_onboarding_save_question_0' ) ) . '">' . esc_html__( '+ Qn', 'ecommerce-saas-manager' ) . '</a>';
+			echo '</div>';
 		}
 		echo '</div>';
 
@@ -277,7 +289,7 @@ class OnboardingAdminPage {
 					}
 					echo '</td>';
 					echo '<td>' . esc_html( $type_label ) . '</td>';
-					echo '<td>' . esc_html( $group_label ) . '</td>';
+					echo '<td><span class="esm-group-badge">' . esc_html( $group_label ) . '</span></td>';
 					echo '<td><div class="esm-type-actions"><a class="button button-primary button-small" href="' . esc_url( $edit_url ) . '#esm-question-form" data-esm-question-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html__( 'Edit', 'ecommerce-saas-manager' ) . '</a>';
 					echo $this->delete_form( 'delete_question', (int) $question->id, $question->title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
 					echo '</div></td></tr>';
@@ -370,7 +382,56 @@ class OnboardingAdminPage {
 		echo '</form></section>';
 		if ( ! $add_only ) {
 			echo '</div>';
+			$this->render_group_popup( $groups, $questions );
 		}
+	}
+
+	/**
+	 * Question groups popup: group list + add/edit form.
+	 *
+	 * Opened by the + Group button beside + Qn; replaces the
+	 * Question Groups submenu (hidden, direct URL still works).
+	 *
+	 * @param array $groups Groups key => {label, display_order}.
+	 * @param array $questions Question rows (for per-group counts).
+	 */
+	private function render_group_popup( $groups, $questions ) {
+		$counts = array();
+		foreach ( $questions as $question ) {
+			$counts[ $question->group_key ] = isset( $counts[ $question->group_key ] ) ? $counts[ $question->group_key ] + 1 : 1;
+		}
+		echo '<div class="esm-type-modal-backdrop" id="esm-group-modal-backdrop" hidden>';
+		echo '<section class="esm-type-form-card esm-type-modal esm-group-modal" id="esm-group-form" role="dialog" aria-modal="true" aria-labelledby="esm-group-form-title" hidden>';
+		echo '<div class="esm-type-form-head esm-question-form-head"><span class="esm-question-form-icon" aria-hidden="true">&#128450;</span><div class="esm-question-form-heading"><h2 id="esm-group-form-title">' . esc_html__( 'Question Groups', 'ecommerce-saas-manager' ) . '</h2><p>' . esc_html__( 'Groups shown in the question list and group filter. Add a group or edit an existing one.', 'ecommerce-saas-manager' ) . '</p></div>';
+		echo '<button type="button" class="esm-type-modal-close" data-esm-group-close aria-label="' . esc_attr__( 'Close', 'ecommerce-saas-manager' ) . '">&times;</button></div>';
+		echo '<div class="esm-group-modal-body">';
+		echo '<ul class="esm-group-list">';
+		foreach ( $groups as $key => $group ) {
+			$count = isset( $counts[ $key ] ) ? (int) $counts[ $key ] : 0;
+			$data  = array(
+				'key'           => (string) $key,
+				'label'         => (string) $group['label'],
+				'display_order' => (int) $group['display_order'],
+			);
+			echo '<li class="esm-group-row"><span class="esm-group-badge">' . esc_html( $group['label'] ) . '</span><code>' . esc_html( $key ) . '</code><span class="esm-group-count">' . esc_html( sprintf( /* translators: %d: question count. */ _n( '%d question', '%d questions', $count, 'ecommerce-saas-manager' ), $count ) ) . '</span>';
+			echo '<button type="button" class="button button-small" data-esm-group-edit="' . esc_attr( wp_json_encode( $data ) ) . '">' . esc_html__( 'Edit', 'ecommerce-saas-manager' ) . '</button></li>';
+		}
+		echo '</ul>';
+		echo '<form class="esm-group-form" method="post" action="' . esc_url( self::url( self::PAGE_SLUG ) ) . '">';
+		wp_nonce_field( 'esm_onboarding_save_group_0' );
+		echo '<input type="hidden" name="esm_onboarding_action" value="save_group">';
+		echo '<input type="hidden" name="record_id" value="0">';
+		echo '<h3 id="esm-group-form-heading">' . esc_html__( 'Add Group', 'ecommerce-saas-manager' ) . '</h3>';
+		echo '<div class="esm-group-fields">';
+		echo '<label><span>' . esc_html__( 'Group label', 'ecommerce-saas-manager' ) . ' *</span><input type="text" name="group[label]" required placeholder="' . esc_attr__( 'e.g. Shipping', 'ecommerce-saas-manager' ) . '"></label>';
+		echo '<label><span>' . esc_html__( 'Group key', 'ecommerce-saas-manager' ) . '</span><input type="text" name="group[key]" placeholder="' . esc_attr__( 'auto from label', 'ecommerce-saas-manager' ) . '"><small>' . esc_html__( 'Used in question data; locked when editing.', 'ecommerce-saas-manager' ) . '</small></label>';
+		echo '<label><span>' . esc_html__( 'Order', 'ecommerce-saas-manager' ) . '</span><input type="number" name="group[display_order]" value="200"></label>';
+		echo '</div>';
+		echo '<div class="esm-type-form-actions esm-question-form-actions esm-group-form-actions">';
+		echo '<button type="button" class="button esm-question-cancel" data-esm-group-close>' . esc_html__( 'Cancel', 'ecommerce-saas-manager' ) . '</button>';
+		submit_button( __( 'Add Group', 'ecommerce-saas-manager' ), 'primary esm-question-save', 'submit', false );
+		echo '</div></form>';
+		echo '</div></section></div>';
 	}
 	/**
 	 * Open a grouped fieldset in the question form popup.

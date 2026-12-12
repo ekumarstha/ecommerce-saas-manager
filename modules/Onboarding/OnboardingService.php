@@ -1128,6 +1128,39 @@ class OnboardingService {
 	}
 
 	/**
+	 * Save one question group (add or edit), preserving the rest.
+	 *
+	 * @param string $key Group key (empty = derive from label).
+	 * @param string $label Group label.
+	 * @param int    $display_order Display order.
+	 * @return string|\WP_Error Saved group key.
+	 */
+	public function save_question_group( $key, $label, $display_order = 0 ) {
+		if ( ! $this->current_user_can_manage() ) {
+			return $this->forbidden();
+		}
+		$label = sanitize_text_field( (string) $label );
+		if ( '' === $label ) {
+			return new \WP_Error( 'esm_group_label_required', __( 'Group label is required.', 'ecommerce-saas-manager' ) );
+		}
+		$key = sanitize_key( (string) $key );
+		if ( '' === $key ) {
+			$key = sanitize_key( sanitize_title( $label ) );
+		}
+		if ( '' === $key ) {
+			return new \WP_Error( 'esm_group_key_invalid', __( 'Group key could not be generated from the label.', 'ecommerce-saas-manager' ) );
+		}
+		$groups         = $this->get_question_groups();
+		$groups[ $key ] = array(
+			'label'         => $label,
+			'display_order' => (int) $display_order,
+		);
+		$saved = $this->save_question_groups( $groups );
+		// update_site_option() returns false when nothing changed; still saved.
+		return is_wp_error( $saved ) ? $saved : $key;
+	}
+
+	/**
 	 * Default answers (field_name => value).
 	 *
 	 * @return array

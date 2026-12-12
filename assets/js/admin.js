@@ -418,3 +418,61 @@
 	} );
 	if ( modal.getAttribute( 'data-auto-open' ) ) { open( null ); }
 })();
+
+/* Onboarding Question Groups popup (+ Group, v1.18.18). */
+(function () {
+	'use strict';
+	var backdrop = document.getElementById( 'esm-group-modal-backdrop' );
+	var modal = document.getElementById( 'esm-group-form' );
+	if ( ! backdrop || ! modal ) { return; }
+	var form = modal.querySelector( 'form' );
+	var heading = document.getElementById( 'esm-group-form-heading' );
+	var submit = form ? form.querySelector( 'input[type="submit"]' ) : null;
+	var lastFocus = null;
+	function field( name ) { return form ? form.querySelector( '[name="group[' + name + ']"]' ) : null; }
+	function fill( data ) {
+		var label = field( 'label' ), key = field( 'key' ), order = field( 'display_order' );
+		if ( label ) { label.value = data.label || ''; }
+		if ( key ) { key.value = data.key || ''; key.readOnly = !! data.key; }
+		if ( order ) { order.value = ( data.display_order === undefined ) ? 200 : data.display_order; }
+		if ( heading ) { heading.textContent = data.key ? 'Edit Group' : 'Add Group'; }
+		if ( submit ) { submit.value = data.key ? 'Save Group' : 'Add Group'; }
+	}
+	function open( trigger ) {
+		lastFocus = trigger || document.activeElement;
+		backdrop.hidden = false;
+		modal.hidden = false;
+		document.body.classList.add( 'esm-type-modal-open' );
+		var label = field( 'label' );
+		if ( label ) { label.focus(); }
+	}
+	function close() {
+		backdrop.hidden = true;
+		modal.hidden = true;
+		document.body.classList.remove( 'esm-type-modal-open' );
+		if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+	}
+	document.addEventListener( 'click', function ( event ) {
+		var add = event.target.closest( '[data-esm-group-add]' );
+		if ( add ) {
+			event.preventDefault();
+			fill( {} );
+			open( add );
+			return;
+		}
+		var edit = event.target.closest( '[data-esm-group-edit]' );
+		if ( edit ) {
+			event.preventDefault();
+			try { fill( JSON.parse( edit.getAttribute( 'data-esm-group-edit' ) ) ); } catch ( e ) { return; }
+			var label = field( 'label' );
+			if ( label ) { label.focus(); label.select(); }
+			return;
+		}
+		if ( event.target.closest( '[data-esm-group-close]' ) || event.target === backdrop ) {
+			close();
+		}
+	} );
+	document.addEventListener( 'keydown', function ( event ) {
+		if ( 'Escape' === event.key && ! backdrop.hidden ) { close(); }
+	} );
+})();

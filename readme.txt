@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.17
+Stable tag: 1.18.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -211,7 +211,11 @@ Manager.
 
 == Changelog ==
 
-= 1.18.17 =
+= 1.18.18 =
+* Onboarding Questions: small "+ Group" button beside + Qn (top right) opens the Question Groups popup — group list with question counts, Edit per group, Add Group form (label, key auto from label, order; key locked when editing). Group column in the question list now shows a clear group badge; group filter unchanged.
+* Question Groups submenu removed from the SaaS menu (page still reachable by direct URL); groups are managed from the + Group popup.
+
+= 1.18.18 =
 * Onboarding Question Add/Edit form popup modern design: navy header with icon/subtitle, grouped fields (Question basics, Display & help, Options & validation, Scope & rules, Mapping & order), clean labels/inputs/selects, Required switch toggle, sticky footer Cancel/Save buttons, mobile full-screen sheet with 16px inputs. All fields/function kept. Onboarding Questions table pagination verified: 12/page, Prev/Next + page numbers, Showing count, search/group-filter aware.
 
 = 1.18.16 =
