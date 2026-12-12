@@ -11,8 +11,12 @@
 	font-family: inherit;
 	color: var(--esm-ink);
 	margin: 0 auto;
-	max-width: 1120px;
-	padding: 24px 16px;
+	width: min(1280px, calc(100vw - 32px));
+	max-width: 1280px;
+	padding: 24px 0;
+	position: relative;
+	left: 50%;
+	transform: translateX(-50%);
 }
 .esm-gs *,
 .esm-gs *::before,
@@ -33,10 +37,11 @@
 /* Left info panel */
 .esm-gs-info {
 	background: linear-gradient(160deg, var(--esm-navy) 0%, #0b3a86 55%, var(--esm-blue) 130%);
-	color: #fff;
-	padding: 40px 36px;
+	color: #fff !important;
+	padding: 48px 44px;
 }
-.esm-gs-brand {
+.esm-gs-info .esm-gs-brand {
+	color: #fff !important;
 	font-weight: 800;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
@@ -44,13 +49,13 @@
 	opacity: 0.85;
 	margin: 0 0 18px;
 }
-.esm-gs-headline {
-	color: #fff;
-	font-size: 32px;
+.esm-gs-info h2.esm-gs-headline {
+	color: #fff !important;
+	font-size: 38px;
 	line-height: 1.15;
 	margin: 0 0 12px;
 }
-.esm-gs-sub { color: rgba(255, 255, 255, 0.88); margin: 0 0 24px; line-height: 1.55; }
+.esm-gs-info .esm-gs-sub { color: rgba(255, 255, 255, 0.92) !important; margin: 0 0 24px; line-height: 1.55; font-size: 17px; }
 .esm-gs-benefits { list-style: none; margin: 0 0 28px; padding: 0; }
 .esm-gs-benefits li {
 	position: relative;

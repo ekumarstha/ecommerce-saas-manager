@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.5
+Stable tag: 1.20.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.6 =
+* Get Started Google-only card is wider on desktop (1280px wide container) and the left navy panel heading/brand/subtitle are forced white for clear contrast against theme heading colors.
 
 = 1.20.5 =
 * Trial expiry pay flow: when the 7-day trial ends unpaid the subscription goes past due with an unpaid renewal invoice record, the owner dashboard shows a payment-due banner + Pay now button (also for suspended/expired and trial-expired-before-cron), and Pay opens Stripe Checkout. Checkout never grants a second trial or re-charges the setup fee on renewal; the webhook marks the same invoice paid, records the payment and reactivates the subscription. Email Pay links are signed (14 days, no login needed).
