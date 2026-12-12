@@ -90,8 +90,43 @@ class WooCommerceBridge {
 		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'link_store_api_order' ), 10, 2 );
 		// Saved-address prefill at checkout.
 		add_filter( 'woocommerce_checkout_get_value', array( $this, 'checkout_address_value' ), 10, 2 );
+		// Header account icon (saas/account-icon block) customer state.
+		add_filter( 'saas_blocks_current_customer', array( $this, 'current_customer_for_blocks' ) );
 		// Privacy cleanup when an account is deleted.
 		add_action( 'ecommerce_saas_manager_customer_deleted', array( $this, 'on_customer_deleted' ), 10, 3 );
+	}
+
+	/**
+	 * Signed-in SaaS customer for the blocks header account icon.
+	 *
+	 * Returns a small public shape (name/email) or null for guests.
+	 * Never throws: header rendering must not fatal on any site.
+	 *
+	 * @param mixed $value Incoming filter value (ignored).
+	 * @return array|null
+	 */
+	public function current_customer_for_blocks( $value = null ) {
+		unset( $value );
+		try {
+			if ( is_main_site() ) {
+				return null;
+			}
+			$customer = $this->auth->current_customer( get_current_blog_id() );
+			if ( ! $customer ) {
+				return null;
+			}
+			$formatted = $this->auth->format_customer( $customer );
+			$name      = trim( (string) ( $formatted['display_name'] ?? '' ) );
+			if ( '' === $name ) {
+				$name = trim( (string) ( $formatted['first_name'] ?? '' ) . ' ' . (string) ( $formatted['last_name'] ?? '' ) );
+			}
+			return array(
+				'name'  => $name,
+				'email' => (string) ( $formatted['email'] ?? '' ),
+			);
+		} catch ( \Throwable $e ) {
+			return null;
+		}
 	}
 
 	/**
