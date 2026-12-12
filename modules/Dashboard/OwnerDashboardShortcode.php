@@ -18,9 +18,7 @@
  *
  * Settings sub-panels (?sub=): Profile (name/email/phone, real),
  * Account & Security (password change, real), Notifications
- * (toggles in user meta, real), Email (SMTP) / API Settings /
- * Google Auth / App Settings — honest not-configured panels, no
- * faked working settings. Billing Payment Methods shows the real
+ * (toggles in user meta, real), Email (SMTP). Billing Payment Methods shows the real
  * saved-method state (none until Stripe checkout is connected).
  *
  * UI: Bootstrap 5.3.3 CDN (dashboard only) + custom CSS.
@@ -1294,9 +1292,6 @@ class OwnerDashboardShortcode {
 			'security'      => array( __( 'Account & Security', 'ecommerce-saas-manager' ), '🔒' ),
 			'notifications' => array( __( 'Notifications', 'ecommerce-saas-manager' ), '🔔' ),
 			'smtp'          => array( __( 'Email (SMTP)', 'ecommerce-saas-manager' ), '✉' ),
-			'api'           => array( __( 'API Settings', 'ecommerce-saas-manager' ), '</>' ),
-			'google'        => array( __( 'Google Auth', 'ecommerce-saas-manager' ), 'G' ),
-			'app'           => array( __( 'App Settings', 'ecommerce-saas-manager' ), '▦' ),
 		);
 	}
 
@@ -1337,21 +1332,6 @@ class OwnerDashboardShortcode {
 				case 'smtp':
 					$this->render_settings_smtp( $data );
 					break;
-					case 'api':
-						$this->render_coming_soon(
-							__( 'API Settings', 'ecommerce-saas-manager' ),
-							__( 'API keys for connecting other tools to your store are not available yet. This will appear here when the API launches for your plan.', 'ecommerce-saas-manager' )
-						);
-						break;
-					case 'google':
-						$this->render_coming_soon(
-							__( 'Google Auth', 'ecommerce-saas-manager' ),
-							__( 'You sign in with Google — no username or password. Use Continue with Google on the Get Started page.', 'ecommerce-saas-manager' )
-						);
-						break;
-					case 'app':
-						$this->render_app_settings( $data );
-						break;
 					default:
 						$this->render_settings_profile( $data );
 				}
@@ -1529,48 +1509,6 @@ class OwnerDashboardShortcode {
 			<input class="form-control" type="email" id="esm-smtp-from-email" name="smtp_from_email" value="<?php echo esc_attr( $val( 'from_email' ) ); ?>"></div>
 			<div class="text-end"><button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Save Changes', 'ecommerce-saas-manager' ); ?></button></div>
 		</form>
-		<?php
-	}
-
-	/**
-	 * App Settings panel: real account facts + store links.
-	 *
-	 * @param array $data Owner data.
-	 */
-	private function render_app_settings( $data ) {
-		?>
-		<h3><?php esc_html_e( 'App Settings', 'ecommerce-saas-manager' ); ?></h3>
-		<p class="esm-dash-muted"><?php esc_html_e( 'Store settings such as shipping, payments and tax are managed inside each store admin.', 'ecommerce-saas-manager' ); ?></p>
-		<ul class="list-group list-group-flush esm-dash-facts">
-			<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-				<span><?php esc_html_e( 'Websites', 'ecommerce-saas-manager' ); ?></span>
-				<strong><?php echo esc_html( $this->websites_usage_label( $data ) ); ?></strong>
-			</li>
-			<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-				<span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></span>
-				<strong><?php echo esc_html( $data['subscription'] && $data['subscription']['plan_name'] ? $data['subscription']['plan_name'] : __( 'No plan yet', 'ecommerce-saas-manager' ) ); ?></strong>
-			</li>
-		</ul>
-		<p class="esm-dash-actions d-flex flex-wrap gap-2">
-			<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'websites' ) ); ?>"><?php esc_html_e( 'My Websites', 'ecommerce-saas-manager' ); ?></a>
-			<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'subscriptions' ) ); ?>"><?php esc_html_e( 'Subscriptions', 'ecommerce-saas-manager' ); ?></a>
-		</p>
-		<?php
-	}
-
-	/**
-	 * Honest not-configured panel.
-	 *
-	 * @param string $title Title.
-	 * @param string $text Explanation.
-	 */
-	private function render_coming_soon( $title, $text ) {
-		?>
-		<h3><?php echo esc_html( $title ); ?></h3>
-		<div class="alert alert-info" role="alert">
-			<strong><?php esc_html_e( 'Coming soon.', 'ecommerce-saas-manager' ); ?></strong>
-			<?php echo esc_html( $text ); ?>
-		</div>
 		<?php
 	}
 
