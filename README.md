@@ -7,12 +7,19 @@ the main site is the store front; each business owner gets an independent store
 (`store1.myecommercey.com`, or a custom domain) with its own products,
 customers, orders, payment gateways and settings.
 
-## Status: Phase 2 — Plan Management (v1.1.0)
+## Status: Phase 3 — Subscription & Payment (v1.2.0)
 
-Phase 1 provided the foundation; Phase 2 adds plan management. No billing,
-provisioning, themes, customers, auth providers, SMTP, notifications or
-domains yet — their module directories exist as stubs and their admin menu
-entries render placeholders.
+Phase 1 provided the foundation, Phase 2 added plan management, and Phase 3
+adds subscriptions and payments. No provisioning, themes, customers, auth
+providers, SMTP, notifications or domains yet — their module directories
+exist as stubs and their admin menu entries render placeholders.
+
+> **Stripe note:** the Stripe integration is code-complete but has not been
+> tested against Stripe yet — no Stripe test keys are available. Configure
+> test keys + the webhook signing secret under Network Admin → eCommerce
+> SaaS Manager → Payments, add the webhook endpoint
+> (`/wp-json/saas/v1/webhooks/stripe`) in the Stripe Dashboard, and run a
+> test-mode checkout before relying on card billing.
 
 What Phase 1 includes:
 
@@ -61,6 +68,50 @@ What Phase 2 adds:
 - **Uninstall** (`uninstall.php`) — deletes nothing unless the network option
   `ecommerce_saas_manager_delete_data_on_uninstall` is explicitly set to `yes`.
 
+What Phase 3 adds:
+
+- **Billing tables** (`database/migrations/003-subscriptions.php`) —
+  `saas_subscription_items`, `saas_subscription_history`, `saas_invoices`,
+  `saas_invoice_items`, `saas_refunds`, `saas_coupons`, `saas_coupon_usage`,
+  `saas_payment_gateways`, `saas_webhook_events`; `saas_subscriptions` /
+  `saas_payments` extended (amounts, coupon, provider IDs, trial/period/
+  renewal/expiry/grace/cancel dates, transaction/tax/discount/refund fields).
+- **Subscriptions module** (`modules/Subscriptions/`) — create (trial/paid),
+  lifecycle (pending → trialing → active → past_due → suspended →
+  cancelled/expired), upgrade/downgrade with proration, cancel/resume/extend,
+  cycle changes, coupon application, grace-period handling, daily due
+  transitions, history on every change. Expiration disables entitlements
+  after grace (FeatureLimitEngine date gating) and preserves all data.
+- **Stripe** (`modules/Payments/Stripe/`) — Billing via the Stripe HTTP API
+  (`wp_remote_request`, no SDK dependency): customers/products/prices
+  mirrored from plans, Checkout sessions, Customer Portal, refunds,
+  plan changes with configured proration. Settings (enable, test/live mode,
+  publishable + secret keys, webhook secret, currency, trial/card,
+  proration/cancel behavior) live in `saas_payment_gateways`; secrets are
+  AES-256-CBC encrypted at rest and masked in the UI. Webhook endpoint
+  `POST /wp-json/saas/v1/webhooks/stripe` verifies HMAC signatures with
+  timestamp tolerance, deduplicates via `saas_webhook_events`, re-fetches
+  fresh subscription/invoice state to tolerate out-of-order delivery, and
+  only verified events activate paid subscriptions.
+- **Manual payments** (`modules/Payments/PaymentService.php`) — admins record
+  bank-transfer/cash payments to activate or extend a subscription; refunds
+  (Stripe or local credit-note records) included.
+- **Invoices & coupons** (`modules/Invoices/`, `modules/Coupons/`) — invoice
+  generation on payment events with sequential numbering, line items,
+  subtotal/discount/tax/total, paid/unpaid/overdue/refunded statuses, and an
+  email-request hook (template sending arrives in Phase 8); platform coupons
+  with fixed/percentage discounts, plan/cycle restrictions, first-payment vs
+  recurring duration, dates, usage caps and new-customer rules, separate
+  from WooCommerce store coupons.
+- **Billing admin UI** — real Subscriptions (filters, detail + history,
+  lifecycle actions), Payments (list, manual payment, refunds, Stripe
+  settings), Invoices (list/detail) and Coupons (CRUD) pages.
+- **REST billing endpoints** — authenticated, owner-scoped
+  `GET /saas/v1/subscriptions/current`, `POST /saas/v1/subscriptions/create`
+  (returns a Stripe Checkout URL when Stripe is selected),
+  `/upgrade`, `/downgrade`, `/cancel`, `/resume`, `GET /saas/v1/invoices`,
+  `GET /saas/v1/payments`.
+
 ## Requirements
 
 - WordPress 6.0+ running as **Multisite** (subdomain install for
@@ -95,8 +146,8 @@ What Phase 2 adds:
 ## Roadmap (spec phases)
 
 1. ✅ Core Architecture
-2. ✅ Plan Management (this release) — dynamic plans, features, limits, plan themes/plugins
-3. Subscription & Payment — Stripe Billing, lifecycle, invoices, coupons
+2. ✅ Plan Management — dynamic plans, features, limits, plan themes/plugins
+3. ✅ Subscription & Payment (this release) — Stripe Billing, lifecycle, invoices, coupons
 4. Website Provisioning — auto site creation, WooCommerce init, templates
 5. Themes & Plugins — catalog, plan-based availability, activation
 6. Customer Management — per-site customer tables, auth, Woo bridge

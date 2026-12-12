@@ -206,6 +206,27 @@ class PlanRepository {
 	}
 
 	/**
+	 * Store the payment-provider price ID for a plan price row
+	 * (Stripe price mirroring, Phase 3).
+	 *
+	 * @param int    $price_id Plan price row ID.
+	 * @param string $provider_price_id Provider price ID.
+	 * @return bool
+	 */
+	public function update_price_provider_id( $price_id, $provider_price_id ) {
+		global $wpdb;
+
+		return false !== $wpdb->update(
+			$this->table( 'plan_prices' ),
+			array(
+				'provider_price_id' => sanitize_text_field( $provider_price_id ),
+				'updated_at'        => $this->now(),
+			),
+			array( 'id' => absint( $price_id ) )
+		);
+	}
+
+	/**
 	 * Replace a plan's prices with the given set (cycle => price data).
 	 * Cycles absent from the set are removed.
 	 *

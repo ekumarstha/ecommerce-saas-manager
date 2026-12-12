@@ -31,9 +31,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FeatureLimitEngine {
 
 	/**
-	 * Subscription statuses that keep entitlements active. Past-due
-	 * keeps access during the grace period (spec section 13); the
-	 * lifecycle/grace handling itself is Phase 3.
+	 * Subscription statuses that can keep entitlements active, subject
+	 * to their dates (trial end, period end, grace period end — spec
+	 * section 13). See subscription_is_entitled().
 	 *
 	 * @var string[]
 	 */
@@ -60,6 +60,55 @@ class FeatureLimitEngine {
 	 */
 	public function __construct( PlanRepository $repository ) {
 		$this->repository = $repository;
+	}
+
+	/**
+	 * Whether a subscription currently grants entitlements.
+	 *
+	 * Active/trialing/past_due only count while their dates allow it:
+	 * trial until trial end, past due until the grace period ends,
+	 * active until period end (plus the grace window when renewal is
+	 * expected, so a delayed webhook/cron does not lock a paying
+	 * owner out; no grace when cancellation is scheduled). Data is
+	 * always preserved — only entitlement/purchase gating changes
+	 * (spec section 13).
+	 *
+	 * @param object   $subscription Subscription row.
+	 * @param int|null $now Timestamp override (tests).
+	 * @return bool
+	 */
+	public function subscription_is_entitled( $subscription, $now = null ) {
+		if ( ! $subscription || ! in_array( $subscription->status, $this->active_statuses, true ) ) {
+			return false;
+		}
+
+		$now = null === $now ? time() : (int) $now;
+
+		if ( 'trialing' === $subscription->status ) {
+			return empty( $subscription->trial_ends_at )
+				|| strtotime( $subscription->trial_ends_at ) >= $now;
+		}
+
+		if ( 'past_due' === $subscription->status ) {
+			return empty( $subscription->grace_period_ends_at )
+				|| strtotime( $subscription->grace_period_ends_at ) >= $now;
+		}
+
+		// Active.
+		if ( empty( $subscription->current_period_end ) ) {
+			return true;
+		}
+		$period_end = strtotime( $subscription->current_period_end );
+		if ( $period_end >= $now ) {
+			return true;
+		}
+		if ( ! empty( $subscription->cancel_at_period_end ) ) {
+			return false;
+		}
+		$grace_days = isset( $subscription->grace_period_days ) && null !== $subscription->grace_period_days
+			? (int) $subscription->grace_period_days
+			: 7;
+		return $period_end + ( $grace_days * DAY_IN_SECONDS ) >= $now;
 	}
 
 	/**
@@ -114,7 +163,7 @@ class FeatureLimitEngine {
 		$plan_id = null;
 		if ( $subscription ) {
 			$entitlements['subscription_status'] = $subscription->status;
-			$entitlements['subscription_active'] = in_array( $subscription->status, $this->active_statuses, true );
+			$entitlements['subscription_active'] = $this->subscription_is_entitled( $subscription );
 			$plan_id                             = (int) $subscription->plan_id;
 
 			// Historical terms: the subscribed plan version wins.

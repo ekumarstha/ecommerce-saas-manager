@@ -8,10 +8,26 @@
 namespace EcommerceSaasManager\Core;
 
 use EcommerceSaasManager\Database\Migrator;
+use EcommerceSaasManager\Modules\Coupons\CouponRepository;
+use EcommerceSaasManager\Modules\Coupons\CouponService;
+use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
+use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
+use EcommerceSaasManager\Modules\Invoices\InvoiceService;
+use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
+use EcommerceSaasManager\Modules\Payments\PaymentRepository;
+use EcommerceSaasManager\Modules\Payments\PaymentService;
+use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
+use EcommerceSaasManager\Modules\Payments\Stripe\StripeClient;
+use EcommerceSaasManager\Modules\Payments\Stripe\StripeService;
+use EcommerceSaasManager\Modules\Payments\Stripe\StripeSettings;
+use EcommerceSaasManager\Modules\Payments\Stripe\StripeWebhookController;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlanService;
+use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
+use EcommerceSaasManager\Modules\Subscriptions\SubscriptionService;
+use EcommerceSaasManager\Modules\Subscriptions\SubscriptionsAdminPage;
 use EcommerceSaasManager\Installer\Installer;
 use EcommerceSaasManager\Permissions\Capabilities;
 use EcommerceSaasManager\REST\RestController;
@@ -105,6 +121,62 @@ final class Plugin {
 	private $entitlements;
 
 	/**
+	 * Subscription service (Phase 3).
+	 *
+	 * @var SubscriptionService
+	 */
+	private $subscription_service;
+
+	/**
+	 * Payment service (Phase 3).
+	 *
+	 * @var PaymentService
+	 */
+	private $payment_service;
+
+	/**
+	 * Invoice service (Phase 3).
+	 *
+	 * @var InvoiceService
+	 */
+	private $invoice_service;
+
+	/**
+	 * Coupon service (Phase 3).
+	 *
+	 * @var CouponService
+	 */
+	private $coupon_service;
+
+	/**
+	 * Stripe settings (Phase 3).
+	 *
+	 * @var StripeSettings
+	 */
+	private $stripe_settings;
+
+	/**
+	 * Stripe service (Phase 3).
+	 *
+	 * @var StripeService
+	 */
+	private $stripe_service;
+
+	/**
+	 * Stripe webhook controller (Phase 3).
+	 *
+	 * @var StripeWebhookController
+	 */
+	private $stripe_webhook;
+
+	/**
+	 * Billing admin pages (Phase 3).
+	 *
+	 * @var object[]
+	 */
+	private $billing_admin_pages = array();
+
+	/**
 	 * Private constructor enforces the singleton.
 	 */
 	private function __construct() {
@@ -159,7 +231,55 @@ final class Plugin {
 		$this->plans_admin  = new PlansAdminPage( $this->plan_service );
 		$this->entitlements = new FeatureLimitEngine( $plan_repository );
 
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin );
+		// Phase 3: subscriptions, payments, invoices, coupons, Stripe.
+		$subscription_repository = new SubscriptionRepository();
+		$coupon_repository       = new CouponRepository();
+		$invoice_repository      = new InvoiceRepository();
+		$payment_repository      = new PaymentRepository();
+
+		$this->coupon_service       = new CouponService( $coupon_repository, $subscription_repository, $this->capabilities, $this->logger );
+		$this->invoice_service      = new InvoiceService( $invoice_repository, $this->logger );
+		$this->subscription_service = new SubscriptionService(
+			$subscription_repository,
+			$plan_repository,
+			$this->coupon_service,
+			$this->invoice_service,
+			$this->capabilities,
+			$this->logger
+		);
+		$this->payment_service = new PaymentService(
+			$payment_repository,
+			$this->subscription_service,
+			$this->invoice_service,
+			$this->coupon_service,
+			$this->capabilities,
+			$this->logger
+		);
+
+		$this->stripe_settings = new StripeSettings( $this->security );
+		$stripe_client         = new StripeClient( $this->stripe_settings, $this->logger );
+		$this->stripe_service  = new StripeService(
+			$this->stripe_settings,
+			$stripe_client,
+			$this->subscription_service,
+			$payment_repository,
+			$this->invoice_service,
+			$this->coupon_service,
+			$plan_repository,
+			$this->logger
+		);
+		$this->subscription_service->set_stripe_service( $this->stripe_service );
+		$this->payment_service->set_stripe_service( $this->stripe_service );
+		$this->stripe_webhook = new StripeWebhookController( $this->stripe_settings, $this->stripe_service, $this->logger );
+
+		$this->billing_admin_pages = array(
+			'subscriptions' => new SubscriptionsAdminPage( $this->subscription_service, $plan_repository, $this->stripe_service ),
+			'payments'      => new PaymentsAdminPage( $this->payment_service, $this->stripe_settings ),
+			'invoices'      => new InvoicesAdminPage( $this->invoice_service, $this->subscription_service ),
+			'coupons'       => new CouponsAdminPage( $this->coupon_service, $plan_repository ),
+		);
+
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages );
 		$this->rest       = new RestController( $this );
 
 		add_action( 'network_admin_menu', array( $this->admin_menu, 'register' ) );
@@ -168,6 +288,27 @@ final class Plugin {
 		add_action( 'admin_init', array( $this, 'maybe_run_migrations' ) );
 		// After migrations/seeding (priority 10), before any output.
 		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
+		foreach ( $this->billing_admin_pages as $billing_page ) {
+			add_action( 'admin_init', array( $billing_page, 'handle_actions' ), 20 );
+		}
+
+		// Daily subscription lifecycle transitions (trial/period/grace
+		// expiry). Scheduled once on the main site only so subsites do
+		// not duplicate the job.
+		add_action( 'ecommerce_saas_manager_daily_billing', array( $this, 'run_daily_billing' ) );
+		if ( is_main_site() && ! wp_next_scheduled( 'ecommerce_saas_manager_daily_billing' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ecommerce_saas_manager_daily_billing' );
+		}
+	}
+
+	/**
+	 * Daily billing cron: process due subscription transitions and
+	 * overdue invoices. Data is always preserved (spec section 13).
+	 */
+	public function run_daily_billing() {
+		if ( $this->subscription_service ) {
+			$this->subscription_service->process_due_transitions();
+		}
 	}
 
 	/**
@@ -245,5 +386,68 @@ final class Plugin {
 	 */
 	public function entitlements() {
 		return $this->entitlements;
+	}
+
+	/**
+	 * Get the subscription service (Phase 3).
+	 *
+	 * @return SubscriptionService
+	 */
+	public function subscriptions() {
+		return $this->subscription_service;
+	}
+
+	/**
+	 * Get the payment service (Phase 3).
+	 *
+	 * @return PaymentService
+	 */
+	public function payments() {
+		return $this->payment_service;
+	}
+
+	/**
+	 * Get the invoice service (Phase 3).
+	 *
+	 * @return InvoiceService
+	 */
+	public function invoices() {
+		return $this->invoice_service;
+	}
+
+	/**
+	 * Get the coupon service (Phase 3).
+	 *
+	 * @return CouponService
+	 */
+	public function coupons() {
+		return $this->coupon_service;
+	}
+
+	/**
+	 * Get the Stripe settings store (Phase 3).
+	 *
+	 * @return StripeSettings
+	 */
+	public function stripe_settings() {
+		return $this->stripe_settings;
+	}
+
+	/**
+	 * Get the Stripe service (Phase 3).
+	 *
+	 * @return StripeService
+	 */
+	public function stripe() {
+		return $this->stripe_service;
+	}
+
+	/**
+	 * Get the Stripe webhook controller (Phase 3).
+	 *
+	 * @return StripeWebhookController
+	 */
+	public function stripe_webhook() {
+		return $this->stripe_webhook;
 	}
 }

@@ -4,15 +4,21 @@
  *
  * Full submenu structure per spec section 06. The Dashboard renders
  * real statistics from the network tables (zeros are fine on a fresh
- * install) and Plans is a real management page (Phase 2). Remaining
- * submenu pages render a short placeholder until their phase is built.
+ * install), Plans is a real management page (Phase 2), and
+ * Subscriptions/Payments/Invoices/Coupons are real billing pages
+ * (Phase 3). Remaining submenu pages render a short placeholder
+ * until their phase is built.
  *
  * @package EcommerceSaasManager\Core
  */
 
 namespace EcommerceSaasManager\Core;
 
+use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
+use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
+use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
+use EcommerceSaasManager\Modules\Subscriptions\SubscriptionsAdminPage;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -79,14 +85,23 @@ class AdminMenu {
 	private $plans_admin;
 
 	/**
+	 * Billing admin pages by key (Phase 3).
+	 *
+	 * @var object[]
+	 */
+	private $billing_admin_pages;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin             $plugin      Plugin instance.
 	 * @param PlansAdminPage|null $plans_admin Plans admin page.
+	 * @param object[]           $billing_admin_pages Billing pages by key.
 	 */
-	public function __construct( Plugin $plugin, $plans_admin = null ) {
-		$this->plugin      = $plugin;
-		$this->plans_admin = $plans_admin;
+	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array() ) {
+		$this->plugin              = $plugin;
+		$this->plans_admin         = $plans_admin;
+		$this->billing_admin_pages = $billing_admin_pages;
 	}
 
 	/**
@@ -112,10 +127,19 @@ class AdminMenu {
 			array( $this, 'render_dashboard' )
 		);
 
+		$billing_slugs = array(
+			SubscriptionsAdminPage::PAGE_SLUG => 'subscriptions',
+			PaymentsAdminPage::PAGE_SLUG      => 'payments',
+			InvoicesAdminPage::PAGE_SLUG      => 'invoices',
+			CouponsAdminPage::PAGE_SLUG       => 'coupons',
+		);
+
 		foreach ( $this->pages as $slug => $title ) {
 			$callback = array( $this, 'render_placeholder_page' );
 			if ( PlansAdminPage::PAGE_SLUG === $slug && $this->plans_admin ) {
 				$callback = array( $this->plans_admin, 'render' );
+			} elseif ( isset( $billing_slugs[ $slug ] ) && isset( $this->billing_admin_pages[ $billing_slugs[ $slug ] ] ) ) {
+				$callback = array( $this->billing_admin_pages[ $billing_slugs[ $slug ] ], 'render' );
 			}
 
 			add_submenu_page(

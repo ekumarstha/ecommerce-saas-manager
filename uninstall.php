@@ -36,7 +36,16 @@ $tables = array(
 	'saas_plan_plugins',
 	'saas_stores',
 	'saas_subscriptions',
+	'saas_subscription_items',
+	'saas_subscription_history',
 	'saas_payments',
+	'saas_invoices',
+	'saas_invoice_items',
+	'saas_refunds',
+	'saas_coupons',
+	'saas_coupon_usage',
+	'saas_payment_gateways',
+	'saas_webhook_events',
 	'saas_settings',
 	'saas_audit_logs',
 	'saas_system_logs',
@@ -57,3 +66,18 @@ $options = array(
 foreach ( $options as $option ) {
 	delete_site_option( $option );
 }
+
+// Stripe product mappings (esm_stripe_product_{plan}_{mode}) and the
+// daily billing cron.
+$esm_product_options = $wpdb->get_col(
+	$wpdb->prepare(
+		"SELECT meta_key FROM {$wpdb->sitemeta} WHERE meta_key LIKE %s",
+		$wpdb->esc_like( 'esm_stripe_product_' ) . '%'
+	)
+);
+if ( is_array( $esm_product_options ) ) {
+	foreach ( $esm_product_options as $esm_option ) {
+		delete_site_option( $esm_option );
+	}
+}
+wp_clear_scheduled_hook( 'ecommerce_saas_manager_daily_billing' );

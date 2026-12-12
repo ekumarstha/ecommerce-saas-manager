@@ -68,8 +68,10 @@ class Installer {
 	 */
 	public static function deactivate() {
 		// No data is deleted on deactivation, by design (spec section 53).
-		// Scheduled jobs, if any are registered in later phases, are
-		// unscheduled here.
+		$timestamp = wp_next_scheduled( 'ecommerce_saas_manager_daily_billing' );
+		if ( $timestamp ) {
+			wp_unschedule_event( $timestamp, 'ecommerce_saas_manager_daily_billing' );
+		}
 	}
 
 	/**

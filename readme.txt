@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,8 +21,9 @@ eCommerce website (subdomain or custom domain) with its own products,
 customers, orders, payment gateways and settings. The Super Admin manages
 everything from one network-level dashboard.
 
-Phase 1 provides the core architecture, and Phase 2 (this release)
-adds plan management:
+Phase 1 provides the core architecture, Phase 2 adds plan
+management, and Phase 3 (this release) adds subscriptions and
+payments:
 
 * Network-activated plugin bootstrap with a PSR-4 autoloader.
 * Versioned database migration system and the core network tables
@@ -54,9 +55,36 @@ Phase 2 adds:
 * Public REST endpoints GET /wp-json/saas/v1/plans and
   GET /wp-json/saas/v1/plans/{id} (public active plans only).
 
-Stripe billing, automatic website provisioning, themes, plugins,
-customers, authentication, SMTP, notifications, domains and the
-remaining modules arrive in later phases.
+Phase 3 adds:
+
+* Billing tables (subscription items/history, invoices, invoice
+  items, refunds, coupons, coupon usage, payment gateways, webhook
+  events) via migration 003, plus extended subscription/payment
+  columns.
+* Subscription lifecycle (pending, trialing, active, past due,
+  suspended, cancelled, expired) with upgrade/downgrade proration,
+  cancel/resume/extend, billing-cycle changes, coupon discounts,
+  grace periods and expiration rules that preserve all data.
+* Stripe Billing through the Stripe HTTP API (no SDK dependency):
+  customers, products, prices, Checkout sessions, Customer Portal,
+  refunds, and a signature-verified, idempotent webhook endpoint
+  (POST /wp-json/saas/v1/webhooks/stripe). Secret keys are stored
+  encrypted and never displayed in full.
+* Manual/bank-transfer payments recorded by an admin to activate or
+  extend a subscription.
+* Invoices with numbering, line items and paid/unpaid/overdue/
+  refunded statuses, plus platform coupons (fixed/percentage,
+  plan/cycle restrictions, duration, usage caps) kept separate from
+  WooCommerce store coupons.
+* Real Subscriptions, Payments, Invoices and Coupons admin pages,
+  and owner-scoped REST endpoints for subscriptions, invoices and
+  payments.
+
+Automatic website provisioning, themes, plugins, customers,
+authentication, SMTP, notifications, domains and the remaining
+modules arrive in later phases. Stripe needs test/live keys and a
+webhook signing secret configured under Payments before card
+billing can run.
 
 == Installation ==
 
@@ -85,16 +113,26 @@ Network tables prefixed with your base prefix, for example `wp_saas_plans`,
 `wp_saas_plan_versions`, `wp_saas_plan_prices`, `wp_saas_features`,
 `wp_saas_plan_features`, `wp_saas_plan_limits`, `wp_saas_plan_themes`,
 `wp_saas_plan_plugins`, `wp_saas_stores`, `wp_saas_subscriptions`,
-`wp_saas_payments`, `wp_saas_settings`, `wp_saas_audit_logs` and
-`wp_saas_system_logs`.
+`wp_saas_subscription_items`, `wp_saas_subscription_history`,
+`wp_saas_payments`, `wp_saas_invoices`, `wp_saas_invoice_items`,
+`wp_saas_refunds`, `wp_saas_coupons`, `wp_saas_coupon_usage`,
+`wp_saas_payment_gateways`, `wp_saas_webhook_events`,
+`wp_saas_settings`, `wp_saas_audit_logs` and `wp_saas_system_logs`.
 
 = Where do I configure plans and subscriptions? =
 
-Plans are managed in Network Admin > eCommerce SaaS Manager > Plans.
-Subscription billing (Phase 3) is not in this release yet; its menu
-entry is a placeholder.
+Plans, Subscriptions, Payments (including Stripe settings),
+Invoices and Coupons are managed in Network Admin > eCommerce SaaS
+Manager.
 
 == Changelog ==
+
+= 1.2.0 =
+* Phase 3: subscriptions and payments — migration 003 billing
+  tables, subscription lifecycle with proration/grace/expiration,
+  Stripe Billing via HTTP API with signed idempotent webhooks,
+  manual payments, invoices, coupons, billing admin pages and
+  owner-scoped REST endpoints.
 
 = 1.1.0 =
 * Phase 2: plan management — migration 002 (plan prices, features,

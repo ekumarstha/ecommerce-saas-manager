@@ -14,8 +14,10 @@ Module / phase map:
 - Plans, Features — Phase 2 (implemented: plan CRUD/versioning/seeding,
   feature/limit entitlement engine). Limits checks live in the Features
   engine; the Limits directory remains a stub.
-- Subscriptions, Payments (Stripe, PayPal, Square, Manual), Invoices,
-  Coupons — Phase 3.
+- Subscriptions, Payments (Stripe + Manual implemented; PayPal/Square
+  later), Invoices, Coupons — Phase 3 (implemented: lifecycle,
+  proration, Stripe Billing + signed webhooks, manual payments,
+  invoices, coupons, billing admin UI, owner-scoped REST).
 - Themes, Plugins — Phase 5.
 - Customers — Phase 6.
 - Authentication (Email, Google, Apple, OTP) — Phase 7.
