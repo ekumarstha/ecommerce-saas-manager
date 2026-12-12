@@ -6,8 +6,9 @@
  * real statistics from the network tables (zeros are fine on a fresh
  * install), Plans is a real management page (Phase 2), and
  * Subscriptions/Payments/Invoices/Coupons are real billing pages
- * (Phase 3), and Website Types / Onboarding Wizard are real
- * builder pages (v1.3.0). Remaining submenu pages render a placeholder
+ * (Phase 3), Website Types / Onboarding Wizard are real
+ * builder pages (v1.3.0), and Customers is a real per-site customer
+ * page (v1.4.0). Remaining submenu pages render a placeholder
  * until their phase is built.
  *
  * @package EcommerceSaasManager\Core
@@ -16,6 +17,7 @@
 namespace EcommerceSaasManager\Core;
 
 use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
+use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
 use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
@@ -52,6 +54,7 @@ class AdminMenu {
 	private $pages = array(
 		'saas-websites'              => 'Websites',
 		'saas-owners'                => 'Business Owners',
+		'saas-customers'             => 'Customers',
 		'saas-website-types'         => 'Website Types',
 		'saas-website-type-add'      => 'Add Website Type',
 		'saas-business-categories'   => 'Business Categories',
@@ -114,18 +117,27 @@ class AdminMenu {
 	private $builder_admin_pages;
 
 	/**
+	 * Customers admin page (v1.4.0).
+	 *
+	 * @var CustomersAdminPage|null
+	 */
+	private $customers_admin;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin             $plugin      Plugin instance.
 	 * @param PlansAdminPage|null $plans_admin Plans admin page.
 	 * @param object[]           $billing_admin_pages Billing pages by key.
 	 * @param object[]           $builder_admin_pages Builder pages by key.
+	 * @param CustomersAdminPage|null $customers_admin Customers admin page.
 	 */
-	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array() ) {
+	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null ) {
 		$this->plugin              = $plugin;
 		$this->plans_admin         = $plans_admin;
 		$this->billing_admin_pages = $billing_admin_pages;
 		$this->builder_admin_pages = $builder_admin_pages;
+		$this->customers_admin     = $customers_admin;
 	}
 
 	/**
@@ -170,7 +182,9 @@ class AdminMenu {
 
 		foreach ( $this->pages as $slug => $title ) {
 			$callback = array( $this, 'render_placeholder_page' );
-			if ( isset( $builder_slugs[ $slug ] ) && isset( $this->builder_admin_pages[ $builder_slugs[ $slug ] ] ) ) {
+			if ( CustomersAdminPage::PAGE_SLUG === $slug && $this->customers_admin ) {
+				$callback = array( $this->customers_admin, 'render' );
+			} elseif ( isset( $builder_slugs[ $slug ] ) && isset( $this->builder_admin_pages[ $builder_slugs[ $slug ] ] ) ) {
 				$callback = array( $this->builder_admin_pages[ $builder_slugs[ $slug ] ], 'render' );
 			} elseif ( PlansAdminPage::PAGE_SLUG === $slug && $this->plans_admin ) {
 				$callback = array( $this->plans_admin, 'render' );

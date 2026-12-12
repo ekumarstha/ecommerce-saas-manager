@@ -95,4 +95,28 @@ if ( is_array( $esm_product_options ) ) {
 		delete_site_option( $esm_option );
 	}
 }
+delete_site_option( 'ecommerce_saas_manager_dummy_password_hash' );
 wp_clear_scheduled_hook( 'ecommerce_saas_manager_daily_billing' );
+
+// Per-site customer tables + options (v1.4.0). Only reached after the
+// explicit opt-in above; without it nothing is removed.
+$esm_customer_tables = array(
+	'saas_customers',
+	'saas_customer_meta',
+	'saas_customer_addresses',
+	'saas_customer_sessions',
+	'saas_customer_tokens',
+	'saas_customer_social_accounts',
+	'saas_customer_order_map',
+);
+$esm_site_ids = function_exists( 'get_sites' )
+	? get_sites( array( 'number' => 0, 'fields' => 'ids' ) )
+	: array( get_current_blog_id() );
+foreach ( (array) $esm_site_ids as $esm_blog_id ) {
+	$esm_prefix = $wpdb->get_blog_prefix( (int) $esm_blog_id );
+	foreach ( $esm_customer_tables as $esm_table ) {
+		$wpdb->query( "DROP TABLE IF EXISTS {$esm_prefix}{$esm_table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+	delete_blog_option( (int) $esm_blog_id, 'ecommerce_saas_manager_customer_schema_version' );
+	delete_blog_option( (int) $esm_blog_id, 'ecommerce_saas_manager_customer_settings' );
+}

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,9 +22,10 @@ customers, orders, payment gateways and settings. The Super Admin manages
 everything from one network-level dashboard.
 
 Phase 1 provides the core architecture, Phase 2 adds plan
-management, Phase 3 adds subscriptions and payments, and v1.3.0
-(this release) adds website types, business categories and the
-dynamic onboarding question engine:
+management, Phase 3 adds subscriptions and payments, v1.3.0 adds
+website types, business categories and the dynamic onboarding
+question engine, and v1.4.0 (this release) adds the independent
+per-store customer database and authentication:
 
 * Network-activated plugin bootstrap with a PSR-4 autoloader.
 * Versioned database migration system and the core network tables
@@ -99,11 +100,37 @@ v1.3.0 adds:
   (website-types, categories, questions, templates, validate,
   session create/update, complete).
 
-Automatic website provisioning, themes, plugins, customers,
-authentication, SMTP, notifications, domains and the remaining
-modules arrive in later phases. Stripe needs test/live keys and a
-webhook signing secret configured under Payments before card
-billing can run.
+v1.4.0 adds:
+
+* Independent customer database (Option A): customers live only in
+  per-site custom tables (customers, meta, addresses, sessions,
+  tokens, social accounts, order map) — never in the shared
+  WordPress user tables. The same email can register on many stores
+  with different passwords, profiles and orders; sessions never
+  cross stores.
+* Customer authentication: register, login with lockout and
+  timing-safe generic errors, host-only session cookies, single-use
+  email-verification and password-reset tokens, profile and saved
+  addresses, change password, account deletion, and social-account
+  linking rules (never from an unverified provider email; Google/
+  Apple OAuth flows arrive in a later phase).
+* WooCommerce bridge: checkout orders link to the signed-in custom
+  customer (order map + order meta) while staying guest orders;
+  HPOS-compatible order history with ownership checks; saved
+  addresses prefill checkout.
+* Per-site customer account settings (registration, guest checkout,
+  verification, Google/Apple toggles, saved addresses, order
+  history, wishlist, reviews, deletion) for onboarding to write.
+* Customer REST API resolved against the current store
+  (auth/register, login, logout, forgot/reset password, verify
+  email, session, customer profile/orders/addresses), rate-limited
+  and enumeration-safe, plus a Network Admin Customers page with
+  per-site counts, search and deactivate/reactivate.
+
+Automatic website provisioning, themes, plugins, OAuth sign-in,
+SMTP, notifications, domains and the remaining modules arrive in
+later phases. Stripe needs test/live keys and a webhook signing
+secret configured under Payments before card billing can run.
 
 == Installation ==
 
@@ -137,6 +164,10 @@ Network tables prefixed with your base prefix, for example `wp_saas_plans`,
 `wp_saas_refunds`, `wp_saas_coupons`, `wp_saas_coupon_usage`,
 `wp_saas_payment_gateways`, `wp_saas_webhook_events`,
 `wp_saas_settings`, `wp_saas_audit_logs` and `wp_saas_system_logs`.
+Each store additionally gets its own customer tables with the
+site prefix, for example `wp_2_saas_customers`,
+`wp_2_saas_customer_addresses`, `wp_2_saas_customer_sessions` and
+`wp_2_saas_customer_order_map`.
 
 = Where do I configure plans and subscriptions? =
 
@@ -145,6 +176,14 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.4.0 =
+* Independent customer database and authentication — seven per-site
+  customer tables (Option A: no customers in shared wp_users),
+  register/login/logout with lockout and host-only sessions,
+  verification/reset tokens, profile/addresses, account deletion,
+  social linking rules, WooCommerce order bridge, per-site customer
+  settings, customer REST API and Network Admin Customers page.
 
 = 1.3.0 =
 * Website types, business categories and dynamic onboarding

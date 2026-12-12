@@ -7,13 +7,15 @@ the main site is the store front; each business owner gets an independent store
 (`store1.myecommercey.com`, or a custom domain) with its own products,
 customers, orders, payment gateways and settings.
 
-## Status: Website Types & Onboarding Engine (v1.3.0)
+## Status: Independent Customer Database & Authentication (v1.4.0)
 
 Phase 1 provided the foundation, Phase 2 added plan management, Phase 3
-added subscriptions and payments, and v1.3.0 adds website types, business
-categories and the dynamic onboarding question engine (Smart Builder spec
-sections 03-08). No provisioning/site creation, wizard frontend, customers,
-auth providers, SMTP, notifications or domains yet.
+added subscriptions and payments, v1.3.0 added website types, business
+categories and the dynamic onboarding question engine, and v1.4.0 adds
+the independent per-store customer database and authentication
+(first spec sections 18-19, builder spec sections 15/30/49/56).
+No provisioning/site creation, wizard frontend, OAuth flows, SMTP,
+notifications or domains yet.
 
 > **Stripe note:** the Stripe integration is code-complete but has not been
 > tested against Stripe yet — no Stripe test keys are available. Configure
@@ -155,6 +157,71 @@ What v1.3.0 adds:
   in the plan aggregate + public plan REST; onboarding template listing
   filters by plan allowances when recorded.
 
+What v1.4.0 adds:
+
+- **Customer identity decision — Option A primary.** Store customers live
+  ONLY in per-site custom tables; no customer records are created in the
+  shared `wp_users` / `wp_usermeta` tables (those remain for platform
+  staff, business owners and employees). The same email can register on
+  many stores with a different password, profile, addresses, sessions
+  and orders on each, and a session from one store never authenticates
+  another. The code is structured so an Option B "shadow account"
+  adapter can be added later behind the `identity_mode` customer
+  setting (`custom_tables` now, `shadow_accounts` reserved) without
+  changing the schema — shadow accounts are not built yet.
+- **Per-site customer tables** (`modules/Customers/CustomerTables.php`) —
+  seven tables per store using the real DB prefix + blog ID
+  (`wp_2_saas_customers`, `wp_2_saas_customer_meta`,
+  `wp_2_saas_customer_addresses`, `wp_2_saas_customer_sessions`,
+  `wp_2_saas_customer_tokens`, `wp_2_saas_customer_social_accounts`,
+  `wp_2_saas_customer_order_map`) with unique email-per-site, unique
+  token hashes, unique provider accounts and unique order mapping.
+  Idempotent `dbDelta` installer, versioned per site; callable during
+  provisioning or lazily on first customer use.
+- **Customer auth service** (`modules/Customers/`) — register, login
+  (timing-safe failures, dummy-hash verification for unknown emails,
+  lockout after repeated failures), logout, host-only HttpOnly
+  SameSite=Lax session cookies (name includes the blog ID, tokens
+  stored hashed), single-use expiring email-verification and
+  password-reset tokens, profile update, saved-address CRUD, change
+  password, account deletion, and social-account linking storage +
+  rules (Google/Apple/Facebook/Microsoft; never link or create from an
+  unverified provider email — OAuth flows arrive in Phase 7). Token
+  delivery fires actions
+  (`ecommerce_saas_manager_customer_verification_token`,
+  `ecommerce_saas_manager_customer_password_reset_token`) for the
+  email phase.
+- **WooCommerce bridge** (`modules/Customers/WooCommerceBridge.php`) —
+  checkout orders (classic + Checkout Blocks/Store API) are linked to
+  the signed-in custom customer via the order map + `_saas_customer_id`
+  order meta; orders stay guest orders and a custom customer ID is
+  never written where a WordPress user ID belongs. Order history uses
+  HPOS-compatible WooCommerce CRUD (`wc_get_orders` meta query with
+  order-map fallback) and every order is ownership-verified before
+  exposure. Saved addresses prefill checkout; account deletion removes
+  the customer meta from past orders. Fully guarded when WooCommerce
+  is inactive.
+- **Customer settings** (`modules/Customers/CustomerSettings.php`) —
+  per-site owner choices (registration, guest checkout, email
+  verification, Google/Apple toggles, saved addresses, order history,
+  wishlist, reviews, loyalty, account deletion) plus session/password/
+  lockout policy, stored as a site option onboarding can write.
+- **Customer REST API** — resolved against the current store site:
+  `POST /saas/v1/auth/register|login|logout|forgot-password|`
+  `reset-password|verify-email|resend-verification`,
+  `GET /saas/v1/auth/session`, and session-authenticated
+  `GET|PUT|DELETE /saas/v1/customer/profile`,
+  `POST /saas/v1/customer/change-password`,
+  `GET /saas/v1/customer/orders`,
+  `GET|POST /saas/v1/customer/addresses`,
+  `PUT|DELETE /saas/v1/customer/addresses/{id}`. Auth endpoints are
+  rate-limited with generic, enumeration-safe errors; mutations
+  require the SDK `X-SaaS-CSRF` header. The platform main site does
+  not accept customer accounts.
+- **Customers admin page** — Network Admin per-site customer counts
+  plus a searchable customer list per store (status, verified, order
+  count) with deactivate/reactivate actions.
+
 ## Requirements
 
 - WordPress 6.0+ running as **Multisite** (subdomain install for
@@ -183,18 +250,19 @@ What v1.3.0 adds:
 - All restrictions are enforced server-side (capabilities + tenant checks),
   never by hiding menu items alone.
 - All user-facing strings use the `ecommerce-saas-manager` text domain.
-- Tests: `vendor/bin/phpunit` (PHPUnit 9). `tests/Unit/LoggerTest.php` covers
-  secret redaction without needing WordPress.
+- Tests: `vendor/bin/phpunit` (PHPUnit 9). Pure unit tests (Logger
+  redaction, plan/onboarding catalogs, billing math, customer auth
+  token/session/lockout logic) run without WordPress.
 
 ## Roadmap (spec phases)
 
 1. ✅ Core Architecture
 2. ✅ Plan Management — dynamic plans, features, limits, plan themes/plugins
 3. ✅ Subscription & Payment — Stripe Billing, lifecycle, invoices, coupons
-3.5. ✅ Website Types, Categories & Onboarding Engine (this release)
+3.5. ✅ Website Types, Categories & Onboarding Engine
 4. Website Provisioning — auto site creation, WooCommerce init, templates
 5. Themes & Plugins — catalog, plan-based availability, activation
-6. Customer Management — per-site customer tables, auth, Woo bridge
+6. ✅ Customer Management — per-site customer tables, auth, Woo bridge (v1.4.0)
 7. Authentication — Google, Apple, OTP, 2FA
 8. Communication — SMTP, email/notification templates, queues
 9. Dashboards — Super Admin, owner, customer, usage, reports

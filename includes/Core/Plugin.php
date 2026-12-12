@@ -11,6 +11,10 @@ use EcommerceSaasManager\Database\Migrator;
 use EcommerceSaasManager\Modules\Coupons\CouponRepository;
 use EcommerceSaasManager\Modules\Coupons\CouponService;
 use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
+use EcommerceSaasManager\Modules\Customers\CustomerAuthService;
+use EcommerceSaasManager\Modules\Customers\CustomerRestController;
+use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
+use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -204,6 +208,34 @@ final class Plugin {
 	private $builder_admin_pages = array();
 
 	/**
+	 * Customer auth service (v1.4.0).
+	 *
+	 * @var CustomerAuthService
+	 */
+	private $customer_auth;
+
+	/**
+	 * WooCommerce customer bridge (v1.4.0).
+	 *
+	 * @var WooCommerceBridge
+	 */
+	private $customer_bridge;
+
+	/**
+	 * Customer REST controller (v1.4.0).
+	 *
+	 * @var CustomerRestController
+	 */
+	private $customer_rest;
+
+	/**
+	 * Customers admin page (v1.4.0).
+	 *
+	 * @var CustomersAdminPage
+	 */
+	private $customers_admin;
+
+	/**
 	 * Private constructor enforces the singleton.
 	 */
 	private function __construct() {
@@ -315,12 +347,20 @@ final class Plugin {
 			'onboarding'    => new OnboardingAdminPage( $this->onboarding_service, $this->website_type_service ),
 		);
 
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages );
+		// Independent customer database + authentication (v1.4.0).
+		$this->customer_auth   = new CustomerAuthService( $this->logger );
+		$this->customer_bridge = new WooCommerceBridge( $this->customer_auth, $this->logger );
+		$this->customer_bridge->register_hooks();
+		$this->customer_rest   = new CustomerRestController( $this->customer_auth, $this->customer_bridge, $this->tenant );
+		$this->customers_admin = new CustomersAdminPage( $this->customer_auth, $this->capabilities );
+
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin );
 		$this->rest       = new RestController( $this );
 
 		add_action( 'network_admin_menu', array( $this->admin_menu, 'register' ) );
 		add_action( 'admin_enqueue_scripts', array( $this->admin_menu, 'enqueue_assets' ) );
 		add_action( 'rest_api_init', array( $this->rest, 'register_routes' ) );
+		add_action( 'rest_api_init', array( $this->customer_rest, 'register_routes' ) );
 		add_action( 'admin_init', array( $this, 'maybe_run_migrations' ) );
 		// After migrations/seeding (priority 10), before any output.
 		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
@@ -330,6 +370,7 @@ final class Plugin {
 		foreach ( $this->builder_admin_pages as $builder_page ) {
 			add_action( 'admin_init', array( $builder_page, 'handle_actions' ), 20 );
 		}
+		add_action( 'admin_init', array( $this->customers_admin, 'handle_actions' ), 20 );
 
 		// Daily subscription lifecycle transitions (trial/period/grace
 		// expiry). Scheduled once on the main site only so subsites do
@@ -511,5 +552,23 @@ final class Plugin {
 	 */
 	public function stripe_webhook() {
 		return $this->stripe_webhook;
+	}
+
+	/**
+	 * Get the customer auth service (v1.4.0).
+	 *
+	 * @return CustomerAuthService
+	 */
+	public function customers() {
+		return $this->customer_auth;
+	}
+
+	/**
+	 * Get the WooCommerce customer bridge (v1.4.0).
+	 *
+	 * @return WooCommerceBridge
+	 */
+	public function customer_bridge() {
+		return $this->customer_bridge;
 	}
 }

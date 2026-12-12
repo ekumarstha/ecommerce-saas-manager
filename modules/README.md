@@ -22,8 +22,12 @@ Module / phase map:
   types, business categories/subcategories, dynamic onboarding question
   engine with conditional rules, sessions, builder admin UI, REST API).
 - Themes, Plugins — Phase 5.
-- Customers — Phase 6.
-- Authentication (Email, Google, Apple, OTP) — Phase 7.
+- Customers — v1.4.0 (implemented: per-site customer tables Option A,
+  auth service with sessions/lockout/tokens, WooCommerce order bridge,
+  per-site customer settings, customer REST API, Customers admin page).
+- Authentication (Email, Google, Apple, OTP) — Phase 7 (customer
+  email/password auth + social linking storage shipped in v1.4.0;
+  OAuth/OTP/2FA flows later).
 - SMTP, Email, EmailTemplates, Notifications, NotificationTemplates —
   Phase 8.
 - API, Integrations, Webhooks, Addons, Domains — Phase 10.
