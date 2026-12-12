@@ -32,6 +32,11 @@
  * direct URL access is intentionally left working (settings
  * links from elsewhere may still be needed).
  *
+ * Live verify (v1.15.8): the Dashboard left-sidebar submenu
+ * still showed a "My Sites" text link under Home for owners
+ * (admin-bar icon already removed in v1.15.3, my-sites.php
+ * redirects in v1.15.6) — remove that submenu item too.
+ *
  * Scope: dashboard widgets — store subsites only; the main site
  * (blog_id 1) dashboard is never touched. Admin bar and admin
  * footer — every site where a non-super-admin sees them. Super
@@ -70,6 +75,23 @@ class StoreDashboardWidgets {
 		add_action( 'load-my-sites.php', array( $this, 'redirect_my_sites_to_dashboard' ) );
 		// Late priority so WooCommerce has registered its submenu.
 		add_action( 'admin_menu', array( $this, 'remove_woocommerce_status_settings_menu' ), 999 );
+		// Late priority so core has registered Dashboard > My Sites.
+		add_action( 'admin_menu', array( $this, 'remove_dashboard_my_sites_submenu' ), 999 );
+	}
+
+	/**
+	 * Remove the Dashboard > My Sites submenu item for
+	 * non-super-admins (every site). The admin-bar My Sites
+	 * menu is already removed and my-sites.php redirects to
+	 * the owner dashboard; this drops the leftover sidebar
+	 * text link under Home. Super admins keep it.
+	 */
+	public function remove_dashboard_my_sites_submenu() {
+		if ( ! is_multisite() || ! is_user_logged_in() || is_super_admin() ) {
+			return;
+		}
+
+		remove_submenu_page( 'index.php', 'my-sites.php' );
 	}
 
 	/**
