@@ -707,12 +707,11 @@
 						var dashboardUrl = job.dashboard_url || (store && store.dashboard_url) || '';
 						showResult(
 							'<p>Your ecommerce website <span class="esm-gs-store-url">' + esc(storeUrl) + '</span> ' +
-							'is generated with your design and sample products. It is in preview mode — ' +
-							'add your real products, then publish when you are ready.</p>' +
+							'is generated and live. Add your real products and make it yours.</p>' +
 							(dashboardUrl ? '<p>Taking you to your store admin…</p>' : '') +
 							'<div class="esm-gs-result-actions">' +
 							(dashboardUrl ? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(dashboardUrl) + '">Go to my store admin</a>' : '') +
-							(storeUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(storeUrl) + '">Preview my ecommerce website</a>' : '') +
+							(storeUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(storeUrl) + '">View my ecommerce website</a>' : '') +
 							'</div>'
 						);
 						if (dashboardUrl) {

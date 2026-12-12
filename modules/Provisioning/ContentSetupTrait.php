@@ -852,16 +852,17 @@ trait ContentSetupTrait {
 	}
 
 	/**
-	 * Step: SEO basics — preview stores stay noindex (§45/§60).
+	 * Step: SEO basics — store auto-activates (live + indexable).
 	 *
 	 * @param array $ctx Provisioning context (by reference).
 	 * @return array Step context.
 	 */
 	private function step_configure_seo_preview( &$ctx ) {
-		update_option( 'blog_public', 0 );
-		update_option( 'ecommerce_saas_manager_store_status', 'preview' );
+		// Stores go live automatically after sign-up.
+		update_option( 'blog_public', 1 );
+		update_option( 'ecommerce_saas_manager_store_status', 'published' );
 		update_option( 'permalink_structure', '/%postname%/' );
-		return array( 'blog_public' => 0, 'status' => 'preview' );
+		return array( 'blog_public' => 1, 'status' => 'published' );
 	}
 
 	/**

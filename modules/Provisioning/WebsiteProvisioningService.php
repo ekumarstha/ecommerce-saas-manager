@@ -278,7 +278,7 @@ class WebsiteProvisioningService {
 			'apply_plan_restrictions'    => 'Applying plan restrictions',
 			'configure_seo_preview'      => 'Preparing website preview',
 			'health_checks'              => 'Running health checks',
-			'mark_preview_ready'         => 'Marking website ready for preview',
+			'mark_preview_ready'         => 'Activating your website',
 			'send_notifications'         => 'Sending website notification',
 		);
 	}
@@ -1347,15 +1347,17 @@ class WebsiteProvisioningService {
 	 * @return array Step context.
 	 */
 	private function step_mark_preview_ready( &$ctx ) {
+		// Auto-activate: the store is live as soon as it is generated.
 		$this->repository->update_store(
 			(int) $ctx['store']->id,
 			array(
-				'status'           => 'preview',
+				'status'           => 'published',
+				'published_at'     => gmdate( 'Y-m-d H:i:s' ),
 				'last_activity_at' => gmdate( 'Y-m-d H:i:s' ),
 			)
 		);
 		$ctx['store'] = $this->repository->get_store( (int) $ctx['store']->id );
-		return array( 'status' => 'preview', 'preview_url' => $this->store_url( $ctx['store'] ) );
+		return array( 'status' => 'published', 'preview_url' => $this->store_url( $ctx['store'] ) );
 	}
 
 	/**
