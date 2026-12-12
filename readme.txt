@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.1
+Stable tag: 1.18.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.2 =
+* Customers submenu hidden too (page still reachable by direct URL admin.php?page=saas-customers); native Sites/Users menus stay. Native Sites list gains a Filter by owner dropdown (all store owners with website counts) so sites/customers are filtered by site user; Owner column and Users list Plan / Websites column link to the owner-filtered Sites list.
 
 = 1.18.1 =
 * Network Admin duplicate menus cleanup: native WordPress Sites/Users menus stay as the management screens; the duplicate SaaS Manager submenu entries Websites + Business Owners are hidden (pages still reachable by direct URL for links elsewhere, e.g. SaaS Dashboard "Manage websites"). Native Sites list gains SaaS Plan (plan name links to the subscription manage screen where the plan can be updated), Subscription Status and Owner columns; native Users list gains a Plan / Websites column for business owners (plan links + website count/names). Non-SaaS sites/users show a dash.

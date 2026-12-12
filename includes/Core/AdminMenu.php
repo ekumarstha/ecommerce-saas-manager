@@ -10,8 +10,10 @@
  * builder pages (v1.3.0), Customers is a real per-site customer
  * page (v1.4.0), and Websites is the real provisioning page
  * (v1.5.0). Websites and Business Owners duplicate the native
- * Network Admin Sites/Users screens, so their submenu entries
- * are hidden (v1.18.1) while their pages stay reachable by URL
+ * Network Admin Sites/Users screens, and Customers is filtered
+ * by site user on the native Sites list instead, so their
+ * submenu entries are hidden (v1.18.1/v1.18.2) while their
+ * pages stay reachable by URL
  * for links elsewhere. Remaining submenu pages render a
  * placeholder until their phase is built.
  *
@@ -104,13 +106,15 @@ class AdminMenu {
 	 * Page slugs registered without a submenu entry.
 	 *
 	 * Websites/Business Owners duplicate the native Network Admin
-	 * Sites/Users menus (which stay). Their pages remain registered
+	 * Sites/Users menus (which stay), and Customers is covered by
+	 * filtering the native Sites list by owner/user. Their pages
+	 * remain registered
 	 * and reachable by direct URL (admin.php?page=...) for links
 	 * elsewhere, e.g. the SaaS Dashboard "Manage websites" button.
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers' );
 
 	/**
 	 * Plans admin page (Phase 2).

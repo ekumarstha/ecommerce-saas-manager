@@ -3,13 +3,16 @@
  * SaaS columns on the native Network Admin Sites/Users lists.
  *
  * The native WordPress Sites and Users menus stay the management
- * screens (v1.18.1 hides the duplicate SaaS Websites/Business
- * Owners submenu entries), so plan/owner information is surfaced
- * here instead:
+ * screens (v1.18.1/v1.18.2 hide the duplicate SaaS Websites/
+ * Business Owners/Customers submenu entries), so plan/owner
+ * information is surfaced here instead:
  *
  * - Sites list: SaaS Plan (links to the subscription manage screen
- *   where the plan can be updated), Subscription Status, Owner.
- * - Users list: Plan / Websites for business owners.
+ *   where the plan can be updated), Subscription Status, Owner,
+ *   plus a Filter by owner dropdown so sites (and their customers)
+ *   are filtered by site user.
+ * - Users list: Plan / Websites for business owners, linking to
+ *   the owner-filtered Sites list.
  *
  * @package EcommerceSaasManager\Modules\Dashboard
  */
@@ -45,6 +48,8 @@ class NetworkListColumns {
 	public function register() {
 		add_filter( 'wpmu_blogs_columns', array( $this, 'sites_columns' ) );
 		add_action( 'manage_sites_custom_column', array( $this, 'sites_column_content' ), 10, 2 );
+		add_action( 'restrict_manage_sites', array( $this, 'sites_owner_filter' ) );
+		add_filter( 'ms_sites_list_table_query_args', array( $this, 'sites_owner_query_args' ) );
 		add_filter( 'wpmu_users_columns', array( $this, 'users_columns' ) );
 		add_filter( 'manage_users_custom_column', array( $this, 'users_column_content' ), 10, 3 );
 	}
@@ -111,6 +116,107 @@ class NetworkListColumns {
 	}
 
 	/**
+	 * Owner filter dropdown above the native Sites list.
+	 *
+	 * Rendered by core inside the list table form; core adds the
+	 * Filter submit button when this outputs anything. Filtering
+	 * by owner replaces the separate Customers screen: pick a
+	 * site user to see only their websites.
+	 *
+	 * @param string $which Table nav position ('top'|'bottom').
+	 */
+	public function sites_owner_filter( $which ) {
+		if ( 'top' !== $which || ! current_user_can( 'manage_network' ) ) {
+			return;
+		}
+
+		$this->load_stores();
+		if ( empty( $this->stores_by_owner ) ) {
+			return;
+		}
+
+		$owners = get_users(
+			array(
+				'include' => array_map( 'intval', array_keys( $this->stores_by_owner ) ),
+				'orderby' => 'display_name',
+				'order'   => 'ASC',
+			)
+		);
+		if ( empty( $owners ) ) {
+			return;
+		}
+
+		$selected = $this->selected_owner_id();
+		?>
+		<label class="screen-reader-text" for="saas-owner-filter"><?php esc_html_e( 'Filter by owner', 'ecommerce-saas-manager' ); ?></label>
+		<select name="saas_owner_id" id="saas-owner-filter">
+			<option value="0"><?php esc_html_e( 'All owners', 'ecommerce-saas-manager' ); ?></option>
+			<?php foreach ( $owners as $owner ) : ?>
+				<?php
+				$count = isset( $this->stores_by_owner[ (int) $owner->ID ] ) ? count( $this->stores_by_owner[ (int) $owner->ID ] ) : 0;
+				$label = sprintf(
+					/* translators: 1: owner name, 2: owner email, 3: website count. */
+					__( '%1$s (%2$s) — %3$d', 'ecommerce-saas-manager' ),
+					$owner->display_name,
+					$owner->user_email,
+					$count
+				);
+				?>
+				<option value="<?php echo esc_attr( $owner->ID ); ?>" <?php selected( $selected, (int) $owner->ID ); ?>><?php echo esc_html( $label ); ?></option>
+			<?php endforeach; ?>
+		</select>
+		<?php
+	}
+
+	/**
+	 * Limit the native Sites list query to the selected owner.
+	 *
+	 * @param array $args get_sites() arguments from core.
+	 * @return array
+	 */
+	public function sites_owner_query_args( $args ) {
+		$owner_id = $this->selected_owner_id();
+		if ( ! $owner_id || ! current_user_can( 'manage_network' ) ) {
+			return $args;
+		}
+
+		$this->load_stores();
+		$blog_ids = array();
+		if ( isset( $this->stores_by_owner[ $owner_id ] ) ) {
+			foreach ( $this->stores_by_owner[ $owner_id ] as $store ) {
+				if ( $store->blog_id ) {
+					$blog_ids[] = (int) $store->blog_id;
+				}
+			}
+		}
+
+		// No websites for this owner: match nothing, not everything.
+		$args['site__in'] = $blog_ids ? $blog_ids : array( 0 );
+
+		return $args;
+	}
+
+	/**
+	 * Owner ID selected in the Sites list filter (0 = all owners).
+	 *
+	 * @return int
+	 */
+	private function selected_owner_id() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
+		return isset( $_GET['saas_owner_id'] ) ? absint( wp_unslash( $_GET['saas_owner_id'] ) ) : 0;
+	}
+
+	/**
+	 * Native Sites list URL filtered to one owner.
+	 *
+	 * @param int $owner_id Owner user ID.
+	 * @return string
+	 */
+	private function owner_sites_url( $owner_id ) {
+		return add_query_arg( 'saas_owner_id', (int) $owner_id, network_admin_url( 'sites.php' ) );
+	}
+
+	/**
 	 * Add the Plan / Websites column to the native Users list.
 	 *
 	 * @param array $columns Existing columns.
@@ -165,7 +271,9 @@ class NetworkListColumns {
 		);
 
 		return implode( ', ', $plans )
-			. '<br><span class="description">' . esc_html( $count_label . ': ' . implode( ', ', $names ) ) . '</span>';
+			. '<br><span class="description">' . esc_html( $count_label . ': ' . implode( ', ', $names ) ) . '</span>'
+			. '<br><a href="' . esc_url( $this->owner_sites_url( (int) $user_id ) ) . '">'
+			. esc_html__( 'View sites', 'ecommerce-saas-manager' ) . '</a>';
 	}
 
 	/**
@@ -228,10 +336,12 @@ class NetworkListColumns {
 		$url = add_query_arg( 'user_id', $owner_id, network_admin_url( 'user-edit.php' ) );
 
 		return sprintf(
-			'<a href="%s">%s</a><br><span class="description">%s</span>',
+			'<a href="%s">%s</a><br><span class="description">%s</span><br><a href="%s">%s</a>',
 			esc_url( $url ),
 			esc_html( $owner->display_name ),
-			esc_html( $owner->user_email )
+			esc_html( $owner->user_email ),
+			esc_url( $this->owner_sites_url( $owner_id ) ),
+			esc_html__( 'Filter sites by this owner', 'ecommerce-saas-manager' )
 		);
 	}
 
