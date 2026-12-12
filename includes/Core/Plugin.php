@@ -14,6 +14,7 @@ use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
 use EcommerceSaasManager\Modules\Customers\CustomerAuthService;
 use EcommerceSaasManager\Modules\Customers\CustomerRestController;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
+use EcommerceSaasManager\Modules\Customers\TenantLoginGuard;
 use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
 use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
@@ -417,6 +418,10 @@ final class Plugin {
 		$this->customer_auth   = new CustomerAuthService( $this->logger );
 		$this->customer_bridge = new WooCommerceBridge( $this->customer_auth, $this->logger );
 		$this->customer_bridge->register_hooks();
+		// Tenant login isolation (v1.17.7): a WP user from another
+		// store is a guest on this storefront (network cookie).
+		$tenant_login_guard = new TenantLoginGuard();
+		$tenant_login_guard->register();
 		$this->customer_rest   = new CustomerRestController( $this->customer_auth, $this->customer_bridge, $this->tenant );
 		$this->customers_admin = new CustomersAdminPage( $this->customer_auth, $this->capabilities );
 

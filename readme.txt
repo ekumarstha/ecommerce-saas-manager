@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.17.6
+Stable tag: 1.17.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.17.7 =
+* Tenant login isolation: WP user with no role on a store is a guest on that storefront (account icon logged-out, My Account login/register + notice, endpoints blocked); super admin and site members exempt, per-store SaaS customer session unaffected.
 
 = 1.17.6 =
 * Header account icon: expose signed-in SaaS customer (name/email) via saas_blocks_current_customer filter for avatar/name/dropdown state.
