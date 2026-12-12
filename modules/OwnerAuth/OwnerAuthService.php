@@ -16,6 +16,7 @@
 namespace EcommerceSaasManager\Modules\OwnerAuth;
 
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
+use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Plans\PlanService;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
@@ -473,17 +474,131 @@ class OwnerAuthService {
 	}
 
 	public function register( $input ) {
+		return $this->process_registration( $input, null );
+	}
+
+	/**
+	 * Add a website for the signed-in owner (dashboard onboarding).
+	 * Same wizard payload as register(), minus account fields: no new
+	 * user is created. Plan handling: when the owner's current
+	 * subscription is entitled, on the selected plan and still has
+	 * website quota, it is reused (no duplicate subscription/trial);
+	 * otherwise a new subscription is created exactly like register()
+	 * (trial when the plan offers one, pending/payment_required when
+	 * it does not), after checking the selected plan's website limit
+	 * covers the owner's existing websites.
+	 *
+	 * @param array $input Wizard payload (Website/Store Setup/Plan).
+	 * @return array|WP_Error
+	 */
+	public function create_website( $input ) {
+		$user = wp_get_current_user();
+		if ( ! $user || ! $user->ID ) {
+			return new \WP_Error(
+				'esm_not_logged_in',
+				__( 'Please log in to add a website.', 'ecommerce-saas-manager' ),
+				array( 'status' => 401 )
+			);
+		}
+		if ( ! get_user_meta( (int) $user->ID, self::OWNER_META, true ) ) {
+			update_user_meta( (int) $user->ID, self::OWNER_META, 1 );
+		}
+		return $this->process_registration( $input, $user );
+	}
+
+	/**
+	 * Context for the dashboard Add Website wizard: owner identity,
+	 * current plan, website usage/limit and whether the current
+	 * subscription can cover another website.
+	 *
+	 * @return array
+	 */
+	public function add_website_context() {
+		$user         = wp_get_current_user();
+		$owner_id     = $user ? (int) $user->ID : 0;
+		$usage        = $owner_id ? $this->website_usage( $owner_id ) : 0;
+		$subscription = $owner_id ? $this->subscription_repository->get_current_for_owner( $owner_id ) : null;
+		$plan         = $subscription ? $this->plans->get_plan( (int) $subscription->plan_id ) : null;
+		$limit        = $plan ? $this->plan_website_limit( (int) $plan->id ) : null;
+		$entitled     = $subscription ? $this->subscription_entitled( $subscription ) : false;
+
+		return array(
+			'owner'             => $user && $user->ID ? $this->format_user( $user ) : null,
+			'phone'             => $owner_id ? (string) get_user_meta( $owner_id, 'ecommerce_saas_manager_phone', true ) : '',
+			'usage'             => $usage,
+			'current_plan_slug' => $plan ? $plan->slug : '',
+			'current_plan_name' => $plan ? $plan->name : '',
+			'current_status'    => $subscription ? $subscription->status : '',
+			'entitled'          => $entitled,
+			'website_limit'     => $limit,
+			'can_reuse'         => $entitled && ( null === $limit || $usage < $limit ),
+		);
+	}
+
+	/**
+	 * Websites counting against the plan quota (same statuses the
+	 * provisioning engine enforces).
+	 *
+	 * @param int $owner_id Owner user ID.
+	 * @return int
+	 */
+	private function website_usage( $owner_id ) {
+		return $this->provisioning->repository()->count_stores(
+			(int) $owner_id,
+			array( 'provisioning', 'preview', 'published', 'active', 'trial', 'suspended' )
+		);
+	}
+
+	/**
+	 * Plan website limit (null = unlimited).
+	 *
+	 * @param int $plan_id Plan ID.
+	 * @return int|null
+	 */
+	private function plan_website_limit( $plan_id ) {
+		$limits = $this->plans->get_plan_limits( (int) $plan_id );
+		if ( ! isset( $limits['websites'] ) || ! empty( $limits['websites']['unlimited'] ) ) {
+			return null;
+		}
+		return isset( $limits['websites']['value'] ) ? (int) $limits['websites']['value'] : null;
+	}
+
+	/**
+	 * Whether a subscription currently grants entitlements.
+	 *
+	 * @param object $subscription Subscription row.
+	 * @return bool
+	 */
+	private function subscription_entitled( $subscription ) {
+		$engine = new FeatureLimitEngine( $this->plans );
+		return $engine->subscription_is_entitled( $subscription );
+	}
+
+	/**
+	 * Shared register / add-website flow.
+	 *
+	 * @param array         $input         Raw input.
+	 * @param \WP_User|null $existing_user Signed-in owner for add-website, null for public register.
+	 * @return array|WP_Error
+	 */
+	private function process_registration( $input, $existing_user ) {
 		$input = is_array( $input ) ? $input : array();
 
-		if ( ! $this->rate_limit_allow( 'register', $this->client_ip(), 10, HOUR_IN_SECONDS ) ) {
+		if ( $existing_user ) {
+			if ( ! $this->rate_limit_allow( 'add_website', (string) $existing_user->ID, 10, HOUR_IN_SECONDS ) ) {
+				return $this->rate_limited_error();
+			}
+		} elseif ( ! $this->rate_limit_allow( 'register', $this->client_ip(), 10, HOUR_IN_SECONDS ) ) {
 			return $this->rate_limited_error();
 		}
 
-		$name          = isset( $input['name'] ) ? sanitize_text_field( (string) $input['name'] ) : '';
-		$email         = isset( $input['email'] ) ? sanitize_email( (string) $input['email'] ) : '';
-		$password      = isset( $input['password'] ) ? (string) $input['password'] : '';
+		$name          = $existing_user ? $existing_user->display_name : ( isset( $input['name'] ) ? sanitize_text_field( (string) $input['name'] ) : '' );
+		$email         = $existing_user ? $existing_user->user_email : ( isset( $input['email'] ) ? sanitize_email( (string) $input['email'] ) : '' );
+		$password      = $existing_user ? '' : ( isset( $input['password'] ) ? (string) $input['password'] : '' );
 		$business_name = isset( $input['business_name'] ) ? sanitize_text_field( (string) $input['business_name'] ) : '';
-		$phone         = isset( $input['phone'] ) ? sanitize_text_field( (string) $input['phone'] ) : '';
+		$phone         = isset( $input['phone'] ) && '' !== trim( (string) $input['phone'] )
+			? sanitize_text_field( (string) $input['phone'] )
+			: ( $existing_user ? (string) get_user_meta( (int) $existing_user->ID, 'ecommerce_saas_manager_phone', true ) : '' );
 		$city          = isset( $input['city'] ) ? sanitize_text_field( (string) $input['city'] ) : '';
 		$country       = isset( $input['country'] ) ? strtoupper( sanitize_text_field( (string) $input['country'] ) ) : 'US';
 		$billing_cycle = isset( $input['billing_cycle'] ) ? sanitize_key( (string) $input['billing_cycle'] ) : 'monthly';
@@ -576,15 +691,15 @@ class OwnerAuthService {
 		$first_product_price = isset( $input['first_product_price'] ) ? $this->money_string( $input['first_product_price'] ) : '0';
 
 		$fields = array();
-		if ( '' === $name ) {
+		if ( ! $existing_user && '' === $name ) {
 			$fields['name'] = __( 'Please enter your name.', 'ecommerce-saas-manager' );
 		}
-		if ( '' === $email || ! is_email( $email ) ) {
+		if ( ! $existing_user && ( '' === $email || ! is_email( $email ) ) ) {
 			$fields['email'] = __( 'Please enter a valid email address.', 'ecommerce-saas-manager' );
-		} elseif ( email_exists( $email ) ) {
+		} elseif ( ! $existing_user && email_exists( $email ) ) {
 			$fields['email'] = __( 'An account with this email already exists. Please log in instead.', 'ecommerce-saas-manager' );
 		}
-		$password_error = self::password_error( $password );
+		$password_error = $existing_user ? '' : self::password_error( $password );
 		if ( '' !== $password_error ) {
 			$fields['password'] = $password_error;
 		}
@@ -671,10 +786,43 @@ class OwnerAuthService {
 			}
 		}
 
+		// Add-website: the selected plan must cover the websites the
+		// owner already has plus this new one (provisioning enforces
+		// the same quota). Checked before creating any subscription
+		// so a too-small plan never leaves an orphan subscription.
+		$reuse_subscription = null;
+		if ( $existing_user && $plan && ! isset( $fields['plan_slug'] ) ) {
+			$usage       = $this->website_usage( (int) $existing_user->ID );
+			$plan_limit  = $this->plan_website_limit( (int) $plan->id );
+			$current_sub = $this->subscription_repository->get_current_for_owner( (int) $existing_user->ID );
+			if ( $current_sub && (int) $current_sub->plan_id === (int) $plan->id
+				&& $this->subscription_entitled( $current_sub )
+				&& ( null === $plan_limit || $usage < $plan_limit ) ) {
+				$reuse_subscription = $current_sub;
+			} elseif ( null !== $plan_limit && $usage >= $plan_limit ) {
+				$fields['plan_slug'] = sprintf(
+					/* translators: 1: websites already used, 2: plan website limit. */
+					__( 'You already use %1$d of %2$d website(s) on this plan size. Choose a plan with more websites to add another.', 'ecommerce-saas-manager' ),
+					$usage,
+					$plan_limit
+				);
+			}
+		}
+
 		if ( $fields ) {
 			return $this->validation_error( $fields );
 		}
 
+		if ( $existing_user ) {
+			// Add-website: the signed-in owner is the account; no new
+			// user, no new session.
+			$user_id    = (int) $existing_user->ID;
+			$user       = $existing_user;
+			$rest_nonce = wp_create_nonce( 'wp_rest' );
+			if ( '' !== $phone ) {
+				update_user_meta( $user_id, 'ecommerce_saas_manager_phone', $phone );
+			}
+		} else {
 		// Create the owner user. wp_insert_user() sends no email;
 		// wp_new_user_notification() is intentionally never called.
 		$username = self::username_base_from_email( $email );
@@ -713,10 +861,13 @@ class OwnerAuthService {
 		// scope ownership to the current user.
 		$rest_nonce = $this->establish_session( $user_id );
 		$user       = get_userdata( $user_id );
+		}
 
-		// Subscription: trial plans start trialing (manual provider,
-		// mirroring the admin flow); no-trial plans start pending.
-		$subscription = $this->subscriptions->create_subscription(
+		// Subscription: reuse the entitled current subscription when
+		// it covers this website; otherwise trial plans start
+		// trialing (manual provider, mirroring the admin flow) and
+		// no-trial plans start pending.
+		$subscription = $reuse_subscription ? $reuse_subscription : $this->subscriptions->create_subscription(
 			array(
 				'owner_id'            => $user_id,
 				'plan_id'             => (int) $plan->id,
@@ -727,6 +878,9 @@ class OwnerAuthService {
 			)
 		);
 		if ( is_wp_error( $subscription ) ) {
+			if ( $existing_user ) {
+				return $subscription;
+			}
 			// Roll back the just-created account so the email can retry.
 			if ( function_exists( 'wpmu_delete_user' ) ) {
 				wpmu_delete_user( $user_id );
@@ -740,8 +894,8 @@ class OwnerAuthService {
 
 		if ( $this->logger ) {
 			$this->logger->audit(
-				'owner.registered',
-				'Business owner registered via Get Started.',
+				$existing_user ? 'owner.website_added' : 'owner.registered',
+				$existing_user ? 'Business owner added a website from the dashboard.' : 'Business owner registered via Get Started.',
 				array(
 					'user_id'         => $user_id,
 					'plan_slug'       => $plan->slug,
@@ -761,9 +915,11 @@ class OwnerAuthService {
 
 		// Pending subscription (no trial): payment must activate it
 		// before a store can be generated.
-		if ( ! in_array( $subscription->status, array( 'trialing', 'active' ), true ) ) {
+		if ( ! $this->subscription_entitled( $subscription ) ) {
 			$payload['next_step'] = 'payment_required';
-			$payload['message']   = __( 'Your account is ready. Complete payment to activate your plan and generate your store.', 'ecommerce-saas-manager' );
+			$payload['message']   = $existing_user
+				? __( 'Complete payment to activate this plan and generate your new website.', 'ecommerce-saas-manager' )
+				: __( 'Your account is ready. Complete payment to activate your plan and generate your store.', 'ecommerce-saas-manager' );
 			return $payload;
 		}
 
@@ -777,7 +933,7 @@ class OwnerAuthService {
 				'template_slug'        => $template_slug,
 				'subdomain'            => $subdomain,
 				'business_name'        => $business_name,
-				'client_request_id'    => 'owner-register-' . $user_id . '-' . $subdomain,
+				'client_request_id'    => ( $existing_user ? 'owner-add-' : 'owner-register-' ) . $user_id . '-' . $subdomain,
 				'run_immediately'      => false,
 				'answers'              => array(
 					'business_name'           => $business_name,

@@ -7,6 +7,7 @@
  *   GET  /owner/subdomain-check  public availability check
  *   POST /owner/register         public registration (rate-limited)
  *   POST /owner/login            public login (rate-limited, generic errors)
+ *   POST /owner/websites         authenticated add-website (dashboard)
  *   POST /owner/logout           authenticated
  *   GET  /owner/me               authenticated owner payload
  *
@@ -92,6 +93,16 @@ class OwnerRestController {
 
 		register_rest_route(
 			'saas/v1',
+			'/owner/websites',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'create_website' ),
+				'permission_callback' => array( $this, 'is_authenticated' ),
+			)
+		);
+
+		register_rest_route(
+			'saas/v1',
 			'/owner/logout',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -165,6 +176,22 @@ class OwnerRestController {
 	public function login( $request ) {
 		$result = $this->service->login( $this->json_params( $request ) );
 		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * POST /owner/websites — add a website for the signed-in owner.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function create_website( $request ) {
+		$result = $this->service->create_website( $this->json_params( $request ) );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		$response = rest_ensure_response( $result );
+		$response->set_status( 201 );
+		return $response;
 	}
 
 	/**

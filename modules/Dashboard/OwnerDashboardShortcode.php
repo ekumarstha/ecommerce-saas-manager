@@ -32,6 +32,7 @@ namespace EcommerceSaasManager\Modules\Dashboard;
 
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
 use EcommerceSaasManager\Security\Security;
+use EcommerceSaasManager\Modules\OwnerAuth\GetStartedShortcode;
 use EcommerceSaasManager\Modules\OwnerAuth\OwnerAuthService;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
@@ -65,6 +66,9 @@ class OwnerDashboardShortcode {
 	/** @var Security|null */
 	private $security;
 
+	/** @var GetStartedShortcode|null */
+	private $get_started;
+
 	/**
 	 * Constructor.
 	 *
@@ -74,6 +78,7 @@ class OwnerDashboardShortcode {
 	 * @param PlanRepository             $plans Plan repository.
 	 * @param InvoiceService|null        $invoices Invoice service (billing).
 	 * @param Security|null              $security Credential encryption (SMTP).
+	 * @param GetStartedShortcode|null   $get_started Onboarding wizard (Add Website section).
 	 */
 	public function __construct(
 		WebsiteProvisioningService $provisioning,
@@ -81,7 +86,8 @@ class OwnerDashboardShortcode {
 		SubscriptionService $subscriptions,
 		PlanRepository $plans,
 		$invoices = null,
-		$security = null
+		$security = null,
+		$get_started = null
 	) {
 		$this->provisioning             = $provisioning;
 		$this->subscriptions_repository = $subscriptions_repository;
@@ -89,6 +95,7 @@ class OwnerDashboardShortcode {
 		$this->plans                    = $plans;
 		$this->invoices                 = $invoices;
 		$this->security                 = $security;
+		$this->get_started              = $get_started;
 	}
 
 	/**
@@ -133,6 +140,11 @@ class OwnerDashboardShortcode {
 		wp_enqueue_style( 'esm-owner-dashboard' );
 		if ( is_user_logged_in() ) {
 			wp_enqueue_script( 'esm-owner-dashboard' );
+			if ( 'add-website' === $this->current_section() ) {
+				// Onboarding wizard inside the dashboard content area.
+				wp_enqueue_style( 'esm-get-started' );
+				wp_enqueue_script( 'esm-get-started' );
+			}
 		}
 	}
 
@@ -271,6 +283,9 @@ class OwnerDashboardShortcode {
 		if ( isset( $legacy[ $section ] ) ) {
 			$section = $legacy[ $section ];
 		}
+		if ( 'add-website' === $section ) {
+			return $section;
+		}
 		return isset( $this->sections()[ $section ] ) ? $section : 'overview';
 	}
 
@@ -385,6 +400,7 @@ class OwnerDashboardShortcode {
 			'can_add_store'     => ! $websites_limit || ! empty( $websites_limit['unlimited'] )
 				|| count( $stores ) < (int) $websites_limit['value'],
 			'get_started_url'   => home_url( '/get-started/' ),
+			'add_website_url'   => $this->section_url( 'add-website' ),
 			'phone'             => (string) get_user_meta( $owner_id, 'ecommerce_saas_manager_phone', true ),
 		);
 	}
@@ -482,7 +498,8 @@ class OwnerDashboardShortcode {
 				</a>
 				<nav class="esm-dash-nav" aria-label="<?php esc_attr_e( 'Dashboard menu', 'ecommerce-saas-manager' ); ?>">
 					<?php foreach ( $this->sections() as $slug => $item ) : ?>
-						<a class="esm-dash-nav-link<?php echo $slug === $section ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( $slug ) ); ?>"<?php echo $slug === $section ? ' aria-current="page"' : ''; ?>>
+						<?php $nav_active = $slug === $section || ( 'add-website' === $section && 'websites' === $slug ); ?>
+						<a class="esm-dash-nav-link<?php echo $nav_active ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( $slug ) ); ?>"<?php echo $nav_active ? ' aria-current="page"' : ''; ?>>
 							<span class="esm-dash-nav-icon" aria-hidden="true"><?php echo esc_html( $item[1] ); ?></span>
 							<?php echo esc_html( $item[0] ); ?>
 						</a>
@@ -529,6 +546,9 @@ class OwnerDashboardShortcode {
 					switch ( $section ) {
 						case 'websites':
 							$this->render_websites( $data );
+							break;
+						case 'add-website':
+							$this->render_add_website( $data );
 							break;
 						case 'subscriptions':
 							$this->render_subscriptions( $data );
@@ -599,9 +619,7 @@ class OwnerDashboardShortcode {
 				__( 'Welcome back, %s', 'ecommerce-saas-manager' ),
 				$data['user']->display_name
 			),
-			$data['can_add_store']
-				? '<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['get_started_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
-				: ''
+			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['add_website_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
 		);
 		$this->render_stat_cards( $data );
 		?>
@@ -702,7 +720,7 @@ class OwnerDashboardShortcode {
 		$this->page_head(
 			__( 'My Websites', 'ecommerce-saas-manager' ),
 			__( 'Manage your websites, plans, and settings.', 'ecommerce-saas-manager' ),
-			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['get_started_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
+			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['add_website_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
 		);
 		$this->render_stat_cards( $data );
 		?>
@@ -710,7 +728,7 @@ class OwnerDashboardShortcode {
 			<?php if ( ! $data['stores'] ) : ?>
 				<div class="esm-dash-empty text-center">
 					<p><?php esc_html_e( 'You have no website yet. Create your ecommerce website in a few minutes — design, products and checkout included.', 'ecommerce-saas-manager' ); ?></p>
-					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
+					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
 				</div>
 			<?php else : ?>
 				<div class="esm-dash-search">
@@ -790,6 +808,30 @@ class OwnerDashboardShortcode {
 	}
 
 	/**
+	 * Add Website: onboarding wizard directly in the dashboard
+	 * content area (sidebar/topbar stay), not the frontend
+	 * /get-started/ page. Account step skipped, owner prefilled.
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_add_website( $data ) {
+		$this->page_head(
+			__( 'Add Website', 'ecommerce-saas-manager' ),
+			__( 'Create another ecommerce website without leaving your dashboard.', 'ecommerce-saas-manager' ),
+			'<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="' . esc_url( $this->section_url( 'websites' ) ) . '">' . esc_html__( '← My Websites', 'ecommerce-saas-manager' ) . '</a>'
+		);
+		if ( $this->get_started ) {
+			echo $this->get_started->render_add_website( $this->section_url( 'websites' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in wizard render.
+		} else {
+			?>
+			<div class="card esm-dash-card">
+				<p class="esm-dash-muted"><?php esc_html_e( 'The website builder is not available right now. Please try again later.', 'ecommerce-saas-manager' ); ?></p>
+			</div>
+			<?php
+		}
+	}
+
+	/**
 	 * Subscriptions table.
 	 *
 	 * @param array $data Owner data.
@@ -804,7 +846,7 @@ class OwnerDashboardShortcode {
 			<?php if ( ! $data['subscriptions'] ) : ?>
 				<div class="esm-dash-empty text-center">
 					<p><?php esc_html_e( 'No subscription yet. Choose a plan when you create your website.', 'ecommerce-saas-manager' ); ?></p>
-					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'See plans', 'ecommerce-saas-manager' ); ?></a>
+					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'See plans', 'ecommerce-saas-manager' ); ?></a>
 				</div>
 			<?php else : ?>
 				<div class="table-responsive">
@@ -843,7 +885,7 @@ class OwnerDashboardShortcode {
 									<td><?php echo esc_html( $this->format_date( $expire ) ? $this->format_date( $expire ) : '—' ); ?></td>
 									<td><?php echo $this->badge( $sub['status'], $this->subscription_status_label( $sub['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
 									<td class="text-end">
-										<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>">
+										<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>">
 											<?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?>
 										</a>
 									</td>
@@ -1002,7 +1044,7 @@ class OwnerDashboardShortcode {
 			<p class="esm-dash-muted"><?php esc_html_e( 'Your card is saved securely with Stripe. Card details are never stored on MyEcommercey.', 'ecommerce-saas-manager' ); ?></p>
 		<?php else : ?>
 			<p class="esm-dash-muted"><?php esc_html_e( 'No saved payment method yet. When you pay for a plan by card, it will be saved securely with our payment provider and shown here.', 'ecommerce-saas-manager' ); ?></p>
-			<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Choose a plan', 'ecommerce-saas-manager' ); ?></a>
+			<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Choose a plan', 'ecommerce-saas-manager' ); ?></a>
 		<?php endif; ?>
 		<?php
 	}

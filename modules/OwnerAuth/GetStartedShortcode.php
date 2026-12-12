@@ -28,6 +28,24 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class GetStartedShortcode {
 
+	/** @var OwnerAuthService|null */
+	private $owner_auth;
+
+	/** @var bool Embedded dashboard Add Website mode. */
+	private $add_mode = false;
+
+	/** @var string Back link (My Websites) in add mode. */
+	private $back_url = '';
+
+	/**
+	 * Constructor.
+	 *
+	 * @param OwnerAuthService|null $owner_auth Owner auth service (add-website context).
+	 */
+	public function __construct( $owner_auth = null ) {
+		$this->owner_auth = $owner_auth;
+	}
+
 	/**
 	 * Instance counter for unique element IDs.
 	 *
@@ -103,6 +121,24 @@ class GetStartedShortcode {
 	}
 
 	/**
+	 * Render the onboarding wizard embedded in the owner dashboard
+	 * (Add Website): Website -> Store Setup -> Plan -> Create, no
+	 * Account step, owner prefilled. Sidebar/topbar stay (dashboard
+	 * shell renders around this).
+	 *
+	 * @param string $back_url My Websites URL for the back link.
+	 * @return string HTML.
+	 */
+	public function render_add_website( $back_url ) {
+		$this->add_mode = true;
+		$this->back_url = (string) $back_url;
+		$html           = $this->render();
+		$this->add_mode = false;
+		$this->back_url = '';
+		return $html;
+	}
+
+	/**
 	 * Render the shortcode.
 	 *
 	 * @param array|string $atts Shortcode attributes (unused).
@@ -116,6 +152,7 @@ class GetStartedShortcode {
 		wp_enqueue_script( 'esm-get-started' );
 
 		$network = function_exists( 'get_network' ) ? get_network() : null;
+		$context = $this->add_mode && $this->owner_auth ? $this->owner_auth->add_website_context() : null;
 		$config  = array(
 			'restBase'        => esc_url_raw( rest_url( 'saas/v1' ) ),
 			'nonce'           => wp_create_nonce( 'wp_rest' ),
@@ -124,6 +161,10 @@ class GetStartedShortcode {
 			'siteName'        => get_bloginfo( 'name' ),
 			'forgotUrl'       => wp_lostpassword_url(),
 			'homeUrl'         => home_url( '/' ),
+			'mode'            => $this->add_mode ? 'add-website' : 'register',
+			'owner'           => $context ? $context['owner'] : null,
+			'addContext'      => $context,
+			'websitesUrl'     => $this->add_mode ? $this->back_url : '',
 		);
 		wp_add_inline_script(
 			'esm-get-started',
@@ -135,8 +176,9 @@ class GetStartedShortcode {
 
 		ob_start();
 		?>
-		<section class="esm-gs" id="<?php echo esc_attr( $uid ); ?>" data-esm-get-started>
+		<section class="esm-gs<?php echo $this->add_mode ? ' esm-gs-embedded' : ''; ?>" id="<?php echo esc_attr( $uid ); ?>" data-esm-get-started>
 			<div class="esm-gs-grid">
+				<?php if ( ! $this->add_mode ) : ?>
 				<aside class="esm-gs-info">
 					<p class="esm-gs-brand"><?php echo esc_html( $site_name ); ?></p>
 					<h2 class="esm-gs-headline"><?php esc_html_e( 'Your ecommerce website, ready in minutes.', 'ecommerce-saas-manager' ); ?></h2>
@@ -151,11 +193,13 @@ class GetStartedShortcode {
 					<div class="esm-gs-mini-plans" data-gs-mini-plans aria-label="<?php esc_attr_e( 'Plan prices', 'ecommerce-saas-manager' ); ?>"></div>
 					<p class="esm-gs-trust"><?php esc_html_e( 'No credit card needed to start your trial. Cancel anytime.', 'ecommerce-saas-manager' ); ?></p>
 				</aside>
+				<?php endif; ?>
 
 				<div class="esm-gs-card">
 
 					<div class="esm-gs-alert" data-gs-alert role="alert" hidden></div>
 
+					<?php if ( ! $this->add_mode ) : ?>
 					<!-- Login -->
 					<form class="esm-gs-panel" data-gs-panel="login" novalidate hidden>
 						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Welcome back', 'ecommerce-saas-manager' ); ?></h3>
@@ -184,19 +228,36 @@ class GetStartedShortcode {
 							<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php esc_html_e( 'Forgot password?', 'ecommerce-saas-manager' ); ?></a>
 						</p>
 					</form>
+					<?php endif; ?>
 
 					<!-- Register wizard -->
 					<form class="esm-gs-panel" data-gs-panel="register" novalidate>
-						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></h3>
-						<p class="esm-gs-form-sub"><?php esc_html_e( 'Free 7-day trial. No credit card needed.', 'ecommerce-saas-manager' ); ?></p>
+						<h3 class="esm-gs-form-title"><?php echo esc_html( $this->add_mode ? __( 'Add a new website', 'ecommerce-saas-manager' ) : __( 'Create your ecommerce website', 'ecommerce-saas-manager' ) ); ?></h3>
+						<p class="esm-gs-form-sub">
+							<?php
+							if ( $this->add_mode && $context && $context['owner'] ) {
+								printf(
+									/* translators: 1: owner name, 2: owner email. */
+									esc_html__( 'Signed in as %1$s (%2$s). No account step needed — just your new website.', 'ecommerce-saas-manager' ),
+									esc_html( $context['owner']['name'] ),
+									esc_html( $context['owner']['email'] )
+								);
+							} else {
+								esc_html_e( 'Free 7-day trial. No credit card needed.', 'ecommerce-saas-manager' );
+							}
+							?>
+						</p>
 						<ol class="esm-gs-steps" data-gs-steps>
+							<?php if ( ! $this->add_mode ) : ?>
 							<li class="is-active" data-step-indicator="1"><span>1</span><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="2"><span>2</span><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="3"><span>3</span><?php esc_html_e( 'Store Setup', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="4"><span>4</span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="5"><span>5</span><?php esc_html_e( 'Create', 'ecommerce-saas-manager' ); ?></li>
+							<?php endif; ?>
+							<li class="<?php echo $this->add_mode ? 'is-active' : ''; ?>" data-step-indicator="2"><span><?php echo $this->add_mode ? '1' : '2'; ?></span><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></li>
+							<li data-step-indicator="3"><span><?php echo $this->add_mode ? '2' : '3'; ?></span><?php esc_html_e( 'Store Setup', 'ecommerce-saas-manager' ); ?></li>
+							<li data-step-indicator="4"><span><?php echo $this->add_mode ? '3' : '4'; ?></span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></li>
+							<li data-step-indicator="5"><span><?php echo $this->add_mode ? '4' : '5'; ?></span><?php esc_html_e( 'Create', 'ecommerce-saas-manager' ); ?></li>
 						</ol>
 
+						<?php if ( ! $this->add_mode ) : ?>
 						<!-- Step 1: Account -->
 						<fieldset class="esm-gs-step" data-gs-step="1">
 							<div class="esm-gs-field">
@@ -224,9 +285,10 @@ class GetStartedShortcode {
 								<p class="esm-gs-error" data-error-for="password_confirm" hidden></p>
 							</div>
 						</fieldset>
+						<?php endif; ?>
 
 						<!-- Step 2: Website -->
-						<fieldset class="esm-gs-step" data-gs-step="2" hidden>
+						<fieldset class="esm-gs-step" data-gs-step="2"<?php echo $this->add_mode ? '' : ' hidden'; ?>>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-business"><?php esc_html_e( 'Business name', 'ecommerce-saas-manager' ); ?></label>
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-business" name="business_name" autocomplete="organization" required>
@@ -296,7 +358,7 @@ class GetStartedShortcode {
 							</div>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-phone"><?php esc_html_e( 'Phone (optional)', 'ecommerce-saas-manager' ); ?></label>
-								<input type="tel" id="<?php echo esc_attr( $uid ); ?>-phone" name="phone" autocomplete="tel">
+								<input type="tel" id="<?php echo esc_attr( $uid ); ?>-phone" name="phone" autocomplete="tel" value="<?php echo esc_attr( $context ? $context['phone'] : '' ); ?>">
 							</div>
 						</fieldset>
 
@@ -496,6 +558,7 @@ class GetStartedShortcode {
 
 						<!-- Step 4: Plan -->
 						<fieldset class="esm-gs-step" data-gs-step="4" hidden>
+							<div class="esm-gs-plan-context" data-gs-plan-context hidden></div>
 							<div class="esm-gs-cycle" role="group" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
 								<button type="button" class="is-active" data-gs-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
 								<button type="button" data-gs-cycle="yearly"><?php esc_html_e( 'Yearly', 'ecommerce-saas-manager' ); ?></button>
@@ -507,17 +570,21 @@ class GetStartedShortcode {
 						<!-- Step 5: Review + create -->
 						<fieldset class="esm-gs-step" data-gs-step="5" hidden>
 							<div class="esm-gs-review" data-gs-review></div>
-							<p class="esm-gs-muted"><?php esc_html_e( 'We will create your account, start your trial and generate your store with sample products. You can change everything later.', 'ecommerce-saas-manager' ); ?></p>
+							<p class="esm-gs-muted"><?php echo esc_html( $this->add_mode ? __( 'We will generate your new website and add it to My Websites. You can change everything later.', 'ecommerce-saas-manager' ) : __( 'We will create your account, start your trial and generate your store with sample products. You can change everything later.', 'ecommerce-saas-manager' ) ); ?></p>
 						</fieldset>
 
 						<div class="esm-gs-nav">
 							<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-gs-back hidden><?php esc_html_e( 'Back', 'ecommerce-saas-manager' ); ?></button>
 							<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-gs-next><?php esc_html_e( 'Continue', 'ecommerce-saas-manager' ); ?></button>
-							<button type="submit" class="esm-gs-btn esm-gs-btn-primary" data-gs-create hidden><?php esc_html_e( 'Create my ecommerce website', 'ecommerce-saas-manager' ); ?></button>
+							<button type="submit" class="esm-gs-btn esm-gs-btn-primary" data-gs-create hidden><?php echo esc_html( $this->add_mode ? __( 'Create website', 'ecommerce-saas-manager' ) : __( 'Create my ecommerce website', 'ecommerce-saas-manager' ) ); ?></button>
 						</div>
 						<p class="esm-gs-switch">
-							<?php esc_html_e( 'Already have an account?', 'ecommerce-saas-manager' ); ?>
-							<button type="button" class="esm-gs-switch-btn" data-gs-tab="login"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></button>
+							<?php if ( $this->add_mode ) : ?>
+								<a href="<?php echo esc_url( $this->back_url ); ?>"><?php esc_html_e( '← Back to My Websites', 'ecommerce-saas-manager' ); ?></a>
+							<?php else : ?>
+								<?php esc_html_e( 'Already have an account?', 'ecommerce-saas-manager' ); ?>
+								<button type="button" class="esm-gs-switch-btn" data-gs-tab="login"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></button>
+							<?php endif; ?>
 						</p>
 					</form>
 

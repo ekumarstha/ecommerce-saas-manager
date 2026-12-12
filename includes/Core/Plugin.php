@@ -459,7 +459,7 @@ final class Plugin {
 			$this->logger
 		);
 		$this->owner_rest  = new OwnerRestController( $this->owner_auth );
-		$this->get_started = new GetStartedShortcode();
+		$this->get_started = new GetStartedShortcode( $this->owner_auth );
 		$this->get_started->register();
 
 		// Owner dashboard (v1.11.0): [saas_owner_dashboard] on
@@ -470,7 +470,8 @@ final class Plugin {
 			$this->subscription_service,
 			$plan_repository,
 			$this->invoice_service,
-			$this->security
+			$this->security,
+			$this->get_started
 		);
 		$this->owner_dashboard->register();
 

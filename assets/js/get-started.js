@@ -78,9 +78,12 @@
 	}
 
 	function init(root) {
+		var addMode = config.mode === 'add-website';
+		var firstStep = addMode ? 2 : 1;
+		var addContext = config.addContext || null;
 		var state = {
 			options: null,
-			step: 1,
+			step: firstStep,
 			csvRows: [],
 			csvHeaders: [],
 			cycle: 'monthly',
@@ -101,7 +104,7 @@
 
 		function field(name) {
 			return registerForm.querySelector('[name="' + name + '"]') ||
-				loginForm.querySelector('[name="' + name + '"]');
+				(loginForm ? loginForm.querySelector('[name="' + name + '"]') : null);
 		}
 		function value(name) {
 			var el = field(name);
@@ -118,7 +121,7 @@
 
 		function setFieldError(name, message) {
 			// Both forms have a password field; scope to the visible one.
-			var scope = registerForm.hidden ? loginForm : registerForm;
+			var scope = registerForm.hidden && loginForm ? loginForm : registerForm;
 			var err = scope.querySelector('[data-error-for="' + name + '"]') ||
 				root.querySelector('[data-error-for="' + name + '"]');
 			var input = field(name);
@@ -161,7 +164,7 @@
 				btn.classList.toggle('is-active', active);
 				btn.setAttribute('aria-selected', active ? 'true' : 'false');
 			});
-			loginForm.hidden = tab !== 'login';
+			if (loginForm) { loginForm.hidden = tab !== 'login'; }
 			registerForm.hidden = tab !== 'register';
 			progressPanel.hidden = true;
 			showAlert('');
@@ -230,27 +233,65 @@
 			}).join('');
 		}
 
+		function planBlocked(plan) {
+			if (!addMode || !addContext) { return false; }
+			if (addContext.can_reuse && plan.slug === addContext.current_plan_slug) { return false; }
+			var l = (plan.limits || {}).websites;
+			return !!(l && !l.unlimited && l.value != null && Number(addContext.usage || 0) >= Number(l.value));
+		}
+
+		function renderPlanContext() {
+			var box = $('[data-gs-plan-context]');
+			if (!box) { return; }
+			if (!addMode || !addContext) { box.hidden = true; return; }
+			var usage = Number(addContext.usage || 0);
+			var limit = addContext.website_limit;
+			var text;
+			if (addContext.can_reuse) {
+				text = 'Your current ' + addContext.current_plan_name + ' plan covers this website (' +
+					usage + (limit == null ? '' : ' of ' + limit) + ' website(s) used) — keep it selected and there is no new subscription.';
+			} else if (addContext.current_plan_name) {
+				text = 'You use ' + usage + (limit == null ? '' : ' of ' + limit) + ' website(s) on ' +
+					addContext.current_plan_name + '. Choose a plan with more websites to add another.';
+			} else {
+				text = 'Choose a plan for your new website.';
+			}
+			box.hidden = false;
+			box.textContent = text;
+		}
+
 		function renderPlans() {
 			var box = $('[data-gs-plans]');
 			if (!box || !state.options) { return; }
+			renderPlanContext();
 			box.innerHTML = state.options.plans.map(function (plan) {
 				var p = planPrice(plan, state.cycle);
 				var features = (plan.features || [])
 					.map(function (key) { return FEATURE_LABELS[key]; })
 					.filter(Boolean).slice(0, 4);
 				var lines = limitLine(plan).concat(features).slice(0, 6);
-				var badge = plan.badge || (plan.is_recommended ? 'Most popular' : '');
+				var blocked = planBlocked(plan);
+				var isCurrent = addMode && addContext && plan.slug === addContext.current_plan_slug;
+				var badge = isCurrent
+					? (addContext.can_reuse ? 'Current plan — included' : 'Current plan')
+					: (plan.badge || (plan.is_recommended ? 'Most popular' : ''));
 				return '<button type="button" class="esm-gs-plan' +
 					(plan.slug === state.planSlug ? ' is-selected' : '') +
+					(blocked ? ' is-blocked' : '') +
 					'" data-gs-plan="' + esc(plan.slug) + '" aria-pressed="' +
-					(plan.slug === state.planSlug ? 'true' : 'false') + '">' +
+					(plan.slug === state.planSlug ? 'true' : 'false') + '"' +
+					(blocked ? ' disabled title="Not enough websites on this plan"' : '') + '>' +
 					(badge ? '<span class="esm-gs-plan-badge">' + esc(badge) + '</span>' : '') +
 					'<span class="esm-gs-plan-name">' + esc(plan.name) + '</span>' +
 					'<span class="esm-gs-plan-price">' + (p ? esc(money(p.amount, p.currency)) : '') +
 					'<small> / ' + (state.cycle === 'yearly' ? 'year' : 'month') + '</small></span>' +
-					(p && p.trialEnabled
-						? '<span class="esm-gs-plan-trial">' + p.trialDays + '-day free trial</span>'
-						: '<span class="esm-gs-plan-trial">Paid plan</span>') +
+					(blocked
+						? '<span class="esm-gs-plan-trial">Not enough websites — choose a bigger plan</span>'
+						: isCurrent && addContext.can_reuse
+							? '<span class="esm-gs-plan-trial">Included in your current plan</span>'
+							: p && p.trialEnabled
+								? '<span class="esm-gs-plan-trial">' + p.trialDays + '-day free trial</span>'
+								: '<span class="esm-gs-plan-trial">Paid plan</span>') +
 					'<ul>' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
 					'</button>';
 			}).join('');
@@ -328,7 +369,17 @@
 				var params = new URLSearchParams(window.location.search);
 				var wanted = (params.get('plan') || '').toLowerCase();
 				var slugs = (data.plans || []).map(function (p) { return p.slug; });
-				state.planSlug = slugs.indexOf(wanted) >= 0 ? wanted : (data.default_plan_slug || slugs[0] || '');
+				state.planSlug = slugs.indexOf(wanted) >= 0 ? wanted
+					: addMode && addContext && slugs.indexOf(addContext.current_plan_slug) >= 0
+						? addContext.current_plan_slug
+						: (data.default_plan_slug || slugs[0] || '');
+				if (addMode) {
+					var selected = (data.plans || []).filter(function (p) { return p.slug === state.planSlug; })[0];
+					if (selected && planBlocked(selected)) {
+						var firstOpen = (data.plans || []).filter(function (p) { return !planBlocked(p); })[0];
+						if (firstOpen) { state.planSlug = firstOpen.slug; }
+					}
+				}
 
 				renderMiniPlans();
 				renderPlans();
@@ -414,7 +465,7 @@
 				item.classList.toggle('is-active', n === step);
 				item.classList.toggle('is-done', n < step);
 			});
-			$('[data-gs-back]').hidden = step === 1;
+			$('[data-gs-back]').hidden = step === firstStep;
 			$('[data-gs-next]').hidden = step === 5;
 			$('[data-gs-create]').hidden = step !== 5;
 			if (step === 5) { renderReview(); }
@@ -478,7 +529,7 @@
 		});
 		$('[data-gs-back]').addEventListener('click', function () {
 			showAlert('');
-			goToStep(Math.max(1, state.step - 1));
+			goToStep(Math.max(firstStep, state.step - 1));
 		});
 
 		function checkedValues(name) {
@@ -649,8 +700,8 @@
 				? templateSelect.options[templateSelect.selectedIndex].text : 'Auto';
 			var suffix = (state.options && state.options.subdomain_suffix) || config.subdomainSuffix || '';
 			var rows = [
-				['Name', value('name')],
-				['Email', value('email')],
+				['Name', addMode && config.owner ? config.owner.name : value('name')],
+				['Email', addMode && config.owner ? config.owner.email : value('email')],
 				['Business', value('business_name')],
 				['Type', (type ? type.name : '') + (category ? ' — ' + category.name : '')],
 				['Design', templateLabel],
@@ -684,7 +735,7 @@
 		// ---- Progress -----------------------------------------------
 		function showProgress(title, label, percent) {
 			registerForm.hidden = true;
-			loginForm.hidden = true;
+			if (loginForm) { loginForm.hidden = true; }
 			progressPanel.hidden = false;
 			$$('[data-gs-tab]').forEach(function (btn) { btn.disabled = true; });
 			$('[data-gs-progress-title]').textContent = title;
@@ -722,6 +773,7 @@
 							'<div class="esm-gs-result-actions">' +
 							(dashboardUrl ? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(dashboardUrl) + '">Go to my store admin</a>' : '') +
 							(storeUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(storeUrl) + '">View my ecommerce website</a>' : '') +
+							(addMode && config.websitesUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(config.websitesUrl) + '">Back to My Websites</a>' : '') +
 							'</div>'
 						);
 						if (dashboardUrl) {
@@ -760,21 +812,21 @@
 		registerForm.addEventListener('submit', function (event) {
 			event.preventDefault();
 			if (state.submitting) { return; }
-			for (var s = 1; s <= 4; s++) {
+			for (var s = firstStep; s <= 4; s++) {
 				if (!validateStep(s)) { goToStep(s); return; }
 			}
 			showAlert('');
 			state.submitting = true;
 			var createBtn = $('[data-gs-create]');
 			createBtn.disabled = true;
-			createBtn.textContent = 'Creating your account…';
+			createBtn.textContent = addMode ? 'Creating your website…' : 'Creating your account…';
 
-			api('/owner/register', {
+			api(addMode ? '/owner/websites' : '/owner/register', {
 				method: 'POST',
 				body: {
-					name: value('name'),
-					email: value('email'),
-					password: field('password').value,
+					name: addMode && config.owner ? config.owner.name : value('name'),
+					email: addMode && config.owner ? config.owner.email : value('email'),
+					password: addMode ? '' : field('password').value,
 					business_name: value('business_name'),
 					website_type_id: Number(value('website_type_id')) || 0,
 					business_category_id: Number(value('business_category_id')) || 0,
@@ -805,21 +857,29 @@
 				if (data.rest_nonce) { nonce = data.rest_nonce; }
 
 				if (data.next_step === 'payment_required') {
-					showProgress('Account created', 'Payment is required to activate this plan.', 100);
+					showProgress(addMode ? 'Plan created' : 'Account created', 'Payment is required to activate this plan.', 100);
 					showResult(
 						'<p>' + esc(data.message || 'Complete payment to activate your plan and generate your store.') + '</p>' +
 						'<div class="esm-gs-result-actions">' +
-						'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a></div>'
+						(addMode && config.websitesUrl
+							? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(config.websitesUrl) + '">Back to My Websites</a>'
+							: '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a>') +
+						'</div>'
 					);
 					return;
 				}
 				if (data.next_step === 'retry_store_creation') {
-					showProgress('Account created', data.message || 'Store creation needs another try.', 0);
+					showProgress(addMode ? 'Almost there' : 'Account created', data.message || 'Store creation needs another try.', 0);
 					showResult(
-						'<p>Your account and trial are ready, but we could not start store generation. ' +
-						'Please log in and try creating your store again, or contact support.</p>' +
+						'<p>' + (addMode
+							? 'We could not start generating your new website. Please try Add Website again, or contact support.'
+							: 'Your account and trial are ready, but we could not start store generation. ' +
+								'Please log in and try creating your store again, or contact support.') + '</p>' +
 						'<div class="esm-gs-result-actions">' +
-						'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a></div>'
+						(addMode && config.websitesUrl
+							? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(config.websitesUrl) + '">Back to My Websites</a>'
+							: '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a>') +
+						'</div>'
 					);
 					return;
 				}
@@ -834,7 +894,7 @@
 			}).catch(function (err) {
 				state.submitting = false;
 				createBtn.disabled = false;
-				createBtn.textContent = 'Create my ecommerce website';
+				createBtn.textContent = addMode ? 'Create website' : 'Create my ecommerce website';
 				if (err.data && err.data.data && err.data.data.fields) {
 					applyServerFieldErrors(err.data.data.fields);
 				}
@@ -843,7 +903,7 @@
 		});
 
 		// ---- Login submit ---------------------------------------------
-		loginForm.addEventListener('submit', function (event) {
+		if (loginForm) loginForm.addEventListener('submit', function (event) {
 			event.preventDefault();
 			if (state.submitting) { return; }
 			clearErrors();
@@ -878,8 +938,8 @@
 		});
 
 		// ---- Init ------------------------------------------------------
-		goToStep(1);
-		if (window.location.hash === '#login') { showTab('login'); }
+		goToStep(firstStep);
+		if (!addMode && window.location.hash === '#login') { showTab('login'); }
 		loadOptions();
 	}
 

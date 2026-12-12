@@ -420,3 +420,23 @@
 	border: 1px solid rgba(16, 35, 68, 0.18);
 }
 .esm-gs-pattern-name { display: block; font-weight: 600; font-size: 14px; color: var(--esm-navy); }
+
+/* Embedded in owner dashboard (Add Website section): sidebar/topbar
+   stay, wizard fills the content area, compact on mobile. */
+.esm-gs-embedded { max-width: none; padding: 0; margin: 0; }
+.esm-gs-embedded .esm-gs-grid { grid-template-columns: 1fr; border-radius: 16px; box-shadow: 0 8px 30px rgba(9, 40, 93, 0.08); }
+.esm-gs-embedded .esm-gs-card { padding: 24px 26px 28px; }
+.esm-gs-plan-context {
+	background: #f2f7ff; border: 1px solid #c9defc; color: var(--esm-navy);
+	border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; line-height: 1.5;
+}
+.esm-gs-plan.is-blocked { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 640px) {
+	.esm-gs-embedded .esm-gs-card { padding: 18px 14px 22px; }
+	.esm-gs-embedded .esm-gs-steps { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 6px; }
+	.esm-gs-embedded .esm-gs-steps li { flex: none; font-size: 12px; }
+	.esm-gs-embedded .esm-gs-steps li span { font-size: 12px; }
+	.esm-gs-embedded .esm-gs-nav { display: flex; gap: 10px; }
+	.esm-gs-embedded .esm-gs-nav .esm-gs-btn { flex: 1; min-height: 48px; }
+	.esm-gs-embedded input, .esm-gs-embedded select { font-size: 16px; }
+}
