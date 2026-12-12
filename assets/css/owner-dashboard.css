@@ -345,7 +345,23 @@ body.esm-dash-no-scroll { overflow: hidden; }
 	.esm-dash-backdrop.is-open { opacity: 1; pointer-events: auto; }
 	.esm-dash-content { padding: 18px 14px; }
 	.esm-dash-settings { flex-direction: column; }
-	.esm-dash-settings-menu { width: 100%; }
+	/* Mobile: Settings sub-menu = one-row horizontal scrollable
+	   tabs (swipe left-right), not a vertical stacked list.
+	   Desktop keeps the left sub-menu column above. */
+	.esm-dash-settings-menu {
+		width: 100%; flex-direction: row; flex-wrap: nowrap;
+		overflow-x: auto; overflow-y: hidden;
+		-webkit-overflow-scrolling: touch;
+		scrollbar-width: none; -ms-overflow-style: none;
+		padding: 8px; gap: 6px;
+	}
+	.esm-dash-settings-menu::-webkit-scrollbar { display: none; }
+	.esm-dash-settings-link {
+		flex: none; white-space: nowrap; border-radius: 999px;
+		padding: 8px 14px; background: #eef0f7;
+	}
+	.esm-dash-settings-link.is-active { background: #7c3aed; color: #fff; }
+	.esm-dash-settings-panel { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
 	.esm-dash-sidebar, .esm-dash-backdrop { transition: none; }

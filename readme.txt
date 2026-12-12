@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.16.1
+Stable tag: 1.16.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.16.2 =
+* StyleWear frontend deep fix: pattern enforcement CSS is regenerated from the current palette on every request (stored stale enforcement block stripped), so existing stores pick up palette/rule changes automatically — hero Shop Now yellow + Everyone accent on frontend, not only editor. Owner dashboard Settings sub-menu is horizontal scrollable tabs on mobile (desktop left menu unchanged). Requires blocks 1.2.2.
 
 = 1.16.1 =
 * StyleWear live fixes: default pattern navy/yellow (accent #ffc61a), pattern enforcement keeps StyleWear hero CTA/script accent in accent color and Sale link red, generated navigation carries saas-menu-sale class, bundled general-modern v1.3.1 synced. Requires blocks 1.2.1 + storefront 1.2.1.

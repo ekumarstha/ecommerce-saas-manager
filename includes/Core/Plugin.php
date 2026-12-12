@@ -513,32 +513,74 @@ final class Plugin {
 	}
 
 	/**
-	 * Append color-pattern enforcement CSS to a store's template CSS.
+	 * Regenerate color-pattern enforcement CSS for a store.
 	 *
-	 * Stores provisioned from v1.14.1 already carry this CSS in the
-	 * saas_storefront_template_css option (marker comment below), so
-	 * this is a no-op for them. Older pattern stores (for example
-	 * the Royal Purple test store whose header search button stayed
-	 * platform blue) get the same rules appended at runtime, so
-	 * they are fixed by updating the plugin — no re-provisioning.
+	 * ROOT CAUSE of the StyleWear frontend bug (styletest, Dec 2026):
+	 * provisioning appends enforcement CSS to the
+	 * saas_storefront_template_css option behind the marker comment
+	 * below, and this filter used to return the option unchanged
+	 * whenever the marker was present. When the default pattern
+	 * palette changed (ocean-blue primary #0866f5 / accent #ef233c
+	 * became navy #102e63 / yellow #ffc61a in v1.16.1) and new
+	 * hero accent/CTA rules were added, existing stores kept
+	 * serving the STALE stored CSS on the frontend: preset vars
+	 * redefined to the old blue/red, and
+	 * "body.saas-template-* .saas-button{background:#0866f5!important}"
+	 * out-specifying the block stylesheet's
+	 * ".saas-hero-banner--stylewear .saas-hero-banner__button"
+	 * yellow rule. The editor canvas never loads this option, so
+	 * it correctly showed yellow from theme.json — frontend only.
 	 *
-	 * The store's pattern slug is read from the per-site option
-	 * written at provisioning; for older stores it is backfilled
-	 * once from the store record's onboarding answers and cached in
-	 * that option ('none' when the store chose no pattern, so the
-	 * lookup never repeats). Main site and pattern-less stores are
-	 * returned unchanged.
+	 * Fix: never trust the stored enforcement block. Strip
+	 * everything from the marker to the end of the option
+	 * (provisioning and this filter both append enforcement last,
+	 * so template package CSS before the marker is preserved)
+	 * and append enforcement regenerated from the CURRENT
+	 * ColorPatterns palette + rules on every request. Palette or
+	 * rule changes therefore reach existing stores automatically
+	 * on plugin update — no re-provisioning, no option migration.
+	 * The per-site Global Styles post may still hold the old
+	 * palette, but the regenerated vars are redefined with
+	 * !important on the body scope and the hero CTA/accent get
+	 * explicit !important rules, so they win regardless.
+	 *
+	 * Pattern slug resolution: per-site option written at
+	 * provisioning, then the slug recorded in the stored marker,
+	 * then backfill from the store record's onboarding answers
+	 * (cached in the option, 'none' when no pattern was chosen).
+	 * Main site is returned unchanged; a stale enforcement block
+	 * is stripped even when no pattern resolves.
 	 *
 	 * @param string $css Template CSS from the storefront theme.
-	 * @return string CSS with pattern enforcement appended when needed.
+	 * @return string CSS with fresh pattern enforcement appended.
 	 */
 	public function pattern_template_css( $css ) {
 		$css = is_string( $css ) ? $css : '';
-		if ( is_main_site() || false !== strpos( $css, '/* Color pattern vars:' ) ) {
+		if ( is_main_site() ) {
 			return $css;
 		}
 
+		// Strip any previously stored enforcement block and remember
+		// the pattern slug + body scope it recorded, as fallbacks.
+		$marker_pattern = '';
+		$marker_scope   = '';
+		$marker_pos     = strpos( $css, '/* Color pattern vars:' );
+		if ( false !== $marker_pos ) {
+			$stored = substr( $css, $marker_pos );
+			if ( preg_match( '#/\* Color pattern vars:\s*([a-z0-9_-]+)#', $stored, $m ) ) {
+				$marker_pattern = sanitize_key( $m[1] );
+			}
+			if ( preg_match( '/(body\.saas-template-[a-z0-9_-]+)/', $stored, $m ) ) {
+				$marker_scope = $m[1];
+			}
+			$css = rtrim( substr( $css, 0, $marker_pos ) );
+		}
+
 		$pattern = sanitize_key( (string) get_option( 'ecommerce_saas_manager_color_pattern', '' ) );
+		if ( ! ColorPatterns::exists( $pattern ) && ColorPatterns::exists( $marker_pattern ) ) {
+			$pattern = $marker_pattern;
+			update_option( 'ecommerce_saas_manager_color_pattern', $pattern );
+		}
 		if ( '' === $pattern ) {
 			$pattern = 'none';
 			$store   = ( new ProvisioningRepository() )->get_store_by_blog_id( get_current_blog_id() );
@@ -556,7 +598,13 @@ final class Plugin {
 		}
 
 		$template_id = sanitize_html_class( (string) get_option( 'saas_storefront_template_id', '' ) );
-		$scope       = '' !== $template_id ? 'body.saas-template-' . $template_id : 'body';
+		if ( '' !== $template_id ) {
+			$scope = 'body.saas-template-' . $template_id;
+		} elseif ( '' !== $marker_scope ) {
+			$scope = $marker_scope;
+		} else {
+			$scope = 'body';
+		}
 		$enforcement = ColorPatterns::enforcement_css( ColorPatterns::palette_hex( $pattern ), $scope );
 		if ( '' === $enforcement ) {
 			return $css;
