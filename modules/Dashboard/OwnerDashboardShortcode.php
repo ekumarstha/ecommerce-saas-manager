@@ -637,9 +637,9 @@ class OwnerDashboardShortcode {
 			array( '◷', __( 'Expired', 'ecommerce-saas-manager' ), $data['expired_count'], 'expired' ),
 		);
 		?>
-		<div class="row g-3 esm-dash-stats">
+		<div class="row g-2 g-md-3 esm-dash-stats">
 			<?php foreach ( $cards as $card ) : ?>
-				<div class="col-12 col-md-4">
+				<div class="col-4">
 					<div class="card esm-dash-card esm-dash-stat-card">
 						<span class="esm-dash-stat-icon esm-dash-stat-<?php echo esc_attr( $card[3] ); ?>" aria-hidden="true"><?php echo esc_html( $card[0] ); ?></span>
 						<span>

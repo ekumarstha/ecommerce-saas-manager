@@ -370,3 +370,52 @@ body.esm-dash-no-scroll { overflow: hidden; }
 /* Profile avatar camera badge (visual, sample design) */
 .esm-dash-avatar-wrap{position:relative;display:inline-block}
 .esm-dash-avatar-badge{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:#fff;border:1px solid #e5e7eb;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+
+/* Mobile clean pass, all dashboard pages (user voice: make all
+   dashboard pages nice/clean; status numbers small, three column).
+   Desktop sample design unchanged. */
+@media (max-width: 767.98px) {
+	.esm-dash-stats { margin-bottom: 14px; }
+	.esm-dash .card.esm-dash-stat-card {
+		flex-direction: column; align-items: center; text-align: center;
+		gap: 4px; padding: 12px 6px; height: 100%;
+	}
+	.esm-dash-stat-icon { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; }
+	.esm-dash-stat-card strong { font-size: 18px; }
+	.esm-dash-stat-card small { font-size: 11px; line-height: 1.25; }
+	/* Headings + spacing */
+	.esm-dash-content { padding: 16px 12px 28px; }
+	.esm-dash-page-head { margin-bottom: 14px; gap: 10px; }
+	.esm-dash-page-head h2, .esm-dash h2 { font-size: 23px; }
+	.esm-dash h3 { font-size: 17px; margin-bottom: 12px; }
+	.esm-dash-head { margin-bottom: 14px; }
+	.esm-dash-muted { font-size: 14px; }
+	/* Cards: consistent padding/radius */
+	.esm-dash .card.esm-dash-card { padding: 16px; border-radius: 14px; margin-bottom: 14px; }
+	.esm-dash .esm-dash-login { padding: 28px 18px; }
+	.esm-dash-empty { padding: 18px 8px; }
+	/* Buttons: full-width actions, comfortable tap size */
+	.esm-dash .btn { padding: 10px 14px; font-size: 14px; }
+	.esm-dash-actions .btn, .esm-dash-page-head .btn { flex: 1 1 100%; }
+	.esm-dash-topbar .btn { flex: none; }
+	/* Search + filters full width */
+	.esm-dash-search { max-width: none; }
+	.esm-dash-billing-bar { flex-direction: column; align-items: stretch; }
+	.esm-dash-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+	.esm-dash-tabs::-webkit-scrollbar { display: none; }
+	.esm-dash-tab { flex: none; white-space: nowrap; }
+	.esm-dash-filter select { min-width: 0; width: 100%; }
+	/* Tables: clean horizontal scroll, readable cells */
+	.esm-dash .table-responsive { -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
+	.esm-dash-table { font-size: 13px; margin-bottom: 0; }
+	.esm-dash-table th, .esm-dash-table td { padding: 10px 8px; white-space: nowrap; }
+	.esm-dash-site-cell { min-width: 180px; gap: 9px; }
+	.esm-dash-site-thumb { width: 38px; height: 34px; font-size: 12px; }
+	/* Settings forms */
+	.esm-dash-settings { gap: 14px; }
+	.esm-dash .form-control, .esm-dash .form-select { font-size: 16px; }
+	.esm-dash-avatar-lg { width: 52px; height: 52px; font-size: 20px; }
+	/* No page-level horizontal overflow */
+	.esm-dash-main, .esm-dash-content { min-width: 0; overflow-x: hidden; }
+	.esm-dash img { max-width: 100%; }
+}
