@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.0
+Stable tag: 1.18.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.1 =
+* Network Admin duplicate menus cleanup: native WordPress Sites/Users menus stay as the management screens; the duplicate SaaS Manager submenu entries Websites + Business Owners are hidden (pages still reachable by direct URL for links elsewhere, e.g. SaaS Dashboard "Manage websites"). Native Sites list gains SaaS Plan (plan name links to the subscription manage screen where the plan can be updated), Subscription Status and Owner columns; native Users list gains a Plan / Websites column for business owners (plan links + website count/names). Non-SaaS sites/users show a dash.
 
 = 1.18.0 =
 * Dashboard Add Website: logged-in owner clicks + Add Website and the onboarding wizard (Website, Store Setup, Plan, Create — Account step skipped, owner prefilled) opens directly in the dashboard content area with sidebar/topbar staying, not the frontend /get-started/ page. New authenticated POST /saas/v1/owner/websites reuses the register flow with no new user: current entitled subscription on the selected plan with website quota left is reused, otherwise a new subscription is created like register (trial when offered, payment_required when not) after checking the plan website limit covers existing websites. Success polls provisioning, redirects to the new store admin, My Websites refreshes. Plan step shows current-plan/usage context and disables plans without enough websites. Overview/My Websites/Subscriptions/Billing plan buttons now open the dashboard wizard.

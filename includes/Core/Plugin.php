@@ -16,6 +16,7 @@ use EcommerceSaasManager\Modules\Customers\CustomerRestController;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
 use EcommerceSaasManager\Modules\Customers\TenantLoginGuard;
 use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
+use EcommerceSaasManager\Modules\Dashboard\NetworkListColumns;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
 use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
@@ -481,6 +482,15 @@ final class Plugin {
 		// and super admins untouched.
 		$this->store_dashboard_widgets = new StoreDashboardWidgets();
 		$this->store_dashboard_widgets->register();
+
+		// Native Network Admin lists (v1.18.1): Sites list gains
+		// SaaS Plan / Subscription Status / Owner columns (plan
+		// links to the subscription screen to update the plan) and
+		// Users list gains Plan / Websites for owners. Native
+		// Sites/Users menus stay; duplicate SaaS submenu entries
+		// are hidden in AdminMenu.
+		$network_list_columns = new NetworkListColumns();
+		$network_list_columns->register();
 
 		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin );
 		$this->rest       = new RestController( $this );

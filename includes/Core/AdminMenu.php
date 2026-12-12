@@ -9,8 +9,11 @@
  * (Phase 3), Website Types / Onboarding Wizard are real
  * builder pages (v1.3.0), Customers is a real per-site customer
  * page (v1.4.0), and Websites is the real provisioning page
- * (v1.5.0). Remaining submenu pages render a placeholder
- * until their phase is built.
+ * (v1.5.0). Websites and Business Owners duplicate the native
+ * Network Admin Sites/Users screens, so their submenu entries
+ * are hidden (v1.18.1) while their pages stay reachable by URL
+ * for links elsewhere. Remaining submenu pages render a
+ * placeholder until their phase is built.
  *
  * @package EcommerceSaasManager\Core
  */
@@ -96,6 +99,18 @@ class AdminMenu {
 		'saas-settings'              => 'Settings',
 		'saas-status'                => 'System Status',
 	);
+
+	/**
+	 * Page slugs registered without a submenu entry.
+	 *
+	 * Websites/Business Owners duplicate the native Network Admin
+	 * Sites/Users menus (which stay). Their pages remain registered
+	 * and reachable by direct URL (admin.php?page=...) for links
+	 * elsewhere, e.g. the SaaS Dashboard "Manage websites" button.
+	 *
+	 * @var string[]
+	 */
+	private $hidden_pages = array( 'saas-websites', 'saas-owners' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -205,8 +220,10 @@ class AdminMenu {
 				$callback = array( $this->billing_admin_pages[ $billing_slugs[ $slug ] ], 'render' );
 			}
 
+			// Hidden pages get a null parent: no sidebar entry, but the
+			// page hook stays registered so direct URLs keep working.
 			add_submenu_page(
-				self::PARENT_SLUG,
+				in_array( $slug, $this->hidden_pages, true ) ? null : self::PARENT_SLUG,
 				$title,
 				$title,
 				'manage_network',
