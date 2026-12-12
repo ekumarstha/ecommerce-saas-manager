@@ -26,6 +26,12 @@
  * owners; redirect non-super-admins to the owner dashboard
  * (/dashboard/ on the main site) instead.
  *
+ * User directive (v1.15.7): "Remove status and setting" —
+ * hide the WooCommerce Status (wc-status) and Settings
+ * (wc-settings) submenu items from store owners. Menu only:
+ * direct URL access is intentionally left working (settings
+ * links from elsewhere may still be needed).
+ *
  * Scope: dashboard widgets — store subsites only; the main site
  * (blog_id 1) dashboard is never touched. Admin bar and admin
  * footer — every site where a non-super-admin sees them. Super
@@ -62,6 +68,22 @@ class StoreDashboardWidgets {
 		add_filter( 'update_footer', array( $this, 'remove_admin_footer_text' ), 999 );
 		// My Sites page: owners go to the owner dashboard instead.
 		add_action( 'load-my-sites.php', array( $this, 'redirect_my_sites_to_dashboard' ) );
+		// Late priority so WooCommerce has registered its submenu.
+		add_action( 'admin_menu', array( $this, 'remove_woocommerce_status_settings_menu' ), 999 );
+	}
+
+	/**
+	 * Hide WooCommerce Status and Settings submenu items from
+	 * store owners (non-super-admins on subsites). Menu only —
+	 * direct URL access still works. Super admins keep both.
+	 */
+	public function remove_woocommerce_status_settings_menu() {
+		if ( ! $this->applies() ) {
+			return;
+		}
+
+		remove_submenu_page( 'woocommerce', 'wc-status' );
+		remove_submenu_page( 'woocommerce', 'wc-settings' );
 	}
 
 	/**
