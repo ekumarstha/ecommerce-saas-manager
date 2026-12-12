@@ -7,16 +7,18 @@ the main site is the store front; each business owner gets an independent store
 (`store1.myecommercey.com`, or a custom domain) with its own products,
 customers, orders, payment gateways and settings.
 
-## Status: Website Provisioning Engine (v1.5.0)
+## Status: Get Started — Owner Registration + Onboarding Wizard (v1.6.0)
 
 Phase 1 provided the foundation, Phase 2 added plan management, Phase 3
 added subscriptions and payments, v1.3.0 added website types, business
 categories and the dynamic onboarding question engine, v1.4.0 added
 the independent per-store customer database and authentication, and
 v1.5.0 adds the website provisioning engine (builder spec sections
-04, 09-16, 36-45, 49, 56, 58; first spec sections 06 and 21).
-No wizard frontend, owner registration UI, OAuth flows, SMTP,
-notifications, custom domains or template switching yet.
+04, 09-16, 36-45, 49, 56, 58; first spec sections 06 and 21), and
+v1.6.0 adds the public Get Started experience: owner registration /
+login API plus the `[saas_get_started]` onboarding wizard shortcode.
+No OAuth flows, SMTP, notifications, custom domains or template
+switching yet.
 
 > **Provisioning prerequisites:** WooCommerce and the
 > `saas-ecommerce-blocks` plugin must be installed on the network and
@@ -286,6 +288,46 @@ What v1.4.0 adds:
 - **Customers admin page** — Network Admin per-site customer counts
   plus a searchable customer list per store (status, verified, order
   count) with deactivate/reactivate actions.
+
+## Get Started page (v1.6.0)
+
+Create a page on the main site (e.g. `/get-started/`) containing the
+`[saas_get_started]` shortcode. It renders a left info panel (benefits
++ plan prices) and a right form card:
+
+- **Log in** tab for existing business owners (redirects to their
+  store dashboard).
+- **Create account** tab: 4-step wizard — Account (name, email,
+  password), Website (business name, website type, category, design
+  template with category auto-apply, store subdomain with live
+  availability check, country/city/phone), Plan (monthly/yearly cards
+  with trial badges), Review + Create. Store generation runs in the
+  background with a live progress bar.
+- Supports `?plan=<slug>` preselection and the `#login` hash.
+
+Owner auth REST API (`modules/OwnerAuth/`):
+
+- `GET /saas/v1/owner/options` — public plans, website types with
+  categories, templates, subdomain suffix (no provider IDs/secrets).
+- `GET /saas/v1/owner/subdomain-check?subdomain=` — availability
+  (format/reserved/taken), rate-limited.
+- `POST /saas/v1/owner/register` — creates the owner (WordPress user,
+  subscriber role, `ecommerce_saas_manager_is_owner` meta, no default
+  WP emails), a subscription (trialing when the plan offers a trial,
+  mirroring the admin manual flow), and queues provisioning with
+  sample content. Plans without a trial start **pending**: the
+  response carries `next_step: payment_required` and no store is
+  generated until payment activates the subscription. Validation
+  errors return HTTP 422 with `data.fields` for inline display.
+- `POST /saas/v1/owner/login` — email or username + password,
+  generic errors, rate-limited.
+- `POST /saas/v1/owner/logout`, `GET /saas/v1/owner/me` —
+  authenticated owner payload (user, stores, subscription,
+  dashboard URL).
+
+Register/login set the WordPress auth cookie and return a fresh
+`rest_nonce`, so the page can immediately poll
+`GET /saas/v1/provisioning/{job_id}` (owner-scoped) for progress.
 
 ## Requirements
 

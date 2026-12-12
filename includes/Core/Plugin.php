@@ -22,6 +22,9 @@ use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Onboarding\OnboardingAdminPage;
 use EcommerceSaasManager\Modules\Onboarding\OnboardingRepository;
 use EcommerceSaasManager\Modules\Onboarding\OnboardingService;
+use EcommerceSaasManager\Modules\OwnerAuth\GetStartedShortcode;
+use EcommerceSaasManager\Modules\OwnerAuth\OwnerAuthService;
+use EcommerceSaasManager\Modules\OwnerAuth\OwnerRestController;
 use EcommerceSaasManager\Modules\Payments\PaymentRepository;
 use EcommerceSaasManager\Modules\Payments\PaymentService;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
@@ -261,6 +264,27 @@ final class Plugin {
 	private $websites_admin;
 
 	/**
+	 * Owner auth service (v1.6.0).
+	 *
+	 * @var OwnerAuthService
+	 */
+	private $owner_auth;
+
+	/**
+	 * Owner auth REST controller (v1.6.0).
+	 *
+	 * @var OwnerRestController
+	 */
+	private $owner_rest;
+
+	/**
+	 * Get Started shortcode (v1.6.0).
+	 *
+	 * @var GetStartedShortcode
+	 */
+	private $get_started;
+
+	/**
 	 * Private constructor enforces the singleton.
 	 */
 	private function __construct() {
@@ -401,6 +425,21 @@ final class Plugin {
 			$this->capabilities
 		);
 
+		// Owner registration/login + Get Started page (v1.6.0).
+		$this->owner_auth = new OwnerAuthService(
+			$plan_repository,
+			$this->plan_service,
+			$this->subscription_service,
+			$subscription_repository,
+			$website_type_repository,
+			$this->website_type_service,
+			$this->provisioning,
+			$this->logger
+		);
+		$this->owner_rest  = new OwnerRestController( $this->owner_auth );
+		$this->get_started = new GetStartedShortcode();
+		$this->get_started->register();
+
 		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin );
 		$this->rest       = new RestController( $this );
 
@@ -409,6 +448,7 @@ final class Plugin {
 		add_action( 'rest_api_init', array( $this->rest, 'register_routes' ) );
 		add_action( 'rest_api_init', array( $this->customer_rest, 'register_routes' ) );
 		add_action( 'rest_api_init', array( $this->provisioning_rest, 'register_routes' ) );
+		add_action( 'rest_api_init', array( $this->owner_rest, 'register_routes' ) );
 		add_action( 'admin_init', array( $this, 'maybe_run_migrations' ) );
 		// After migrations/seeding (priority 10), before any output.
 		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
@@ -637,5 +677,14 @@ final class Plugin {
 	 */
 	public function websites() {
 		return $this->websites_admin;
+	}
+
+	/**
+	 * Get the owner auth service (v1.6.0).
+	 *
+	 * @return OwnerAuthService
+	 */
+	public function owner_auth() {
+		return $this->owner_auth;
 	}
 }

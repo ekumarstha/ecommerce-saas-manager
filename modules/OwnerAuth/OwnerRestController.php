@@ -1,0 +1,202 @@
+<?php
+/**
+ * Business-owner auth REST API (Get Started).
+ *
+ * Namespace: /wp-json/saas/v1/
+ *   GET  /owner/options          public form options (plans/types/templates)
+ *   GET  /owner/subdomain-check  public availability check
+ *   POST /owner/register         public registration (rate-limited)
+ *   POST /owner/login            public login (rate-limited, generic errors)
+ *   POST /owner/logout           authenticated
+ *   GET  /owner/me               authenticated owner payload
+ *
+ * Registration/login set the WordPress auth cookie and return a fresh
+ * REST nonce so the page can call authenticated endpoints (such as
+ * GET /provisioning/{job_id}) without a reload.
+ *
+ * @package EcommerceSaasManager\Modules\OwnerAuth
+ */
+
+namespace EcommerceSaasManager\Modules\OwnerAuth;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Owner auth REST controller.
+ */
+class OwnerRestController {
+
+	/** @var OwnerAuthService */
+	private $service;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param OwnerAuthService $service Owner auth service.
+	 */
+	public function __construct( OwnerAuthService $service ) {
+		$this->service = $service;
+	}
+
+	/**
+	 * Register routes.
+	 */
+	public function register_routes() {
+		register_rest_route(
+			'saas/v1',
+			'/owner/options',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'options' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			'saas/v1',
+			'/owner/subdomain-check',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'subdomain_check' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'subdomain' => array(
+						'required'          => true,
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			'saas/v1',
+			'/owner/register',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'register' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			'saas/v1',
+			'/owner/login',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'login' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			'saas/v1',
+			'/owner/logout',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'logout' ),
+				'permission_callback' => array( $this, 'is_authenticated' ),
+			)
+		);
+
+		register_rest_route(
+			'saas/v1',
+			'/owner/me',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'me' ),
+				'permission_callback' => array( $this, 'is_authenticated' ),
+			)
+		);
+	}
+
+	/**
+	 * Permission: any authenticated user.
+	 *
+	 * @return bool
+	 */
+	public function is_authenticated() {
+		return get_current_user_id() > 0;
+	}
+
+	/**
+	 * GET /owner/options.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function options() {
+		return rest_ensure_response( $this->service->options() );
+	}
+
+	/**
+	 * GET /owner/subdomain-check.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function subdomain_check( $request ) {
+		$result = $this->service->subdomain_check( (string) $request->get_param( 'subdomain' ) );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * POST /owner/register.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function register( $request ) {
+		$result = $this->service->register( $this->json_params( $request ) );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		$response = rest_ensure_response( $result );
+		$response->set_status( 201 );
+		return $response;
+	}
+
+	/**
+	 * POST /owner/login.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function login( $request ) {
+		$result = $this->service->login( $this->json_params( $request ) );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * POST /owner/logout.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function logout() {
+		return rest_ensure_response( $this->service->logout() );
+	}
+
+	/**
+	 * GET /owner/me.
+	 *
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function me() {
+		$result = $this->service->me();
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	}
+
+	/**
+	 * JSON body params (falls back to form params).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return array
+	 */
+	private function json_params( $request ) {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) || ! $params ) {
+			$params = $request->get_params();
+		}
+		return is_array( $params ) ? $params : array();
+	}
+}

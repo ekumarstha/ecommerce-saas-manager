@@ -29,6 +29,9 @@ Module / phase map:
 - Customers — v1.4.0 (implemented: per-site customer tables Option A,
   auth service with sessions/lockout/tokens, WooCommerce order bridge,
   per-site customer settings, customer REST API, Customers admin page).
+- OwnerAuth — v1.6.0 (implemented: business-owner registration/login
+  REST API + [saas_get_started] onboarding wizard shortcode; trial
+  subscription + background provisioning on signup).
 - Authentication (Email, Google, Apple, OTP) — Phase 7 (customer
   email/password auth + social linking storage shipped in v1.4.0;
   OAuth/OTP/2FA flows later).

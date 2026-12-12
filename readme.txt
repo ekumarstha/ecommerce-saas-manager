@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.5.2
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,18 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.6.0 =
+* Get Started: owner registration/login/logout/me, subdomain-check
+  and public options REST endpoints (rate-limited, field-level
+  validation errors, fresh REST nonce on auth). Trial plans start
+  trialing and queue background store generation with category
+  template auto-apply; no-trial plans start pending with
+  next_step=payment_required. New [saas_get_started] shortcode:
+  left info panel, right form card, Login tab and 4-step register
+  wizard (Account, Website, Plan, Create) with live subdomain
+  check and provisioning progress polling. Supports ?plan=<slug>
+  and #login.
 
 = 1.5.2 =
 * Fix: sample-products step result used a numeric 'skipped' count

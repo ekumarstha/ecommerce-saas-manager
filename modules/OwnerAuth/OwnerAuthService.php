@@ -1,0 +1,782 @@
+<?php
+/**
+ * Business-owner authentication + public registration (Get Started).
+ *
+ * Owners are native WordPress users (separate from per-store customer
+ * accounts). Registration creates the owner, a subscription (trialing
+ * when the plan offers a trial, mirroring the admin manual flow) and,
+ * for entitled subscriptions, queues website provisioning in the
+ * background. Plans without a trial start pending: no store is
+ * generated until payment activates the subscription
+ * (next_step = payment_required).
+ *
+ * @package EcommerceSaasManager\Modules\OwnerAuth
+ */
+
+namespace EcommerceSaasManager\Modules\OwnerAuth;
+
+use EcommerceSaasManager\Modules\Plans\PlanRepository;
+use EcommerceSaasManager\Modules\Plans\PlanService;
+use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
+use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
+use EcommerceSaasManager\Modules\Subscriptions\SubscriptionService;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeRepository;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeService;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Owner registration / login service.
+ */
+class OwnerAuthService {
+
+	/**
+	 * User meta flag marking a business owner account.
+	 */
+	const OWNER_META = 'ecommerce_saas_manager_is_owner';
+
+	/** @var PlanRepository */
+	private $plans;
+
+	/** @var PlanService */
+	private $plan_service;
+
+	/** @var SubscriptionService */
+	private $subscriptions;
+
+	/** @var SubscriptionRepository */
+	private $subscription_repository;
+
+	/** @var WebsiteTypeRepository */
+	private $website_types;
+
+	/** @var WebsiteTypeService */
+	private $website_type_service;
+
+	/** @var WebsiteProvisioningService */
+	private $provisioning;
+
+	/** @var object|null Logger. */
+	private $logger;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param PlanRepository             $plans Plan repository.
+	 * @param PlanService                $plan_service Plan service.
+	 * @param SubscriptionService        $subscriptions Subscription service.
+	 * @param SubscriptionRepository     $subscription_repository Subscription repository.
+	 * @param WebsiteTypeRepository      $website_types Website type repository.
+	 * @param WebsiteTypeService         $website_type_service Website type service.
+	 * @param WebsiteProvisioningService $provisioning Provisioning engine.
+	 * @param object|null                $logger Logger.
+	 */
+	public function __construct(
+		PlanRepository $plans,
+		PlanService $plan_service,
+		SubscriptionService $subscriptions,
+		SubscriptionRepository $subscription_repository,
+		WebsiteTypeRepository $website_types,
+		WebsiteTypeService $website_type_service,
+		WebsiteProvisioningService $provisioning,
+		$logger = null
+	) {
+		$this->plans                   = $plans;
+		$this->plan_service            = $plan_service;
+		$this->subscriptions           = $subscriptions;
+		$this->subscription_repository = $subscription_repository;
+		$this->website_types           = $website_types;
+		$this->website_type_service    = $website_type_service;
+		$this->provisioning            = $provisioning;
+		$this->logger                  = $logger;
+	}
+
+	// -----------------------------------------------------------------
+	// Pure helpers (unit-tested).
+	// -----------------------------------------------------------------
+
+	/**
+	 * Password policy: at least 8 characters with a letter and a number.
+	 *
+	 * @param string $password Candidate password.
+	 * @return string Error message, or '' when acceptable.
+	 */
+	public static function password_error( $password ) {
+		$password = (string) $password;
+		if ( strlen( $password ) < 8 ) {
+			return 'Password must be at least 8 characters.';
+		}
+		if ( ! preg_match( '/[A-Za-z]/', $password ) || ! preg_match( '/[0-9]/', $password ) ) {
+			return 'Password must include at least one letter and one number.';
+		}
+		return '';
+	}
+
+	/**
+	 * Base username derived from an email local part (pure).
+	 *
+	 * @param string $email Email address.
+	 * @return string Sanitized base, never empty.
+	 */
+	public static function username_base_from_email( $email ) {
+		$local = explode( '@', (string) $email )[0];
+		$base  = strtolower( preg_replace( '/[^a-zA-Z0-9._-]/', '', $local ) );
+		$base  = trim( $base, '._-' );
+		if ( '' === $base ) {
+			$base = 'owner';
+		}
+		return substr( $base, 0, 50 );
+	}
+
+	/**
+	 * Human message for a subdomain validation reason (pure).
+	 *
+	 * @param string $reason Reason code.
+	 * @return string
+	 */
+	public static function subdomain_reason_message( $reason ) {
+		switch ( $reason ) {
+			case 'empty':
+				return 'Please choose a website address.';
+			case 'too_short':
+				return 'Website address must be at least 3 characters.';
+			case 'too_long':
+				return 'Website address is too long.';
+			case 'invalid_characters':
+				return 'Use only lowercase letters, numbers and hyphens.';
+			case 'reserved':
+				return 'That website address is reserved. Please choose another.';
+			case 'taken':
+				return 'That website address is already taken. Please choose another.';
+			default:
+				return 'Please choose a valid website address.';
+		}
+	}
+
+	// -----------------------------------------------------------------
+	// Rate limiting (transient counters, fixed windows).
+	// -----------------------------------------------------------------
+
+	/**
+	 * Client IP for rate limiting. Only REMOTE_ADDR is trusted;
+	 * forwarded headers are spoofable and ignored.
+	 *
+	 * @return string
+	 */
+	private function client_ip() {
+		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+	}
+
+	/**
+	 * Fixed-window rate limit check + increment.
+	 *
+	 * @param string $bucket Bucket name.
+	 * @param string $subject Subject (IP, login, ...).
+	 * @param int    $max Max attempts per window.
+	 * @param int    $window Window seconds.
+	 * @return bool True when the attempt is allowed.
+	 */
+	private function rate_limit_allow( $bucket, $subject, $max, $window ) {
+		$slot = (int) floor( time() / $window );
+		$key  = 'esm_rl_' . $bucket . '_' . md5( $subject . '|' . $slot );
+		$count = (int) get_transient( $key );
+		if ( $count >= $max ) {
+			return false;
+		}
+		set_transient( $key, $count + 1, $window );
+		return true;
+	}
+
+	/**
+	 * Rate-limit WP_Error.
+	 *
+	 * @return \WP_Error
+	 */
+	private function rate_limited_error() {
+		return new \WP_Error(
+			'esm_rate_limited',
+			__( 'Too many attempts. Please wait a few minutes and try again.', 'ecommerce-saas-manager' ),
+			array( 'status' => 429 )
+		);
+	}
+
+	/**
+	 * Validation WP_Error carrying field-level messages for the UI.
+	 *
+	 * @param array $fields Field => message.
+	 * @return \WP_Error
+	 */
+	private function validation_error( $fields ) {
+		return new \WP_Error(
+			'esm_validation_failed',
+			__( 'Please fix the highlighted fields and try again.', 'ecommerce-saas-manager' ),
+			array(
+				'status' => 422,
+				'fields' => $fields,
+			)
+		);
+	}
+
+	// -----------------------------------------------------------------
+	// Session handling.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Log a user in (auth cookie) and return a fresh REST nonce bound
+	 * to the new session, so the Get Started page can immediately call
+	 * authenticated endpoints (e.g. provisioning progress polling).
+	 *
+	 * @param int  $user_id User ID.
+	 * @param bool $remember Remember-me cookie lifetime.
+	 * @return string REST nonce.
+	 */
+	private function establish_session( $user_id, $remember = false ) {
+		$user_id    = (int) $user_id;
+		$expiration = time() + ( $remember ? 14 * DAY_IN_SECONDS : 2 * DAY_IN_SECONDS );
+		$manager    = \WP_Session_Tokens::get_instance( $user_id );
+		$token      = $manager->create( $expiration );
+
+		wp_set_current_user( $user_id );
+		wp_set_auth_cookie( $user_id, $remember, '', $token );
+
+		// wp_create_nonce() reads the session token from the logged-in
+		// cookie; seed it so the nonce matches the cookie just set.
+		$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( $user_id, $expiration, 'logged_in', $token );
+
+		$user = get_userdata( $user_id );
+		if ( $user ) {
+			/** This action is documented in wp-includes/user.php */
+			do_action( 'wp_login', $user->user_login, $user );
+		}
+
+		return wp_create_nonce( 'wp_rest' );
+	}
+
+	/**
+	 * Public user representation.
+	 *
+	 * @param \WP_User $user User.
+	 * @return array
+	 */
+	private function format_user( $user ) {
+		return array(
+			'id'    => (int) $user->ID,
+			'name'  => $user->display_name,
+			'email' => $user->user_email,
+		);
+	}
+
+	/**
+	 * Owner payload: user + stores + subscription + dashboard URL.
+	 * Caller must have the owner as current user for store scoping.
+	 *
+	 * @param \WP_User $user Owner.
+	 * @return array
+	 */
+	private function owner_payload( $user ) {
+		$stores       = $this->provisioning->list_stores_for_current_user( array( 'limit' => 50 ) );
+		$subscription = $this->subscription_repository->get_current_for_owner( (int) $user->ID );
+
+		$dashboard_url = admin_url();
+		foreach ( $stores['stores'] as $store ) {
+			if ( ! empty( $store['dashboard_url'] ) ) {
+				$dashboard_url = $store['dashboard_url'];
+				break;
+			}
+		}
+
+		$subscription_data = null;
+		if ( $subscription ) {
+			$subscription_data              = $this->subscriptions->format_for_rest( $subscription );
+			$plan                           = $this->plans->get_plan( (int) $subscription->plan_id );
+			$subscription_data['plan_slug'] = $plan ? $plan->slug : null;
+		}
+
+		return array(
+			'user'          => $this->format_user( $user ),
+			'stores'        => $stores['stores'],
+			'subscription'  => $subscription_data,
+			'dashboard_url' => $dashboard_url,
+		);
+	}
+
+	// -----------------------------------------------------------------
+	// Public options for the Get Started form.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Everything the form needs in one call: public plans, website
+	 * types with their categories, templates, subdomain suffix.
+	 * No provider IDs or secrets.
+	 *
+	 * @return array
+	 */
+	public function options() {
+		$plans             = array();
+		$default_plan_slug = '';
+		foreach ( $this->plans->get_plans( true, true ) as $plan ) {
+			$aggregate = $this->plan_service->get_plan_aggregate( (int) $plan->id );
+			if ( ! $aggregate ) {
+				continue;
+			}
+			$formatted = $this->plan_service->format_plan_for_rest( $aggregate );
+			unset( $formatted['themes'], $formatted['plugins'], $formatted['blocks'] );
+			$plans[] = $formatted;
+			if ( '' === $default_plan_slug && ( ! empty( $formatted['is_recommended'] ) || ! empty( $formatted['is_featured'] ) ) ) {
+				$default_plan_slug = $formatted['slug'];
+			}
+		}
+		if ( '' === $default_plan_slug && $plans ) {
+			$default_plan_slug = $plans[0]['slug'];
+		}
+
+		$types = array();
+		foreach ( $this->website_types->list_types( true ) as $type ) {
+			$categories = array();
+			foreach ( $this->website_types->list_categories( (int) $type->id, true ) as $category ) {
+				$categories[] = array(
+					'id'   => (int) $category->id,
+					'name' => $category->name,
+					'slug' => $category->slug,
+					'icon' => $category->icon,
+				);
+			}
+			$types[] = array(
+				'id'          => (int) $type->id,
+				'name'        => $type->name,
+				'slug'        => $type->slug,
+				'description' => $type->description,
+				'icon'        => $type->icon,
+				'categories'  => $categories,
+			);
+		}
+
+		$templates = array();
+		foreach ( $this->website_types->list_templates( true ) as $template ) {
+			$formatted   = $this->website_type_service->format_template_for_rest( $template );
+			$templates[] = array(
+				'slug'              => $formatted['slug'],
+				'name'              => $formatted['name'],
+				'description'       => $formatted['description'],
+				'website_type_slug' => $formatted['website_type_slug'],
+				'categories'        => $formatted['categories'],
+				'is_premium'        => $formatted['is_premium'],
+			);
+		}
+
+		$network = function_exists( 'get_network' ) ? get_network() : null;
+
+		return array(
+			'plans'             => $plans,
+			'default_plan_slug' => $default_plan_slug,
+			'website_types'     => $types,
+			'templates'         => $templates,
+			'subdomain_suffix'  => $network ? '.' . $network->domain : '',
+			'site_name'         => get_bloginfo( 'name' ),
+		);
+	}
+
+	/**
+	 * Subdomain availability check (format, reserved, taken).
+	 *
+	 * @param string $subdomain Requested label.
+	 * @return array|WP_Error {available, subdomain, reason, message}
+	 */
+	public function subdomain_check( $subdomain ) {
+		if ( ! $this->rate_limit_allow( 'subdomain', $this->client_ip(), 60, HOUR_IN_SECONDS ) ) {
+			return $this->rate_limited_error();
+		}
+
+		$check = WebsiteProvisioningService::validate_subdomain( $subdomain );
+		if ( ! $check['valid'] ) {
+			return array(
+				'available' => false,
+				'subdomain' => $check['subdomain'],
+				'reason'    => $check['error'],
+				'message'   => self::subdomain_reason_message( $check['error'] ),
+			);
+		}
+
+		$label = $check['subdomain'];
+		$taken = (bool) $this->provisioning->repository()->get_store_by_subdomain( $label );
+		if ( ! $taken && is_multisite() ) {
+			$network = get_network();
+			$taken   = (bool) get_site_by_path( $label . '.' . $network->domain, '/' );
+		}
+
+		return array(
+			'available' => ! $taken,
+			'subdomain' => $label,
+			'reason'    => $taken ? 'taken' : '',
+			'message'   => $taken
+				? self::subdomain_reason_message( 'taken' )
+				: __( 'This website address is available.', 'ecommerce-saas-manager' ),
+		);
+	}
+
+	// -----------------------------------------------------------------
+	// Registration.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Register a business owner + subscription + (when entitled) store.
+	 *
+	 * Input: name, email, password, plan_slug (or plan_id),
+	 * billing_cycle, website_type_id/slug, business_category_id/slug,
+	 * template_slug (optional, empty = category auto-apply),
+	 * business_name, subdomain, country, city, phone.
+	 *
+	 * @param array $input Raw input.
+	 * @return array|WP_Error
+	 */
+	public function register( $input ) {
+		$input = is_array( $input ) ? $input : array();
+
+		if ( ! $this->rate_limit_allow( 'register', $this->client_ip(), 10, HOUR_IN_SECONDS ) ) {
+			return $this->rate_limited_error();
+		}
+
+		$name          = isset( $input['name'] ) ? sanitize_text_field( (string) $input['name'] ) : '';
+		$email         = isset( $input['email'] ) ? sanitize_email( (string) $input['email'] ) : '';
+		$password      = isset( $input['password'] ) ? (string) $input['password'] : '';
+		$business_name = isset( $input['business_name'] ) ? sanitize_text_field( (string) $input['business_name'] ) : '';
+		$phone         = isset( $input['phone'] ) ? sanitize_text_field( (string) $input['phone'] ) : '';
+		$city          = isset( $input['city'] ) ? sanitize_text_field( (string) $input['city'] ) : '';
+		$country       = isset( $input['country'] ) ? strtoupper( sanitize_text_field( (string) $input['country'] ) ) : 'US';
+		$billing_cycle = isset( $input['billing_cycle'] ) ? sanitize_key( (string) $input['billing_cycle'] ) : 'monthly';
+		if ( ! in_array( $billing_cycle, array( 'monthly', 'yearly' ), true ) ) {
+			$billing_cycle = 'monthly';
+		}
+
+		$fields = array();
+		if ( '' === $name ) {
+			$fields['name'] = __( 'Please enter your name.', 'ecommerce-saas-manager' );
+		}
+		if ( '' === $email || ! is_email( $email ) ) {
+			$fields['email'] = __( 'Please enter a valid email address.', 'ecommerce-saas-manager' );
+		} elseif ( email_exists( $email ) ) {
+			$fields['email'] = __( 'An account with this email already exists. Please log in instead.', 'ecommerce-saas-manager' );
+		}
+		$password_error = self::password_error( $password );
+		if ( '' !== $password_error ) {
+			$fields['password'] = $password_error;
+		}
+		if ( '' === $business_name ) {
+			$fields['business_name'] = __( 'Please enter your business name.', 'ecommerce-saas-manager' );
+		}
+		if ( ! preg_match( '/^[A-Z]{2}$/', $country ) ) {
+			$fields['country'] = __( 'Please choose your country.', 'ecommerce-saas-manager' );
+		}
+
+		// Plan must exist, be public and active (never trust the client).
+		$plan = null;
+		if ( ! empty( $input['plan_slug'] ) ) {
+			$plan = $this->plans->get_plan_by_slug( sanitize_title( (string) $input['plan_slug'] ) );
+		} elseif ( ! empty( $input['plan_id'] ) ) {
+			$plan = $this->plans->get_plan( absint( $input['plan_id'] ) );
+		}
+		if ( ! $plan || 'active' !== $plan->status || empty( $plan->is_public ) ) {
+			$fields['plan_slug'] = __( 'Please choose a plan.', 'ecommerce-saas-manager' );
+			$plan                = null;
+		}
+
+		// Website type + category must exist and match.
+		$type = null;
+		if ( ! empty( $input['website_type_id'] ) ) {
+			$type = $this->website_types->get_type( absint( $input['website_type_id'] ) );
+		} elseif ( ! empty( $input['website_type_slug'] ) || ! empty( $input['website_type'] ) ) {
+			$type = $this->website_types->get_type_by_slug(
+				sanitize_title( (string) ( ! empty( $input['website_type_slug'] ) ? $input['website_type_slug'] : $input['website_type'] ) )
+			);
+		}
+		if ( ! $type || 'active' !== $type->status ) {
+			$fields['website_type'] = __( 'Please choose your website type.', 'ecommerce-saas-manager' );
+			$type                   = null;
+		}
+
+		$category = null;
+		if ( ! empty( $input['business_category_id'] ) ) {
+			$category = $this->website_types->get_category( absint( $input['business_category_id'] ) );
+		} elseif ( ! empty( $input['business_category_slug'] ) && $type ) {
+			$category = $this->website_types->get_category_by_slug(
+				(int) $type->id,
+				sanitize_title( (string) $input['business_category_slug'] )
+			);
+		}
+		if ( ! empty( $input['business_category_id'] ) || ! empty( $input['business_category_slug'] ) ) {
+			if ( ! $category || 'active' !== $category->status || ( $type && (int) $category->website_type_id !== (int) $type->id ) ) {
+				$fields['business_category'] = __( 'Please choose a category for your website type.', 'ecommerce-saas-manager' );
+				$category                    = null;
+			}
+		}
+
+		// Template optional: empty means category auto-apply.
+		$template_slug = isset( $input['template_slug'] ) ? sanitize_title( (string) $input['template_slug'] ) : '';
+		if ( 'auto' === $template_slug ) {
+			$template_slug = '';
+		}
+		if ( '' !== $template_slug ) {
+			$template = $this->website_types->get_template_by_slug( $template_slug );
+			if ( ! $template || 'active' !== $template->status ) {
+				$fields['template_slug'] = __( 'The selected design is not available. Choose Auto instead.', 'ecommerce-saas-manager' );
+			}
+		}
+
+		// Subdomain format + availability (re-checked at provisioning).
+		$raw_subdomain = isset( $input['subdomain'] ) ? (string) $input['subdomain'] : '';
+		$subdomain     = '';
+		if ( '' === trim( $raw_subdomain ) ) {
+			$fields['subdomain'] = self::subdomain_reason_message( 'empty' );
+		} else {
+			$check = WebsiteProvisioningService::validate_subdomain( $raw_subdomain );
+			if ( ! $check['valid'] ) {
+				$fields['subdomain'] = self::subdomain_reason_message( $check['error'] );
+			} else {
+				$subdomain = $check['subdomain'];
+				$taken     = (bool) $this->provisioning->repository()->get_store_by_subdomain( $subdomain );
+				if ( ! $taken && is_multisite() ) {
+					$network = get_network();
+					$taken   = (bool) get_site_by_path( $subdomain . '.' . $network->domain, '/' );
+				}
+				if ( $taken ) {
+					$fields['subdomain'] = self::subdomain_reason_message( 'taken' );
+				}
+			}
+		}
+
+		if ( $fields ) {
+			return $this->validation_error( $fields );
+		}
+
+		// Create the owner user. wp_insert_user() sends no email;
+		// wp_new_user_notification() is intentionally never called.
+		$username = self::username_base_from_email( $email );
+		if ( username_exists( $username ) ) {
+			$suffix = 2;
+			while ( username_exists( $username . $suffix ) ) {
+				$suffix++;
+			}
+			$username = $username . $suffix;
+		}
+
+		$user_id = wp_insert_user(
+			array(
+				'user_login'   => $username,
+				'user_email'   => $email,
+				'user_pass'    => $password,
+				'display_name' => $name,
+				'first_name'   => $name,
+				'role'         => 'subscriber',
+			)
+		);
+		if ( is_wp_error( $user_id ) ) {
+			return new \WP_Error(
+				'esm_registration_failed',
+				__( 'We could not create your account. Please try again.', 'ecommerce-saas-manager' ),
+				array( 'status' => 500 )
+			);
+		}
+		$user_id = (int) $user_id;
+		update_user_meta( $user_id, self::OWNER_META, 1 );
+		if ( '' !== $phone ) {
+			update_user_meta( $user_id, 'ecommerce_saas_manager_phone', $phone );
+		}
+
+		// Log the owner in first: subscription + provisioning services
+		// scope ownership to the current user.
+		$rest_nonce = $this->establish_session( $user_id );
+		$user       = get_userdata( $user_id );
+
+		// Subscription: trial plans start trialing (manual provider,
+		// mirroring the admin flow); no-trial plans start pending.
+		$subscription = $this->subscriptions->create_subscription(
+			array(
+				'owner_id'            => $user_id,
+				'plan_id'             => (int) $plan->id,
+				'billing_cycle'       => $billing_cycle,
+				'provider'            => 'manual',
+				'use_trial'           => true,
+				'require_public_plan' => true,
+			)
+		);
+		if ( is_wp_error( $subscription ) ) {
+			// Roll back the just-created account so the email can retry.
+			if ( function_exists( 'wpmu_delete_user' ) ) {
+				wpmu_delete_user( $user_id );
+			} else {
+				require_once ABSPATH . 'wp-admin/includes/user.php';
+				wp_delete_user( $user_id );
+			}
+			wp_logout();
+			return $subscription;
+		}
+
+		if ( $this->logger ) {
+			$this->logger->audit(
+				'owner.registered',
+				'Business owner registered via Get Started.',
+				array(
+					'user_id'         => $user_id,
+					'plan_slug'       => $plan->slug,
+					'billing_cycle'   => $billing_cycle,
+					'subscription_id' => (int) $subscription->id,
+					'status'          => $subscription->status,
+					'subdomain'       => $subdomain,
+				)
+			);
+		}
+
+		$payload              = $this->owner_payload( $user );
+		$payload['rest_nonce'] = $rest_nonce;
+		$payload['store']      = null;
+		$payload['job']        = null;
+		$payload['job_id']     = null;
+
+		// Pending subscription (no trial): payment must activate it
+		// before a store can be generated.
+		if ( ! in_array( $subscription->status, array( 'trialing', 'active' ), true ) ) {
+			$payload['next_step'] = 'payment_required';
+			$payload['message']   = __( 'Your account is ready. Complete payment to activate your plan and generate your store.', 'ecommerce-saas-manager' );
+			return $payload;
+		}
+
+		// Queue store generation in the background; the UI polls the
+		// provisioning job endpoint for progress.
+		$result = $this->provisioning->create_store(
+			array(
+				'subscription_id'      => (int) $subscription->id,
+				'website_type_id'      => (int) $type->id,
+				'business_category_id' => $category ? (int) $category->id : 0,
+				'template_slug'        => $template_slug,
+				'subdomain'            => $subdomain,
+				'business_name'        => $business_name,
+				'client_request_id'    => 'owner-register-' . $user_id . '-' . $subdomain,
+				'run_immediately'      => false,
+				'answers'              => array(
+					'business_name'           => $business_name,
+					'business_email'          => $email,
+					'business_phone'          => $phone,
+					'business_country'        => $country,
+					'business_city'           => $city,
+					'generate_sample_content' => true,
+				),
+			)
+		);
+
+		if ( is_wp_error( $result ) ) {
+			// Account + subscription exist; the owner can retry store
+			// creation after login instead of registering again.
+			$data                 = $result->get_error_data();
+			$payload['next_step'] = 'retry_store_creation';
+			$payload['message']   = $result->get_error_message();
+			$payload['error']     = array(
+				'code'     => $result->get_error_code(),
+				'store_id' => isset( $data['store_id'] ) ? (int) $data['store_id'] : null,
+				'job_id'   => isset( $data['job_id'] ) ? (int) $data['job_id'] : null,
+			);
+			if ( $this->logger ) {
+				$this->logger->warning(
+					'owner.registration_store_failed',
+					'Store creation failed during owner registration.',
+					array(
+						'user_id' => $user_id,
+						'code'    => $result->get_error_code(),
+					)
+				);
+			}
+			return $payload;
+		}
+
+		$payload['store']        = $result['store'];
+		$payload['job']          = $result['job'];
+		$payload['job_id']       = isset( $result['job']['job_id'] ) ? (int) $result['job']['job_id'] : null;
+		$payload['progress_url'] = $payload['job_id']
+			? rest_url( 'saas/v1/provisioning/' . $payload['job_id'] )
+			: null;
+		$payload['next_step']    = 'generating';
+
+		// Refresh stores/subscription now that the store exists.
+		$refreshed              = $this->owner_payload( $user );
+		$payload['stores']      = $refreshed['stores'];
+		$payload['subscription'] = $refreshed['subscription'];
+
+		return $payload;
+	}
+
+	// -----------------------------------------------------------------
+	// Login / logout / me.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Log an owner in by email or username. Generic errors only.
+	 *
+	 * @param array $input login, password, remember.
+	 * @return array|WP_Error
+	 */
+	public function login( $input ) {
+		$input    = is_array( $input ) ? $input : array();
+		$login    = isset( $input['login'] ) ? sanitize_text_field( (string) $input['login'] ) : '';
+		$password = isset( $input['password'] ) ? (string) $input['password'] : '';
+		$remember = ! empty( $input['remember'] );
+
+		if ( ! $this->rate_limit_allow( 'login', $this->client_ip() . '|' . strtolower( $login ), 10, 15 * MINUTE_IN_SECONDS ) ) {
+			return $this->rate_limited_error();
+		}
+
+		$generic = new \WP_Error(
+			'esm_login_failed',
+			__( 'Invalid email or password. Please try again.', 'ecommerce-saas-manager' ),
+			array( 'status' => 401 )
+		);
+		if ( '' === $login || '' === $password ) {
+			return $generic;
+		}
+
+		$user = is_email( $login ) ? get_user_by( 'email', $login ) : get_user_by( 'login', $login );
+		if ( ! $user ) {
+			// Timing parity: run a dummy password check.
+			wp_check_password( $password, '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG' );
+			return $generic;
+		}
+		if ( ! wp_check_password( $password, $user->user_pass, $user->ID ) ) {
+			return $generic;
+		}
+
+		$rest_nonce = $this->establish_session( (int) $user->ID, $remember );
+
+		$payload               = $this->owner_payload( $user );
+		$payload['rest_nonce'] = $rest_nonce;
+		$payload['redirect_url'] = $payload['dashboard_url'];
+
+		return $payload;
+	}
+
+	/**
+	 * Log the current user out.
+	 *
+	 * @return array
+	 */
+	public function logout() {
+		wp_logout();
+		return array( 'logged_out' => true );
+	}
+
+	/**
+	 * Current owner payload (authenticated route).
+	 *
+	 * @return array|WP_Error
+	 */
+	public function me() {
+		$user = wp_get_current_user();
+		if ( ! $user || ! $user->ID ) {
+			return new \WP_Error(
+				'esm_not_logged_in',
+				__( 'Please log in.', 'ecommerce-saas-manager' ),
+				array( 'status' => 401 )
+			);
+		}
+		return $this->owner_payload( $user );
+	}
+}
