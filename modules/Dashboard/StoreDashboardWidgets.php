@@ -20,6 +20,12 @@
  * for non-super-admins so store owners never see WordPress
  * branding/version in their store admin.
  *
+ * User directive (v1.15.6): "Send to user dashboard" — the
+ * wp-admin My Sites page (my-sites.php, Primary Site picker
+ * listing the main site + their store) must never show for
+ * owners; redirect non-super-admins to the owner dashboard
+ * (/dashboard/ on the main site) instead.
+ *
  * Scope: dashboard widgets — store subsites only; the main site
  * (blog_id 1) dashboard is never touched. Admin bar and admin
  * footer — every site where a non-super-admin sees them. Super
@@ -54,6 +60,23 @@ class StoreDashboardWidgets {
 		// Late priority so no other plugin/theme footer text wins.
 		add_filter( 'admin_footer_text', array( $this, 'remove_admin_footer_text' ), 999 );
 		add_filter( 'update_footer', array( $this, 'remove_admin_footer_text' ), 999 );
+		// My Sites page: owners go to the owner dashboard instead.
+		add_action( 'load-my-sites.php', array( $this, 'redirect_my_sites_to_dashboard' ) );
+	}
+
+	/**
+	 * Redirect non-super-admins who land on wp-admin My Sites
+	 * (my-sites.php on the main site or any store) to the owner
+	 * dashboard on the main site. Super admins keep the normal
+	 * My Sites page.
+	 */
+	public function redirect_my_sites_to_dashboard() {
+		if ( ! is_multisite() || ! is_user_logged_in() || is_super_admin() ) {
+			return;
+		}
+
+		wp_safe_redirect( network_site_url( '/dashboard/' ) );
+		exit;
 	}
 
 	/**
