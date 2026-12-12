@@ -18,6 +18,21 @@
 		});
 	}
 
+	var search = document.querySelector('[data-esm-website-search]');
+	if (search) {
+		search.addEventListener('input', function () {
+			var q = search.value.trim().toLowerCase();
+			var visible = 0;
+			Array.prototype.forEach.call(document.querySelectorAll('[data-esm-website-row]'), function (row) {
+				var match = !q || (row.getAttribute('data-search') || '').indexOf(q) !== -1;
+				row.style.display = match ? '' : 'none';
+				if (match) { visible++; }
+			});
+			var none = document.querySelector('[data-esm-website-none]');
+			if (none) { none.hidden = visible > 0; }
+		});
+	}
+
 	function goHome() {
 		window.location.href = config.homeUrl || '/';
 	}

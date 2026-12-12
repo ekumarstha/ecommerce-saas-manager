@@ -1,41 +1,36 @@
 <?php
 /**
- * Owner dashboard: standalone app layout (v1.13.0).
+ * Owner dashboard: standalone app layout (v1.15.0 redesign).
  *
- * The dashboard is a complete separate layout, only for logged-in
- * owners — not a public page inside the marketing theme. On the
- * dashboard page (slug "dashboard" by default, filterable via
- * esm_owner_dashboard_slug; the page should contain the
- * [saas_owner_dashboard] shortcode) template_redirect renders a
- * standalone shell: own top bar (logo/site name, owner, log out),
- * left sidebar menu (Dashboard, My Websites, My Profile, Domains,
- * Subscription, Usage, Settings, Log out) and a right content area
- * switched by the ?section= query parameter (server-rendered,
- * bookmarkable). No marketing theme header/footer/CTA is shown.
+ * Matches the owner's screenshot spec: dark navy left sidebar
+ * (logo + MyEcommercey, Dashboard / My Websites / Subscriptions /
+ * Billing & Invoices / Settings, owner card + Logout at the
+ * bottom), top bar (notification bell with badge, avatar + name +
+ * dropdown), right content area. Purple accent (#7c3aed).
  *
- * Logged-out visitors see only a clean login prompt card (no
- * sidebar, no data) linking to /get-started/#login.
+ * Private: only logged-in owners; logged-out visitors see a login
+ * prompt card and no data. All data is real and strictly scoped
+ * to get_current_user_id(): stores (owner_id), subscriptions
+ * (owner_id), invoices (owner_id). Sections are server-rendered
+ * via ?section= (overview|websites|subscriptions|billing|
+ * settings; legacy profile/domains/usage/subscription slugs map
+ * onto the new sections so old links keep working).
  *
- * The [saas_owner_dashboard] shortcode still works if placed on
- * another page: it renders the same shell inline as a fallback
- * (the takeover only fires on the dashboard page itself).
+ * Settings sub-panels (?sub=): Profile (name/email/phone, real),
+ * Account & Security (password change, real), Notifications
+ * (toggles in user meta, real), Email (SMTP) / API Settings /
+ * Google Auth / App Settings — honest not-configured panels, no
+ * faked working settings. Billing Payment Methods shows the real
+ * saved-method state (none until Stripe checkout is connected).
  *
- * Owner scoping is strict and server-side: every query is keyed to
- * get_current_user_id() — stores via owner_id, the subscription via
- * get_current_for_owner(). Nothing identifying is read from
- * request input. Profile updates (display name, password) require
- * a nonce; password change also requires the current password and
- * the same strength rule as registration. Log out reuses the
- * existing POST /saas/v1/owner/logout endpoint (wp_rest nonce) via
- * assets/js/owner-dashboard.js, with a wp_logout_url() no-JS
- * fallback. UI is Bootstrap 5.3.3 from the jsDelivr CDN (dashboard
- * only) plus a custom stylesheet for the navy/blue brand colours.
+ * UI: Bootstrap 5.3.3 CDN (dashboard only) + custom CSS.
  *
  * @package EcommerceSaasManager\Modules\Dashboard
  */
 
 namespace EcommerceSaasManager\Modules\Dashboard;
 
+use EcommerceSaasManager\Modules\Invoices\InvoiceService;
 use EcommerceSaasManager\Modules\OwnerAuth\OwnerAuthService;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
@@ -51,33 +46,20 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class OwnerDashboardShortcode {
 
-	/**
-	 * Provisioning service (store formatting + repository).
-	 *
-	 * @var WebsiteProvisioningService
-	 */
+	/** @var WebsiteProvisioningService */
 	private $provisioning;
 
-	/**
-	 * Subscription repository.
-	 *
-	 * @var SubscriptionRepository
-	 */
+	/** @var SubscriptionRepository */
 	private $subscriptions_repository;
 
-	/**
-	 * Subscription service (REST formatting).
-	 *
-	 * @var SubscriptionService
-	 */
+	/** @var SubscriptionService */
 	private $subscriptions;
 
-	/**
-	 * Plan repository (plan rows + limits).
-	 *
-	 * @var PlanRepository
-	 */
+	/** @var PlanRepository */
 	private $plans;
+
+	/** @var InvoiceService|null */
+	private $invoices;
 
 	/**
 	 * Constructor.
@@ -86,17 +68,20 @@ class OwnerDashboardShortcode {
 	 * @param SubscriptionRepository     $subscriptions_repository Subscription repository.
 	 * @param SubscriptionService        $subscriptions Subscription service.
 	 * @param PlanRepository             $plans Plan repository.
+	 * @param InvoiceService|null        $invoices Invoice service (billing).
 	 */
 	public function __construct(
 		WebsiteProvisioningService $provisioning,
 		SubscriptionRepository $subscriptions_repository,
 		SubscriptionService $subscriptions,
-		PlanRepository $plans
+		PlanRepository $plans,
+		$invoices = null
 	) {
 		$this->provisioning             = $provisioning;
 		$this->subscriptions_repository = $subscriptions_repository;
 		$this->subscriptions            = $subscriptions;
 		$this->plans                    = $plans;
+		$this->invoices                 = $invoices;
 	}
 
 	/**
@@ -112,7 +97,6 @@ class OwnerDashboardShortcode {
 	 * Register (not enqueue) CSS/JS; enqueued when rendering.
 	 */
 	public function register_assets() {
-		// Bootstrap 5.3.3 (pinned) from CDN — dashboard only.
 		wp_register_style(
 			'esm-bootstrap',
 			'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
@@ -135,7 +119,7 @@ class OwnerDashboardShortcode {
 	}
 
 	/**
-	 * Enqueue dashboard assets + JS config (logged-in only for JS).
+	 * Enqueue dashboard assets + JS config.
 	 */
 	private function enqueue_assets() {
 		wp_enqueue_style( 'esm-bootstrap' );
@@ -157,10 +141,7 @@ class OwnerDashboardShortcode {
 	}
 
 	/**
-	 * Whether the current request is the dashboard page: a page
-	 * whose slug matches the (filterable) dashboard slug. Slug-only
-	 * detection keeps the shortcode rendering inline (not taking
-	 * over) when placed on any other page.
+	 * Whether the current request is the dashboard page.
 	 *
 	 * @return bool
 	 */
@@ -177,12 +158,11 @@ class OwnerDashboardShortcode {
 	}
 
 	/**
-	 * Standalone takeover on the dashboard page; also handles the
-	 * profile form POST (from the takeover or the inline fallback)
-	 * before any output.
+	 * Standalone takeover on the dashboard page; also handles
+	 * settings form POSTs before any output.
 	 */
 	public function maybe_takeover() {
-		$this->maybe_handle_profile_post();
+		$this->maybe_handle_post();
 
 		if ( ! $this->is_dashboard_page() ) {
 			return;
@@ -222,49 +202,60 @@ class OwnerDashboardShortcode {
 	}
 
 	/**
-	 * Current dashboard section from ?section= (allowlisted).
-	 *
-	 * @return string
-	 */
-	private function current_section() {
-		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : 'overview'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
-		return isset( $this->sections()[ $section ] ) ? $section : 'overview';
-	}
-
-	/**
-	 * Sidebar sections: slug => label.
+	 * Sidebar sections: slug => [label, icon].
 	 *
 	 * @return array
 	 */
 	private function sections() {
 		return array(
-			'overview'     => __( 'Dashboard', 'ecommerce-saas-manager' ),
-			'websites'     => __( 'My Websites', 'ecommerce-saas-manager' ),
-			'profile'      => __( 'My Profile', 'ecommerce-saas-manager' ),
-			'domains'      => __( 'Domains', 'ecommerce-saas-manager' ),
-			'subscription' => __( 'Subscription', 'ecommerce-saas-manager' ),
-			'usage'        => __( 'Usage', 'ecommerce-saas-manager' ),
-			'settings'     => __( 'Settings', 'ecommerce-saas-manager' ),
+			'overview'      => array( __( 'Dashboard', 'ecommerce-saas-manager' ), '▦' ),
+			'websites'      => array( __( 'My Websites', 'ecommerce-saas-manager' ), '▤' ),
+			'subscriptions' => array( __( 'Subscriptions', 'ecommerce-saas-manager' ), '▥' ),
+			'billing'       => array( __( 'Billing & Invoices', 'ecommerce-saas-manager' ), '▧' ),
+			'settings'      => array( __( 'Settings', 'ecommerce-saas-manager' ), '⚙' ),
 		);
 	}
 
 	/**
-	 * Dashboard URL for a section (current page permalink).
+	 * Current section (allowlisted; legacy slugs mapped).
 	 *
-	 * @param string $section Section slug.
 	 * @return string
 	 */
-	private function section_url( $section ) {
+	private function current_section() {
+		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : 'overview'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		$legacy  = array(
+			'profile'      => 'settings',
+			'domains'      => 'websites',
+			'usage'        => 'overview',
+			'subscription' => 'subscriptions',
+		);
+		if ( isset( $legacy[ $section ] ) ) {
+			$section = $legacy[ $section ];
+		}
+		return isset( $this->sections()[ $section ] ) ? $section : 'overview';
+	}
+
+	/**
+	 * Dashboard URL for a section (+ extra query args).
+	 *
+	 * @param string $section Section slug.
+	 * @param array  $args Extra query args.
+	 * @return string
+	 */
+	private function section_url( $section, $args = array() ) {
 		$base = get_permalink( get_queried_object_id() );
 		if ( ! $base ) {
 			$slug = apply_filters( 'esm_owner_dashboard_slug', 'dashboard' );
 			$base = home_url( '/' . $slug . '/' );
 		}
-		return 'overview' === $section ? $base : add_query_arg( 'section', $section, $base );
+		if ( 'overview' !== $section ) {
+			$args = array_merge( array( 'section' => $section ), $args );
+		}
+		return $args ? add_query_arg( $args, $base ) : $base;
 	}
 
 	/**
-	 * Gather this owner's data (strictly current-user scoped).
+	 * Gather this owner's real data (current-user scoped only).
 	 *
 	 * @return array
 	 */
@@ -272,44 +263,128 @@ class OwnerDashboardShortcode {
 		$user     = wp_get_current_user();
 		$owner_id = (int) $user->ID;
 
-		$repository   = $this->provisioning->repository();
-		$store_rows   = $repository->list_stores(
+		$repository = $this->provisioning->repository();
+		$store_rows = $repository->list_stores(
 			array(
 				'owner_id' => $owner_id,
 				'limit'    => 100,
 			)
 		);
-		$stores_total = $repository->count_stores( $owner_id );
-		$storage_mb   = 0;
-		foreach ( $store_rows as $row ) {
-			$storage_mb += isset( $row->storage_used_mb ) ? (int) $row->storage_used_mb : 0;
+
+		$subscription_rows = $this->subscriptions_repository->list_subscriptions(
+			array(
+				'owner_id' => $owner_id,
+				'limit'    => 100,
+			)
+		);
+		$subscriptions_by_id = array();
+		foreach ( $subscription_rows as $row ) {
+			$subscriptions_by_id[ (int) $row->id ] = $this->subscriptions->format_for_rest( $row );
 		}
 
-		$subscription_row = $this->subscriptions_repository->get_current_for_owner( $owner_id );
-		$subscription     = $subscription_row ? $this->subscriptions->format_for_rest( $subscription_row ) : null;
-		$limits           = $subscription_row ? $this->plans->get_plan_limits( (int) $subscription_row->plan_id ) : array();
+		$current_row  = $this->subscriptions_repository->get_current_for_owner( $owner_id );
+		$subscription = $current_row ? $this->subscriptions->format_for_rest( $current_row ) : null;
+		$limits       = $current_row ? $this->plans->get_plan_limits( (int) $current_row->plan_id ) : array();
+
+		$invoice_rows = array();
+		if ( $this->invoices ) {
+			$invoice_rows = $this->invoices->repository()->list_invoices(
+				array(
+					'owner_id' => $owner_id,
+					'limit'    => 100,
+				)
+			);
+		}
+
+		$stores        = array();
+		$active_count  = 0;
+		$expired_count = 0;
+		foreach ( $store_rows as $row ) {
+			$store = $this->provisioning->format_store( $row );
+			$sub   = ! empty( $store['subscription_id'] ) && isset( $subscriptions_by_id[ $store['subscription_id'] ] )
+				? $subscriptions_by_id[ $store['subscription_id'] ] : null;
+			$store['subscription'] = $sub;
+			$store['expires_on']   = $this->store_expiry( $store, $sub );
+			$store['is_expired']   = $sub
+				? in_array( $sub['status'], array( 'expired', 'cancelled' ), true )
+				: in_array( $store['status'], array( 'suspended', 'archived' ), true );
+			if ( $store['is_expired'] ) {
+				$expired_count++;
+			} else {
+				$active_count++;
+			}
+			$stores[] = $store;
+		}
+
+		$unpaid = 0;
+		foreach ( $invoice_rows as $invoice ) {
+			if ( in_array( $invoice->status, array( 'open', 'unpaid', 'overdue', 'past_due' ), true ) ) {
+				$unpaid++;
+			}
+		}
+		$alerts = $unpaid;
+		foreach ( $subscriptions_by_id as $sub ) {
+			if ( in_array( $sub['status'], array( 'past_due', 'suspended', 'expired' ), true ) ) {
+				$alerts++;
+			}
+		}
 
 		$websites_limit = isset( $limits['websites'] ) ? $limits['websites'] : null;
 
 		return array(
-			'user'             => $user,
-			'store_rows'       => $store_rows,
-			'stores_total'     => $stores_total,
-			'storage_mb'       => $storage_mb,
-			'subscription'     => $subscription,
-			'limits'           => $limits,
-			'websites_limit'   => $websites_limit,
-			'storage_limit'    => isset( $limits['storage_mb'] ) ? $limits['storage_mb'] : null,
-			'domains_limit'    => isset( $limits['custom_domains'] ) ? $limits['custom_domains'] : null,
-			'can_add_store'    => ! $websites_limit || ! empty( $websites_limit['unlimited'] )
-				|| $stores_total < (int) $websites_limit['value'],
-			'get_started_url'  => home_url( '/get-started/' ),
-			'login_url'        => home_url( '/get-started/#login' ),
+			'user'              => $user,
+			'stores'            => $stores,
+			'stores_total'      => count( $stores ),
+			'active_count'      => $active_count,
+			'expired_count'     => $expired_count,
+			'subscriptions'     => array_values( $subscriptions_by_id ),
+			'subscription'      => $subscription,
+			'invoices'          => $invoice_rows,
+			'alerts'            => $alerts,
+			'limits'            => $limits,
+			'websites_limit'    => $websites_limit,
+			'can_add_store'     => ! $websites_limit || ! empty( $websites_limit['unlimited'] )
+				|| count( $stores ) < (int) $websites_limit['value'],
+			'get_started_url'   => home_url( '/get-started/' ),
+			'phone'             => (string) get_user_meta( $owner_id, 'ecommerce_saas_manager_phone', true ),
 		);
 	}
 
 	/**
-	 * Render the dashboard shell (or the logged-out login prompt).
+	 * Expiry datetime for a store (subscription first).
+	 *
+	 * @param array      $store Formatted store.
+	 * @param array|null $sub Formatted subscription.
+	 * @return string|null
+	 */
+	private function store_expiry( $store, $sub ) {
+		if ( $sub ) {
+			foreach ( array( 'expires_at', 'current_period_end', 'trial_ends_at', 'next_renewal_at' ) as $key ) {
+				if ( ! empty( $sub[ $key ] ) ) {
+					return $sub[ $key ];
+				}
+			}
+		}
+		return ! empty( $store['expires_at'] ) ? $store['expires_at'] : null;
+	}
+
+	/**
+	 * Avatar initials from display name.
+	 *
+	 * @param string $name Display name.
+	 * @return string
+	 */
+	private function initials( $name ) {
+		$parts = preg_split( '/\s+/', trim( (string) $name ) );
+		$out   = '';
+		foreach ( array_slice( $parts, 0, 2 ) as $part ) {
+			$out .= strtoupper( mb_substr( $part, 0, 1 ) );
+		}
+		return $out ? $out : 'U';
+	}
+
+	/**
+	 * Render the dashboard shell (or logged-out login prompt).
 	 *
 	 * @param bool $standalone True for the full-page takeover.
 	 * @return string HTML.
@@ -334,38 +409,66 @@ class OwnerDashboardShortcode {
 			return ob_get_clean();
 		}
 
-		$data    = $this->owner_data();
-		$user    = $data['user'];
-		$section = $this->current_section();
-		$initial = strtoupper( mb_substr( trim( $user->display_name ), 0, 1 ) );
+		$data     = $this->owner_data();
+		$user     = $data['user'];
+		$section  = $this->current_section();
+		$initials = $this->initials( $user->display_name );
+		$logo_id  = (int) get_theme_mod( 'custom_logo' );
 
 		ob_start();
 		?>
 		<div class="esm-dash esm-dash-app<?php echo $standalone ? ' esm-dash-standalone' : ''; ?>">
-			<header class="esm-dash-topbar">
-				<button type="button" class="esm-dash-menu-btn" data-esm-menu-toggle aria-label="<?php esc_attr_e( 'Open menu', 'ecommerce-saas-manager' ); ?>" aria-expanded="false">☰</button>
-				<a class="esm-dash-brand" href="<?php echo esc_url( $this->section_url( 'overview' ) ); ?>"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></a>
-				<div class="esm-dash-topbar-user">
-					<span class="esm-dash-avatar" aria-hidden="true"><?php echo esc_html( $initial ); ?></span>
-					<span class="esm-dash-topbar-name"><?php echo esc_html( $user->display_name ); ?></span>
-					<?php echo $this->logout_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
+			<aside class="esm-dash-sidebar" data-esm-sidebar>
+				<a class="esm-dash-brand" href="<?php echo esc_url( $this->section_url( 'overview' ) ); ?>">
+					<?php if ( $logo_id ) : ?>
+						<?php echo wp_get_attachment_image( $logo_id, 'thumbnail', false, array( 'class' => 'esm-dash-logo' ) ); ?>
+					<?php else : ?>
+						<span class="esm-dash-logo-mark" aria-hidden="true">🛒</span>
+					<?php endif; ?>
+					<span><?php esc_html_e( 'MyEcommercey', 'ecommerce-saas-manager' ); ?></span>
+				</a>
+				<nav class="esm-dash-nav" aria-label="<?php esc_attr_e( 'Dashboard menu', 'ecommerce-saas-manager' ); ?>">
+					<?php foreach ( $this->sections() as $slug => $item ) : ?>
+						<a class="esm-dash-nav-link<?php echo $slug === $section ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( $slug ) ); ?>"<?php echo $slug === $section ? ' aria-current="page"' : ''; ?>>
+							<span class="esm-dash-nav-icon" aria-hidden="true"><?php echo esc_html( $item[1] ); ?></span>
+							<?php echo esc_html( $item[0] ); ?>
+						</a>
+					<?php endforeach; ?>
+				</nav>
+				<div class="esm-dash-side-user">
+					<span class="esm-dash-avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></span>
+					<span class="esm-dash-side-user-text">
+						<strong><?php echo esc_html( $user->display_name ); ?></strong>
+						<small><?php echo esc_html( $user->user_email ); ?></small>
+					</span>
 				</div>
-			</header>
+				<?php echo $this->logout_button( 'esm-dash-nav-link esm-dash-nav-logout' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
+			</aside>
 
-			<div class="esm-dash-layout">
-				<aside class="esm-dash-sidebar" data-esm-sidebar>
-					<div class="esm-dash-profile">
-						<span class="esm-dash-avatar esm-dash-avatar-lg" aria-hidden="true"><?php echo esc_html( $initial ); ?></span>
-						<p class="esm-dash-profile-name"><?php echo esc_html( $user->display_name ); ?></p>
-						<p class="esm-dash-profile-email"><?php echo esc_html( $user->user_email ); ?></p>
+			<div class="esm-dash-main">
+				<header class="esm-dash-topbar">
+					<button type="button" class="esm-dash-menu-btn" data-esm-menu-toggle aria-label="<?php esc_attr_e( 'Open menu', 'ecommerce-saas-manager' ); ?>" aria-expanded="false">☰</button>
+					<div class="esm-dash-topbar-user">
+						<a class="esm-dash-bell" href="<?php echo esc_url( $this->section_url( 'billing' ) ); ?>" aria-label="<?php esc_attr_e( 'Billing notifications', 'ecommerce-saas-manager' ); ?>">
+							<span aria-hidden="true">🔔</span>
+							<?php if ( $data['alerts'] > 0 ) : ?>
+								<span class="esm-dash-bell-badge"><?php echo esc_html( number_format_i18n( $data['alerts'] ) ); ?></span>
+							<?php endif; ?>
+						</a>
+						<details class="esm-dash-user-menu">
+							<summary>
+								<span class="esm-dash-avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></span>
+								<span class="esm-dash-topbar-name"><?php echo esc_html( $user->display_name ); ?></span>
+								<span aria-hidden="true">▾</span>
+							</summary>
+							<div class="esm-dash-user-dropdown">
+								<a href="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => 'profile' ) ) ); ?>"><?php esc_html_e( 'My Profile', 'ecommerce-saas-manager' ); ?></a>
+								<a href="<?php echo esc_url( $this->section_url( 'settings' ) ); ?>"><?php esc_html_e( 'Settings', 'ecommerce-saas-manager' ); ?></a>
+								<?php echo $this->logout_button( 'esm-dash-dropdown-logout' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
+							</div>
+						</details>
 					</div>
-					<nav class="esm-dash-nav" aria-label="<?php esc_attr_e( 'Dashboard menu', 'ecommerce-saas-manager' ); ?>">
-						<?php foreach ( $this->sections() as $slug => $label ) : ?>
-							<a class="esm-dash-nav-link<?php echo $slug === $section ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( $slug ) ); ?>"<?php echo $slug === $section ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?></a>
-						<?php endforeach; ?>
-						<?php echo $this->logout_button( 'esm-dash-nav-link esm-dash-nav-logout' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
-					</nav>
-				</aside>
+				</header>
 
 				<main class="esm-dash-content">
 					<?php
@@ -373,17 +476,11 @@ class OwnerDashboardShortcode {
 						case 'websites':
 							$this->render_websites( $data );
 							break;
-						case 'profile':
-							$this->render_profile( $data );
+						case 'subscriptions':
+							$this->render_subscriptions( $data );
 							break;
-						case 'domains':
-							$this->render_domains( $data );
-							break;
-						case 'subscription':
-							$this->render_subscription( $data );
-							break;
-						case 'usage':
-							$this->render_usage( $data );
+						case 'billing':
+							$this->render_billing( $data );
 							break;
 						case 'settings':
 							$this->render_settings( $data );
@@ -408,230 +505,707 @@ class OwnerDashboardShortcode {
 	private function logout_button( $class = 'btn btn-outline-secondary esm-dash-btn-ghost' ) {
 		ob_start();
 		?>
-		<button type="button" class="<?php echo esc_attr( $class ); ?>" data-esm-logout><?php esc_html_e( 'Log out', 'ecommerce-saas-manager' ); ?></button>
-		<noscript><a class="<?php echo esc_attr( $class ); ?>" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>"><?php esc_html_e( 'Log out', 'ecommerce-saas-manager' ); ?></a></noscript>
+		<button type="button" class="<?php echo esc_attr( $class ); ?>" data-esm-logout><span aria-hidden="true">↩</span> <?php esc_html_e( 'Logout', 'ecommerce-saas-manager' ); ?></button>
+		<noscript><a class="<?php echo esc_attr( $class ); ?>" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>"><?php esc_html_e( 'Logout', 'ecommerce-saas-manager' ); ?></a></noscript>
 		<?php
 		return ob_get_clean();
 	}
 
 	/**
-	 * Overview section: welcome, summaries, quick actions.
+	 * Page heading block (title + subtitle + optional action).
+	 *
+	 * @param string $title Title.
+	 * @param string $subtitle Subtitle.
+	 * @param string $action_html Optional action HTML.
+	 */
+	private function page_head( $title, $subtitle, $action_html = '' ) {
+		?>
+		<div class="esm-dash-page-head">
+			<div>
+				<h2><?php echo esc_html( $title ); ?></h2>
+				<p class="esm-dash-muted"><?php echo esc_html( $subtitle ); ?></p>
+			</div>
+			<?php echo $action_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with escaped values. ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Overview: stat cards + websites summary + usage.
 	 *
 	 * @param array $data Owner data.
 	 */
 	private function render_overview( $data ) {
-		$subscription = $data['subscription'];
-		?>
-		<h2><?php esc_html_e( 'Dashboard', 'ecommerce-saas-manager' ); ?></h2>
-		<p class="esm-dash-muted esm-dash-lead">
-			<?php
-			printf(
+		$this->page_head(
+			__( 'Dashboard', 'ecommerce-saas-manager' ),
+			sprintf(
 				/* translators: %s: owner display name. */
-				esc_html__( 'Welcome back, %s', 'ecommerce-saas-manager' ),
-				esc_html( $data['user']->display_name )
-			);
-			?>
-		</p>
-
-		<div class="row g-4 esm-dash-grid">
-			<div class="col-12 col-md-4">
-				<div class="card esm-dash-card h-100">
-					<h3><?php esc_html_e( 'My Websites', 'ecommerce-saas-manager' ); ?></h3>
-					<p class="esm-dash-stat"><?php echo esc_html( number_format_i18n( $data['stores_total'] ) ); ?></p>
-					<p class="esm-dash-muted"><?php esc_html_e( 'website(s) on your account', 'ecommerce-saas-manager' ); ?></p>
-					<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'websites' ) ); ?>"><?php esc_html_e( 'Manage websites', 'ecommerce-saas-manager' ); ?></a>
-				</div>
-			</div>
-			<div class="col-12 col-md-4">
-				<div class="card esm-dash-card h-100">
-					<h3><?php esc_html_e( 'Subscription', 'ecommerce-saas-manager' ); ?></h3>
-					<?php if ( $subscription ) : ?>
-						<p class="esm-dash-plan">
-							<?php echo esc_html( $subscription['plan_name'] ? $subscription['plan_name'] : __( 'Plan', 'ecommerce-saas-manager' ) ); ?>
-							<span class="badge esm-dash-badge esm-dash-badge-<?php echo esc_attr( sanitize_key( $subscription['status'] ) ); ?>"><?php echo esc_html( $this->subscription_status_label( $subscription['status'] ) ); ?></span>
-						</p>
-					<?php else : ?>
-						<p class="esm-dash-muted"><?php esc_html_e( 'No subscription yet.', 'ecommerce-saas-manager' ); ?></p>
-					<?php endif; ?>
-					<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'subscription' ) ); ?>"><?php esc_html_e( 'View subscription', 'ecommerce-saas-manager' ); ?></a>
-				</div>
-			</div>
-			<div class="col-12 col-md-4">
-				<div class="card esm-dash-card h-100">
-					<h3><?php esc_html_e( 'Usage', 'ecommerce-saas-manager' ); ?></h3>
-					<p class="esm-dash-stat"><?php echo esc_html( $this->websites_usage_label( $data ) ); ?></p>
-					<p class="esm-dash-muted"><?php esc_html_e( 'websites used on your plan', 'ecommerce-saas-manager' ); ?></p>
-					<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'usage' ) ); ?>"><?php esc_html_e( 'View usage', 'ecommerce-saas-manager' ); ?></a>
-				</div>
-			</div>
-		</div>
-
+				__( 'Welcome back, %s', 'ecommerce-saas-manager' ),
+				$data['user']->display_name
+			),
+			$data['can_add_store']
+				? '<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['get_started_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
+				: ''
+		);
+		$this->render_stat_cards( $data );
+		?>
 		<div class="card esm-dash-card">
-			<h3><?php esc_html_e( 'Quick actions', 'ecommerce-saas-manager' ); ?></h3>
+			<h3><?php esc_html_e( 'Usage', 'ecommerce-saas-manager' ); ?></h3>
+			<p class="esm-dash-muted">
+				<?php
+				printf(
+					/* translators: %s: websites used label. */
+					esc_html__( 'Websites: %s', 'ecommerce-saas-manager' ),
+					esc_html( $this->websites_usage_label( $data ) )
+				);
+				?>
+			</p>
 			<p class="esm-dash-actions d-flex flex-wrap gap-2">
-				<?php if ( $data['can_add_store'] ) : ?>
-					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Create a website', 'ecommerce-saas-manager' ); ?></a>
-				<?php endif; ?>
-				<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'domains' ) ); ?>"><?php esc_html_e( 'Domains', 'ecommerce-saas-manager' ); ?></a>
-				<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'profile' ) ); ?>"><?php esc_html_e( 'My Profile', 'ecommerce-saas-manager' ); ?></a>
+				<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'websites' ) ); ?>"><?php esc_html_e( 'My Websites', 'ecommerce-saas-manager' ); ?></a>
+				<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'subscriptions' ) ); ?>"><?php esc_html_e( 'Subscriptions', 'ecommerce-saas-manager' ); ?></a>
+				<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'billing' ) ); ?>"><?php esc_html_e( 'Billing & Invoices', 'ecommerce-saas-manager' ); ?></a>
 			</p>
 		</div>
 		<?php
 	}
 
 	/**
-	 * My Websites section (store cards).
+	 * Total / Active / Expired stat cards.
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_stat_cards( $data ) {
+		$cards = array(
+			array( '▤', __( 'Total Websites', 'ecommerce-saas-manager' ), $data['stores_total'], 'total' ),
+			array( '✓', __( 'Active', 'ecommerce-saas-manager' ), $data['active_count'], 'active' ),
+			array( '◷', __( 'Expired', 'ecommerce-saas-manager' ), $data['expired_count'], 'expired' ),
+		);
+		?>
+		<div class="row g-3 esm-dash-stats">
+			<?php foreach ( $cards as $card ) : ?>
+				<div class="col-12 col-md-4">
+					<div class="card esm-dash-card esm-dash-stat-card">
+						<span class="esm-dash-stat-icon esm-dash-stat-<?php echo esc_attr( $card[3] ); ?>" aria-hidden="true"><?php echo esc_html( $card[0] ); ?></span>
+						<span>
+							<small><?php echo esc_html( $card[1] ); ?></small>
+							<strong><?php echo esc_html( number_format_i18n( $card[2] ) ); ?></strong>
+						</span>
+					</div>
+				</div>
+			<?php endforeach; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Status badge HTML.
+	 *
+	 * @param string $status Status slug.
+	 * @param string $label Label.
+	 * @return string
+	 */
+	private function badge( $status, $label ) {
+		return '<span class="badge esm-dash-badge esm-dash-badge-' . esc_attr( sanitize_key( $status ) ) . '">' . esc_html( $label ) . '</span>';
+	}
+
+	/**
+	 * Plan badge HTML.
+	 *
+	 * @param string|null $plan_name Plan name.
+	 * @return string
+	 */
+	private function plan_badge( $plan_name ) {
+		if ( ! $plan_name ) {
+			return '<span class="esm-dash-muted">—</span>';
+		}
+		return '<span class="badge esm-dash-plan-badge">' . esc_html( $plan_name ) . '</span>';
+	}
+
+	/**
+	 * Website cell (icon, name, domain link).
+	 *
+	 * @param array $store Formatted store.
+	 * @return string
+	 */
+	private function website_cell( $store ) {
+		$domain = preg_replace( '#^https?://#', '', rtrim( $store['url'], '/' ) );
+		return '<div class="esm-dash-site-cell">'
+			. '<span class="esm-dash-site-thumb" aria-hidden="true">' . esc_html( $this->initials( $store['name'] ) ) . '</span>'
+			. '<span><strong>' . esc_html( $store['name'] ) . '</strong><br>'
+			. '<a href="' . esc_url( $store['url'] ) . '" target="_blank" rel="noopener">' . esc_html( $domain ) . ' ↗</a>'
+			. ( ! empty( $store['custom_domain'] ) ? '<br><small>' . esc_html( $store['custom_domain'] ) . '</small>' : '' )
+			. '</span></div>';
+	}
+
+	/**
+	 * My Websites: stats, search, table.
 	 *
 	 * @param array $data Owner data.
 	 */
 	private function render_websites( $data ) {
+		$this->page_head(
+			__( 'My Websites', 'ecommerce-saas-manager' ),
+			__( 'Manage your websites, plans, and settings.', 'ecommerce-saas-manager' ),
+			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['get_started_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
+		);
+		$this->render_stat_cards( $data );
 		?>
-		<div class="esm-dash-card-head d-flex flex-wrap justify-content-between align-items-center gap-2">
-			<h2><?php esc_html_e( 'My Websites', 'ecommerce-saas-manager' ); ?></h2>
-			<?php if ( $data['store_rows'] && $data['can_add_store'] ) : ?>
-				<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Create another website', 'ecommerce-saas-manager' ); ?></a>
-			<?php endif; ?>
-		</div>
-
-		<?php if ( ! $data['store_rows'] ) : ?>
-			<div class="card esm-dash-card">
-				<div class="esm-dash-empty alert alert-light border text-center">
+		<div class="card esm-dash-card">
+			<?php if ( ! $data['stores'] ) : ?>
+				<div class="esm-dash-empty text-center">
 					<p><?php esc_html_e( 'You have no website yet. Create your ecommerce website in a few minutes — design, products and checkout included.', 'ecommerce-saas-manager' ); ?></p>
 					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
 				</div>
-			</div>
-		<?php else : ?>
-			<ul class="esm-dash-stores">
-				<?php foreach ( $data['store_rows'] as $row ) : ?>
-					<?php $store = $this->provisioning->format_store( $row ); ?>
-					<li class="card esm-dash-card esm-dash-store d-flex flex-wrap align-items-center justify-content-between gap-3">
-						<div class="esm-dash-store-main">
-							<p class="esm-dash-store-name">
-								<?php echo esc_html( $store['name'] ); ?>
-								<span class="badge esm-dash-badge esm-dash-badge-<?php echo esc_attr( sanitize_key( $store['status'] ) ); ?>"><?php echo esc_html( $this->store_status_label( $store['status'] ) ); ?></span>
-							</p>
-							<p class="esm-dash-muted">
-								<a href="<?php echo esc_url( $store['url'] ); ?>"><?php echo esc_html( preg_replace( '#^https?://#', '', rtrim( $store['url'], '/' ) ) ); ?></a>
-								<?php if ( ! empty( $store['custom_domain'] ) ) : ?>
-									· <?php echo esc_html( $store['custom_domain'] ); ?>
-								<?php endif; ?>
-							</p>
-							<p class="esm-dash-store-meta">
-								<?php
-								$meta = array();
-								if ( ! empty( $store['plan_name'] ) ) {
-									$meta[] = sprintf(
-										/* translators: %s: plan name. */
-										__( 'Plan: %s', 'ecommerce-saas-manager' ),
-										$store['plan_name']
-									);
-								}
-								if ( ! empty( $store['website_type'] ) ) {
-									$meta[] = $store['business_category']
-										? $store['website_type'] . ' · ' . $store['business_category']
-										: $store['website_type'];
-								}
-								$template = $this->template_label( $store['template_slug'] );
-								if ( '' !== $template ) {
-									$meta[] = sprintf(
-										/* translators: %s: template name. */
-										__( 'Template: %s', 'ecommerce-saas-manager' ),
-										$template
-									);
-								}
-								echo esc_html( implode( '  ·  ', $meta ) );
-								?>
-							</p>
-						</div>
-						<div class="esm-dash-actions d-flex flex-wrap gap-2">
-							<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $store['url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View website', 'ecommerce-saas-manager' ); ?></a>
-							<?php if ( ! empty( $store['dashboard_url'] ) ) : ?>
-								<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $store['dashboard_url'] ); ?>"><?php esc_html_e( 'Go to store admin', 'ecommerce-saas-manager' ); ?></a>
-							<?php endif; ?>
-						</div>
-					</li>
-				<?php endforeach; ?>
-			</ul>
-		<?php endif; ?>
+			<?php else : ?>
+				<div class="esm-dash-search">
+					<input type="search" class="form-control" data-esm-website-search placeholder="<?php esc_attr_e( 'Search websites...', 'ecommerce-saas-manager' ); ?>" aria-label="<?php esc_attr_e( 'Search websites', 'ecommerce-saas-manager' ); ?>">
+				</div>
+				<div class="table-responsive">
+					<table class="table esm-dash-table align-middle">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Website / Domain', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Expires On', 'ecommerce-saas-manager' ); ?></th>
+								<th class="text-end"><?php esc_html_e( 'Actions', 'ecommerce-saas-manager' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $data['stores'] as $store ) : ?>
+								<tr data-esm-website-row data-search="<?php echo esc_attr( strtolower( $store['name'] . ' ' . $store['url'] ) ); ?>">
+									<td><?php echo $this->website_cell( $store ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
+									<td>
+										<?php
+										if ( $store['is_expired'] ) {
+											echo $this->badge( 'expired', __( 'Expired', 'ecommerce-saas-manager' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+										} elseif ( in_array( $store['status'], array( 'published', 'active' ), true ) ) {
+											echo $this->badge( 'active', __( 'Active', 'ecommerce-saas-manager' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+										} else {
+											echo $this->badge( $store['status'], $this->store_status_label( $store['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+										}
+										?>
+									</td>
+									<td><?php echo $this->plan_badge( $store['plan_name'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
+									<td><?php echo esc_html( $this->format_date( $store['expires_on'] ) ? $this->format_date( $store['expires_on'] ) : '—' ); ?></td>
+									<td class="text-end">
+										<?php if ( ! empty( $store['dashboard_url'] ) ) : ?>
+											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $store['dashboard_url'] ); ?>"><?php esc_html_e( 'Go to Dashboard', 'ecommerce-saas-manager' ); ?></a>
+											<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-edit-btn" href="<?php echo esc_url( $store['dashboard_url'] ); ?>" aria-label="<?php esc_attr_e( 'Edit website', 'ecommerce-saas-manager' ); ?>" title="<?php esc_attr_e( 'Edit website', 'ecommerce-saas-manager' ); ?>">✎</a>
+										<?php endif; ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+				<p class="esm-dash-muted" data-esm-website-none hidden><?php esc_html_e( 'No websites match your search.', 'ecommerce-saas-manager' ); ?></p>
+			<?php endif; ?>
+		</div>
 		<?php
 	}
 
 	/**
-	 * My Profile section: name/email, display-name edit, password
-	 * change (nonce + current password; handled on template_redirect).
+	 * Store linked to a subscription ID (or null).
+	 *
+	 * @param array $data Owner data.
+	 * @param int   $subscription_id Subscription ID.
+	 * @return array|null
+	 */
+	private function store_for_subscription( $data, $subscription_id ) {
+		foreach ( $data['stores'] as $store ) {
+			if ( (int) $store['subscription_id'] === (int) $subscription_id ) {
+				return $store;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Money label.
+	 *
+	 * @param float  $amount Amount.
+	 * @param string $currency Currency code.
+	 * @return string
+	 */
+	private function money( $amount, $currency ) {
+		$symbol = 'USD' === strtoupper( (string) $currency ) ? '$' : strtoupper( (string) $currency ) . ' ';
+		return $symbol . number_format_i18n( (float) $amount, 2 );
+	}
+
+	/**
+	 * Subscriptions table.
 	 *
 	 * @param array $data Owner data.
 	 */
-	private function render_profile( $data ) {
-		$user   = $data['user'];
-		$notice = isset( $_GET['esm_notice'] ) ? sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only notice code.
-		$notices = array(
-			'profile_updated'  => array( 'success', __( 'Your profile has been updated.', 'ecommerce-saas-manager' ) ),
-			'password_updated' => array( 'success', __( 'Your password has been changed.', 'ecommerce-saas-manager' ) ),
-			'name_required'    => array( 'danger', __( 'Please enter your name.', 'ecommerce-saas-manager' ) ),
-			'current_password' => array( 'danger', __( 'Your current password is incorrect.', 'ecommerce-saas-manager' ) ),
-			'password_mismatch' => array( 'danger', __( 'The new passwords do not match.', 'ecommerce-saas-manager' ) ),
-			'password_weak'    => array( 'danger', __( 'Password must be at least 8 characters, with a letter and a number.', 'ecommerce-saas-manager' ) ),
+	private function render_subscriptions( $data ) {
+		$this->page_head(
+			__( 'Subscriptions', 'ecommerce-saas-manager' ),
+			__( 'Your site subscriptions and plan details.', 'ecommerce-saas-manager' )
 		);
 		?>
-		<h2><?php esc_html_e( 'My Profile', 'ecommerce-saas-manager' ); ?></h2>
-
-		<?php if ( isset( $notices[ $notice ] ) ) : ?>
-			<div class="alert alert-<?php echo esc_attr( $notices[ $notice ][0] ); ?>" role="alert"><?php echo esc_html( $notices[ $notice ][1] ); ?></div>
-		<?php endif; ?>
-
 		<div class="card esm-dash-card">
-			<h3><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></h3>
-			<ul class="list-group list-group-flush esm-dash-facts">
-				<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-					<span><?php esc_html_e( 'Name', 'ecommerce-saas-manager' ); ?></span>
-					<strong><?php echo esc_html( $user->display_name ); ?></strong>
-				</li>
-				<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-					<span><?php esc_html_e( 'Email', 'ecommerce-saas-manager' ); ?></span>
-					<strong><?php echo esc_html( $user->user_email ); ?></strong>
-				</li>
-			</ul>
-			<form method="post" action="<?php echo esc_url( $this->section_url( 'profile' ) ); ?>">
-				<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
-				<input type="hidden" name="esm_dashboard_action" value="profile">
-				<div class="mb-3">
-					<label class="form-label" for="esm-profile-name"><?php esc_html_e( 'Display name', 'ecommerce-saas-manager' ); ?></label>
-					<input class="form-control" type="text" id="esm-profile-name" name="display_name" value="<?php echo esc_attr( $user->display_name ); ?>" autocomplete="name" required>
+			<?php if ( ! $data['subscriptions'] ) : ?>
+				<div class="esm-dash-empty text-center">
+					<p><?php esc_html_e( 'No subscription yet. Choose a plan when you create your website.', 'ecommerce-saas-manager' ); ?></p>
+					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'See plans', 'ecommerce-saas-manager' ); ?></a>
 				</div>
-				<button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Save profile', 'ecommerce-saas-manager' ); ?></button>
-			</form>
-		</div>
-
-		<div class="card esm-dash-card">
-			<h3><?php esc_html_e( 'Change password', 'ecommerce-saas-manager' ); ?></h3>
-			<form method="post" action="<?php echo esc_url( $this->section_url( 'profile' ) ); ?>">
-				<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
-				<input type="hidden" name="esm_dashboard_action" value="password">
-				<div class="mb-3">
-					<label class="form-label" for="esm-current-password"><?php esc_html_e( 'Current password', 'ecommerce-saas-manager' ); ?></label>
-					<input class="form-control" type="password" id="esm-current-password" name="current_password" autocomplete="current-password" required>
+			<?php else : ?>
+				<div class="table-responsive">
+					<table class="table esm-dash-table align-middle">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Price', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Billing', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Start Date', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Expire Date', 'ecommerce-saas-manager' ); ?></th>
+								<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
+								<th class="text-end"><?php esc_html_e( 'Action', 'ecommerce-saas-manager' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $data['subscriptions'] as $sub ) : ?>
+								<?php
+								$store   = $this->store_for_subscription( $data, $sub['id'] );
+								$expired = in_array( $sub['status'], array( 'expired', 'cancelled' ), true );
+								$expire  = $sub['expires_at'] ? $sub['expires_at'] : ( $sub['current_period_end'] ? $sub['current_period_end'] : $sub['trial_ends_at'] );
+								?>
+								<tr>
+									<td>
+										<?php if ( $store ) : ?>
+											<?php echo $this->website_cell( $store ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
+										<?php else : ?>
+											<span class="esm-dash-muted"><?php esc_html_e( 'No website linked yet', 'ecommerce-saas-manager' ); ?></span>
+										<?php endif; ?>
+									</td>
+									<td><?php echo $this->plan_badge( $sub['plan_name'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
+									<td><?php echo esc_html( $this->money( $sub['amount'], $sub['currency'] ) ); ?></td>
+									<td><?php echo esc_html( 'yearly' === $sub['billing_cycle'] ? __( 'Yearly', 'ecommerce-saas-manager' ) : __( 'Monthly', 'ecommerce-saas-manager' ) ); ?></td>
+									<td><?php echo esc_html( $this->format_date( $sub['current_period_start'] ? $sub['current_period_start'] : $sub['created_at'] ) ); ?></td>
+									<td><?php echo esc_html( $this->format_date( $expire ) ? $this->format_date( $expire ) : '—' ); ?></td>
+									<td><?php echo $this->badge( $sub['status'], $this->subscription_status_label( $sub['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
+									<td class="text-end">
+										<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>">
+											<?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?>
+										</a>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
 				</div>
-				<div class="mb-3">
-					<label class="form-label" for="esm-new-password"><?php esc_html_e( 'New password', 'ecommerce-saas-manager' ); ?></label>
-					<input class="form-control" type="password" id="esm-new-password" name="new_password" autocomplete="new-password" required>
-					<div class="form-text"><?php esc_html_e( 'At least 8 characters, with a letter and a number.', 'ecommerce-saas-manager' ); ?></div>
-				</div>
-				<div class="mb-3">
-					<label class="form-label" for="esm-confirm-password"><?php esc_html_e( 'Confirm new password', 'ecommerce-saas-manager' ); ?></label>
-					<input class="form-control" type="password" id="esm-confirm-password" name="confirm_password" autocomplete="new-password" required>
-				</div>
-				<button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Change password', 'ecommerce-saas-manager' ); ?></button>
-			</form>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Handle profile/password POSTs (nonce + current-user only),
-	 * then redirect back to the profile section (PRG).
+	 * Billing & Invoices: tabs + filter + table / payment methods.
+	 *
+	 * @param array $data Owner data.
 	 */
-	private function maybe_handle_profile_post() {
+	private function render_billing( $data ) {
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'invoices'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		if ( ! in_array( $tab, array( 'invoices', 'payment-methods' ), true ) ) {
+			$tab = 'invoices';
+		}
+		$website_filter = isset( $_GET['website'] ) ? absint( $_GET['website'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
+
+		$this->page_head(
+			__( 'Billing & Invoices', 'ecommerce-saas-manager' ),
+			__( 'View and manage your invoices and payments.', 'ecommerce-saas-manager' )
+		);
+		?>
+		<div class="card esm-dash-card">
+			<div class="esm-dash-billing-bar">
+				<div class="esm-dash-tabs" role="tablist">
+					<a class="esm-dash-tab<?php echo 'invoices' === $tab ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( 'billing' ) ); ?>">▧ <?php esc_html_e( 'Invoices', 'ecommerce-saas-manager' ); ?></a>
+					<a class="esm-dash-tab<?php echo 'payment-methods' === $tab ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( 'billing', array( 'tab' => 'payment-methods' ) ) ); ?>">▭ <?php esc_html_e( 'Payment Methods', 'ecommerce-saas-manager' ); ?></a>
+				</div>
+				<?php if ( 'invoices' === $tab && $data['stores'] ) : ?>
+					<form method="get" action="<?php echo esc_url( $this->section_url( 'billing' ) ); ?>" class="esm-dash-filter">
+						<input type="hidden" name="section" value="billing">
+						<select name="website" class="form-select" onchange="this.form.submit()" aria-label="<?php esc_attr_e( 'Filter by website', 'ecommerce-saas-manager' ); ?>">
+							<option value="0"><?php esc_html_e( 'All Websites', 'ecommerce-saas-manager' ); ?></option>
+							<?php foreach ( $data['stores'] as $store ) : ?>
+								<option value="<?php echo esc_attr( $store['id'] ); ?>" <?php selected( $website_filter, (int) $store['id'] ); ?>><?php echo esc_html( $store['name'] ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</form>
+				<?php endif; ?>
+			</div>
+
+			<?php if ( 'payment-methods' === $tab ) : ?>
+				<?php $this->render_payment_methods( $data ); ?>
+			<?php else : ?>
+				<?php
+				$invoices = $data['invoices'];
+				if ( $website_filter ) {
+					$store = null;
+					foreach ( $data['stores'] as $candidate ) {
+						if ( (int) $candidate['id'] === $website_filter ) {
+							$store = $candidate;
+							break;
+						}
+					}
+					$invoices = $store && $store['subscription_id']
+						? array_values(
+							array_filter(
+								$invoices,
+								function ( $invoice ) use ( $store ) {
+									return (int) $invoice->subscription_id === (int) $store['subscription_id'];
+								}
+							)
+						)
+						: array();
+				}
+				?>
+				<?php if ( ! $invoices ) : ?>
+					<p class="esm-dash-muted"><?php esc_html_e( 'No invoices yet. Invoices appear here when a plan payment is due or paid.', 'ecommerce-saas-manager' ); ?></p>
+				<?php else : ?>
+					<div class="table-responsive">
+						<table class="table esm-dash-table align-middle">
+							<thead>
+								<tr>
+									<th><?php esc_html_e( 'Invoice #', 'ecommerce-saas-manager' ); ?></th>
+									<th><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></th>
+									<th><?php esc_html_e( 'Amount', 'ecommerce-saas-manager' ); ?></th>
+									<th><?php esc_html_e( 'Issue Date', 'ecommerce-saas-manager' ); ?></th>
+									<th><?php esc_html_e( 'Due Date', 'ecommerce-saas-manager' ); ?></th>
+									<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
+									<th class="text-end"><?php esc_html_e( 'Action', 'ecommerce-saas-manager' ); ?></th>
+								</tr>
+							</thead>
+							<tbody>
+								<?php foreach ( $invoices as $invoice ) : ?>
+									<?php
+									$store  = $invoice->subscription_id ? $this->store_for_subscription( $data, (int) $invoice->subscription_id ) : null;
+									$paid   = 'paid' === $invoice->status;
+									$amount = $paid ? (float) $invoice->total : (float) $invoice->amount_due;
+									if ( $amount <= 0 ) {
+										$amount = (float) $invoice->total;
+									}
+									?>
+									<tr>
+										<td><strong><?php echo esc_html( $invoice->invoice_number ? $invoice->invoice_number : '#' . (int) $invoice->id ); ?></strong></td>
+										<td><?php echo esc_html( $store ? $store['name'] : '—' ); ?></td>
+										<td><?php echo esc_html( $this->money( $amount, $invoice->currency ) ); ?></td>
+										<td><?php echo esc_html( $this->format_date( $invoice->issued_at ) ); ?></td>
+										<td><?php echo esc_html( $this->format_date( $invoice->due_at ) ? $this->format_date( $invoice->due_at ) : '—' ); ?></td>
+										<td>
+											<?php
+											if ( $paid ) {
+												echo $this->badge( 'active', __( 'Paid', 'ecommerce-saas-manager' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+											} elseif ( in_array( $invoice->status, array( 'open', 'unpaid', 'overdue', 'past_due' ), true ) ) {
+												echo $this->badge( 'expired', __( 'Unpaid', 'ecommerce-saas-manager' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+											} else {
+												echo $this->badge( $invoice->status, ucfirst( str_replace( '_', ' ', (string) $invoice->status ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+											}
+											?>
+										</td>
+										<td class="text-end">
+											<?php if ( $paid && ! empty( $invoice->provider_pdf_url ) ) : ?>
+												<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost" href="<?php echo esc_url( $invoice->provider_pdf_url ); ?>" target="_blank" rel="noopener">⬇ <?php esc_html_e( 'PDF', 'ecommerce-saas-manager' ); ?></a>
+											<?php elseif ( ! $paid && ! empty( $invoice->provider_hosted_url ) ) : ?>
+												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $invoice->provider_hosted_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
+											<?php elseif ( ! $paid ) : ?>
+												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
+											<?php else : ?>
+												<span class="esm-dash-muted">—</span>
+											<?php endif; ?>
+										</td>
+									</tr>
+								<?php endforeach; ?>
+							</tbody>
+						</table>
+					</div>
+				<?php endif; ?>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Payment Methods tab: honest saved-method state.
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_payment_methods( $data ) {
+		$has_stripe = false;
+		foreach ( $data['subscriptions'] as $sub ) {
+			if ( ! empty( $sub['provider'] ) && 'stripe' === $sub['provider'] ) {
+				$has_stripe = true;
+				break;
+			}
+		}
+		?>
+		<h3><?php esc_html_e( 'Payment Methods', 'ecommerce-saas-manager' ); ?></h3>
+		<?php if ( $has_stripe ) : ?>
+			<p class="esm-dash-muted"><?php esc_html_e( 'Your card is saved securely with Stripe. Card details are never stored on MyEcommercey.', 'ecommerce-saas-manager' ); ?></p>
+		<?php else : ?>
+			<p class="esm-dash-muted"><?php esc_html_e( 'No saved payment method yet. When you pay for a plan by card, it will be saved securely with our payment provider and shown here.', 'ecommerce-saas-manager' ); ?></p>
+			<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Choose a plan', 'ecommerce-saas-manager' ); ?></a>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Settings sub-panels: slug => [label, icon].
+	 *
+	 * @return array
+	 */
+	private function settings_subs() {
+		return array(
+			'profile'       => array( __( 'Profile', 'ecommerce-saas-manager' ), '◉' ),
+			'security'      => array( __( 'Account & Security', 'ecommerce-saas-manager' ), '🔒' ),
+			'notifications' => array( __( 'Notifications', 'ecommerce-saas-manager' ), '🔔' ),
+			'smtp'          => array( __( 'Email (SMTP)', 'ecommerce-saas-manager' ), '✉' ),
+			'api'           => array( __( 'API Settings', 'ecommerce-saas-manager' ), '</>' ),
+			'google'        => array( __( 'Google Auth', 'ecommerce-saas-manager' ), 'G' ),
+			'app'           => array( __( 'App Settings', 'ecommerce-saas-manager' ), '▦' ),
+		);
+	}
+
+	/**
+	 * Settings: sub-menu + panel.
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_settings( $data ) {
+		$sub = isset( $_GET['sub'] ) ? sanitize_key( wp_unslash( $_GET['sub'] ) ) : 'profile'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		if ( ! isset( $this->settings_subs()[ $sub ] ) ) {
+			$sub = 'profile';
+		}
+		$this->page_head(
+			__( 'Settings', 'ecommerce-saas-manager' ),
+			__( 'Manage your profile, account, and preferences.', 'ecommerce-saas-manager' )
+		);
+		$this->render_notice();
+		?>
+		<div class="esm-dash-settings">
+			<nav class="esm-dash-settings-menu" aria-label="<?php esc_attr_e( 'Settings menu', 'ecommerce-saas-manager' ); ?>">
+				<?php foreach ( $this->settings_subs() as $slug => $item ) : ?>
+					<a class="esm-dash-settings-link<?php echo $slug === $sub ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => $slug ) ) ); ?>">
+						<span aria-hidden="true"><?php echo esc_html( $item[1] ); ?></span>
+						<?php echo esc_html( $item[0] ); ?>
+					</a>
+				<?php endforeach; ?>
+			</nav>
+			<div class="card esm-dash-card esm-dash-settings-panel">
+				<?php
+				switch ( $sub ) {
+					case 'security':
+						$this->render_settings_security( $data );
+						break;
+					case 'notifications':
+						$this->render_settings_notifications( $data );
+						break;
+					case 'smtp':
+						$this->render_coming_soon(
+							__( 'Email (SMTP) Settings', 'ecommerce-saas-manager' ),
+							__( 'Send store emails from your own email address. SMTP connection is not configured yet — your store emails currently use the platform sender.', 'ecommerce-saas-manager' )
+						);
+						break;
+					case 'api':
+						$this->render_coming_soon(
+							__( 'API Settings', 'ecommerce-saas-manager' ),
+							__( 'API keys for connecting other tools to your store are not available yet. This will appear here when the API launches for your plan.', 'ecommerce-saas-manager' )
+						);
+						break;
+					case 'google':
+						$this->render_coming_soon(
+							__( 'Google Auth', 'ecommerce-saas-manager' ),
+							__( 'Sign in with Google is not connected yet. Use your email and password to log in.', 'ecommerce-saas-manager' )
+						);
+						break;
+					case 'app':
+						$this->render_app_settings( $data );
+						break;
+					default:
+						$this->render_settings_profile( $data );
+				}
+				?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Notice from ?esm_notice= (display-only code).
+	 */
+	private function render_notice() {
+		$notice  = isset( $_GET['esm_notice'] ) ? sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only notice code.
+		$notices = array(
+			'profile_updated'       => array( 'success', __( 'Your profile has been updated.', 'ecommerce-saas-manager' ) ),
+			'password_updated'      => array( 'success', __( 'Your password has been changed.', 'ecommerce-saas-manager' ) ),
+			'notifications_updated' => array( 'success', __( 'Notification preferences saved.', 'ecommerce-saas-manager' ) ),
+			'name_required'         => array( 'danger', __( 'Please enter your name.', 'ecommerce-saas-manager' ) ),
+			'current_password'      => array( 'danger', __( 'Your current password is incorrect.', 'ecommerce-saas-manager' ) ),
+			'password_mismatch'     => array( 'danger', __( 'The new passwords do not match.', 'ecommerce-saas-manager' ) ),
+			'password_weak'         => array( 'danger', __( 'Password must be at least 8 characters, with a letter and a number.', 'ecommerce-saas-manager' ) ),
+		);
+		if ( isset( $notices[ $notice ] ) ) {
+			?>
+			<div class="alert alert-<?php echo esc_attr( $notices[ $notice ][0] ); ?>" role="alert"><?php echo esc_html( $notices[ $notice ][1] ); ?></div>
+			<?php
+		}
+	}
+
+	/**
+	 * Profile settings panel (real save: name + phone).
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_settings_profile( $data ) {
+		$user = $data['user'];
+		?>
+		<h3><?php esc_html_e( 'Profile Settings', 'ecommerce-saas-manager' ); ?></h3>
+		<p class="esm-dash-muted"><?php esc_html_e( 'Update your personal information.', 'ecommerce-saas-manager' ); ?></p>
+		<p><span class="esm-dash-avatar esm-dash-avatar-lg" aria-hidden="true"><?php echo esc_html( $this->initials( $user->display_name ) ); ?></span></p>
+		<form method="post" action="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => 'profile' ) ) ); ?>">
+			<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
+			<input type="hidden" name="esm_dashboard_action" value="profile">
+			<div class="mb-3">
+				<label class="form-label" for="esm-profile-name"><?php esc_html_e( 'Full Name', 'ecommerce-saas-manager' ); ?></label>
+				<input class="form-control" type="text" id="esm-profile-name" name="display_name" value="<?php echo esc_attr( $user->display_name ); ?>" autocomplete="name" required>
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="esm-profile-email"><?php esc_html_e( 'Email Address', 'ecommerce-saas-manager' ); ?></label>
+				<input class="form-control" type="email" id="esm-profile-email" value="<?php echo esc_attr( $user->user_email ); ?>" readonly>
+				<div class="form-text"><?php esc_html_e( 'This is your login email. Contact support to change it.', 'ecommerce-saas-manager' ); ?></div>
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="esm-profile-phone"><?php esc_html_e( 'Phone Number', 'ecommerce-saas-manager' ); ?></label>
+				<input class="form-control" type="tel" id="esm-profile-phone" name="phone" value="<?php echo esc_attr( $data['phone'] ); ?>" autocomplete="tel" placeholder="+1 (___) ___-____">
+			</div>
+			<div class="text-end">
+				<button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Save Changes', 'ecommerce-saas-manager' ); ?></button>
+			</div>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Account & Security panel (real password change).
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_settings_security( $data ) {
+		?>
+		<h3><?php esc_html_e( 'Account & Security', 'ecommerce-saas-manager' ); ?></h3>
+		<p class="esm-dash-muted"><?php esc_html_e( 'Change your account password.', 'ecommerce-saas-manager' ); ?></p>
+		<form method="post" action="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => 'security' ) ) ); ?>">
+			<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
+			<input type="hidden" name="esm_dashboard_action" value="password">
+			<div class="mb-3">
+				<label class="form-label" for="esm-current-password"><?php esc_html_e( 'Current password', 'ecommerce-saas-manager' ); ?></label>
+				<input class="form-control" type="password" id="esm-current-password" name="current_password" autocomplete="current-password" required>
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="esm-new-password"><?php esc_html_e( 'New password', 'ecommerce-saas-manager' ); ?></label>
+				<input class="form-control" type="password" id="esm-new-password" name="new_password" autocomplete="new-password" required>
+				<div class="form-text"><?php esc_html_e( 'At least 8 characters, with a letter and a number.', 'ecommerce-saas-manager' ); ?></div>
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="esm-confirm-password"><?php esc_html_e( 'Confirm new password', 'ecommerce-saas-manager' ); ?></label>
+				<input class="form-control" type="password" id="esm-confirm-password" name="confirm_password" autocomplete="new-password" required>
+			</div>
+			<div class="text-end">
+				<button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Change password', 'ecommerce-saas-manager' ); ?></button>
+			</div>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Notification preference definitions: key => label.
+	 *
+	 * @return array
+	 */
+	private function notification_prefs() {
+		return array(
+			'billing'   => __( 'Billing emails (invoices, renewals, payment problems)', 'ecommerce-saas-manager' ),
+			'orders'    => __( 'New order alerts for my stores', 'ecommerce-saas-manager' ),
+			'marketing' => __( 'Product news and tips', 'ecommerce-saas-manager' ),
+		);
+	}
+
+	/**
+	 * Notifications panel (toggles saved in user meta).
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_settings_notifications( $data ) {
+		$saved = get_user_meta( (int) $data['user']->ID, 'ecommerce_saas_manager_notifications', true );
+		$saved = is_array( $saved ) ? $saved : array();
+		?>
+		<h3><?php esc_html_e( 'Notifications', 'ecommerce-saas-manager' ); ?></h3>
+		<p class="esm-dash-muted"><?php esc_html_e( 'Choose which emails you receive.', 'ecommerce-saas-manager' ); ?></p>
+		<form method="post" action="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => 'notifications' ) ) ); ?>">
+			<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
+			<input type="hidden" name="esm_dashboard_action" value="notifications">
+			<?php foreach ( $this->notification_prefs() as $key => $label ) : ?>
+				<?php $checked = ! isset( $saved[ $key ] ) || ! empty( $saved[ $key ] ); ?>
+				<div class="form-check form-switch esm-dash-switch">
+					<input class="form-check-input" type="checkbox" id="esm-notify-<?php echo esc_attr( $key ); ?>" name="notify[<?php echo esc_attr( $key ); ?>]" value="1" <?php checked( $checked ); ?>>
+					<label class="form-check-label" for="esm-notify-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+				</div>
+			<?php endforeach; ?>
+			<div class="text-end">
+				<button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Save Changes', 'ecommerce-saas-manager' ); ?></button>
+			</div>
+		</form>
+		<?php
+	}
+
+	/**
+	 * App Settings panel: real account facts + store links.
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_app_settings( $data ) {
+		?>
+		<h3><?php esc_html_e( 'App Settings', 'ecommerce-saas-manager' ); ?></h3>
+		<p class="esm-dash-muted"><?php esc_html_e( 'Store settings such as shipping, payments and tax are managed inside each store admin.', 'ecommerce-saas-manager' ); ?></p>
+		<ul class="list-group list-group-flush esm-dash-facts">
+			<li class="list-group-item d-flex justify-content-between gap-3 px-0">
+				<span><?php esc_html_e( 'Websites', 'ecommerce-saas-manager' ); ?></span>
+				<strong><?php echo esc_html( $this->websites_usage_label( $data ) ); ?></strong>
+			</li>
+			<li class="list-group-item d-flex justify-content-between gap-3 px-0">
+				<span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></span>
+				<strong><?php echo esc_html( $data['subscription'] && $data['subscription']['plan_name'] ? $data['subscription']['plan_name'] : __( 'No plan yet', 'ecommerce-saas-manager' ) ); ?></strong>
+			</li>
+		</ul>
+		<p class="esm-dash-actions d-flex flex-wrap gap-2">
+			<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'websites' ) ); ?>"><?php esc_html_e( 'My Websites', 'ecommerce-saas-manager' ); ?></a>
+			<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'subscriptions' ) ); ?>"><?php esc_html_e( 'Subscriptions', 'ecommerce-saas-manager' ); ?></a>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Honest not-configured panel.
+	 *
+	 * @param string $title Title.
+	 * @param string $text Explanation.
+	 */
+	private function render_coming_soon( $title, $text ) {
+		?>
+		<h3><?php echo esc_html( $title ); ?></h3>
+		<div class="alert alert-info" role="alert">
+			<strong><?php esc_html_e( 'Coming soon.', 'ecommerce-saas-manager' ); ?></strong>
+			<?php echo esc_html( $text ); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Handle settings POSTs (nonce + current-user only), PRG back.
+	 */
+	private function maybe_handle_post() {
 		if ( 'POST' !== ( isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '' )
 			|| empty( $_POST['esm_dashboard_action'] ) ) {
 			return;
@@ -640,16 +1214,18 @@ class OwnerDashboardShortcode {
 			return;
 		}
 		$action = sanitize_key( wp_unslash( $_POST['esm_dashboard_action'] ) );
-		if ( ! in_array( $action, array( 'profile', 'password' ), true ) ) {
+		if ( ! in_array( $action, array( 'profile', 'password', 'notifications' ), true ) ) {
 			return;
 		}
 		check_admin_referer( 'esm_dashboard_profile' );
 
 		$user   = wp_get_current_user();
 		$notice = '';
+		$sub    = 'profile';
 
 		if ( 'profile' === $action ) {
-			$name = isset( $_POST['display_name'] ) ? sanitize_text_field( wp_unslash( $_POST['display_name'] ) ) : '';
+			$name  = isset( $_POST['display_name'] ) ? sanitize_text_field( wp_unslash( $_POST['display_name'] ) ) : '';
+			$phone = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
 			if ( '' === $name ) {
 				$notice = 'name_required';
 			} else {
@@ -659,9 +1235,20 @@ class OwnerDashboardShortcode {
 						'display_name' => $name,
 					)
 				);
+				update_user_meta( (int) $user->ID, 'ecommerce_saas_manager_phone', $phone );
 				$notice = 'profile_updated';
 			}
+		} elseif ( 'notifications' === $action ) {
+			$sub    = 'notifications';
+			$posted = isset( $_POST['notify'] ) && is_array( $_POST['notify'] ) ? wp_unslash( $_POST['notify'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- keys allowlisted below.
+			$prefs  = array();
+			foreach ( array_keys( $this->notification_prefs() ) as $key ) {
+				$prefs[ $key ] = ! empty( $posted[ $key ] );
+			}
+			update_user_meta( (int) $user->ID, 'ecommerce_saas_manager_notifications', $prefs );
+			$notice = 'notifications_updated';
 		} else {
+			$sub     = 'security';
 			$current = isset( $_POST['current_password'] ) ? (string) wp_unslash( $_POST['current_password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- password, compared as-is.
 			$new     = isset( $_POST['new_password'] ) ? (string) wp_unslash( $_POST['new_password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- password, validated by strength rule.
 			$confirm = isset( $_POST['confirm_password'] ) ? (string) wp_unslash( $_POST['confirm_password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- password comparison only.
@@ -673,7 +1260,6 @@ class OwnerDashboardShortcode {
 				$notice = 'password_weak';
 			} else {
 				wp_set_password( $new, (int) $user->ID );
-				// Keep the owner signed in on this device.
 				wp_set_current_user( (int) $user->ID );
 				wp_set_auth_cookie( (int) $user->ID, false, is_ssl() );
 				$notice = 'password_updated';
@@ -681,238 +1267,15 @@ class OwnerDashboardShortcode {
 		}
 
 		wp_safe_redirect(
-			add_query_arg(
+			$this->section_url(
+				'settings',
 				array(
-					'section'    => 'profile',
+					'sub'        => $sub,
 					'esm_notice' => $notice,
-				),
-				$this->section_url( 'profile' )
+				)
 			)
 		);
 		exit;
-	}
-
-	/**
-	 * Domains section: current addresses + custom-domain placeholder
-	 * (verification/SSL is a later phase — labelled, not faked).
-	 *
-	 * @param array $data Owner data.
-	 */
-	private function render_domains( $data ) {
-		$limit = $data['domains_limit'];
-		?>
-		<h2><?php esc_html_e( 'Domains', 'ecommerce-saas-manager' ); ?></h2>
-
-		<?php if ( ! $data['store_rows'] ) : ?>
-			<div class="card esm-dash-card">
-				<p class="esm-dash-muted"><?php esc_html_e( 'Create your website first — its web address will appear here.', 'ecommerce-saas-manager' ); ?></p>
-				<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
-			</div>
-		<?php else : ?>
-			<?php foreach ( $data['store_rows'] as $row ) : ?>
-				<?php $store = $this->provisioning->format_store( $row ); ?>
-				<div class="card esm-dash-card">
-					<h3><?php echo esc_html( $store['name'] ); ?></h3>
-					<ul class="list-group list-group-flush esm-dash-facts">
-						<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-							<span><?php esc_html_e( 'Store address', 'ecommerce-saas-manager' ); ?></span>
-							<strong><a href="<?php echo esc_url( $store['url'] ); ?>"><?php echo esc_html( preg_replace( '#^https?://#', '', rtrim( $store['url'], '/' ) ) ); ?></a></strong>
-						</li>
-						<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-							<span><?php esc_html_e( 'Custom domain', 'ecommerce-saas-manager' ); ?></span>
-							<strong>
-								<?php if ( ! empty( $store['custom_domain'] ) ) : ?>
-									<?php echo esc_html( $store['custom_domain'] ); ?>
-								<?php else : ?>
-									<?php esc_html_e( 'Not connected', 'ecommerce-saas-manager' ); ?>
-								<?php endif; ?>
-							</strong>
-						</li>
-						<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-							<span><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></span>
-							<strong><span class="badge esm-dash-badge esm-dash-badge-<?php echo esc_attr( sanitize_key( $store['status'] ) ); ?>"><?php echo esc_html( $this->store_status_label( $store['status'] ) ); ?></span></strong>
-						</li>
-					</ul>
-				</div>
-			<?php endforeach; ?>
-
-			<div class="alert alert-info" role="alert">
-				<strong><?php esc_html_e( 'Connect your own domain — coming soon.', 'ecommerce-saas-manager' ); ?></strong>
-				<?php
-				if ( $limit && empty( $limit['unlimited'] ) && (int) $limit['value'] <= 0 ) {
-					esc_html_e( 'Custom domains are not included in your current plan. Upgrade your plan to connect your own domain when this launches.', 'ecommerce-saas-manager' );
-				} else {
-					esc_html_e( 'You will be able to connect a domain you own (for example www.yourstore.com) here. Domain verification and SSL setup are being prepared — your store address above keeps working in the meantime.', 'ecommerce-saas-manager' );
-				}
-				?>
-			</div>
-		<?php endif; ?>
-		<?php
-	}
-
-	/**
-	 * Subscription section.
-	 *
-	 * @param array $data Owner data.
-	 */
-	private function render_subscription( $data ) {
-		$subscription = $data['subscription'];
-		?>
-		<h2><?php esc_html_e( 'Subscription', 'ecommerce-saas-manager' ); ?></h2>
-		<div class="card esm-dash-card">
-			<?php if ( ! $subscription ) : ?>
-				<p class="esm-dash-muted"><?php esc_html_e( 'No subscription yet. Choose a plan when you create your website.', 'ecommerce-saas-manager' ); ?></p>
-				<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'See plans', 'ecommerce-saas-manager' ); ?></a>
-			<?php else : ?>
-				<p class="esm-dash-plan">
-					<?php echo esc_html( $subscription['plan_name'] ? $subscription['plan_name'] : __( 'Plan', 'ecommerce-saas-manager' ) ); ?>
-					<span class="badge esm-dash-badge esm-dash-badge-<?php echo esc_attr( sanitize_key( $subscription['status'] ) ); ?>"><?php echo esc_html( $this->subscription_status_label( $subscription['status'] ) ); ?></span>
-				</p>
-				<?php if ( in_array( $subscription['status'], array( 'past_due', 'suspended', 'expired', 'cancelled' ), true ) ) : ?>
-					<div class="alert alert-warning" role="alert">
-						<?php esc_html_e( 'Your subscription needs attention. Please renew or choose a plan to keep your website live.', 'ecommerce-saas-manager' ); ?>
-					</div>
-				<?php endif; ?>
-				<ul class="list-group list-group-flush esm-dash-facts">
-					<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-						<span><?php esc_html_e( 'Price', 'ecommerce-saas-manager' ); ?></span>
-						<strong>
-							<?php
-							echo esc_html(
-								sprintf(
-									'%s %s / %s',
-									$subscription['currency'],
-									number_format_i18n( (float) $subscription['amount'], 2 ),
-									'yearly' === $subscription['billing_cycle']
-										? __( 'year', 'ecommerce-saas-manager' )
-										: __( 'month', 'ecommerce-saas-manager' )
-								)
-							);
-							?>
-						</strong>
-					</li>
-					<?php if ( 'trialing' === $subscription['status'] && $this->format_date( $subscription['trial_ends_at'] ) ) : ?>
-						<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-							<span><?php esc_html_e( 'Free trial ends', 'ecommerce-saas-manager' ); ?></span>
-							<strong><?php echo esc_html( $this->format_date( $subscription['trial_ends_at'] ) ); ?></strong>
-						</li>
-					<?php endif; ?>
-					<?php
-					$renewal = $this->format_date( $subscription['next_renewal_at'] );
-					if ( '' === $renewal ) {
-						$renewal = $this->format_date( $subscription['current_period_end'] );
-					}
-					if ( '' !== $renewal && in_array( $subscription['status'], array( 'active', 'past_due' ), true ) ) :
-						?>
-						<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-							<span><?php esc_html_e( 'Next renewal', 'ecommerce-saas-manager' ); ?></span>
-							<strong><?php echo esc_html( $renewal ); ?></strong>
-						</li>
-					<?php endif; ?>
-					<?php if ( ! empty( $subscription['cancel_at_period_end'] ) && '' !== $this->format_date( $subscription['current_period_end'] ) ) : ?>
-						<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-							<span><?php esc_html_e( 'Cancels on', 'ecommerce-saas-manager' ); ?></span>
-							<strong><?php echo esc_html( $this->format_date( $subscription['current_period_end'] ) ); ?></strong>
-						</li>
-					<?php endif; ?>
-				</ul>
-				<p class="esm-dash-muted"><?php esc_html_e( 'Want more websites, products or features? Compare plans and upgrade anytime.', 'ecommerce-saas-manager' ); ?></p>
-				<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Upgrade plan', 'ecommerce-saas-manager' ); ?></a>
-			<?php endif; ?>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Usage section (tracked values only).
-	 *
-	 * @param array $data Owner data.
-	 */
-	private function render_usage( $data ) {
-		$websites_limit = $data['websites_limit'];
-		$storage_limit  = $data['storage_limit'];
-		?>
-		<h2><?php esc_html_e( 'Usage', 'ecommerce-saas-manager' ); ?></h2>
-		<div class="card esm-dash-card">
-			<ul class="list-group list-group-flush esm-dash-facts">
-				<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-					<span><?php esc_html_e( 'Websites', 'ecommerce-saas-manager' ); ?></span>
-					<strong><?php echo esc_html( $this->websites_usage_label( $data ) ); ?></strong>
-				</li>
-				<?php if ( $data['storage_mb'] > 0 ) : ?>
-					<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-						<span><?php esc_html_e( 'Storage used', 'ecommerce-saas-manager' ); ?></span>
-						<strong>
-							<?php
-							if ( $storage_limit && empty( $storage_limit['unlimited'] ) ) {
-								echo esc_html(
-									sprintf(
-										/* translators: 1: storage used in MB, 2: storage allowed in MB. */
-										__( '%1$s MB of %2$s MB', 'ecommerce-saas-manager' ),
-										number_format_i18n( $data['storage_mb'] ),
-										number_format_i18n( (int) $storage_limit['value'] )
-									)
-								);
-							} else {
-								echo esc_html(
-									sprintf(
-										/* translators: %s: storage used in MB. */
-										__( '%s MB', 'ecommerce-saas-manager' ),
-										number_format_i18n( $data['storage_mb'] )
-									)
-								);
-							}
-							?>
-						</strong>
-					</li>
-				<?php endif; ?>
-			</ul>
-			<?php if ( $websites_limit && empty( $websites_limit['unlimited'] ) && (int) $websites_limit['value'] > 0 ) : ?>
-				<?php $percent = min( 100, (int) round( ( $data['stores_total'] / (int) $websites_limit['value'] ) * 100 ) ); ?>
-				<div class="progress esm-dash-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo esc_attr( $percent ); ?>" aria-label="<?php esc_attr_e( 'Websites used', 'ecommerce-saas-manager' ); ?>">
-					<div class="progress-bar esm-dash-meter-fill" style="width: <?php echo esc_attr( $percent ); ?>%"></div>
-				</div>
-				<?php if ( ! $data['can_add_store'] ) : ?>
-					<p class="esm-dash-muted"><?php esc_html_e( 'You have used all websites on your plan. Upgrade to add more.', 'ecommerce-saas-manager' ); ?></p>
-				<?php endif; ?>
-			<?php endif; ?>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Settings section: real account facts + links only.
-	 *
-	 * @param array $data Owner data.
-	 */
-	private function render_settings( $data ) {
-		$user = $data['user'];
-		?>
-		<h2><?php esc_html_e( 'Settings', 'ecommerce-saas-manager' ); ?></h2>
-		<div class="card esm-dash-card">
-			<h3><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></h3>
-			<ul class="list-group list-group-flush esm-dash-facts">
-				<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-					<span><?php esc_html_e( 'Name', 'ecommerce-saas-manager' ); ?></span>
-					<strong><?php echo esc_html( $user->display_name ); ?></strong>
-				</li>
-				<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-					<span><?php esc_html_e( 'Email', 'ecommerce-saas-manager' ); ?></span>
-					<strong><?php echo esc_html( $user->user_email ); ?></strong>
-				</li>
-				<li class="list-group-item d-flex justify-content-between gap-3 px-0">
-					<span><?php esc_html_e( 'Websites', 'ecommerce-saas-manager' ); ?></span>
-					<strong><?php echo esc_html( number_format_i18n( $data['stores_total'] ) ); ?></strong>
-				</li>
-			</ul>
-			<p class="esm-dash-actions d-flex flex-wrap gap-2">
-				<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'profile' ) ); ?>"><?php esc_html_e( 'Edit profile & password', 'ecommerce-saas-manager' ); ?></a>
-				<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'subscription' ) ); ?>"><?php esc_html_e( 'Subscription', 'ecommerce-saas-manager' ); ?></a>
-				<?php echo $this->logout_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
-			</p>
-			<p class="esm-dash-muted"><?php esc_html_e( 'Store settings such as shipping, payments and tax are managed inside each store admin (My Websites → Go to store admin).', 'ecommerce-saas-manager' ); ?></p>
-		</div>
-		<?php
 	}
 
 	/**
@@ -966,7 +1329,7 @@ class OwnerDashboardShortcode {
 	 */
 	private function subscription_status_label( $status ) {
 		$labels = array(
-			'trialing'  => __( 'Free trial', 'ecommerce-saas-manager' ),
+			'trialing'  => __( 'Active', 'ecommerce-saas-manager' ),
 			'active'    => __( 'Active', 'ecommerce-saas-manager' ),
 			'pending'   => __( 'Pending payment', 'ecommerce-saas-manager' ),
 			'past_due'  => __( 'Past due', 'ecommerce-saas-manager' ),
@@ -992,19 +1355,6 @@ class OwnerDashboardShortcode {
 		if ( false === $timestamp ) {
 			return '';
 		}
-		return date_i18n( get_option( 'date_format' ), $timestamp );
-	}
-
-	/**
-	 * Prettify a template slug ("pizza-restaurant" → "Pizza Restaurant").
-	 *
-	 * @param string|null $slug Template slug.
-	 * @return string
-	 */
-	private function template_label( $slug ) {
-		if ( empty( $slug ) ) {
-			return '';
-		}
-		return ucwords( str_replace( array( '-', '_' ), ' ', (string) $slug ) );
+		return date_i18n( 'M j, Y', $timestamp );
 	}
 }

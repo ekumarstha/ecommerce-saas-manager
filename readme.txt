@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.14.1
+Stable tag: 1.15.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,14 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.15.0 =
+* Owner dashboard redesign (screenshot spec): dark navy sidebar,
+  purple accent, top bar bell + user menu, My Websites stats/
+  search/table, Subscriptions table, Billing & Invoices tabs
+  with real invoices + payment-method state, Settings sub-menu
+  (Profile, Account & Security, Notifications real; SMTP/API/
+  Google/App honest coming-soon panels).
 
 = 1.14.1 =
 * Fix: header search button and footer stayed platform blue/navy
