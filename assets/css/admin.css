@@ -189,3 +189,26 @@ body.esm-type-modal-open{overflow:hidden}
 .esm-type-modal input[type=text],.esm-type-modal input[type=number],.esm-type-modal textarea,.esm-type-modal select{font-size:16px;min-height:42px}
 .esm-type-form-actions .button{flex:1}
 }
+
+/* Website Types pagination + delete modal (v1.18.4). */
+.esm-types-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:4px 0 24px}
+.esm-types-pagination[hidden]{display:none!important}
+.esm-types-page-button{min-width:40px;min-height:40px;padding:6px 14px;border:1px solid #c3c4c7;border-radius:10px;background:#fff;color:#102e63;font-weight:600;cursor:pointer}
+.esm-types-page-button:hover:not(:disabled){border-color:#102e63;background:#eef4ff}
+.esm-types-page-button.is-current{background:#102e63;border-color:#102e63;color:#fff}
+.esm-types-page-button:disabled{opacity:.45;cursor:not-allowed}
+.esm-types-page-ellipsis{color:#787c82;padding:0 2px}
+.esm-type-delete-backdrop{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(16,24,40,.55);padding:16px}
+.esm-type-delete-backdrop[hidden]{display:none!important}
+.esm-type-delete-modal{width:100%;max-width:420px;background:#fff;border-radius:16px;padding:26px 24px;text-align:center;box-shadow:0 24px 60px rgba(16,24,40,.35)}
+.esm-type-delete-icon{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 14px;border-radius:50%;background:#fce8e6;color:#b32d2e;font-size:28px;font-weight:800;line-height:1}
+.esm-type-delete-modal h2{margin:0 0 8px;color:#102e63;font-size:20px}
+.esm-type-delete-modal p{margin:0;color:#50575e;line-height:1.5;overflow-wrap:anywhere}
+.esm-type-delete-actions{display:flex;gap:10px;margin-top:22px}
+.esm-type-delete-actions .button{flex:1;min-height:42px;border-radius:10px;font-weight:600}
+.esm-type-delete-confirm.button{background:#b32d2e!important;border-color:#b32d2e!important;color:#fff!important}
+.esm-type-delete-confirm.button:hover{background:#8a2424!important;border-color:#8a2424!important}
+@media(max-width:782px){
+.esm-types-page-button{min-height:42px;padding:6px 12px}
+.esm-type-delete-modal{padding:22px 18px;border-radius:14px}
+}

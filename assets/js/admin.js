@@ -14,7 +14,7 @@
 	} );
 })();
 
-/* Website Types search/filter (v1.18.3). */
+/* Website Types search/filter + pagination (v1.18.3, pagination v1.18.4). */
 (function () {
 	'use strict';
 	var grid = document.getElementById( 'esm-types-grid' );
@@ -24,26 +24,132 @@
 	var category = document.getElementById( 'esm-types-category' );
 	var count = document.getElementById( 'esm-types-count' );
 	var empty = document.getElementById( 'esm-types-no-results' );
+	var pagination = document.getElementById( 'esm-types-pagination' );
 	var cards = Array.prototype.slice.call( grid.querySelectorAll( '.esm-type-card' ) );
-	function apply() {
+	var perPage = 12;
+	var page = 1;
+	function filtered() {
 		var q = search ? search.value.trim().toLowerCase() : '';
 		var s = status ? status.value : '';
 		var c = category ? category.value : '';
-		var shown = 0;
-		cards.forEach( function ( card ) {
-			var ok = ( ! q || ( card.getAttribute( 'data-search' ) || '' ).indexOf( q ) !== -1 )
+		return cards.filter( function ( card ) {
+			return ( ! q || ( card.getAttribute( 'data-search' ) || '' ).indexOf( q ) !== -1 )
 				&& ( ! s || card.getAttribute( 'data-status' ) === s )
 				&& ( ! c || card.getAttribute( 'data-category' ) === c );
-			card.hidden = ! ok;
-			if ( ok ) { shown++; }
 		} );
-		if ( count ) { count.textContent = shown + ' of ' + cards.length + ' types'; }
-		if ( empty ) { empty.hidden = shown !== 0; }
+	}
+	function pageButton( label, target, options ) {
+		var button = document.createElement( 'button' );
+		button.type = 'button';
+		button.className = 'esm-types-page-button' + ( options && options.current ? ' is-current' : '' );
+		button.textContent = label;
+		if ( options && options.label ) { button.setAttribute( 'aria-label', options.label ); }
+		if ( options && options.current ) { button.setAttribute( 'aria-current', 'page' ); }
+		if ( options && options.disabled ) { button.disabled = true; }
+		button.addEventListener( 'click', function () {
+			page = target;
+			apply();
+			grid.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+		} );
+		return button;
+	}
+	function renderPagination( totalPages ) {
+		if ( ! pagination ) { return; }
+		pagination.innerHTML = '';
+		pagination.hidden = totalPages <= 1;
+		if ( totalPages <= 1 ) { return; }
+		pagination.appendChild( pageButton( '‹ Prev', page - 1, { disabled: page <= 1, label: 'Previous page' } ) );
+		var pages = [];
+		for ( var i = 1; i <= totalPages; i++ ) {
+			if ( 1 === i || totalPages === i || Math.abs( i - page ) <= 1 ) { pages.push( i ); }
+		}
+		var previous = 0;
+		pages.forEach( function ( number ) {
+			if ( previous && number - previous > 1 ) {
+				var ellipsis = document.createElement( 'span' );
+				ellipsis.className = 'esm-types-page-ellipsis';
+				ellipsis.textContent = '…';
+				ellipsis.setAttribute( 'aria-hidden', 'true' );
+				pagination.appendChild( ellipsis );
+			}
+			pagination.appendChild( pageButton( String( number ), number, { current: number === page, label: 'Page ' + number } ) );
+			previous = number;
+		} );
+		pagination.appendChild( pageButton( 'Next ›', page + 1, { disabled: page >= totalPages, label: 'Next page' } ) );
+	}
+	function apply() {
+		var matches = filtered();
+		var totalPages = Math.max( 1, Math.ceil( matches.length / perPage ) );
+		if ( page > totalPages ) { page = totalPages; }
+		if ( page < 1 ) { page = 1; }
+		var start = ( page - 1 ) * perPage;
+		var visible = matches.slice( start, start + perPage );
+		cards.forEach( function ( card ) { card.hidden = visible.indexOf( card ) === -1; } );
+		if ( count ) {
+			count.textContent = matches.length
+				? 'Showing ' + ( start + 1 ) + '–' + ( start + visible.length ) + ' of ' + matches.length + ' types'
+				: '0 of ' + cards.length + ' types';
+		}
+		if ( empty ) { empty.hidden = matches.length !== 0; }
+		renderPagination( totalPages );
 	}
 	[ search, status, category ].forEach( function ( el ) {
-		if ( el ) { el.addEventListener( 'input', apply ); el.addEventListener( 'change', apply ); }
+		if ( el ) {
+			el.addEventListener( 'input', function () { page = 1; apply(); } );
+			el.addEventListener( 'change', function () { page = 1; apply(); } );
+		}
 	} );
 	apply();
+})();
+
+/* Website Types delete modal (v1.18.4) — replaces the native confirm. */
+(function () {
+	'use strict';
+	var backdrop = document.getElementById( 'esm-type-delete-backdrop' );
+	if ( ! backdrop ) { return; }
+	var text = document.getElementById( 'esm-type-delete-text' );
+	var cancel = backdrop.querySelector( '[data-esm-type-delete-cancel]' );
+	var confirmButton = backdrop.querySelector( '[data-esm-type-delete-confirm]' );
+	var pendingForm = null;
+	var lastFocus = null;
+	function open( trigger ) {
+		pendingForm = trigger.closest( 'form' );
+		lastFocus = trigger;
+		if ( text ) {
+			text.textContent = 'Delete website type “' + ( trigger.getAttribute( 'data-name' ) || '' ) + '”? This cannot be undone.';
+		}
+		backdrop.hidden = false;
+		document.body.classList.add( 'esm-type-modal-open' );
+		if ( cancel ) { cancel.focus(); }
+	}
+	function close() {
+		backdrop.hidden = true;
+		pendingForm = null;
+		document.body.classList.remove( 'esm-type-modal-open' );
+		if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+	}
+	document.addEventListener( 'click', function ( event ) {
+		var trigger = event.target.closest( '[data-esm-type-delete]' );
+		if ( trigger ) {
+			event.preventDefault();
+			open( trigger );
+			return;
+		}
+		if ( event.target.closest( '[data-esm-type-delete-cancel]' ) || event.target === backdrop ) {
+			close();
+		}
+	} );
+	if ( confirmButton ) {
+		confirmButton.addEventListener( 'click', function () {
+			if ( ! pendingForm ) { close(); return; }
+			var form = pendingForm;
+			pendingForm = null;
+			if ( form.requestSubmit ) { form.requestSubmit(); } else { form.submit(); }
+		} );
+	}
+	document.addEventListener( 'keydown', function ( event ) {
+		if ( 'Escape' === event.key && ! backdrop.hidden ) { close(); }
+	} );
 })();
 
 /* Website Types Add/Edit popup (v1.18.3). */

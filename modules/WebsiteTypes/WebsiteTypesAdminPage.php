@@ -231,11 +231,19 @@ class WebsiteTypesAdminPage {
 					echo '<div><dt>' . esc_html__( 'Order', 'ecommerce-saas-manager' ) . '</dt><dd>' . esc_html( number_format_i18n( (int) $type->display_order ) ) . '</dd></div>';
 					echo '</dl>';
 					echo '<div class="esm-type-actions"><a class="button button-primary" href="' . esc_url( $edit_url ) . '#esm-type-form" data-esm-type-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html__( 'Edit', 'ecommerce-saas-manager' ) . '</a>';
-					echo $this->delete_form( 'delete_type', (int) $type->id, sprintf( __( 'Delete website type “%s”? This cannot be undone.', 'ecommerce-saas-manager' ), $type->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+					echo $this->delete_form( 'delete_type', (int) $type->id, '', $type->name ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
 					echo '</div></article>';
 				}
 				echo '</div>';
 				echo '<div class="esm-types-empty" id="esm-types-no-results" hidden><strong>' . esc_html__( 'No matching website types.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Try a different search or filter.', 'ecommerce-saas-manager' ) . '</span></div>';
+				echo '<nav class="esm-types-pagination" id="esm-types-pagination" aria-label="' . esc_attr__( 'Website types pages', 'ecommerce-saas-manager' ) . '" hidden></nav>';
+				echo '<div class="esm-type-delete-backdrop" id="esm-type-delete-backdrop" hidden>';
+				echo '<section class="esm-type-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="esm-type-delete-title" aria-describedby="esm-type-delete-text">';
+				echo '<div class="esm-type-delete-icon" aria-hidden="true">!</div>';
+				echo '<h2 id="esm-type-delete-title">' . esc_html__( 'Delete website type?', 'ecommerce-saas-manager' ) . '</h2>';
+				echo '<p id="esm-type-delete-text"></p>';
+				echo '<div class="esm-type-delete-actions"><button type="button" class="button" data-esm-type-delete-cancel>' . esc_html__( 'Cancel', 'ecommerce-saas-manager' ) . '</button><button type="button" class="button esm-type-delete-confirm" data-esm-type-delete-confirm>' . esc_html__( 'Delete', 'ecommerce-saas-manager' ) . '</button></div>';
+				echo '</section></div>';
 			}
 		}
 
@@ -400,15 +408,21 @@ class WebsiteTypesAdminPage {
 	 *
 	 * @param string $action Action key.
 	 * @param int    $id Record ID.
+	 * @param string $confirm Native confirm text (empty for modal deletes).
+	 * @param string $modal_name Record name for the in-page delete modal.
 	 * @return string HTML.
 	 */
-	private function delete_form( $action, $id, $confirm = '' ) {
+	private function delete_form( $action, $id, $confirm = '', $modal_name = '' ) {
 		ob_start();
 		echo '<form method="post" class="esm-inline-form">';
 		wp_nonce_field( 'esm_builder_' . $action . '_' . $id );
 		echo '<input type="hidden" name="esm_builder_action" value="' . esc_attr( $action ) . '">';
 		echo '<input type="hidden" name="record_id" value="' . esc_attr( $id ) . '">';
-		submit_button( __( 'Delete', 'ecommerce-saas-manager' ), 'secondary small', 'submit', false, '' !== $confirm ? array( 'data-confirm' => $confirm ) : array() );
+		if ( '' !== $modal_name ) {
+			echo '<button type="submit" class="button button-secondary button-small" data-esm-type-delete data-name="' . esc_attr( $modal_name ) . '">' . esc_html__( 'Delete', 'ecommerce-saas-manager' ) . '</button>';
+		} else {
+			submit_button( __( 'Delete', 'ecommerce-saas-manager' ), 'secondary small', 'submit', false, '' !== $confirm ? array( 'data-confirm' => $confirm ) : array() );
+		}
 		echo '</form>';
 		return ob_get_clean();
 	}
