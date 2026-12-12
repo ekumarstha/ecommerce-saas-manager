@@ -875,7 +875,7 @@ trait ContentSetupTrait {
 			if ( null === $content || '' === trim( $content ) ) {
 				$content = 'header' === $slug
 					? "<!-- wp:group {\"align\":\"full\",\"layout\":{\"type\":\"flex\",\"justifyContent\":\"space-between\"}} -->\n<div class=\"wp-block-group alignfull\"><!-- wp:site-logo {\"width\":140} /-->\n\n<!-- wp:site-title /-->\n\n<!-- wp:navigation /--></div>\n<!-- /wp:group -->\n"
-					: "<!-- wp:group {\"align\":\"full\",\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group alignfull\"><!-- wp:site-title /-->\n\n<!-- wp:saas/contact-info /-->\n\n<!-- wp:paragraph -->\n<p><a href="/shipping-policy/">Shipping Policy</a> · <a href="/return-policy/">Return Policy</a> · <a href="/refund-policy/">Refund Policy</a> · <a href="/terms-and-conditions/">Terms and Conditions</a> · <a href="/privacy-policy/">Privacy Policy</a></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>© Your Business Name. All rights reserved.</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n";
+					: "<!-- wp:group {\"align\":\"full\",\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group alignfull\"><!-- wp:site-title /-->\n\n<!-- wp:saas/contact-info /-->\n\n<!-- wp:paragraph -->\n<p><a href=\"/shipping-policy/\">Shipping Policy</a> · <a href=\"/return-policy/\">Return Policy</a> · <a href=\"/refund-policy/\">Refund Policy</a> · <a href=\"/terms-and-conditions/\">Terms and Conditions</a> · <a href=\"/privacy-policy/\">Privacy Policy</a></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>© Your Business Name. All rights reserved.</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n";
 			}
 			$content = TemplatePackage::substitute( $content, $business );
 

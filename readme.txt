@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.14
+Stable tag: 1.20.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.15 =
+* Critical fix: escape quotes in the fallback footer policy-links string (unescaped href quotes in ContentSetupTrait caused a PHP parse error / critical error on load in 1.20.13–1.20.14). Full PHP syntax audit of all 91 plugin files passes.
 
 = 1.20.14 =
 * Dashboard Renew opens a Plans popup (Monthly/Yearly toggle, current plan marked and preselected). Select a plan and confirm Pay by Stripe: selection is saved as a pending renewal and Stripe Checkout opens for the chosen plan/cycle (trial only if the subscription never had one); current plan stays unchanged on cancel. On Stripe webhook payment confirmation the pending plan/cycle/amount is applied to the subscription record and invoice + payment records sync as usual.
