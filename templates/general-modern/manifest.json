@@ -1,7 +1,7 @@
 {
   "id": "general-modern",
   "name": "Modern General Store",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "website_type": "general",
   "categories": [
     "general",
@@ -29,13 +29,15 @@
     "saas-ecommerce-blocks"
   ],
   "required_blocks": [
-    "saas/hero-banner",
-    "saas/category-grid",
-    "saas/product-grid",
     "saas/announcement-bar",
-    "saas/newsletter",
     "saas/business-hours",
-    "saas/contact-info"
+    "saas/category-grid",
+    "saas/contact-form",
+    "saas/contact-info",
+    "saas/faq",
+    "saas/hero-banner",
+    "saas/newsletter",
+    "saas/product-grid"
   ],
   "supported_api_version": "v1",
   "status": "active",

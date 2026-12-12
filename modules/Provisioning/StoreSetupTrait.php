@@ -438,6 +438,12 @@ trait StoreSetupTrait {
 			// logout while platform SMTP is not configured.
 			'woocommerce_registration_generate_username'       => 'no',
 			'woocommerce_registration_generate_password'       => 'no',
+			// Stores auto-activate after sign-up, so WooCommerce's own
+			// coming-soon mode (default ON for fresh installs since
+			// WooCommerce 9.6, store pages only) must be off or /shop/
+			// shows Woo's holding page on a live store. Preview stores
+			// stay protected by the platform coming-soon guard.
+			'woocommerce_coming_soon'                          => 'no',
 			'woocommerce_default_customer_address'             => 'geolocation',
 		);
 

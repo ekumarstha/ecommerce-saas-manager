@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.11.0
+Stable tag: 1.11.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,20 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.11.1 =
+* General templates (general-modern / general-classic v1.1.0,
+  saas-templates v1.2.0) use the minimum default homepage:
+  hero banner, Latest Products, Featured Products, From Our
+  Blog (core Latest Posts), Frequently Asked Questions,
+  Contact Us form - under the theme top bar + logo/menu header
+  and above the footer. All sections are ordinary unlocked
+  Gutenberg blocks owners can reorder, edit, or add to.
+* New stores: WooCommerce coming-soon mode is turned off at
+  provisioning (woocommerce_coming_soon=no). Fresh WooCommerce
+  installs default it on for store pages, which hid /shop/
+  behind Woo's holding page on auto-activated live stores.
+  Existing stores keep their current option until updated.
 
 = 1.11.0 =
 * Owner dashboard: new [saas_owner_dashboard] shortcode for a

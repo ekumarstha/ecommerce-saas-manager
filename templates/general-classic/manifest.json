@@ -1,7 +1,7 @@
 {
   "id": "general-classic",
   "name": "Classic General Store",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "website_type": "general",
   "categories": [
     "general",
@@ -32,11 +32,12 @@
     "saas/announcement-bar",
     "saas/business-hours",
     "saas/category-grid",
+    "saas/contact-form",
     "saas/contact-info",
+    "saas/faq",
     "saas/hero-banner",
     "saas/newsletter",
     "saas/product-grid",
-    "saas/promo-banner",
     "saas/testimonials"
   ],
   "supported_api_version": "v1",

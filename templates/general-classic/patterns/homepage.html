@@ -1,21 +1,19 @@
 <!-- wp:saas/hero-banner {"heading":"A Store Built on Trust","subheading":"Quality goods and honest prices, the way shopping used to be.","buttonText":"Shop Now","buttonUrl":"/shop/"} /-->
 
-<!-- wp:saas/category-grid {"heading":"Shop by Category","desktopColumns":4,"tabletColumns":3,"mobileColumns":2,"hideEmpty":true} /-->
+<!-- wp:saas/product-grid {"heading":"Latest Products","source":"latest","productCount":8,"desktopColumns":4,"tabletColumns":3,"mobileColumns":2,"cardStyle":"classic","showPrice":true,"showRating":true,"showAddToCart":true} /-->
 
 <!-- wp:saas/product-grid {"heading":"Featured Products","source":"featured","productCount":8,"desktopColumns":4,"tabletColumns":3,"mobileColumns":2,"cardStyle":"classic","showPrice":true,"showRating":true,"showAddToCart":true} /-->
 
-<!-- wp:saas/promo-banner {"heading":"Seasonal Savings","text":"Save on selected items for a limited time.","buttonText":"Shop the Offer","buttonUrl":"/shop/"} /-->
-
-<!-- wp:saas/product-grid {"heading":"Latest Products","source":"latest","productCount":8,"desktopColumns":4,"tabletColumns":3,"mobileColumns":2,"cardStyle":"classic","showPrice":true,"showRating":true,"showAddToCart":true} /-->
-
-<!-- wp:saas/testimonials {"heading":"What Our Customers Say"} /-->
-
-<!-- wp:saas/newsletter {"heading":"Stay Updated"} /-->
-
+<!-- wp:group {"align":"full","layout":{"type":"constrained"}} -->
+<div class="wp-block-group alignfull">
 <!-- wp:heading {"level":2} -->
-<h2 class="wp-block-heading">Visit Us</h2>
+<h2 class="wp-block-heading">From Our Blog</h2>
 <!-- /wp:heading -->
 
-<!-- wp:saas/contact-info /-->
+<!-- wp:latest-posts {"postsToShow":3,"displayPostDate":true,"displayFeaturedImage":true,"featuredImageSizeSlug":"medium","columns":3} /-->
+</div>
+<!-- /wp:group -->
 
-<!-- wp:saas/business-hours {"heading":"Business Hours"} /-->
+<!-- wp:saas/faq {"heading":"Frequently Asked Questions","items":[{"question":"How long does delivery take?","answer":"Delivery times depend on your location and the shipping method selected at checkout."},{"question":"What payment methods do you accept?","answer":"We accept the payment methods shown at checkout, including cash on delivery where available."},{"question":"What is your return policy?","answer":"Please see our Return Policy page for full details."},{"question":"How can I contact you?","answer":"Use the contact form below and we will reply as soon as we can."}]} /-->
+
+<!-- wp:saas/contact-form {"heading":"Contact Us"} /-->
