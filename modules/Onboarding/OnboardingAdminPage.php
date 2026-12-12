@@ -194,39 +194,105 @@ class OnboardingAdminPage {
 	/**
 	 * Questions list + create/edit form.
 	 *
-	 * @param bool $add_only Add page.
+	 * Simple table list like Website Types: Question | Type | Group |
+	 * Actions, search + group filter + pagination, Add/Edit popup,
+	 * Delete confirm modal. Field name, required flag, display order
+	 * and status stay editable in the popup (no clutter columns).
+	 *
+	 * @param bool $add_only Add page (inline form, direct URL only).
 	 */
 	private function render_questions( $add_only ) {
-		$questions = $this->service->repository()->list_questions();
-		$edit_id   = isset( $_GET['question_id'] ) ? absint( $_GET['question_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$editing   = $edit_id ? $this->service->repository()->get_question( $edit_id ) : null;
-		$groups    = $this->service->get_question_groups();
+		$questions   = $this->service->repository()->list_questions();
+		$edit_id     = isset( $_GET['question_id'] ) ? absint( $_GET['question_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$editing     = $edit_id ? $this->service->repository()->get_question( $edit_id ) : null;
+		$groups      = $this->service->get_question_groups();
+		$field_types = OnboardingCatalog::field_types();
 
-		echo '<h1>' . esc_html__( 'Onboarding Questions', 'ecommerce-saas-manager' ) . '</h1>';
-		echo '<p class="description">' . esc_html__( 'Dynamic wizard questions. Scope a question to a website type/category, add conditional show/hide rules, and map answers to WooCommerce/WordPress settings. Payment secrets are never collected.', 'ecommerce-saas-manager' ) . '</p>';
+		echo '<div class="esm-types-hero">';
+		echo '<div><h1>' . esc_html__( 'Onboarding Questions', 'ecommerce-saas-manager' ) . '</h1>';
+		echo '<p>' . esc_html__( 'Dynamic wizard questions. Scope a question to a website type, add conditional show/hide rules, and map answers to WooCommerce/WordPress settings. Payment secrets are never collected.', 'ecommerce-saas-manager' ) . '</p></div>';
+		if ( ! $add_only ) {
+			echo '<a class="button button-primary button-small esm-types-add" href="#esm-question-form" data-esm-question-add title="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'esm_onboarding_save_question_0' ) ) . '">' . esc_html__( '+ Question', 'ecommerce-saas-manager' ) . '</a>';
+		}
+		echo '</div>';
 
 		if ( ! $add_only ) {
-			echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
-			foreach ( array( 'Title', 'Field', 'Type', 'Group', 'Required', 'Order', 'Status', 'Actions' ) as $heading ) {
-				echo '<th scope="col">' . esc_html( $heading ) . '</th>';
+			echo '<div class="esm-types-toolbar" role="search">';
+			echo '<label class="esm-types-search"><span class="screen-reader-text">' . esc_html__( 'Search onboarding questions', 'ecommerce-saas-manager' ) . '</span><input type="search" id="esm-questions-search" placeholder="' . esc_attr__( 'Search question, field, type or group…', 'ecommerce-saas-manager' ) . '" autocomplete="off"></label>';
+			echo '<label><span class="screen-reader-text">' . esc_html__( 'Filter by question group', 'ecommerce-saas-manager' ) . '</span><select id="esm-questions-group"><option value="">' . esc_html__( 'All groups', 'ecommerce-saas-manager' ) . '</option>';
+			foreach ( $groups as $key => $group ) {
+				echo '<option value="' . esc_attr( $key ) . '">' . esc_html( $group['label'] ) . '</option>';
 			}
-			echo '</tr></thead><tbody>';
+			echo '</select></label>';
+			echo '<span class="esm-types-count" id="esm-questions-count" aria-live="polite"></span>';
+			echo '</div>';
+
 			if ( empty( $questions ) ) {
-				echo '<tr><td colspan="8">' . esc_html__( 'No questions yet.', 'ecommerce-saas-manager' ) . '</td></tr>';
+				echo '<div class="esm-types-empty"><strong>' . esc_html__( 'No questions yet.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Add your first question with the + Question button above.', 'ecommerce-saas-manager' ) . '</span></div>';
+			} else {
+				echo '<div class="esm-types-table-wrap"><table class="widefat striped esm-types-table esm-questions-table" id="esm-questions-table">';
+				echo '<thead><tr>';
+				foreach ( array( 'Question', 'Type', 'Group', 'Actions' ) as $heading ) {
+					echo '<th scope="col">' . esc_html( $heading ) . '</th>';
+				}
+				echo '</tr></thead><tbody>';
+				foreach ( $questions as $question ) {
+					$group_label = isset( $groups[ $question->group_key ] ) ? $groups[ $question->group_key ]['label'] : $question->group_key;
+					$type_label  = isset( $field_types[ $question->field_type ] ) ? $field_types[ $question->field_type ] : $question->field_type;
+					$search      = strtolower( implode( ' ', array( $question->title, $question->field_name, $question->field_type, $type_label, $question->group_key, $group_label, $question->status ) ) );
+					$edit_url    = self::url( self::PAGE_SLUG, array( 'question_id' => (int) $question->id ) );
+					$options_text = '';
+					foreach ( WebsiteTypeService::decode_list( $question->options_json ) as $option ) {
+						$options_text .= ( is_array( $option ) ? $option['value'] . '|' . $option['label'] : $option ) . "\n";
+					}
+					$edit_data = array(
+						'id'                    => (int) $question->id,
+						'nonce'                 => wp_create_nonce( 'esm_onboarding_save_question_' . (int) $question->id ),
+						'title'                 => (string) $question->title,
+						'field_name'            => (string) $question->field_name,
+						'field_type'            => (string) $question->field_type,
+						'group_key'             => (string) $question->group_key,
+						'description'           => (string) $question->description,
+						'placeholder'           => (string) $question->placeholder,
+						'help_text'             => (string) $question->help_text,
+						'default_value'         => (string) $question->default_value,
+						'is_required'           => $question->is_required ? 1 : 0,
+						'options'               => trim( $options_text ),
+						'min_value'             => null === $question->min_value ? '' : (string) $question->min_value,
+						'max_value'             => null === $question->max_value ? '' : (string) $question->max_value,
+						'validation_json'       => (string) $question->validation_json,
+						'website_type_id'       => $question->website_type_id ? (string) (int) $question->website_type_id : '',
+						'business_category_id'  => $question->business_category_id ? (string) (int) $question->business_category_id : '',
+						'conditional_rules'     => (string) $question->conditional_rules_json,
+						'woocommerce_mapping'   => (string) $question->woocommerce_mapping,
+						'wordpress_mapping'     => (string) $question->wordpress_mapping,
+						'custom_mapping'        => (string) $question->custom_mapping,
+						'display_order'         => (int) $question->display_order,
+						'status'                => sanitize_key( $question->status ),
+					);
+					echo '<tr class="esm-type-row esm-question-row' . ( $editing && (int) $editing->id === (int) $question->id ? ' is-editing' : '' ) . '" data-search="' . esc_attr( $search ) . '" data-group="' . esc_attr( $question->group_key ) . '">';
+					echo '<td class="esm-type-name esm-question-name"><strong><a href="' . esc_url( $edit_url ) . '" data-esm-question-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html( $question->title ) . '</a></strong>';
+					if ( $question->is_required ) {
+						echo ' <span class="esm-question-required">' . esc_html__( 'Required', 'ecommerce-saas-manager' ) . '</span>';
+					}
+					echo '</td>';
+					echo '<td>' . esc_html( $type_label ) . '</td>';
+					echo '<td>' . esc_html( $group_label ) . '</td>';
+					echo '<td><div class="esm-type-actions"><a class="button button-primary button-small" href="' . esc_url( $edit_url ) . '#esm-question-form" data-esm-question-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html__( 'Edit', 'ecommerce-saas-manager' ) . '</a>';
+					echo $this->delete_form( 'delete_question', (int) $question->id, $question->title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+					echo '</div></td></tr>';
+				}
+				echo '</tbody></table></div>';
+				echo '<div class="esm-types-empty" id="esm-questions-no-results" hidden><strong>' . esc_html__( 'No matching questions.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Try a different search or filter.', 'ecommerce-saas-manager' ) . '</span></div>';
+				echo '<nav class="esm-types-pagination" id="esm-questions-pagination" aria-label="' . esc_attr__( 'Onboarding questions pages', 'ecommerce-saas-manager' ) . '" hidden></nav>';
+				echo '<div class="esm-type-delete-backdrop" id="esm-question-delete-backdrop" hidden>';
+				echo '<section class="esm-type-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="esm-question-delete-title" aria-describedby="esm-question-delete-text">';
+				echo '<div class="esm-type-delete-icon" aria-hidden="true">!</div>';
+				echo '<h2 id="esm-question-delete-title">' . esc_html__( 'Delete question?', 'ecommerce-saas-manager' ) . '</h2>';
+				echo '<p id="esm-question-delete-text"></p>';
+				echo '<div class="esm-type-delete-actions"><button type="button" class="button" data-esm-question-delete-cancel>' . esc_html__( 'Cancel', 'ecommerce-saas-manager' ) . '</button><button type="button" class="button esm-type-delete-confirm" data-esm-question-delete-confirm>' . esc_html__( 'Delete', 'ecommerce-saas-manager' ) . '</button></div>';
+				echo '</section></div>';
 			}
-			foreach ( $questions as $question ) {
-				echo '<tr>';
-				printf( '<td><strong><a href="%s">%s</a></strong></td>', esc_url( self::url( self::PAGE_SLUG, array( 'question_id' => (int) $question->id ) ) ), esc_html( $question->title ) );
-				echo '<td><code>' . esc_html( $question->field_name ) . '</code></td>';
-				echo '<td>' . esc_html( $question->field_type ) . '</td>';
-				echo '<td>' . esc_html( isset( $groups[ $question->group_key ] ) ? $groups[ $question->group_key ]['label'] : $question->group_key ) . '</td>';
-				echo '<td>' . ( $question->is_required ? esc_html__( 'Yes', 'ecommerce-saas-manager' ) : esc_html__( 'No', 'ecommerce-saas-manager' ) ) . '</td>';
-				echo '<td>' . esc_html( number_format_i18n( (int) $question->display_order ) ) . '</td>';
-				echo '<td>' . esc_html( ucfirst( $question->status ) ) . '</td>';
-				echo '<td>' . $this->delete_form( 'delete_question', (int) $question->id ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
-				echo '</tr>';
-			}
-			echo '</tbody></table>';
 		}
 
 		$type_options     = array( '' => __( 'All website types', 'ecommerce-saas-manager' ) );
@@ -249,7 +315,15 @@ class OnboardingAdminPage {
 		}
 
 		$id = $editing ? (int) $editing->id : 0;
-		echo '<h2>' . ( $editing ? esc_html__( 'Edit Question', 'ecommerce-saas-manager' ) : esc_html__( 'Add Question', 'ecommerce-saas-manager' ) ) . '</h2>';
+		if ( ! $add_only ) {
+			echo '<div class="esm-type-modal-backdrop" id="esm-question-modal-backdrop" hidden>';
+		}
+		echo '<section class="esm-type-form-card' . ( $add_only ? '' : ' esm-type-modal' ) . '" id="esm-question-form"' . ( $add_only ? '' : ' role="dialog" aria-modal="true" aria-labelledby="esm-question-form-title" hidden' ) . ( $editing && ! $add_only ? ' data-auto-open="1"' : '' ) . '>';
+		echo '<div class="esm-type-form-head"><h2 id="esm-question-form-title">' . ( $editing ? esc_html__( 'Edit Question', 'ecommerce-saas-manager' ) : esc_html__( 'Add Question', 'ecommerce-saas-manager' ) ) . '</h2>';
+		if ( ! $add_only ) {
+			echo '<button type="button" class="esm-type-modal-close" data-esm-question-close aria-label="' . esc_attr__( 'Close', 'ecommerce-saas-manager' ) . '">&times;</button>';
+		}
+		echo '</div>';
 		echo '<form method="post" action="' . esc_url( self::url( self::PAGE_SLUG ) ) . '">';
 		wp_nonce_field( 'esm_onboarding_save_question_' . $id );
 		echo '<input type="hidden" name="esm_onboarding_action" value="save_question">';
@@ -257,7 +331,7 @@ class OnboardingAdminPage {
 		echo '<table class="form-table"><tbody>';
 		$this->text_row( 'question[title]', __( 'Question title', 'ecommerce-saas-manager' ), $editing ? $editing->title : '', true );
 		$this->text_row( 'question[field_name]', __( 'Field name', 'ecommerce-saas-manager' ), $editing ? $editing->field_name : '', false, __( 'Unique within its scope. Leave empty to generate from the title.', 'ecommerce-saas-manager' ) );
-		$this->select_row( 'question[field_type]', __( 'Field type', 'ecommerce-saas-manager' ), OnboardingCatalog::field_types(), $editing ? $editing->field_type : 'text' );
+		$this->select_row( 'question[field_type]', __( 'Field type', 'ecommerce-saas-manager' ), $field_types, $editing ? $editing->field_type : 'text' );
 		$this->select_row( 'question[group_key]', __( 'Question group', 'ecommerce-saas-manager' ), $group_options, $editing ? $editing->group_key : 'business_information' );
 		$this->textarea_row( 'question[description]', __( 'Description', 'ecommerce-saas-manager' ), $editing ? $editing->description : '' );
 		$this->text_row( 'question[placeholder]', __( 'Placeholder', 'ecommerce-saas-manager' ), $editing ? $editing->placeholder : '' );
@@ -277,10 +351,17 @@ class OnboardingAdminPage {
 		$this->number_row( 'question[display_order]', __( 'Display order', 'ecommerce-saas-manager' ), $editing ? $editing->display_order : 0 );
 		$this->select_row( 'question[status]', __( 'Status', 'ecommerce-saas-manager' ), array( 'active' => 'Active', 'inactive' => 'Inactive' ), $editing ? $editing->status : 'active' );
 		echo '</tbody></table>';
-		submit_button( $editing ? __( 'Save Question', 'ecommerce-saas-manager' ) : __( 'Add Question', 'ecommerce-saas-manager' ) );
-		echo '</form>';
+		echo '<div class="esm-type-form-actions">';
+		submit_button( $editing ? __( 'Save Question', 'ecommerce-saas-manager' ) : __( 'Add Question', 'ecommerce-saas-manager' ), 'primary', 'submit', false );
+		if ( ! $add_only ) {
+			echo '<button type="button" class="button" data-esm-question-close>' . esc_html__( 'Cancel', 'ecommerce-saas-manager' ) . '</button>';
+		}
+		echo '</div>';
+		echo '</form></section>';
+		if ( ! $add_only ) {
+			echo '</div>';
+		}
 	}
-
 	/**
 	 * Question groups form.
 	 */
@@ -444,15 +525,20 @@ class OnboardingAdminPage {
 	 *
 	 * @param string $action Action key.
 	 * @param int    $id Record ID.
+	 * @param string $modal_name Record name for the in-page delete modal.
 	 * @return string HTML.
 	 */
-	private function delete_form( $action, $id ) {
+	private function delete_form( $action, $id, $modal_name = '' ) {
 		ob_start();
 		echo '<form method="post" class="esm-inline-form">';
 		wp_nonce_field( 'esm_onboarding_' . $action . '_' . $id );
 		echo '<input type="hidden" name="esm_onboarding_action" value="' . esc_attr( $action ) . '">';
 		echo '<input type="hidden" name="record_id" value="' . esc_attr( $id ) . '">';
-		submit_button( __( 'Delete', 'ecommerce-saas-manager' ), 'secondary small', 'submit', false );
+		if ( '' !== $modal_name ) {
+			echo '<button type="submit" class="button button-secondary button-small" data-esm-question-delete data-name="' . esc_attr( $modal_name ) . '">' . esc_html__( 'Delete', 'ecommerce-saas-manager' ) . '</button>';
+		} else {
+			submit_button( __( 'Delete', 'ecommerce-saas-manager' ), 'secondary small', 'submit', false );
+		}
 		echo '</form>';
 		return ob_get_clean();
 	}

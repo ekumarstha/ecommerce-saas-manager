@@ -267,3 +267,29 @@ body.esm-type-modal-open{overflow:hidden}
 /* Website Types + Type Add button (v1.18.12). */
 .esm-types-add.button{width:auto;height:32px;min-height:32px;padding:0 12px;font-size:13px;line-height:1;white-space:nowrap}
 @media(max-width:782px){.esm-types-hero{padding-right:84px}.esm-types-add.button{width:auto;height:32px;min-height:32px;padding:0 12px;font-size:13px}}
+
+/* Onboarding Questions table like Website Types (v1.18.15):
+   Question | Type | Group | Actions, one row each, mobile sideways
+   scroll. Reuses the esm-types hero/toolbar/table/modal styles;
+   rules below scope the mobile real-row fix to the onboarding wrap
+   (table has no .wp-list-table, so WP stacking never applies). */
+.esm-question-required{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#fff4d6;color:#8a6100;font-size:11px;font-weight:700;vertical-align:middle}
+.esm-question-name a{color:#102e63;text-decoration:none}
+.esm-question-name a:hover{text-decoration:underline}
+@media(max-width:782px){
+.wrap.esm-onboarding .esm-types-hero{padding-right:118px}
+.wrap.esm-onboarding .esm-types-table-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+.wrap.esm-onboarding table.esm-questions-table{display:table!important;width:710px!important;min-width:710px!important;table-layout:fixed!important;border-collapse:collapse!important}
+.wrap.esm-onboarding table.esm-questions-table thead{display:table-header-group!important}
+.wrap.esm-onboarding table.esm-questions-table tbody{display:table-row-group!important}
+.wrap.esm-onboarding table.esm-questions-table tr{display:table-row!important}
+.wrap.esm-onboarding table.esm-questions-table th,.wrap.esm-onboarding table.esm-questions-table td{display:table-cell!important;float:none!important;position:static!important;vertical-align:middle!important;padding:7px 8px!important;font-size:13px!important;line-height:1.35!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.wrap.esm-onboarding table.esm-questions-table th:nth-child(1),.wrap.esm-onboarding table.esm-questions-table td:nth-child(1){width:260px!important}
+.wrap.esm-onboarding table.esm-questions-table th:nth-child(2),.wrap.esm-onboarding table.esm-questions-table td:nth-child(2){width:130px!important}
+.wrap.esm-onboarding table.esm-questions-table th:nth-child(3),.wrap.esm-onboarding table.esm-questions-table td:nth-child(3){width:170px!important}
+.wrap.esm-onboarding table.esm-questions-table th:nth-child(4),.wrap.esm-onboarding table.esm-questions-table td:nth-child(4){width:150px!important}
+.wrap.esm-onboarding table.esm-questions-table td:before{content:none!important;display:none!important}
+.wrap.esm-onboarding .esm-type-actions{display:flex!important;flex-wrap:nowrap!important;gap:5px!important;align-items:center!important}
+.wrap.esm-onboarding .esm-type-actions .button{flex:0 0 auto!important;width:auto!important;min-height:28px!important;height:28px!important;padding:0 9px!important;font-size:12px!important;line-height:26px!important}
+.wrap.esm-onboarding .esm-type-actions form{display:inline-block!important;margin:0!important}
+}

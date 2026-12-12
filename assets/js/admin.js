@@ -216,3 +216,205 @@
 	} );
 	if ( modal.getAttribute( 'data-auto-open' ) ) { open( null ); }
 })();
+
+/* Onboarding Questions table search/group filter + pagination (12/page). */
+(function () {
+	'use strict';
+	var table = document.getElementById( 'esm-questions-table' );
+	if ( ! table ) { return; }
+	var search = document.getElementById( 'esm-questions-search' );
+	var group = document.getElementById( 'esm-questions-group' );
+	var count = document.getElementById( 'esm-questions-count' );
+	var empty = document.getElementById( 'esm-questions-no-results' );
+	var pagination = document.getElementById( 'esm-questions-pagination' );
+	var rows = Array.prototype.slice.call( table.querySelectorAll( '.esm-question-row' ) );
+	var perPage = 12;
+	var page = 1;
+	function filtered() {
+		var q = search ? search.value.trim().toLowerCase() : '';
+		var g = group ? group.value : '';
+		return rows.filter( function ( row ) {
+			return ( ! q || ( row.getAttribute( 'data-search' ) || '' ).indexOf( q ) !== -1 )
+				&& ( ! g || row.getAttribute( 'data-group' ) === g );
+		} );
+	}
+	function pageButton( label, target, options ) {
+		var button = document.createElement( 'button' );
+		button.type = 'button';
+		button.className = 'esm-types-page-button' + ( options && options.current ? ' is-current' : '' );
+		button.textContent = label;
+		if ( options && options.label ) { button.setAttribute( 'aria-label', options.label ); }
+		if ( options && options.current ) { button.setAttribute( 'aria-current', 'page' ); }
+		if ( options && options.disabled ) { button.disabled = true; }
+		button.addEventListener( 'click', function () {
+			page = target;
+			apply();
+			table.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+		} );
+		return button;
+	}
+	function renderPagination( totalPages ) {
+		if ( ! pagination ) { return; }
+		pagination.innerHTML = '';
+		pagination.hidden = totalPages <= 1;
+		if ( totalPages <= 1 ) { return; }
+		pagination.appendChild( pageButton( '‹ Prev', page - 1, { disabled: page <= 1, label: 'Previous page' } ) );
+		var pages = [];
+		for ( var i = 1; i <= totalPages; i++ ) {
+			if ( 1 === i || totalPages === i || Math.abs( i - page ) <= 1 ) { pages.push( i ); }
+		}
+		var previous = 0;
+		pages.forEach( function ( number ) {
+			if ( previous && number - previous > 1 ) {
+				var ellipsis = document.createElement( 'span' );
+				ellipsis.className = 'esm-types-page-ellipsis';
+				ellipsis.textContent = '…';
+				ellipsis.setAttribute( 'aria-hidden', 'true' );
+				pagination.appendChild( ellipsis );
+			}
+			pagination.appendChild( pageButton( String( number ), number, { current: number === page, label: 'Page ' + number } ) );
+			previous = number;
+		} );
+		pagination.appendChild( pageButton( 'Next ›', page + 1, { disabled: page >= totalPages, label: 'Next page' } ) );
+	}
+	function apply() {
+		var matches = filtered();
+		var totalPages = Math.max( 1, Math.ceil( matches.length / perPage ) );
+		if ( page > totalPages ) { page = totalPages; }
+		if ( page < 1 ) { page = 1; }
+		var start = ( page - 1 ) * perPage;
+		var visible = matches.slice( start, start + perPage );
+		rows.forEach( function ( row ) { row.hidden = visible.indexOf( row ) === -1; } );
+		if ( count ) {
+			count.textContent = matches.length
+				? 'Showing ' + ( start + 1 ) + '–' + ( start + visible.length ) + ' of ' + matches.length + ' questions'
+				: '0 of ' + rows.length + ' questions';
+		}
+		if ( empty ) { empty.hidden = matches.length !== 0; }
+		renderPagination( totalPages );
+	}
+	[ search, group ].forEach( function ( el ) {
+		if ( el ) {
+			el.addEventListener( 'input', function () { page = 1; apply(); } );
+			el.addEventListener( 'change', function () { page = 1; apply(); } );
+		}
+	} );
+	apply();
+})();
+
+/* Onboarding Questions delete modal (v1.18.15). */
+(function () {
+	'use strict';
+	var backdrop = document.getElementById( 'esm-question-delete-backdrop' );
+	if ( ! backdrop ) { return; }
+	var text = document.getElementById( 'esm-question-delete-text' );
+	var cancel = backdrop.querySelector( '[data-esm-question-delete-cancel]' );
+	var confirmButton = backdrop.querySelector( '[data-esm-question-delete-confirm]' );
+	var pendingForm = null;
+	var lastFocus = null;
+	function open( trigger ) {
+		pendingForm = trigger.closest( 'form' );
+		lastFocus = trigger;
+		if ( text ) {
+			text.textContent = 'Delete question “' + ( trigger.getAttribute( 'data-name' ) || '' ) + '”? This cannot be undone.';
+		}
+		backdrop.hidden = false;
+		document.body.classList.add( 'esm-type-modal-open' );
+		if ( cancel ) { cancel.focus(); }
+	}
+	function close() {
+		backdrop.hidden = true;
+		pendingForm = null;
+		document.body.classList.remove( 'esm-type-modal-open' );
+		if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+	}
+	document.addEventListener( 'click', function ( event ) {
+		var trigger = event.target.closest( '[data-esm-question-delete]' );
+		if ( trigger ) {
+			event.preventDefault();
+			open( trigger );
+			return;
+		}
+		if ( event.target.closest( '[data-esm-question-delete-cancel]' ) || event.target === backdrop ) {
+			close();
+		}
+	} );
+	if ( confirmButton ) {
+		confirmButton.addEventListener( 'click', function () {
+			if ( ! pendingForm ) { close(); return; }
+			var form = pendingForm;
+			pendingForm = null;
+			if ( form.requestSubmit ) { form.requestSubmit(); } else { form.submit(); }
+		} );
+	}
+	document.addEventListener( 'keydown', function ( event ) {
+		if ( 'Escape' === event.key && ! backdrop.hidden ) { close(); }
+	} );
+})();
+
+/* Onboarding Questions Add/Edit popup (v1.18.15). */
+(function () {
+	'use strict';
+	var backdrop = document.getElementById( 'esm-question-modal-backdrop' );
+	var modal = document.getElementById( 'esm-question-form' );
+	if ( ! backdrop || ! modal ) { return; }
+	var form = modal.querySelector( 'form' );
+	var title = document.getElementById( 'esm-question-form-title' );
+	var submit = form ? form.querySelector( 'input[type="submit"]' ) : null;
+	var lastFocus = null;
+	var fields = [ 'title', 'field_name', 'field_type', 'group_key', 'description', 'placeholder', 'help_text', 'default_value', 'options', 'min_value', 'max_value', 'validation_json', 'website_type_id', 'business_category_id', 'conditional_rules', 'woocommerce_mapping', 'wordpress_mapping', 'custom_mapping', 'display_order', 'status' ];
+	function field( name ) { return form ? form.querySelector( '[name="question[' + name + ']"]' ) : null; }
+	function fill( data ) {
+		if ( ! form ) { return; }
+		var record = form.querySelector( '[name="record_id"]' );
+		var nonce = form.querySelector( '[name="_wpnonce"]' );
+		if ( record ) { record.value = data.id || 0; }
+		if ( nonce && data.nonce ) { nonce.value = data.nonce; }
+		fields.forEach( function ( name ) {
+			var el = field( name );
+			if ( el ) { el.value = ( data[ name ] === undefined || data[ name ] === null ) ? '' : data[ name ]; }
+		} );
+		var required = field( 'is_required' );
+		if ( required ) { required.checked = !! data.is_required; }
+		var editing = !! data.id;
+		if ( title ) { title.textContent = editing ? 'Edit Question' : 'Add Question'; }
+		if ( submit ) { submit.value = editing ? 'Save Question' : 'Add Question'; }
+	}
+	function open( trigger ) {
+		lastFocus = trigger || document.activeElement;
+		backdrop.hidden = false;
+		modal.hidden = false;
+		document.body.classList.add( 'esm-type-modal-open' );
+		var first = field( 'title' );
+		if ( first ) { first.focus(); }
+	}
+	function close() {
+		backdrop.hidden = true;
+		modal.hidden = true;
+		document.body.classList.remove( 'esm-type-modal-open' );
+		if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+	}
+	document.addEventListener( 'click', function ( event ) {
+		var add = event.target.closest( '[data-esm-question-add]' );
+		if ( add ) {
+			event.preventDefault();
+			fill( { id: 0, nonce: add.getAttribute( 'data-nonce' ) || '', field_type: 'text', group_key: 'business_information', is_required: 0, display_order: 0, status: 'active' } );
+			open( add );
+			return;
+		}
+		var edit = event.target.closest( '[data-esm-question-edit]' );
+		if ( edit ) {
+			event.preventDefault();
+			try { fill( JSON.parse( edit.getAttribute( 'data-esm-question-edit' ) ) ); } catch ( e ) { return; }
+			open( edit );
+			return;
+		}
+		if ( event.target.closest( '[data-esm-question-close]' ) || event.target === backdrop ) {
+			close();
+		}
+	} );
+	document.addEventListener( 'keydown', function ( event ) {
+		if ( 'Escape' === event.key && ! backdrop.hidden ) { close(); }
+	} );
+	if ( modal.getAttribute( 'data-auto-open' ) ) { open( null ); }
+})();

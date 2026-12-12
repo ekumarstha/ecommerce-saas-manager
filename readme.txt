@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.14
+Stable tag: 1.18.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.15 =
+* Onboarding Questions admin made nice like Website Types: simple table list (Question | Type | Group | Actions only, no field/order/status clutter columns; those stay editable in the popup), search, group filter, pagination (12/page), small "+ Question" button top-right, Add/Edit popup and Delete confirm modal. Mobile keeps one row per question with sideways scroll, each value in its related column. Add Question submenu removed (popup instead; page still reachable by direct URL).
 
 = 1.18.14 =
 * Business type and category are the same: Business Categories and Business Subcategories submenu items removed (pages still reachable by direct URL, data kept). Get Started and dashboard Add Website no longer ask for a separate business category; the stored category is auto-derived from the selected website type server-side. Explicit category input via REST still supported, existing stores untouched, template auto-apply unchanged.

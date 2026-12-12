@@ -17,7 +17,9 @@
  * so its submenu entry is hidden too. Business Categories /
  * Subcategories duplicate the website type (the type is the
  * category, v1.18.14), so their submenu entries are hidden
- * too, while their pages stay reachable by URL
+ * too, and Add Question is a popup on the Onboarding
+ * Questions page (v1.18.15) so its submenu entry is hidden
+ * as well, while their pages stay reachable by URL
  * for links elsewhere. Remaining submenu pages render a
  * placeholder until their phase is built.
  *
@@ -118,7 +120,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add' );
 
 	/**
 	 * Plans admin page (Phase 2).
