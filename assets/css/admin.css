@@ -571,3 +571,11 @@ table.esm-design-table td:before{content:none!important;display:none!important}
 /* v1.19.13: hide description text on inbuilt Network Themes/Plugins lists; name, version, author and actions stay. */
 body.themes-php .wp-list-table .theme-description,
 body.plugins-php .wp-list-table .plugin-description{display:none!important}
+
+/* v1.20.3: native Network Sites status tabs (All/Active/Draft/Pending/Suspended)
+   stay on one line on mobile and scroll sideways, never wrap. */
+@media(max-width:782px){
+body.sites-php .subsubsub{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;white-space:nowrap;max-width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+body.sites-php .subsubsub::-webkit-scrollbar{display:none}
+body.sites-php .subsubsub li{flex:0 0 auto;white-space:nowrap}
+}

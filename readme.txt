@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.2
+Stable tag: 1.20.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.3 =
+* Native Network Admin Sites status tabs (All | Active | Draft | Pending | Suspended) stay on one line on mobile and scroll horizontally, no wrap.
 
 = 1.20.2 =
 * Native Network Admin Sites list: All | Active | Draft | Pending | Suspended status filter tabs with counts, filtering by SaaS store status (Active = published/active/trial, Draft = preview, Pending = provisioning, Suspended = suspended), plus a Store Status column. Owner filter, search and pagination keep working and combine with the tabs.

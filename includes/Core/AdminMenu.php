@@ -382,12 +382,14 @@ class AdminMenu {
 	 * Enqueue admin CSS/JS on our own network admin pages, plus
 	 * the admin CSS (only) on the inbuilt Network Themes/Plugins
 	 * list pages so their description text can be hidden while
-	 * name, version and actions stay visible.
+	 * name, version and actions stay visible, and on the inbuilt
+	 * Network Sites list so the status filter tabs stay on one
+	 * horizontally scrollable line on mobile (v1.20.3).
 	 *
 	 * @param string $hook_suffix Current admin page hook suffix.
 	 */
 	public function enqueue_assets( $hook_suffix ) {
-		$native_list = is_network_admin() && in_array( $hook_suffix, array( 'themes.php', 'plugins.php' ), true );
+		$native_list = is_network_admin() && in_array( $hook_suffix, array( 'themes.php', 'plugins.php', 'sites.php' ), true );
 		if ( ! $native_list && false === strpos( $hook_suffix, 'ecommerce-saas-manager' ) && false === strpos( $hook_suffix, 'saas-' ) ) {
 			return;
 		}
