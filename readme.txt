@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.5
+Stable tag: 1.18.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.6 =
+* Website Types table list pagination set to 12 per page.
 
 = 1.18.5 =
 * Website Types: simple table list (Name/Slug/Template Category/Sample Dataset/Order/Status/Actions) instead of card grid; Add/Edit popup, search, filters, delete confirm kept; pagination 10 per page.

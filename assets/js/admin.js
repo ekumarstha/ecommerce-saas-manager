@@ -14,7 +14,7 @@
 	} );
 })();
 
-/* Website Types table search/filter + pagination (10/page). */
+/* Website Types table search/filter + pagination (12/page). */
 (function () {
 	'use strict';
 	var table = document.getElementById( 'esm-types-table' );
@@ -26,7 +26,7 @@
 	var empty = document.getElementById( 'esm-types-no-results' );
 	var pagination = document.getElementById( 'esm-types-pagination' );
 	var rows = Array.prototype.slice.call( table.querySelectorAll( '.esm-type-row' ) );
-	var perPage = 10;
+	var perPage = 12;
 	var page = 1;
 	function filtered() {
 		var q = search ? search.value.trim().toLowerCase() : '';
