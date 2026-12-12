@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.17.1
+Stable tag: 1.17.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.17.2 =
+* One-time per-store upgrade sideloads demo photos as real featured images for sample products lacking one (shop block collection/related/cart/admin thumbnails), batched+time-boxed, owner images never overwritten. Requires blocks 1.3.3.
 
 = 1.17.1 =
 * Sample products published + visible (demo store alive logged-out), every 3rd on sale; remove-samples unchanged.

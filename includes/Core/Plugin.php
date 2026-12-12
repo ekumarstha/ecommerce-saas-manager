@@ -497,6 +497,14 @@ final class Plugin {
 		// (styletest/demotest) come alive logged-out on first visit
 		// after update, no admin visit needed.
 		add_action( 'init', array( $this, 'maybe_publish_sample_products' ), 20 );
+		// One-time per-store upgrade (v1.17.2): sideload demo
+		// photos as REAL featured images for sample products that
+		// lack one. The Woo shop archive uses the block product
+		// collection (woocommerce/product-image), which ignores
+		// the classic woocommerce_product_get_image filter, so
+		// shop/related/cart kept showing the grey placeholder
+		// while homepage cards showed demo photos.
+		add_action( 'init', array( $this, 'maybe_sideload_sample_product_images' ), 21 );
 		// After migrations/seeding (priority 10), before any output.
 		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
 		foreach ( $this->billing_admin_pages as $billing_page ) {
@@ -705,6 +713,249 @@ final class Plugin {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Degrade, never break storefront.
 			error_log( 'SaaS sample publish upgrade failed: ' . $e->getMessage() );
 		}
+	}
+
+	/**
+	 * One-time upgrade (v1.17.2): give sample-marked products a
+	 * real featured image by sideloading their demo photo
+	 * (_saas_demo_image_url meta, else slug/category Unsplash
+	 * map). A featured image is the only thing every surface
+	 * honors — block product collection on /shop/, related
+	 * products, cart, admin — unlike render filters. Owner
+	 * featured images are never overwritten (only products with
+	 * no thumbnail are touched, sample meta only). Batched and
+	 * time-boxed per request; the flag is set only when no
+	 * eligible product remains, failed downloads retry on a
+	 * later visit up to 3 attempts per product.
+	 */
+	public function maybe_sideload_sample_product_images() {
+		try {
+			if ( is_main_site() || get_option( 'ecommerce_saas_manager_sample_images_v1' ) ) {
+				return;
+			}
+			$ids = get_posts(
+				array(
+					'post_type'      => 'product',
+					'post_status'    => array( 'publish', 'draft', 'private', 'pending' ),
+					'posts_per_page' => 100,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One-time upgrade, sample meta only.
+						'relation' => 'AND',
+						array(
+							'key'   => '_saas_sample_product',
+							'value' => 'yes',
+						),
+						array(
+							'key'     => '_thumbnail_id',
+							'compare' => 'NOT EXISTS',
+						),
+					),
+				)
+			);
+			$pending = array();
+			foreach ( (array) $ids as $product_id ) {
+				if ( (int) get_post_meta( $product_id, '_saas_demo_image_attempts', true ) < 3 ) {
+					$pending[] = (int) $product_id;
+				}
+			}
+			if ( ! $pending ) {
+				update_option( 'ecommerce_saas_manager_sample_images_v1', 1 );
+				return;
+			}
+			$started   = time();
+			$processed = 0;
+			foreach ( $pending as $product_id ) {
+				// Time-box: ~16 sample products normally finish in
+				// one visit; anything left continues next request.
+				if ( $processed >= 20 || ( $processed > 0 && time() - $started >= 25 ) ) {
+					return;
+				}
+				$processed++;
+				if ( has_post_thumbnail( $product_id ) ) {
+					continue;
+				}
+				$url = $this->sample_product_demo_image_url( $product_id );
+				if ( '' === $url ) {
+					update_post_meta( $product_id, '_saas_demo_image_attempts', 3 );
+					continue;
+				}
+				if ( ! get_post_meta( $product_id, '_saas_demo_image_url', true ) ) {
+					update_post_meta( $product_id, '_saas_demo_image_url', esc_url_raw( $url ) );
+				}
+				$attachment_id = $this->sideload_sample_demo_image( $url, get_the_title( $product_id ), $product_id );
+				if ( $attachment_id ) {
+					set_post_thumbnail( $product_id, $attachment_id );
+				} else {
+					update_post_meta( $product_id, '_saas_demo_image_attempts', (int) get_post_meta( $product_id, '_saas_demo_image_attempts', true ) + 1 );
+				}
+			}
+			// All eligible products handled this request; flag done
+			// unless some still lack a thumbnail and may retry.
+			foreach ( $pending as $product_id ) {
+				if ( ! has_post_thumbnail( $product_id ) && (int) get_post_meta( $product_id, '_saas_demo_image_attempts', true ) < 3 ) {
+					return;
+				}
+			}
+			update_option( 'ecommerce_saas_manager_sample_images_v1', 1 );
+		} catch ( \Throwable $e ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Degrade, never break storefront.
+			error_log( 'SaaS sample image upgrade failed: ' . $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Demo photo URL for a sample product: recorded meta first,
+	 * then product slug map, then category photo, then generic
+	 * retail photo. Free-license Unsplash only; mirrors the
+	 * blocks plugin map so shop and homepage show the same photo.
+	 *
+	 * @param int $product_id Product post ID.
+	 * @return string
+	 */
+	private function sample_product_demo_image_url( $product_id ) {
+		$remote = (string) get_post_meta( $product_id, '_saas_demo_image_url', true );
+		$remote = html_entity_decode( $remote, ENT_QUOTES, 'UTF-8' );
+		if ( 0 === strpos( $remote, 'http' ) ) {
+			return esc_url_raw( $remote );
+		}
+		$map = array(
+			'wireless-headphones' => 'photo-1505740420928-5e560c06d30e',
+			'bluetooth-speaker' => 'photo-1608043152269-423dbba4e7e1',
+			'usb-c-charging-cable' => 'photo-1583863788434-e58a36330cf0',
+			'smart-watch' => 'photo-1523275335684-37898b6baf30',
+			'stainless-steel-water-bottle' => 'photo-1602143407151-7111542de6e8',
+			'non-stick-frying-pan' => 'photo-1585515320310-259814833e62',
+			'led-desk-lamp' => 'photo-1507473885765-e6ed057f782c',
+			'ceramic-coffee-mug-set' => 'photo-1514228742587-6b1558fcca3d',
+			'ceramic-mug' => 'photo-1514228742587-6b1558fcca3d',
+			'moisturizing-face-cream' => 'photo-1620916566398-39f1143ab7be',
+			'face-cream' => 'photo-1620916566398-39f1143ab7be',
+			'organic-shampoo' => 'photo-1556228720-195a672e8a03',
+			'shampoo' => 'photo-1556228720-195a672e8a03',
+			'yoga-mat' => 'photo-1601925260368-ae2f83cf8b7f',
+			'resistance-bands-set' => 'photo-1598289431512-b97b0917affc',
+			'building-blocks-set' => 'photo-1587654780291-39c9404d746b',
+			'plush-teddy-bear' => 'photo-1559454403-b8fb88521f11',
+			'notebook-3-pack' => 'photo-1531346878377-a5be20888e57',
+			'gel-pens-12-pack' => 'photo-1586075010923-2dd4570fb338',
+			'classic-t-shirt' => 'photo-1523381210434-271e8be1f52b',
+			'casual-shirt' => 'photo-1488161628813-04466f872be2',
+			'denim-jeans' => 'photo-1542272604-787c3835535d',
+			'summer-dress' => 'photo-1490481651871-ab68de25d43d',
+			'women-blouse' => 'photo-1487412720507-e7ab37603c6f',
+			'kids-hoodie' => 'photo-1519238263530-99bdd11df2ea',
+			'kids-t-shirt' => 'photo-1519238263530-99bdd11df2ea',
+			'sneakers' => 'photo-1549298916-b41d501d3772',
+			'running-shoes' => 'photo-1549298916-b41d501d3772',
+			'handbag' => 'photo-1584917865442-de89df76afd3',
+			'sunglasses' => 'photo-1511499767150-a48a237f0083',
+			'leather-belt' => 'photo-1624222247344-550fb60583dc',
+			'wool-scarf' => 'photo-1520903920243-00d872a2d1c9',
+			'summer-shorts' => 'photo-1591195853828-11db59a44f6b',
+			'evening-gown' => 'photo-1490481651871-ab68de25d43d',
+			'kids-sneakers' => 'photo-1514989940723-e8e51635b782',
+			'denim-jacket' => 'photo-1551537482-f2075a1d41f2',
+		);
+		$slug = sanitize_title( (string) get_post_field( 'post_name', $product_id ) );
+		if ( ! isset( $map[ $slug ] ) ) {
+			$slug = sanitize_title( (string) get_the_title( $product_id ) );
+		}
+		if ( isset( $map[ $slug ] ) ) {
+			return 'https://images.unsplash.com/' . $map[ $slug ] . '?w=800&q=80&auto=format&fit=crop';
+		}
+		$categories = array(
+			'beauty' => 'photo-1596462502278-27bfdc403348',
+			'electronics' => 'photo-1550009158-9ebf69173e03',
+			'home-and-kitchen' => 'photo-1556911220-bff31c812dba',
+			'home-kitchen' => 'photo-1556911220-bff31c812dba',
+			'office' => 'photo-1497366216548-37526070297c',
+			'sports' => 'photo-1517836357463-d25dfeac3438',
+			'toys' => 'photo-1587654780291-39c9404d746b',
+			'men' => 'photo-1488161628813-04466f872be2',
+			'women' => 'photo-1487412720507-e7ab37603c6f',
+			'kids' => 'photo-1519238263530-99bdd11df2ea',
+			'shoes' => 'photo-1549298916-b41d501d3772',
+			'accessories' => 'photo-1511499767150-a48a237f0083',
+			'home-and-living' => 'photo-1586023492125-27b2c045efd7',
+			'home' => 'photo-1586023492125-27b2c045efd7',
+			'grocery' => 'photo-1542838132-92c53300491e',
+			'food' => 'photo-1504674900247-0877df9cc836',
+		);
+		$terms = get_the_terms( $product_id, 'product_cat' );
+		if ( $terms && ! is_wp_error( $terms ) ) {
+			foreach ( $terms as $term ) {
+				if ( isset( $categories[ $term->slug ] ) ) {
+					return 'https://images.unsplash.com/' . $categories[ $term->slug ] . '?w=800&q=80&auto=format&fit=crop';
+				}
+			}
+		}
+		return 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=800&q=80&auto=format&fit=crop';
+	}
+
+	/**
+	 * Sideload a demo photo into the media library (extension-less
+	 * Unsplash URLs need downloaded bytes + a .jpg name, same as
+	 * provisioning). Reuses an earlier sideload of the same URL.
+	 * Returns attachment ID or 0, never fatal.
+	 *
+	 * @param string $url Remote image URL.
+	 * @param string $title Attachment title.
+	 * @param int    $parent_id Product post ID.
+	 * @return int
+	 */
+	private function sideload_sample_demo_image( $url, $title, $parent_id ) {
+		$url = esc_url_raw( (string) $url );
+		if ( '' === $url || 0 !== strpos( $url, 'http' ) ) {
+			return 0;
+		}
+		$existing = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One-time upgrade dedupe.
+					array(
+						'key'   => '_saas_demo_source_url',
+						'value' => $url,
+					),
+				),
+			)
+		);
+		if ( $existing ) {
+			return (int) $existing[0];
+		}
+		if ( ! function_exists( 'media_handle_sideload' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
+		$response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return 0;
+		}
+		$body = wp_remote_retrieve_body( $response );
+		if ( '' === $body ) {
+			return 0;
+		}
+		$tmp = wp_tempnam( 'saas-demo' );
+		if ( ! $tmp || false === file_put_contents( $tmp, $body ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Temp file for sideload.
+			return 0;
+		}
+		$name          = sanitize_title( (string) $title );
+		$file_array    = array(
+			'name'     => ( '' !== $name ? $name : 'demo-image' ) . '.jpg',
+			'tmp_name' => $tmp,
+		);
+		$attachment_id = media_handle_sideload( $file_array, (int) $parent_id, sanitize_text_field( (string) $title ) );
+		if ( is_wp_error( $attachment_id ) ) {
+			@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Temp cleanup.
+			return 0;
+		}
+		update_post_meta( (int) $attachment_id, '_saas_demo_source_url', $url );
+		return (int) $attachment_id;
 	}
 
 	/**
