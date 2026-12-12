@@ -191,17 +191,23 @@ body.esm-type-modal-open{overflow:hidden}
 
 /* Website Types table (v1.18.5). */
 .esm-types-table-wrap{overflow-x:auto;background:#fff;border:1px solid #dcdcde;border-radius:14px;margin:0 0 16px;-webkit-overflow-scrolling:touch}
-.esm-types-table{border:0!important;box-shadow:none!important;min-width:780px}
+.esm-types-table{border:0!important;box-shadow:none!important;min-width:680px;width:100%;table-layout:fixed}
+.esm-types-table th:nth-child(1),.esm-types-table td:nth-child(1){width:34%}
+.esm-types-table th:nth-child(2),.esm-types-table td:nth-child(2){width:18%}
+.esm-types-table th:nth-child(3),.esm-types-table td:nth-child(3){width:20%}
+.esm-types-table th:nth-child(4),.esm-types-table td:nth-child(4){width:12%}
+.esm-types-table th:nth-child(5),.esm-types-table td:nth-child(5){width:16%}
 .esm-types-table thead th{background:#f6f7f7;color:#102e63;font-weight:700;padding:12px 14px;white-space:nowrap}
 .esm-types-table tbody td{padding:11px 14px;vertical-align:middle}
 .esm-type-row[hidden]{display:none!important}
 .esm-type-row.is-editing td{background:#eef4ff!important}
-.esm-type-name{display:flex;align-items:center;gap:10px;min-width:200px}
+.esm-type-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.esm-type-name .esm-type-icon{display:inline-block;margin-right:8px;vertical-align:middle}
 .esm-type-name a{color:#102e63;text-decoration:none}
 .esm-type-name a:hover{text-decoration:underline}
 @media(max-width:782px){
 .esm-types-table-wrap{border-radius:12px}
-.esm-types-table{min-width:720px}
+.esm-types-table{min-width:640px}
 .esm-types-table tbody td,.esm-types-table thead th{padding:10px 12px}
 .esm-type-actions .button{min-height:36px}
 }
