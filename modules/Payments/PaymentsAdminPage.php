@@ -88,7 +88,7 @@ class PaymentsAdminPage {
 			$input  = isset( $_POST['stripe'] ) && is_array( $_POST['stripe'] ) ? wp_unslash( $_POST['stripe'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in StripeSettings::save().
 			$result = $this->stripe_settings->save( $input );
 			if ( isset( $_POST['esm_stripe_return'] ) && 'settings' === sanitize_key( wp_unslash( $_POST['esm_stripe_return'] ) ) ) {
-				$url = network_admin_url( 'admin.php?page=saas-settings&tab=payments' );
+				$url = network_admin_url( 'admin.php?page=saas-settings&tab=payments&method=stripe' );
 				$url = add_query_arg( 'esm_stripe_saved', is_wp_error( $result ) || false === $result ? 'error' : '1', $url );
 				wp_safe_redirect( $url );
 				exit;

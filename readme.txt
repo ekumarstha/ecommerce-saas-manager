@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.21
+Stable tag: 1.20.22
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,10 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.22 =
+* Settings > Authentication: clicking a method now opens its own clean settings page (Google form/setup steps, Email + password info, Apple/OTP coming-soon) with a back link to the methods list, instead of expanding a form under the list. Saving Google settings returns to that method page.
+* Settings pages use a clean two-column layout: left info/status card, right config form, stacking on mobile (Authentication method pages, Email & SMTP). Settings > Payments now lists payment methods (Stripe, Manual payments); clicking one opens its page with left info/status and the config form on the right. Saving Stripe settings returns to the Stripe page.
 
 = 1.20.21 =
 * All Network Admin SaaS list filter tabs (Payments, Invoices, Logs, Email Templates channel/group, Websites, native Sites status) are now select dropdowns inline with search, same as Subscriptions.

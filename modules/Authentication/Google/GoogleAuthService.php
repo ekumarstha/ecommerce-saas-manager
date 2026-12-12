@@ -257,7 +257,11 @@ class GoogleAuthService {
 			)
 		);
 
-		$url = network_admin_url( 'admin.php?page=saas-settings&tab=authentication' );
+		$url    = network_admin_url( 'admin.php?page=saas-settings&tab=authentication' );
+		$method = isset( $_POST['esm_google_return_method'] ) ? sanitize_key( wp_unslash( $_POST['esm_google_return_method'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above.
+		if ( in_array( $method, array( 'google', 'google-only' ), true ) ) {
+			$url = add_query_arg( 'method', $method, $url );
+		}
 		if ( is_wp_error( $result ) ) {
 			set_site_transient( 'esm_google_settings_error_' . get_current_user_id(), $result->get_error_message(), 120 );
 			$url = add_query_arg( 'esm_google_saved', 'error', $url );

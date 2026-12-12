@@ -84,7 +84,7 @@ class PlatformAdminPages {
 		}
 
 		if ( 'saas-payments-settings' === $slug ) {
-			self::render_stripe_settings();
+			self::render_payments_settings();
 			echo '</div>';
 			return;
 		}
@@ -158,6 +158,74 @@ class PlatformAdminPages {
 
 
 	/**
+	 * Left info/status card for a settings split page
+	 * (v1.20.22): title + status badge, intro, status rows.
+	 *
+	 * @param string $title  Card title.
+	 * @param string $status Status label (badge), '' for none.
+	 * @param string $intro  Intro text, '' for none.
+	 * @param array  $rows   Label => value status rows.
+	 */
+	private static function render_info_card( $title, $status, $intro, $rows ) {
+		echo '<aside class="esm-design-card esm-settings-info">';
+		printf( '<h2>%s', esc_html( $title ) );
+		if ( '' !== $status ) {
+			printf(
+				' <span class="esm-design-badge %s">%s</span>',
+				0 === strpos( $status, 'Active' ) ? 'is-on' : 'is-warn',
+				esc_html( $status )
+			);
+		}
+		echo '</h2>';
+		if ( '' !== $intro ) {
+			echo '<p>' . esc_html( $intro ) . '</p>';
+		}
+		if ( ! empty( $rows ) ) {
+			echo '<dl>';
+			foreach ( $rows as $label => $value ) {
+				echo '<dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $value ) . '</dd>';
+			}
+			echo '</dl>';
+		}
+		echo '</aside>';
+	}
+
+	/**
+	 * Methods list table (Authentication / Payments settings,
+	 * v1.20.22): clicking a method opens its own page.
+	 *
+	 * @param string $base     Base URL (method arg added).
+	 * @param array  $methods  Key => array(label, description, status).
+	 * @param string $col2     Second column heading.
+	 */
+	private static function render_method_list( $base, $methods, $col2 ) {
+		echo '<table class="widefat striped esm-design-table"><thead><tr>';
+		echo '<th scope="col">' . esc_html__( 'Method', 'ecommerce-saas-manager' ) . '</th>';
+		echo '<th scope="col">' . esc_html( $col2 ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'Status', 'ecommerce-saas-manager' ) . '</th>';
+		echo '<th scope="col"><span class="screen-reader-text">' . esc_html__( 'Settings', 'ecommerce-saas-manager' ) . '</span></th>';
+		echo '</tr></thead><tbody>';
+		foreach ( $methods as $key => $row ) {
+			$url = add_query_arg( 'method', $key, $base );
+			echo '<tr><td><strong><a href="' . esc_url( $url ) . '">' . esc_html( $row[0] ) . '</a></strong></td>';
+			echo '<td>' . esc_html( $row[1] ) . '</td>';
+			echo '<td><span class="esm-design-badge ' . ( 0 === strpos( $row[2], 'Active' ) ? 'is-on' : 'is-warn' ) . '">' . esc_html( $row[2] ) . '</span></td>';
+			echo '<td><a class="button" href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'ecommerce-saas-manager' ) . ' <span aria-hidden="true">&rsaquo;</span></a></td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * Back link to a methods list.
+	 *
+	 * @param string $base  List URL.
+	 * @param string $label Link label.
+	 */
+	private static function render_back_link( $base, $label ) {
+		printf( '<p><a href="%s">&larr; %s</a></p>', esc_url( $base ), esc_html( $label ) );
+	}
+
+	/**
 	 * Settings > Payments tab (v1.20.1): dedicated Stripe Payment
 	 * Settings. Test keys and Live keys are separate sections
 	 * (publishable / secret / webhook secret each), one active
@@ -165,7 +233,7 @@ class PlatformAdminPages {
 	 * webhook URL + live status. Same storage as the Payments
 	 * page form, so both stay in sync.
 	 */
-	private static function render_stripe_settings() {
+	private static function render_payments_settings() {
 		$stripe   = new StripeSettings( new Security() );
 		$settings = $stripe->get_masked_settings();
 		$mode     = 'live' === $settings['mode'] ? 'live' : 'test';
@@ -184,31 +252,68 @@ class PlatformAdminPages {
 			)
 			: ( ! empty( $settings['enabled'] ) ? __( 'Enabled — add the secret key for the active mode', 'ecommerce-saas-manager' ) : __( 'Not configured', 'ecommerce-saas-manager' ) );
 
-		self::render_table(
-			array( 'Setting', 'Value' ),
-			array(
-				array( __( 'Gateway', 'ecommerce-saas-manager' ), 'Stripe' ),
-				array( __( 'Status', 'ecommerce-saas-manager' ), $status ),
-				array( __( 'Active mode', 'ecommerce-saas-manager' ), ucfirst( $mode ) ),
-				array( __( 'Test publishable key', 'ecommerce-saas-manager' ), '' !== $settings['publishable_key_test'] ? $settings['publishable_key_test'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'Test secret key', 'ecommerce-saas-manager' ), '' !== $settings['secret_key_test_masked'] ? $settings['secret_key_test_masked'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'Test webhook secret', 'ecommerce-saas-manager' ), '' !== $settings['webhook_secret_test_masked'] ? $settings['webhook_secret_test_masked'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'Live publishable key', 'ecommerce-saas-manager' ), '' !== $settings['publishable_key_live'] ? $settings['publishable_key_live'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'Live secret key', 'ecommerce-saas-manager' ), '' !== $settings['secret_key_live_masked'] ? $settings['secret_key_live_masked'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'Live webhook secret', 'ecommerce-saas-manager' ), '' !== $settings['webhook_secret_live_masked'] ? $settings['webhook_secret_live_masked'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'Webhook URL', 'ecommerce-saas-manager' ), $settings['webhook_endpoint'] ),
-			),
-			'settings'
-		);
+		$base   = network_admin_url( 'admin.php?page=saas-settings&tab=payments' );
+		$method = isset( $_GET['method'] ) ? sanitize_key( wp_unslash( $_GET['method'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page switch.
 
-		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=payments' ) ) . '" autocomplete="off">';
+		if ( 'manual' === $method ) {
+			self::render_back_link( $base, __( 'Payment methods', 'ecommerce-saas-manager' ) );
+			echo '<div class="esm-settings-split">';
+			self::render_info_card(
+				__( 'Manual payments', 'ecommerce-saas-manager' ),
+				'Active',
+				__( 'Record payments taken outside Stripe (cash, bank transfer, card terminal) against a subscription.', 'ecommerce-saas-manager' ),
+				array()
+			);
+			echo '<div class="esm-settings-main"><section class="esm-design-form-card">';
+			echo '<h2>' . esc_html__( 'Record a manual payment', 'ecommerce-saas-manager' ) . '</h2>';
+			echo '<p>' . esc_html__( 'Nothing to configure: manual payments are recorded from the Payments page, and the subscription, invoice and payment records update the same way as a Stripe payment.', 'ecommerce-saas-manager' ) . '</p>';
+			printf(
+				'<p><a class="button button-primary" href="%s">%s</a></p>',
+				esc_url( network_admin_url( 'admin.php?page=saas-payments' ) ),
+				esc_html__( 'Open Payments', 'ecommerce-saas-manager' )
+			);
+			echo '</section></div></div>';
+			return;
+		}
+
+		if ( 'stripe' !== $method ) {
+			self::render_method_list(
+				$base,
+				array(
+					'stripe' => array( 'Stripe', __( 'Card payments via Stripe Checkout (trial or pay now, renewals)', 'ecommerce-saas-manager' ), $status ),
+					'manual' => array( __( 'Manual payments', 'ecommerce-saas-manager' ), __( 'Cash, bank transfer or terminal payments recorded by admin', 'ecommerce-saas-manager' ), 'Active' ),
+				),
+				__( 'What it does', 'ecommerce-saas-manager' )
+			);
+			return;
+		}
+
+		self::render_back_link( $base, __( 'Payment methods', 'ecommerce-saas-manager' ) );
+		echo '<div class="esm-settings-split">';
+		self::render_info_card(
+			'Stripe',
+			$status,
+			__( 'Owners choose Start free trial (no card) or Pay now in onboarding. Pay now opens Stripe Checkout with the active mode keys; the webhook confirms payment and activates the subscription.', 'ecommerce-saas-manager' ),
+			array(
+				__( 'Active mode', 'ecommerce-saas-manager' )          => ucfirst( $mode ),
+				__( 'Test publishable key', 'ecommerce-saas-manager' ) => '' !== $settings['publishable_key_test'] ? $settings['publishable_key_test'] : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'Test secret key', 'ecommerce-saas-manager' )      => '' !== $settings['secret_key_test_masked'] ? $settings['secret_key_test_masked'] : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'Test webhook secret', 'ecommerce-saas-manager' )  => '' !== $settings['webhook_secret_test_masked'] ? $settings['webhook_secret_test_masked'] : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'Live publishable key', 'ecommerce-saas-manager' ) => '' !== $settings['publishable_key_live'] ? $settings['publishable_key_live'] : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'Live secret key', 'ecommerce-saas-manager' )      => '' !== $settings['secret_key_live_masked'] ? $settings['secret_key_live_masked'] : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'Live webhook secret', 'ecommerce-saas-manager' )  => '' !== $settings['webhook_secret_live_masked'] ? $settings['webhook_secret_live_masked'] : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'Webhook URL', 'ecommerce-saas-manager' )          => $settings['webhook_endpoint'],
+			)
+		);
+		echo '<div class="esm-settings-main">';
+
+		echo '<form method="post" action="' . esc_url( add_query_arg( 'method', 'stripe', network_admin_url( 'admin.php?page=saas-settings&tab=payments' ) ) ) . '" autocomplete="off">';
 		wp_nonce_field( 'esm_stripe_settings' );
 		echo '<input type="hidden" name="esm_payment_action" value="stripe_settings">';
 		echo '<input type="hidden" name="esm_stripe_return" value="settings">';
 
 		echo '<section class="esm-design-form-card">';
 		echo '<h2>' . esc_html__( 'Stripe Payment Settings', 'ecommerce-saas-manager' ) . '</h2>';
-		echo '<p>' . esc_html__( 'Owners choose Start free trial (no card) or Pay now in onboarding. Pay now opens Stripe Checkout with the active mode keys below; the webhook confirms payment and activates the subscription.', 'ecommerce-saas-manager' ) . '</p>';
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row">' . esc_html__( 'Enable Stripe', 'ecommerce-saas-manager' ) . '</th><td>';
 		echo '<label class="esm-switch"><input type="checkbox" name="stripe[enabled]" value="1"' . checked( ! empty( $settings['enabled'] ), true, false ) . '>';
@@ -249,7 +354,7 @@ class PlatformAdminPages {
 		}
 
 		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save Stripe Settings', 'ecommerce-saas-manager' ) . '</button></p>';
-		echo '</form>';
+		echo '</form></div></div>';
 	}
 
 	/**
@@ -306,18 +411,20 @@ class PlatformAdminPages {
 				? __( 'Enabled — add host (and password for the username) to activate', 'ecommerce-saas-manager' )
 				: __( 'Off — WordPress default mailer is used', 'ecommerce-saas-manager' ) );
 
-		self::render_table(
-			array( 'Setting', 'Value' ),
+		echo '<div class="esm-settings-split">';
+		self::render_info_card(
+			__( 'Email & SMTP', 'ecommerce-saas-manager' ),
+			$smtp->is_configured() ? 'Active' : ( ! empty( $settings['enabled'] ) ? 'Pending' : 'Off' ),
+			$status,
 			array(
-				array( __( 'SMTP status', 'ecommerce-saas-manager' ), $status ),
-				array( __( 'Host', 'ecommerce-saas-manager' ), '' !== $settings['host'] ? $settings['host'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'Port / encryption', 'ecommerce-saas-manager' ), $settings['port'] . ' / ' . strtoupper( $settings['encryption'] ) ),
-				array( __( 'Username', 'ecommerce-saas-manager' ), '' !== $settings['username'] ? $settings['username'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'Password', 'ecommerce-saas-manager' ), $smtp->has_password() ? __( 'Saved (encrypted)', 'ecommerce-saas-manager' ) : __( 'Not set', 'ecommerce-saas-manager' ) ),
-				array( __( 'From', 'ecommerce-saas-manager' ), trim( $settings['from_name'] . ' <' . $settings['from_email'] . '>' ) ),
-			),
-			'settings'
+				__( 'Host', 'ecommerce-saas-manager' )             => '' !== $settings['host'] ? $settings['host'] : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'Port / encryption', 'ecommerce-saas-manager' ) => $settings['port'] . ' / ' . strtoupper( $settings['encryption'] ),
+				__( 'Username', 'ecommerce-saas-manager' )         => '' !== $settings['username'] ? $settings['username'] : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'Password', 'ecommerce-saas-manager' )         => $smtp->has_password() ? __( 'Saved (encrypted)', 'ecommerce-saas-manager' ) : __( 'Not set', 'ecommerce-saas-manager' ),
+				__( 'From', 'ecommerce-saas-manager' )             => trim( $settings['from_name'] . ' <' . $settings['from_email'] . '>' ),
+			)
 		);
+		echo '<div class="esm-settings-main">';
 
 		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=email-smtp' ) ) . '" autocomplete="off">';
 		wp_nonce_field( 'esm_smtp_settings' );
@@ -394,13 +501,14 @@ class PlatformAdminPages {
 			esc_attr( $current_user ? $current_user->user_email : '' )
 		);
 		echo '<button type="submit" class="button">' . esc_html__( 'Send test email', 'ecommerce-saas-manager' ) . '</button>';
-		echo '</form></section>';
+		echo '</form></section></div></div>';
 	}
 
 	/**
-	 * Settings > Authentication tab (v1.20.0): methods table with
-	 * live Google status, Google client settings form (secret
-	 * encrypted, never shown), exact callback URL + setup steps.
+	 * Settings > Authentication tab (v1.20.0, separate method
+	 * pages v1.20.22): methods list; clicking a method opens
+	 * its own clean settings page (back link on top), instead
+	 * of expanding a form under the list.
 	 */
 	private static function render_authentication() {
 		$settings   = new GoogleSettings( new Security() );
@@ -414,33 +522,63 @@ class PlatformAdminPages {
 			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $message ? $message : __( 'Google sign-in settings could not be saved.', 'ecommerce-saas-manager' ) ) . '</p></div>';
 		}
 
-		self::render_table(
-			array( 'Method', 'Who', 'Status' ),
-			array(
-				array( 'Google sign-in only', 'Business owners', 'Active' ),
-				array( 'Email + password', 'Store customers (per store)', 'Active' ),
-				array( 'Google sign-in', 'Owners / customers', $configured ? 'Active' : 'Pending' ),
-				array( 'Apple sign-in', 'Owners / customers', 'Pending' ),
-				array( 'OTP / phone', 'Store customers', 'Pending' ),
-			),
-			'methods'
+		$methods = array(
+			'google-only'    => array( __( 'Google sign-in only', 'ecommerce-saas-manager' ), __( 'Business owners', 'ecommerce-saas-manager' ), 'Active' ),
+			'email-password' => array( __( 'Email + password', 'ecommerce-saas-manager' ), __( 'Store customers (per store)', 'ecommerce-saas-manager' ), 'Active' ),
+			'google'         => array( __( 'Google sign-in', 'ecommerce-saas-manager' ), __( 'Owners / customers', 'ecommerce-saas-manager' ), $configured ? 'Active' : 'Pending' ),
+			'apple'          => array( __( 'Apple sign-in', 'ecommerce-saas-manager' ), __( 'Owners / customers', 'ecommerce-saas-manager' ), 'Pending' ),
+			'otp'            => array( __( 'OTP / phone', 'ecommerce-saas-manager' ), __( 'Store customers', 'ecommerce-saas-manager' ), 'Pending' ),
 		);
+		$base   = network_admin_url( 'admin.php?page=saas-settings&tab=authentication' );
+		$method = isset( $_GET['method'] ) ? sanitize_key( wp_unslash( $_GET['method'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page switch.
 
-		// Google form hidden first (v1.20.1): click the Google
-		// sign-in row or this button to show it. Reopens after a
-		// save so the result is visible in context.
-		$google_open = '' !== $saved;
-		echo '<p><button type="button" class="button" data-esm-toggle-target="esm-google-settings" data-esm-toggle-row="Google sign-in" aria-expanded="' . ( $google_open ? 'true' : 'false' ) . '">' . esc_html__( 'Google sign-in settings', 'ecommerce-saas-manager' ) . ' <span aria-hidden="true">›</span></button></p>';
-		echo '<div id="esm-google-settings"' . ( $google_open ? '' : ' hidden' ) . '>';
+		if ( isset( $methods[ $method ] ) ) {
+			list( $label, $who, $status ) = $methods[ $method ];
+			self::render_back_link( $base, __( 'Authentication methods', 'ecommerce-saas-manager' ) );
+			echo '<div class="esm-settings-split">';
+			self::render_info_card( $label, $status, $who, array() );
+			echo '<div class="esm-settings-main">';
+
+			if ( 'google' === $method || 'google-only' === $method ) {
+				self::render_google_settings( $settings, $method );
+			} elseif ( 'email-password' === $method ) {
+				echo '<section class="esm-design-form-card">';
+				echo '<h2>' . esc_html__( 'How it works', 'ecommerce-saas-manager' ) . '</h2>';
+				echo '<p>' . esc_html__( 'Every store has its own customers: they register and sign in on that store only (username + email + password), and an account from another store cannot be used there. Business owners do not use email + password — Get Started is Google sign-in only, so there is no public owner password form to attract spam.', 'ecommerce-saas-manager' ) . '</p>';
+				echo '<p>' . esc_html__( 'Nothing to configure here: this method is always on for store customers.', 'ecommerce-saas-manager' ) . '</p>';
+				echo '</section>';
+			} else {
+				echo '<section class="esm-design-form-card">';
+				echo '<h2>' . esc_html__( 'Coming soon', 'ecommerce-saas-manager' ) . '</h2>';
+				echo '<p>' . esc_html__( 'This sign-in method is not available yet, so there are no settings to configure. It will appear here when it is built.', 'ecommerce-saas-manager' ) . '</p>';
+				echo '</section>';
+			}
+			echo '</div></div>';
+			return;
+		}
+
+		self::render_method_list( $base, $methods, __( 'Who', 'ecommerce-saas-manager' ) );
+	}
+
+
+	/**
+	 * Google sign-in settings page (form + setup steps), shown
+	 * on its own page from the Authentication methods list.
+	 *
+	 * @param GoogleSettings $settings Google settings.
+	 * @param string         $method   Method key (google|google-only).
+	 */
+	private static function render_google_settings( $settings, $method ) {
 		echo '<section class="esm-design-form-card">';
 		echo '<h2>' . esc_html__( 'Google (Gmail) sign-in', 'ecommerce-saas-manager' ) . '</h2>';
 		echo '<p>' . esc_html__( 'Owners get "Continue with Google" on Get Started and land in their dashboard (new owners go straight to Add Site onboarding). Store customers get it on My Account and sign in to that store only.', 'ecommerce-saas-manager' ) . '</p>';
 		if ( $settings->from_constants() ) {
 			echo '<p><strong>' . esc_html__( 'Client ID and secret are set in wp-config.php constants and cannot be changed here.', 'ecommerce-saas-manager' ) . '</strong></p>';
 		}
-		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=authentication' ) ) . '">';
+		echo '<form method="post" action="' . esc_url( add_query_arg( 'method', $method, network_admin_url( 'admin.php?page=saas-settings&tab=authentication' ) ) ) . '">';
 		wp_nonce_field( 'esm_google_settings' );
 		echo '<input type="hidden" name="esm_google_settings_action" value="1">';
+		echo '<input type="hidden" name="esm_google_return_method" value="' . esc_attr( $method ) . '">';
 		echo '<table class="form-table" role="presentation"><tbody>';
 
 		echo '<tr><th scope="row">' . esc_html__( 'Enable Google sign-in', 'ecommerce-saas-manager' ) . '</th><td>';
@@ -491,7 +629,6 @@ class PlatformAdminPages {
 		echo '<a class="button" target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/apis/credentials">' . esc_html__( 'Open Google Cloud Credentials', 'ecommerce-saas-manager' ) . '</a> ';
 		echo '<a class="button" target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/apis/credentials/consent">' . esc_html__( 'Open OAuth consent screen', 'ecommerce-saas-manager' ) . '</a>';
 		echo '</p></section>';
-		echo '</div>';
 	}
 
 	/**
@@ -720,7 +857,7 @@ class PlatformAdminPages {
 				);
 
 			case 'saas-payments-settings':
-				return array( 'description' => 'Stripe payment settings.', 'noun' => 'settings' );
+				return array( 'description' => 'Payment methods.', 'noun' => 'methods' );
 
 			case 'saas-settings':
 				// General tab (v1.20.1): clean platform info only.
