@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.5.1
+Stable tag: 1.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,11 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.5.2 =
+* Fix: sample-products step result used a numeric 'skipped' count
+  that the job runner treated as a skipped step. Renamed to
+  skipped_count; runner now only treats a string reason as skipped.
 
 = 1.5.1 =
 * Fix: migration 006 explicitly alters saas_stores.blog_id to

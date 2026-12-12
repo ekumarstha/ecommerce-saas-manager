@@ -1123,7 +1123,9 @@ class WebsiteProvisioningService {
 				);
 			}
 
-			$skipped = is_array( $result ) && isset( $result['skipped'] );
+			// A step reports itself skipped only with a string reason;
+			// numeric counts (e.g. skipped products) are normal results.
+			$skipped = is_array( $result ) && isset( $result['skipped'] ) && is_string( $result['skipped'] );
 			$this->repository->update_step(
 				$job_id,
 				$step_key,

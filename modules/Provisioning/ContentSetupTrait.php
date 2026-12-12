@@ -205,8 +205,8 @@ trait ContentSetupTrait {
 		}
 
 		return array(
-			'imported'     => $imported,
-			'skipped'      => $skipped,
+			'imported'      => $imported,
+			'skipped_count' => $skipped,
 			'plan_limit'   => $limit,
 			'dataset'      => $dataset['dataset'],
 		);
