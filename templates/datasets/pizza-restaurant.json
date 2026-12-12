@@ -1,0 +1,275 @@
+{
+  "dataset": "pizza-restaurant",
+  "version": "1.0.0",
+  "sample": true,
+  "categories": [
+    {
+      "name": "Pizza",
+      "slug": "pizza"
+    },
+    {
+      "name": "Appetizers",
+      "slug": "appetizers"
+    },
+    {
+      "name": "Pasta",
+      "slug": "pasta"
+    },
+    {
+      "name": "Wings",
+      "slug": "wings"
+    },
+    {
+      "name": "Salads",
+      "slug": "salads"
+    },
+    {
+      "name": "Desserts",
+      "slug": "desserts"
+    },
+    {
+      "name": "Beverages",
+      "slug": "beverages"
+    }
+  ],
+  "products": [
+    {
+      "name": "Cheese Pizza",
+      "sku": "DEMO-CHEESE-PIZZA",
+      "type": "simple",
+      "regular_price": "12.99",
+      "category": "pizza",
+      "description": "Sample product description for Cheese Pizza. Replace with your real product details before publishing.",
+      "short_description": "Sample cheese pizza — demo content only.",
+      "image": "images/cheese-pizza.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Pepperoni Pizza",
+      "sku": "DEMO-PEPPERONI-PIZZA",
+      "type": "simple",
+      "regular_price": "14.99",
+      "category": "pizza",
+      "description": "Sample product description for Pepperoni Pizza. Replace with your real product details before publishing.",
+      "short_description": "Sample pepperoni pizza — demo content only.",
+      "image": "images/pepperoni-pizza.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Vegetable Pizza",
+      "sku": "DEMO-VEGETABLE-PIZZA",
+      "type": "simple",
+      "regular_price": "13.99",
+      "category": "pizza",
+      "description": "Sample product description for Vegetable Pizza. Replace with your real product details before publishing.",
+      "short_description": "Sample vegetable pizza — demo content only.",
+      "image": "images/vegetable-pizza.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Supreme Pizza",
+      "sku": "DEMO-SUPREME-PIZZA",
+      "type": "simple",
+      "regular_price": "16.99",
+      "category": "pizza",
+      "description": "Sample product description for Supreme Pizza. Replace with your real product details before publishing.",
+      "short_description": "Sample supreme pizza — demo content only.",
+      "image": "images/supreme-pizza.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "BBQ Chicken Pizza",
+      "sku": "DEMO-BBQ-CHICKEN-PIZZA",
+      "type": "simple",
+      "regular_price": "15.99",
+      "category": "pizza",
+      "description": "Sample product description for BBQ Chicken Pizza. Replace with your real product details before publishing.",
+      "short_description": "Sample bbq chicken pizza — demo content only.",
+      "image": "images/bbq-chicken-pizza.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Garlic Bread",
+      "sku": "DEMO-GARLIC-BREAD",
+      "type": "simple",
+      "regular_price": "5.99",
+      "category": "appetizers",
+      "description": "Sample product description for Garlic Bread. Replace with your real product details before publishing.",
+      "short_description": "Sample garlic bread — demo content only.",
+      "image": "images/garlic-bread.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Mozzarella Sticks",
+      "sku": "DEMO-MOZZARELLA-STICKS",
+      "type": "simple",
+      "regular_price": "7.99",
+      "category": "appetizers",
+      "description": "Sample product description for Mozzarella Sticks. Replace with your real product details before publishing.",
+      "short_description": "Sample mozzarella sticks — demo content only.",
+      "image": "images/mozzarella-sticks.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Spaghetti Marinara",
+      "sku": "DEMO-SPAGHETTI-MARINARA",
+      "type": "simple",
+      "regular_price": "11.99",
+      "category": "pasta",
+      "description": "Sample product description for Spaghetti Marinara. Replace with your real product details before publishing.",
+      "short_description": "Sample spaghetti marinara — demo content only.",
+      "image": "images/spaghetti-marinara.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Chicken Alfredo Pasta",
+      "sku": "DEMO-CHICKEN-ALFREDO-PASTA",
+      "type": "simple",
+      "regular_price": "13.99",
+      "category": "pasta",
+      "description": "Sample product description for Chicken Alfredo Pasta. Replace with your real product details before publishing.",
+      "short_description": "Sample chicken alfredo pasta — demo content only.",
+      "image": "images/chicken-alfredo-pasta.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Chicken Wings",
+      "sku": "DEMO-CHICKEN-WINGS",
+      "type": "simple",
+      "regular_price": "10.99",
+      "category": "wings",
+      "description": "Sample product description for Chicken Wings. Replace with your real product details before publishing.",
+      "short_description": "Sample chicken wings — demo content only.",
+      "image": "images/chicken-wings.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Boneless Wings",
+      "sku": "DEMO-BONELESS-WINGS",
+      "type": "simple",
+      "regular_price": "9.99",
+      "category": "wings",
+      "description": "Sample product description for Boneless Wings. Replace with your real product details before publishing.",
+      "short_description": "Sample boneless wings — demo content only.",
+      "image": "images/boneless-wings.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Caesar Salad",
+      "sku": "DEMO-CAESAR-SALAD",
+      "type": "simple",
+      "regular_price": "8.99",
+      "category": "salads",
+      "description": "Sample product description for Caesar Salad. Replace with your real product details before publishing.",
+      "short_description": "Sample caesar salad — demo content only.",
+      "image": "images/caesar-salad.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Garden Salad",
+      "sku": "DEMO-GARDEN-SALAD",
+      "type": "simple",
+      "regular_price": "7.49",
+      "category": "salads",
+      "description": "Sample product description for Garden Salad. Replace with your real product details before publishing.",
+      "short_description": "Sample garden salad — demo content only.",
+      "image": "images/garden-salad.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Chocolate Cake",
+      "sku": "DEMO-CHOCOLATE-CAKE",
+      "type": "simple",
+      "regular_price": "6.49",
+      "category": "desserts",
+      "description": "Sample product description for Chocolate Cake. Replace with your real product details before publishing.",
+      "short_description": "Sample chocolate cake — demo content only.",
+      "image": "images/chocolate-cake.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Cheesecake",
+      "sku": "DEMO-CHEESECAKE",
+      "type": "simple",
+      "regular_price": "6.99",
+      "category": "desserts",
+      "description": "Sample product description for Cheesecake. Replace with your real product details before publishing.",
+      "short_description": "Sample cheesecake — demo content only.",
+      "image": "images/cheesecake.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Soft Drink",
+      "sku": "DEMO-SOFT-DRINK",
+      "type": "simple",
+      "regular_price": "2.49",
+      "category": "beverages",
+      "description": "Sample product description for Soft Drink. Replace with your real product details before publishing.",
+      "short_description": "Sample soft drink — demo content only.",
+      "image": "images/soft-drink.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Iced Tea",
+      "sku": "DEMO-ICED-TEA",
+      "type": "simple",
+      "regular_price": "2.99",
+      "category": "beverages",
+      "description": "Sample product description for Iced Tea. Replace with your real product details before publishing.",
+      "short_description": "Sample iced tea — demo content only.",
+      "image": "images/iced-tea.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    }
+  ]
+}

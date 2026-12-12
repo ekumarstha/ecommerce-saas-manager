@@ -1,0 +1,32 @@
+{
+  "categories": [
+    {
+      "name": "Pizza",
+      "slug": "pizza"
+    },
+    {
+      "name": "Appetizers",
+      "slug": "appetizers"
+    },
+    {
+      "name": "Pasta",
+      "slug": "pasta"
+    },
+    {
+      "name": "Wings",
+      "slug": "wings"
+    },
+    {
+      "name": "Salads",
+      "slug": "salads"
+    },
+    {
+      "name": "Desserts",
+      "slug": "desserts"
+    },
+    {
+      "name": "Beverages",
+      "slug": "beverages"
+    }
+  ]
+}

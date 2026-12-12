@@ -1,0 +1,1938 @@
+<?php
+/**
+ * Website provisioning engine (builder spec sections 04, 09-16,
+ * 36-45, 49, 56, 58; first spec sections 06 and 21).
+ *
+ * One store = one multisite site. Provisioning runs as a persisted
+ * job of discrete idempotent steps with progress, locking, retry and
+ * resume: completed steps are skipped on re-run and every step
+ * checks before creating, so failures never duplicate websites,
+ * pages, categories or products.
+ *
+ * Background execution uses Action Scheduler when available, else a
+ * WP-Cron single event; admin-triggered runs may execute immediately
+ * as a synchronous fallback.
+ *
+ * @package EcommerceSaasManager\Modules\Provisioning
+ */
+
+namespace EcommerceSaasManager\Modules\Provisioning;
+
+use EcommerceSaasManager\Core\Logger;
+use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
+use EcommerceSaasManager\Modules\Onboarding\OnboardingRepository;
+use EcommerceSaasManager\Modules\Plans\PlanRepository;
+use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeRepository;
+use EcommerceSaasManager\Permissions\Capabilities;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Provisioning service.
+ */
+class WebsiteProvisioningService {
+
+	use StoreSetupTrait;
+	use ContentSetupTrait;
+
+	/** Background hook name. */
+	const JOB_HOOK = 'ecommerce_saas_manager_provision_store';
+
+	/** Store statuses that consume a plan website slot. */
+	private static $quota_statuses = array( 'provisioning', 'preview', 'published', 'active', 'trial', 'suspended' );
+
+	/** @var ProvisioningRepository */
+	private $repository;
+
+	/** @var PlanRepository */
+	private $plans;
+
+	/** @var FeatureLimitEngine */
+	private $entitlements;
+
+	/** @var WebsiteTypeRepository */
+	private $website_types;
+
+	/** @var OnboardingRepository */
+	private $onboarding;
+
+	/** @var SubscriptionRepository */
+	private $subscriptions;
+
+	/** @var Capabilities */
+	private $capabilities;
+
+	/** @var Logger|null */
+	private $logger;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param ProvisioningRepository $repository Store/job repository.
+	 * @param PlanRepository         $plans Plan repository.
+	 * @param FeatureLimitEngine     $entitlements Entitlement engine.
+	 * @param WebsiteTypeRepository  $website_types Type/template registry.
+	 * @param OnboardingRepository   $onboarding Sessions/answers.
+	 * @param SubscriptionRepository $subscriptions Subscriptions.
+	 * @param Capabilities           $capabilities Capability checks.
+	 * @param Logger|null            $logger Logger.
+	 */
+	public function __construct(
+		ProvisioningRepository $repository,
+		PlanRepository $plans,
+		FeatureLimitEngine $entitlements,
+		WebsiteTypeRepository $website_types,
+		OnboardingRepository $onboarding,
+		SubscriptionRepository $subscriptions,
+		Capabilities $capabilities,
+		$logger = null
+	) {
+		$this->repository    = $repository;
+		$this->plans         = $plans;
+		$this->entitlements  = $entitlements;
+		$this->website_types = $website_types;
+		$this->onboarding    = $onboarding;
+		$this->subscriptions = $subscriptions;
+		$this->capabilities  = $capabilities;
+		$this->logger        = $logger;
+	}
+
+	/**
+	 * Repository accessor.
+	 *
+	 * @return ProvisioningRepository
+	 */
+	public function repository() {
+		return $this->repository;
+	}
+
+	/**
+	 * Register background + storefront guard hooks.
+	 */
+	public function register_hooks() {
+		add_action( self::JOB_HOOK, array( $this, 'run_scheduled_job' ), 10, 1 );
+		add_action( 'template_redirect', array( $this, 'guard_preview_storefront' ), 1 );
+		add_filter( 'wp_robots', array( $this, 'filter_robots' ) );
+		add_filter( 'woocommerce_is_purchasable', array( $this, 'filter_purchasable' ), 20, 2 );
+		add_action( 'woocommerce_checkout_process', array( $this, 'block_preview_checkout' ) );
+	}
+
+	// -----------------------------------------------------------------
+	// Pure helpers (unit-tested without WordPress).
+	// -----------------------------------------------------------------
+
+	/**
+	 * Reserved subdomain labels that can never be store addresses.
+	 *
+	 * @return string[]
+	 */
+	public static function reserved_subdomains() {
+		return array(
+			'www', 'admin', 'administrator', 'api', 'app', 'apps', 'auth', 'billing',
+			'blog', 'cdn', 'checkout', 'cpanel', 'dashboard', 'dev', 'docs', 'ftp',
+			'help', 'hosting', 'login', 'mail', 'myecommercey', 'network', 'ns1',
+			'ns2', 'panel', 'platform', 'pricing', 'register', 'root', 'shop',
+			'signup', 'smtp', 'staging', 'static', 'store', 'support', 'system',
+			'test', 'webmail', 'wp', 'wp-admin', 'wp-content', 'wp-includes',
+			'wordpress', 'xmlrpc',
+		);
+	}
+
+	/**
+	 * Validate a requested subdomain label (pure).
+	 *
+	 * @param string $subdomain Raw label (a full host is reduced to its label).
+	 * @return array {valid: bool, subdomain: string, error: string}
+	 */
+	public static function validate_subdomain( $subdomain ) {
+		$label = strtolower( trim( (string) $subdomain ) );
+		$label = preg_replace( '#^https?://#', '', $label );
+		$label = explode( '/', $label )[0];
+		$label = explode( '.', $label )[0];
+		$label = trim( $label, '-' );
+
+		if ( '' === $label ) {
+			return array( 'valid' => false, 'subdomain' => '', 'error' => 'empty' );
+		}
+		if ( strlen( $label ) < 3 ) {
+			return array( 'valid' => false, 'subdomain' => $label, 'error' => 'too_short' );
+		}
+		if ( strlen( $label ) > 63 ) {
+			return array( 'valid' => false, 'subdomain' => $label, 'error' => 'too_long' );
+		}
+		if ( ! preg_match( '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/', $label ) ) {
+			return array( 'valid' => false, 'subdomain' => $label, 'error' => 'invalid_characters' );
+		}
+		if ( in_array( $label, self::reserved_subdomains(), true ) ) {
+			return array( 'valid' => false, 'subdomain' => $label, 'error' => 'reserved' );
+		}
+		return array( 'valid' => true, 'subdomain' => $label, 'error' => '' );
+	}
+
+	/**
+	 * Progress percentage from step counts (pure).
+	 *
+	 * @param int $completed Completed (or skipped) steps.
+	 * @param int $total Total steps.
+	 * @return int 0-100.
+	 */
+	public static function progress_percent( $completed, $total ) {
+		$total = (int) $total;
+		if ( $total <= 0 ) {
+			return 0;
+		}
+		$completed = max( 0, min( $total, (int) $completed ) );
+		return (int) round( ( $completed / $total ) * 100 );
+	}
+
+	/**
+	 * Publishing checklist evaluation (spec section 58, pure).
+	 *
+	 * Catalog-only mode waives the product/price/stock/payment items.
+	 *
+	 * @param array $facts Fact key => bool (see publishing_facts()).
+	 * @return array {ready: bool, items: array<string,array>}
+	 */
+	public static function checklist_evaluate( $facts ) {
+		$labels = array(
+			'business_name'       => 'Business name exists',
+			'contact_information' => 'Business contact information exists',
+			'domain_valid'        => 'Website domain is valid',
+			'ssl_configured'      => 'SSL is configured',
+			'homepage'            => 'Homepage exists',
+			'shop_page'           => 'Shop page exists',
+			'cart_page'           => 'Cart page exists',
+			'checkout_page'       => 'Checkout page exists',
+			'account_page'        => 'Customer account page exists',
+			'real_product'        => 'At least one approved real product exists',
+			'prices_confirmed'    => 'Product prices are confirmed',
+			'stock_confirmed'     => 'Product stock is confirmed',
+			'sample_reviewed'     => 'Sample products are reviewed or removed',
+			'shipping_configured' => 'Shipping methods are configured',
+			'tax_confirmed'       => 'Tax configuration is confirmed',
+			'payment_method'      => 'At least one valid payment method exists',
+			'legal_reviewed'      => 'Legal policies are reviewed',
+			'subscription_active' => 'Subscription is active or eligible trial',
+			'required_plugins'    => 'Required plugins are active',
+			'required_blocks'     => 'Required Gutenberg blocks are available',
+			'health_check'        => 'Website health check passes',
+		);
+		$catalog_waived = array( 'real_product', 'prices_confirmed', 'stock_confirmed', 'payment_method' );
+		$catalog_only   = ! empty( $facts['catalog_only'] );
+
+		$items = array();
+		$ready = true;
+		foreach ( $labels as $key => $label ) {
+			$passed = ! empty( $facts[ $key ] );
+			$waived = $catalog_only && in_array( $key, $catalog_waived, true );
+			if ( ! $passed && ! $waived ) {
+				$ready = false;
+			}
+			$items[ $key ] = array(
+				'label'  => $label,
+				'passed' => $passed,
+				'waived' => $waived,
+			);
+		}
+
+		return array(
+			'ready'        => $ready,
+			'catalog_only' => $catalog_only,
+			'items'        => $items,
+		);
+	}
+
+	/**
+	 * Ordered provisioning steps: key => label (spec section 42).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function steps() {
+		return array(
+			'validate_request'           => 'Validating owner, subscription and quota',
+			'reserve_subdomain'          => 'Reserving website address',
+			'create_site'                => 'Creating website',
+			'initialize_customer_tables' => 'Creating customer database',
+			'activate_theme'             => 'Applying website theme',
+			'activate_plugins'           => 'Activating required plugins',
+			'initialize_woocommerce'     => 'Configuring WooCommerce',
+			'apply_business_information' => 'Setting up store information',
+			'configure_store_settings'   => 'Configuring store settings',
+			'configure_selling_locations' => 'Configuring selling areas',
+			'configure_shipping'         => 'Configuring shipping',
+			'configure_taxes'            => 'Configuring taxes',
+			'configure_payments'         => 'Configuring payments',
+			'configure_customer_accounts' => 'Configuring customer accounts',
+			'import_global_styles'       => 'Applying branding and styles',
+			'create_categories'          => 'Creating product categories',
+			'import_sample_products'     => 'Creating sample products',
+			'generate_homepage'          => 'Generating homepage',
+			'generate_pages'             => 'Creating website pages',
+			'generate_navigation'        => 'Creating navigation',
+			'generate_template_parts'    => 'Creating header and footer',
+			'assign_woocommerce_pages'   => 'Assigning store pages',
+			'assign_owner_permissions'   => 'Assigning owner permissions',
+			'apply_plan_restrictions'    => 'Applying plan restrictions',
+			'configure_seo_preview'      => 'Preparing website preview',
+			'health_checks'              => 'Running health checks',
+			'mark_preview_ready'         => 'Marking website ready for preview',
+			'send_notifications'         => 'Sending website notification',
+		);
+	}
+
+	// -----------------------------------------------------------------
+	// Access control.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Whether the current user is a platform administrator.
+	 *
+	 * @return bool
+	 */
+	public function current_user_is_platform_admin() {
+		return current_user_can( 'manage_network' ) || $this->capabilities->can_manage_platform();
+	}
+
+	/**
+	 * Whether the current user may access a store record.
+	 *
+	 * @param object $store Store row.
+	 * @return bool
+	 */
+	public function current_user_can_access_store( $store ) {
+		if ( ! $store ) {
+			return false;
+		}
+		return $this->current_user_is_platform_admin()
+			|| (int) $store->owner_id === get_current_user_id();
+	}
+
+	/**
+	 * Fetch a store the current user may access, else null.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return object|null
+	 */
+	public function get_store_for_current_user( $store_id ) {
+		$store = $this->repository->get_store( $store_id );
+		return $this->current_user_can_access_store( $store ) ? $store : null;
+	}
+
+	/**
+	 * Default bundled template for a website type/category (pure).
+	 *
+	 * Category templates win over type templates (pizza and Indian
+	 * restaurant categories get their own designs); unknown types
+	 * fall back to the general storefront.
+	 *
+	 * @param string $type_slug Website type slug.
+	 * @param string $category_slug Business category slug.
+	 * @return string Template slug.
+	 */
+	public static function default_template_for( $type_slug, $category_slug = '' ) {
+		$category_slug = strtolower( (string) $category_slug );
+		if ( false !== strpos( $category_slug, 'pizza' ) ) {
+			return 'pizza-restaurant';
+		}
+		if ( false !== strpos( $category_slug, 'indian' ) || false !== strpos( $category_slug, 'nepali' ) ) {
+			return 'indian-restaurant';
+		}
+		switch ( strtolower( (string) $type_slug ) ) {
+			case 'restaurant':
+			case 'bakery':
+				return 'restaurant-modern';
+			case 'fashion':
+			case 'jewelry':
+				return 'fashion-modern';
+			case 'grocery':
+				return 'grocery-modern';
+			case 'digital-products':
+			case 'digital':
+				return 'digital-modern';
+			default:
+				return 'general-modern';
+		}
+	}
+
+	/**
+	 * Stores visible to the current user (owner-scoped; platform
+	 * admins see all).
+	 *
+	 * @param array $args status, statuses, search, limit, offset, owner_id (admins only).
+	 * @return array {stores: array[], total: int}
+	 */
+	public function list_stores_for_current_user( $args = array() ) {
+		$args = is_array( $args ) ? $args : array();
+		if ( $this->current_user_is_platform_admin() ) {
+			$owner_id = isset( $args['owner_id'] ) ? absint( $args['owner_id'] ) : 0;
+		} else {
+			$owner_id = get_current_user_id();
+		}
+		$statuses = array();
+		if ( ! empty( $args['statuses'] ) && is_array( $args['statuses'] ) ) {
+			$statuses = array_map( 'sanitize_key', $args['statuses'] );
+		} elseif ( ! empty( $args['status'] ) ) {
+			$statuses = array( sanitize_key( $args['status'] ) );
+		}
+		$rows = $this->repository->list_stores(
+			array(
+				'owner_id' => $owner_id,
+				'statuses' => $statuses,
+				'search'   => isset( $args['search'] ) ? sanitize_text_field( (string) $args['search'] ) : '',
+				'limit'    => isset( $args['limit'] ) ? absint( $args['limit'] ) : 100,
+				'offset'   => isset( $args['offset'] ) ? absint( $args['offset'] ) : 0,
+			)
+		);
+		$stores = array();
+		foreach ( $rows as $row ) {
+			$stores[] = $this->format_store( $row );
+		}
+		return array(
+			'stores' => $stores,
+			'total'  => $this->repository->count_stores( $owner_id, $statuses ),
+		);
+	}
+
+	/**
+	 * One provisioning job the current user may access, formatted
+	 * with its steps (spec section 44 shape).
+	 *
+	 * @param int $job_id Job ID.
+	 * @return array|WP_Error
+	 */
+	public function get_job_for_current_user( $job_id ) {
+		$job = $this->repository->get_job( $job_id );
+		if ( ! $job ) {
+			return new \WP_Error( 'esm_job_not_found', __( 'Provisioning job not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		$store = $this->repository->get_store( (int) $job->store_id );
+		if ( ! $this->current_user_can_access_store( $store ) ) {
+			return new \WP_Error( 'esm_job_forbidden', __( 'You cannot view this provisioning job.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+		return $this->format_job( $job, true );
+	}
+
+	// -----------------------------------------------------------------
+	// Store creation.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Recursively strip secret-looking keys from answers/payloads.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return mixed
+	 */
+	private function strip_secrets( $value ) {
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+		$clean = array();
+		foreach ( $value as $key => $item ) {
+			$lower = strtolower( (string) $key );
+			if ( preg_match( '/password|passwd|secret|token|private[_-]?key|api[_-]?key|credential|cvv|card[_-]?number/', $lower ) ) {
+				continue;
+			}
+			$clean[ $key ] = $this->strip_secrets( $item );
+		}
+		return $clean;
+	}
+
+	/**
+	 * Plan limit value for a store's plan (null = unlimited).
+	 * Honors the subscribed plan-version snapshot when present.
+	 *
+	 * @param object $store Store row.
+	 * @param string $limit_key Limit key.
+	 * @return int|null
+	 */
+	private function plan_limit_value( $store, $limit_key ) {
+		$subscription = ! empty( $store->subscription_id )
+			? $this->subscriptions->get( (int) $store->subscription_id )
+			: null;
+		if ( $subscription && ! empty( $subscription->plan_version_id ) ) {
+			$version = $this->plans->get_version( (int) $subscription->plan_version_id );
+			if ( $version && ! empty( $version->snapshot_json ) ) {
+				$snapshot = json_decode( $version->snapshot_json, true );
+				if ( is_array( $snapshot ) && isset( $snapshot['limits'] ) && is_array( $snapshot['limits'] )
+					&& array_key_exists( $limit_key, $snapshot['limits'] )
+				) {
+					$value = $snapshot['limits'][ $limit_key ];
+					if ( is_array( $value ) ) {
+						return ! empty( $value['unlimited'] ) || null === $value['value'] ? null : (int) $value['value'];
+					}
+					return null === $value ? null : (int) $value;
+				}
+			}
+		}
+		$plan_id = $subscription ? (int) $subscription->plan_id : (int) $store->plan_id;
+		if ( $plan_id <= 0 ) {
+			return null;
+		}
+		$limits = $this->plans->get_plan_limits( $plan_id );
+		if ( ! isset( $limits[ $limit_key ] ) || ! empty( $limits[ $limit_key ]['unlimited'] ) ) {
+			return null;
+		}
+		return (int) $limits[ $limit_key ]['value'];
+	}
+
+	/**
+	 * Whether a plan enables a feature (snapshot-aware).
+	 *
+	 * @param object $subscription Subscription row.
+	 * @param string $feature_key Feature key.
+	 * @return bool
+	 */
+	private function plan_has_feature( $subscription, $feature_key ) {
+		if ( $subscription && ! empty( $subscription->plan_version_id ) ) {
+			$version = $this->plans->get_version( (int) $subscription->plan_version_id );
+			if ( $version && ! empty( $version->snapshot_json ) ) {
+				$snapshot = json_decode( $version->snapshot_json, true );
+				if ( is_array( $snapshot ) && isset( $snapshot['features'] ) && is_array( $snapshot['features'] ) ) {
+					return in_array( $feature_key, $snapshot['features'], true );
+				}
+			}
+		}
+		return $subscription
+			? $this->plans->is_feature_enabled( (int) $subscription->plan_id, $feature_key )
+			: false;
+	}
+
+	/**
+	 * Create a store record + provisioning job and queue generation.
+	 *
+	 * Input may carry an onboarding_session_id (answers, type,
+	 * category, plan and template are read from the session) and/or a
+	 * direct payload. Quota, subscription, template and subdomain are
+	 * all enforced server-side before anything is created.
+	 *
+	 * @param array $input owner_id, subscription_id, plan_id,
+	 *                     onboarding_session_id, website_type_id/slug,
+	 *                     business_category_id, business_subcategory_id,
+	 *                     template_slug, subdomain, business_name,
+	 *                     answers, client_request_id, run_immediately.
+	 * @return array|WP_Error {store, job} formatted records.
+	 */
+	public function create_store( $input ) {
+		$input = is_array( $input ) ? $input : array();
+
+		// Idempotent replay: same client request returns the same store.
+		$provisioning_key = isset( $input['client_request_id'] )
+			? sanitize_text_field( (string) $input['client_request_id'] )
+			: '';
+		if ( '' !== $provisioning_key ) {
+			$existing = $this->repository->get_store_by_provisioning_key( $provisioning_key );
+			if ( $existing && $this->current_user_can_access_store( $existing ) ) {
+				return array(
+					'store' => $this->format_store( $existing ),
+					'job'   => $this->format_job( $this->repository->get_latest_job_for_store( (int) $existing->id ) ),
+				);
+			}
+		}
+
+		// Resolve onboarding session.
+		$session = null;
+		$answers = isset( $input['answers'] ) && is_array( $input['answers'] ) ? $input['answers'] : array();
+		if ( ! empty( $input['onboarding_session_id'] ) ) {
+			$session = $this->onboarding->get_session( absint( $input['onboarding_session_id'] ) );
+			if ( ! $session ) {
+				return new \WP_Error( 'esm_session_not_found', __( 'Onboarding session not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+			}
+			if ( (int) $session->owner_id !== get_current_user_id() && ! $this->current_user_is_platform_admin() ) {
+				return new \WP_Error( 'esm_session_forbidden', __( 'You cannot use this onboarding session.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+			}
+			$answers = array_merge( $this->onboarding->get_answers( (int) $session->id ), $answers );
+		}
+		$answers = $this->strip_secrets( $answers );
+
+		// Owner: platform admins may create for another owner.
+		$owner_id = get_current_user_id();
+		if ( ! empty( $input['owner_id'] ) && $this->current_user_is_platform_admin() ) {
+			$owner_id = absint( $input['owner_id'] );
+		} elseif ( $session ) {
+			$owner_id = (int) $session->owner_id;
+		}
+		$owner = $owner_id > 0 ? get_userdata( $owner_id ) : null;
+		if ( ! $owner ) {
+			return new \WP_Error( 'esm_owner_required', __( 'A valid business owner account is required.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+
+		// Subscription must exist, belong to the owner, and be entitled.
+		$subscription = null;
+		if ( ! empty( $input['subscription_id'] ) ) {
+			$subscription = $this->subscriptions->get( absint( $input['subscription_id'] ) );
+		}
+		if ( ! $subscription ) {
+			$subscription = $this->subscriptions->get_current_for_owner( $owner_id );
+		}
+		if ( ! $subscription || (int) $subscription->owner_id !== $owner_id ) {
+			return new \WP_Error( 'esm_subscription_required', __( 'An active subscription is required before creating a website.', 'ecommerce-saas-manager' ), array( 'status' => 402 ) );
+		}
+		if ( ! $this->entitlements->subscription_is_entitled( $subscription ) ) {
+			return new \WP_Error( 'esm_subscription_inactive', __( 'The subscription is not active. Renew it before creating a website.', 'ecommerce-saas-manager' ), array( 'status' => 402 ) );
+		}
+		$plan_id = (int) $subscription->plan_id;
+		if ( ! empty( $input['plan_id'] ) && absint( $input['plan_id'] ) !== $plan_id && ! $this->current_user_is_platform_admin() ) {
+			return new \WP_Error( 'esm_plan_mismatch', __( 'The selected plan does not match the subscription.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+
+		// Website quota from the plan (FeatureLimitEngine limit key).
+		$probe_store = (object) array(
+			'plan_id'         => $plan_id,
+			'subscription_id' => (int) $subscription->id,
+		);
+		$website_limit = $this->plan_limit_value( $probe_store, 'websites' );
+		$current_count = $this->repository->count_stores( $owner_id, self::$quota_statuses );
+		if ( null !== $website_limit && $current_count >= $website_limit ) {
+			return new \WP_Error(
+				'esm_website_limit_reached',
+				__( 'Your plan website limit has been reached. Upgrade your plan or purchase an add-on.', 'ecommerce-saas-manager' ),
+				array(
+					'status' => 403,
+					'action' => 'upgrade_or_purchase_addon',
+					'limit'  => $website_limit,
+					'usage'  => $current_count,
+				)
+			);
+		}
+
+		// Website type / category.
+		$type = null;
+		if ( ! empty( $input['website_type_id'] ) ) {
+			$type = $this->website_types->get_type( absint( $input['website_type_id'] ) );
+		} elseif ( ! empty( $input['website_type_slug'] ) || ! empty( $input['website_type'] ) ) {
+			$type = $this->website_types->get_type_by_slug(
+				sanitize_title( isset( $input['website_type_slug'] ) ? $input['website_type_slug'] : $input['website_type'] )
+			);
+		} elseif ( $session && ! empty( $session->website_type_id ) ) {
+			$type = $this->website_types->get_type( (int) $session->website_type_id );
+		}
+		if ( $type && 'active' !== $type->status ) {
+			return new \WP_Error( 'esm_website_type_inactive', __( 'The selected website type is not available.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+		$category_id    = ! empty( $input['business_category_id'] )
+			? absint( $input['business_category_id'] )
+			: ( $session && ! empty( $session->business_category_id ) ? (int) $session->business_category_id : null );
+		$subcategory_id = ! empty( $input['business_subcategory_id'] )
+			? absint( $input['business_subcategory_id'] )
+			: ( $session && ! empty( $session->business_subcategory_id ) ? (int) $session->business_subcategory_id : null );
+		if ( $category_id ) {
+			$category = $this->website_types->get_category( $category_id );
+			if ( ! $category || ( $type && (int) $category->website_type_id !== (int) $type->id ) ) {
+				return new \WP_Error( 'esm_category_mismatch', __( 'The selected business category does not belong to the website type.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+			}
+		}
+
+		// Template must exist in the registry AND be bundled.
+		$template_slug = '';
+		if ( ! empty( $input['template_slug'] ) ) {
+			$template_slug = sanitize_title( (string) $input['template_slug'] );
+		} elseif ( ! empty( $answers['template_slug'] ) ) {
+			$template_slug = sanitize_title( (string) $answers['template_slug'] );
+		} elseif ( $session && ! empty( $session->template_slug ) ) {
+			$template_slug = sanitize_title( (string) $session->template_slug );
+		}
+		if ( '' === $template_slug ) {
+			// Category-based auto-apply: the website type/category picks
+			// its bundled template unless the owner chose one.
+			$category_slug = '';
+			if ( $category_id ) {
+				$category_row  = $this->website_types->get_category( $category_id );
+				$category_slug = $category_row ? $category_row->slug : '';
+			}
+			$template_slug = self::default_template_for( $type ? $type->slug : '', $category_slug );
+		}
+		$template = $this->website_types->get_template_by_slug( $template_slug );
+		if ( ! $template || 'active' !== $template->status || ! TemplatePackage::exists( $template_slug ) ) {
+			return new \WP_Error( 'esm_template_unavailable', __( 'The selected website template is not available.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+		$allowed_templates = $this->website_types->get_plan_templates( $plan_id );
+		if ( $allowed_templates && ! in_array( $template_slug, $allowed_templates, true ) ) {
+			return new \WP_Error(
+				'esm_template_not_in_plan',
+				__( 'This template is not included in your plan. Upgrade your plan to use it.', 'ecommerce-saas-manager' ),
+				array( 'status' => 403, 'action' => 'upgrade_or_purchase_addon' )
+			);
+		}
+		if ( ! empty( $template->is_premium ) && ! $this->plan_has_feature( $subscription, 'premium_themes' ) ) {
+			return new \WP_Error(
+				'esm_template_premium',
+				__( 'This is a premium template. Upgrade your plan to use it.', 'ecommerce-saas-manager' ),
+				array( 'status' => 403, 'action' => 'upgrade_or_purchase_addon' )
+			);
+		}
+
+		// Subdomain: format, reserved names, uniqueness.
+		$raw_subdomain = '';
+		if ( ! empty( $input['subdomain'] ) ) {
+			$raw_subdomain = (string) $input['subdomain'];
+		} elseif ( ! empty( $answers['subdomain'] ) ) {
+			$raw_subdomain = (string) $answers['subdomain'];
+		}
+		$business_name = sanitize_text_field(
+			(string) ( ! empty( $input['business_name'] )
+				? $input['business_name']
+				: ( ! empty( $answers['business_name'] ) ? $answers['business_name'] : $owner->display_name ) )
+		);
+		if ( '' === $raw_subdomain ) {
+			$raw_subdomain = sanitize_title( $business_name );
+		}
+		$check = self::validate_subdomain( $raw_subdomain );
+		if ( ! $check['valid'] ) {
+			return new \WP_Error(
+				'esm_subdomain_invalid',
+				__( 'Please choose a valid website address (at least 3 letters, numbers or hyphens, not a reserved name).', 'ecommerce-saas-manager' ),
+				array( 'status' => 400, 'reason' => $check['error'] )
+			);
+		}
+		$subdomain = $check['subdomain'];
+		if ( $this->repository->get_store_by_subdomain( $subdomain ) || $this->subdomain_taken_by_site( $subdomain ) ) {
+			return new \WP_Error( 'esm_subdomain_taken', __( 'That website address is already taken. Please choose another.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+
+		if ( empty( $answers['business_name'] ) ) {
+			$answers['business_name'] = $business_name;
+		}
+		$answers['subdomain']     = $subdomain;
+		$answers['template_slug'] = $template_slug;
+
+		$store_id = $this->repository->insert_store(
+			array(
+				'blog_id'                 => null,
+				'owner_id'                => $owner_id,
+				'name'                    => $business_name,
+				'subdomain'               => $subdomain,
+				'plan_id'                 => $plan_id,
+				'subscription_id'         => (int) $subscription->id,
+				'website_type_id'         => $type ? (int) $type->id : null,
+				'business_category_id'    => $category_id ? $category_id : null,
+				'business_subcategory_id' => $subcategory_id ? $subcategory_id : null,
+				'template_slug'           => $template_slug,
+				'onboarding_session_id'   => $session ? (int) $session->id : null,
+				'provisioning_key'        => '' !== $provisioning_key ? $provisioning_key : null,
+				'status'                  => 'provisioning',
+				'metadata_json'           => wp_json_encode(
+					array(
+						'created_via' => $session ? 'onboarding_session' : 'direct',
+						'answers'     => $answers,
+					)
+				),
+			)
+		);
+		if ( ! $store_id ) {
+			return new \WP_Error( 'esm_store_create_failed', __( 'The website record could not be created.', 'ecommerce-saas-manager' ), array( 'status' => 500 ) );
+		}
+
+		// Link the subscription to its first store when unset.
+		if ( empty( $subscription->store_id ) ) {
+			$this->subscriptions->update( (int) $subscription->id, array( 'store_id' => $store_id ) );
+		}
+
+		$job = $this->queue_job( $store_id, $answers, $session ? (int) $session->id : null );
+		if ( is_wp_error( $job ) ) {
+			return $job;
+		}
+
+		if ( $this->logger ) {
+			$this->logger->audit(
+				'website.provisioning_queued',
+				'Website provisioning queued.',
+				array(
+					'store_id'  => $store_id,
+					'job_id'    => (int) $job->id,
+					'owner_id'  => $owner_id,
+					'subdomain' => $subdomain,
+					'template'  => $template_slug,
+				)
+			);
+		}
+		do_action( 'ecommerce_saas_manager_website_provisioning_queued', $store_id, (int) $job->id );
+
+		if ( ! empty( $input['run_immediately'] ) ) {
+			$result = $this->process_job( (int) $job->id );
+			if ( is_wp_error( $result ) ) {
+				// The store + job exist; surface the failure with IDs.
+				$result->add_data(
+					array(
+						'status'   => 500,
+						'store_id' => $store_id,
+						'job_id'   => (int) $job->id,
+					)
+				);
+				return $result;
+			}
+			$job = $this->repository->get_job( (int) $job->id );
+		} else {
+			$this->schedule_job( (int) $job->id );
+		}
+
+		return array(
+			'store' => $this->format_store( $this->repository->get_store( $store_id ) ),
+			'job'   => $this->format_job( $job ),
+		);
+	}
+
+	/**
+	 * Whether a subdomain already maps to a multisite site.
+	 *
+	 * @param string $subdomain Label.
+	 * @return bool
+	 */
+	private function subdomain_taken_by_site( $subdomain ) {
+		if ( ! is_multisite() ) {
+			return false;
+		}
+		$network = get_network();
+		$domain  = $subdomain . '.' . $network->domain;
+		return (bool) get_site_by_path( $domain, '/' );
+	}
+
+	/**
+	 * Create (or reuse the active) provisioning job for a store.
+	 *
+	 * @param int        $store_id Store ID.
+	 * @param array|null $answers Answer snapshot (defaults to stored).
+	 * @param int|null   $session_id Onboarding session ID.
+	 * @return object|WP_Error Job row.
+	 */
+	public function queue_job( $store_id, $answers = null, $session_id = null ) {
+		$store = $this->repository->get_store( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+
+		$latest = $this->repository->get_latest_job_for_store( $store_id );
+		if ( $latest && in_array( $latest->status, array( 'queued', 'running' ), true ) ) {
+			return $latest;
+		}
+
+		if ( null === $answers ) {
+			$metadata = json_decode( (string) $store->metadata_json, true );
+			$answers  = isset( $metadata['answers'] ) && is_array( $metadata['answers'] ) ? $metadata['answers'] : array();
+		}
+
+		$steps  = self::steps();
+		$job_id = $this->repository->insert_job(
+			array(
+				'store_id'              => (int) $store->id,
+				'owner_id'              => (int) $store->owner_id,
+				'onboarding_session_id' => $session_id ? $session_id : ( $store->onboarding_session_id ? (int) $store->onboarding_session_id : null ),
+				'status'                => 'queued',
+				'total_steps'           => count( $steps ),
+				'payload_json'          => wp_json_encode(
+					array(
+						'answers'       => $this->strip_secrets( $answers ),
+						'template_slug' => $store->template_slug,
+						'subdomain'     => $store->subdomain,
+					)
+				),
+			)
+		);
+		if ( ! $job_id ) {
+			return new \WP_Error( 'esm_job_create_failed', __( 'The provisioning job could not be created.', 'ecommerce-saas-manager' ), array( 'status' => 500 ) );
+		}
+		$this->repository->ensure_steps( $job_id, $steps );
+
+		return $this->repository->get_job( $job_id );
+	}
+
+	/**
+	 * Schedule a job in the background.
+	 *
+	 * Action Scheduler when available, else a WP-Cron single event.
+	 *
+	 * @param int $job_id Job ID.
+	 * @return string Scheduler used: action_scheduler|wp_cron.
+	 */
+	public function schedule_job( $job_id ) {
+		if ( function_exists( 'as_enqueue_async_action' ) ) {
+			as_enqueue_async_action( self::JOB_HOOK, array( (int) $job_id ), 'ecommerce-saas-manager' );
+			return 'action_scheduler';
+		}
+		if ( ! wp_next_scheduled( self::JOB_HOOK, array( (int) $job_id ) ) ) {
+			wp_schedule_single_event( time() + 5, self::JOB_HOOK, array( (int) $job_id ) );
+		}
+		return 'wp_cron';
+	}
+
+	/**
+	 * Background worker entry point.
+	 *
+	 * @param int $job_id Job ID.
+	 */
+	public function run_scheduled_job( $job_id ) {
+		$this->process_job( (int) $job_id );
+	}
+
+	/**
+	 * Retry a failed (or stale) job: reset incomplete steps, requeue.
+	 *
+	 * @param int  $job_id Job ID.
+	 * @param bool $run_immediately Run synchronously (admin fallback).
+	 * @return array|WP_Error Formatted job.
+	 */
+	public function retry_job( $job_id, $run_immediately = false ) {
+		$job = $this->repository->get_job( $job_id );
+		if ( ! $job ) {
+			return new \WP_Error( 'esm_job_not_found', __( 'Provisioning job not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		$store = $this->repository->get_store( (int) $job->store_id );
+		if ( ! $this->current_user_can_access_store( $store ) ) {
+			return new \WP_Error( 'esm_job_forbidden', __( 'You cannot retry this job.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+		if ( 'completed' === $job->status ) {
+			return $this->format_job( $job );
+		}
+
+		$this->repository->reset_incomplete_steps( $job_id );
+		$this->repository->update_job(
+			$job_id,
+			array(
+				'status'        => 'queued',
+				'error_code'    => null,
+				'error_message' => null,
+				'lock_token'    => null,
+				'locked_at'     => null,
+				'queued_at'     => gmdate( 'Y-m-d H:i:s' ),
+			)
+		);
+		if ( $store && in_array( $store->status, array( 'failed', 'provisioning' ), true ) ) {
+			$this->repository->update_store( (int) $store->id, array( 'status' => 'provisioning' ) );
+		}
+
+		if ( $run_immediately ) {
+			$result = $this->process_job( $job_id );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+		} else {
+			$this->schedule_job( $job_id );
+		}
+
+		return $this->format_job( $this->repository->get_job( $job_id ) );
+	}
+
+	/**
+	 * Generate (or resume generation of) an existing store.
+	 *
+	 * @param int  $store_id Store ID.
+	 * @param bool $run_immediately Run synchronously.
+	 * @return array|WP_Error {store, job}.
+	 */
+	public function generate_store( $store_id, $run_immediately = false ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		$latest = $this->repository->get_latest_job_for_store( $store_id );
+		if ( $latest && 'completed' === $latest->status ) {
+			return array(
+				'store' => $this->format_store( $store ),
+				'job'   => $this->format_job( $latest ),
+			);
+		}
+		if ( $latest && 'failed' === $latest->status ) {
+			$job = $this->retry_job( (int) $latest->id, $run_immediately );
+			if ( is_wp_error( $job ) ) {
+				return $job;
+			}
+			return array(
+				'store' => $this->format_store( $this->repository->get_store( $store_id ) ),
+				'job'   => $job,
+			);
+		}
+		$job = $this->queue_job( $store_id );
+		if ( is_wp_error( $job ) ) {
+			return $job;
+		}
+		if ( $run_immediately ) {
+			$result = $this->process_job( (int) $job->id );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			$job = $this->repository->get_job( (int) $job->id );
+		} else {
+			$this->schedule_job( (int) $job->id );
+		}
+		return array(
+			'store' => $this->format_store( $this->repository->get_store( $store_id ) ),
+			'job'   => $this->format_job( $job ),
+		);
+	}
+
+	// -----------------------------------------------------------------
+	// Job execution.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Run a provisioning job to completion (or first failure).
+	 *
+	 * @param int $job_id Job ID.
+	 * @return array|WP_Error Formatted job on success.
+	 */
+	public function process_job( $job_id ) {
+		$job = $this->repository->get_job( $job_id );
+		if ( ! $job ) {
+			return new \WP_Error( 'esm_job_not_found', __( 'Provisioning job not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( 'completed' === $job->status ) {
+			return $this->format_job( $job );
+		}
+
+		$token = function_exists( 'wp_generate_password' )
+			? wp_generate_password( 32, false )
+			: bin2hex( random_bytes( 16 ) );
+		if ( ! $this->repository->claim_job_lock( $job_id, $token ) ) {
+			return new \WP_Error( 'esm_job_locked', __( 'This website is already being generated.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+
+		$store = $this->repository->get_store( (int) $job->store_id );
+		if ( ! $store ) {
+			$this->repository->release_job_lock( $job_id, $token );
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+
+		$payload = json_decode( (string) $job->payload_json, true );
+		$payload = is_array( $payload ) ? $payload : array();
+		$answers = isset( $payload['answers'] ) && is_array( $payload['answers'] ) ? $payload['answers'] : array();
+
+		$ctx = array(
+			'job'              => $job,
+			'store'            => $store,
+			'payload'          => $payload,
+			'answers'          => $answers,
+			'manifest'         => TemplatePackage::manifest( $store->template_slug ),
+			'package_settings' => TemplatePackage::package_json( $store->template_slug, 'data/settings.json' ),
+			'blog_id'          => $store->blog_id ? (int) $store->blog_id : 0,
+			'page_ids'         => array(),
+			'category_ids'     => array(),
+			'navigation_ids'   => array(),
+			'health'           => null,
+		);
+
+		$steps = self::steps();
+		$this->repository->ensure_steps( $job_id, $steps );
+		$this->repository->update_job(
+			$job_id,
+			array(
+				'status'      => 'running',
+				'attempts'    => (int) $job->attempts + 1,
+				'started_at'  => $job->started_at ? $job->started_at : gmdate( 'Y-m-d H:i:s' ),
+				'total_steps' => count( $steps ),
+			)
+		);
+		$this->repository->update_store( (int) $store->id, array( 'status' => 'provisioning' ) );
+
+		$step_states = array();
+		foreach ( $this->repository->list_steps( $job_id ) as $row ) {
+			$step_states[ $row->step_key ] = $row->status;
+		}
+
+		$completed = 0;
+		foreach ( $steps as $step_key => $label ) {
+			if ( isset( $step_states[ $step_key ] ) && in_array( $step_states[ $step_key ], array( 'completed', 'skipped' ), true ) ) {
+				$completed++;
+				// Rehydrate context a skipped step would have produced.
+				if ( 'create_site' === $step_key && ! $ctx['blog_id'] ) {
+					$fresh = $this->repository->get_store( (int) $store->id );
+					if ( $fresh && $fresh->blog_id ) {
+						$ctx['store']   = $fresh;
+						$ctx['blog_id'] = (int) $fresh->blog_id;
+					}
+				}
+				continue;
+			}
+
+			$this->repository->heartbeat_job( $job_id, $token );
+			$this->repository->update_job(
+				$job_id,
+				array(
+					'current_step'     => $step_key,
+					'completed_steps'  => $completed,
+					'progress_percent' => self::progress_percent( $completed, count( $steps ) ),
+				)
+			);
+			$step_row = null;
+			foreach ( $this->repository->list_steps( $job_id ) as $row ) {
+				if ( $row->step_key === $step_key ) {
+					$step_row = $row;
+					break;
+				}
+			}
+			$this->repository->update_step(
+				$job_id,
+				$step_key,
+				array(
+					'status'     => 'running',
+					'attempts'   => ( $step_row ? (int) $step_row->attempts : 0 ) + 1,
+					'started_at' => gmdate( 'Y-m-d H:i:s' ),
+					'message'    => $label,
+				)
+			);
+
+			try {
+				$result = $this->run_step( $step_key, $ctx );
+			} catch ( \Throwable $error ) {
+				$this->repository->update_step(
+					$job_id,
+					$step_key,
+					array(
+						'status'       => 'failed',
+						'message'      => $error->getMessage(),
+						'completed_at' => gmdate( 'Y-m-d H:i:s' ),
+					)
+				);
+				$this->repository->update_job(
+					$job_id,
+					array(
+						'status'           => 'failed',
+						'current_step'     => $step_key,
+						'completed_steps'  => $completed,
+						'progress_percent' => self::progress_percent( $completed, count( $steps ) ),
+						'error_code'       => 'step_failed:' . $step_key,
+						'error_message'    => $error->getMessage(),
+					)
+				);
+				$this->repository->update_store( (int) $store->id, array( 'status' => 'failed' ) );
+				$this->repository->release_job_lock( $job_id, $token );
+				if ( $this->logger ) {
+					$this->logger->error(
+						'website.provisioning_failed',
+						'Website provisioning step failed.',
+						array(
+							'store_id' => (int) $store->id,
+							'job_id'   => (int) $job_id,
+							'step'     => $step_key,
+							'error'    => $error->getMessage(),
+						),
+						(int) $ctx['blog_id']
+					);
+				}
+				do_action( 'ecommerce_saas_manager_website_provisioning_failed', (int) $store->id, (int) $job_id, $step_key, $error );
+				return new \WP_Error(
+					'esm_provisioning_failed',
+					$error->getMessage(),
+					array(
+						'status'   => 500,
+						'step'     => $step_key,
+						'store_id' => (int) $store->id,
+						'job_id'   => (int) $job_id,
+					)
+				);
+			}
+
+			$skipped = is_array( $result ) && isset( $result['skipped'] );
+			$this->repository->update_step(
+				$job_id,
+				$step_key,
+				array(
+					'status'       => $skipped ? 'skipped' : 'completed',
+					'message'      => $skipped ? (string) $result['skipped'] : $label,
+					'context_json' => wp_json_encode( is_array( $result ) ? $result : array() ),
+					'completed_at' => gmdate( 'Y-m-d H:i:s' ),
+				)
+			);
+			$completed++;
+			$this->repository->update_job(
+				$job_id,
+				array(
+					'completed_steps'  => $completed,
+					'progress_percent' => self::progress_percent( $completed, count( $steps ) ),
+				)
+			);
+		}
+
+		$store = $this->repository->get_store( (int) $store->id );
+		$this->repository->update_job(
+			$job_id,
+			array(
+				'status'           => 'completed',
+				'current_step'     => null,
+				'completed_steps'  => count( $steps ),
+				'progress_percent' => 100,
+				'completed_at'     => gmdate( 'Y-m-d H:i:s' ),
+				'result_json'      => wp_json_encode(
+					array(
+						'store_id'    => (int) $store->id,
+						'site_id'     => $store->blog_id ? (int) $store->blog_id : null,
+						'preview_url' => $this->store_url( $store ),
+						'healthy'     => isset( $ctx['health']['healthy'] ) ? (bool) $ctx['health']['healthy'] : null,
+					)
+				),
+			)
+		);
+		$this->repository->release_job_lock( $job_id, $token );
+
+		if ( $this->logger ) {
+			$this->logger->audit(
+				'website.provisioning_completed',
+				'Website provisioning completed; store is in preview.',
+				array(
+					'store_id'  => (int) $store->id,
+					'job_id'    => (int) $job_id,
+					'blog_id'   => $store->blog_id ? (int) $store->blog_id : 0,
+					'subdomain' => $store->subdomain,
+				),
+				$store->blog_id ? (int) $store->blog_id : 0
+			);
+		}
+		do_action( 'ecommerce_saas_manager_website_provisioned', (int) $store->id, (int) $job_id );
+
+		return $this->format_job( $this->repository->get_job( $job_id ) );
+	}
+
+	/**
+	 * Dispatch one step. Site-scoped steps run inside switch_to_blog
+	 * with try/finally restore.
+	 *
+	 * @param string $step_key Step key.
+	 * @param array  $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 * @throws \RuntimeException On step failure.
+	 */
+	private function run_step( $step_key, &$ctx ) {
+		$network_steps = array(
+			'validate_request'   => 'step_validate_request',
+			'reserve_subdomain'  => 'step_reserve_subdomain',
+			'create_site'        => 'step_create_site',
+			'mark_preview_ready' => 'step_mark_preview_ready',
+			'send_notifications' => 'step_send_notifications',
+		);
+		if ( isset( $network_steps[ $step_key ] ) ) {
+			$method = $network_steps[ $step_key ];
+			return $this->$method( $ctx );
+		}
+
+		if ( ! $ctx['blog_id'] ) {
+			throw new \RuntimeException( __( 'The website has not been created yet.', 'ecommerce-saas-manager' ) );
+		}
+		$method = 'step_' . $step_key;
+		if ( ! method_exists( $this, $method ) ) {
+			throw new \RuntimeException(
+				sprintf(
+					/* translators: %s: step key. */
+					__( 'Unknown provisioning step "%s".', 'ecommerce-saas-manager' ),
+					$step_key
+				)
+			);
+		}
+
+		switch_to_blog( (int) $ctx['blog_id'] );
+		try {
+			return $this->$method( $ctx );
+		} finally {
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Step: re-validate owner/subscription/quota/type/template.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 * @throws \RuntimeException When validation fails.
+	 */
+	private function step_validate_request( &$ctx ) {
+		$store = $ctx['store'];
+		if ( ! get_userdata( (int) $store->owner_id ) ) {
+			throw new \RuntimeException( __( 'The business owner account no longer exists.', 'ecommerce-saas-manager' ) );
+		}
+		$subscription = $store->subscription_id ? $this->subscriptions->get( (int) $store->subscription_id ) : null;
+		if ( ! $subscription || ! $this->entitlements->subscription_is_entitled( $subscription ) ) {
+			throw new \RuntimeException( __( 'The subscription is not active. Renew it before generating the website.', 'ecommerce-saas-manager' ) );
+		}
+		$limit = $this->plan_limit_value( $store, 'websites' );
+		$count = $this->repository->count_stores( (int) $store->owner_id, self::$quota_statuses );
+		if ( null !== $limit && $count > $limit ) {
+			throw new \RuntimeException( __( 'Your plan website limit has been reached. Upgrade your plan or purchase an add-on.', 'ecommerce-saas-manager' ) );
+		}
+		if ( $store->website_type_id ) {
+			$type = $this->website_types->get_type( (int) $store->website_type_id );
+			if ( ! $type || 'active' !== $type->status ) {
+				throw new \RuntimeException( __( 'The selected website type is not available.', 'ecommerce-saas-manager' ) );
+			}
+		}
+		$template = $this->website_types->get_template_by_slug( $store->template_slug );
+		if ( ! $template || 'active' !== $template->status || ! TemplatePackage::exists( $store->template_slug ) ) {
+			throw new \RuntimeException( __( 'The selected website template is not available.', 'ecommerce-saas-manager' ) );
+		}
+		$ctx['manifest'] = TemplatePackage::manifest( $store->template_slug );
+		return array(
+			'owner_id'        => (int) $store->owner_id,
+			'subscription_id' => (int) $subscription->id,
+			'website_limit'   => $limit,
+			'website_count'   => $count,
+		);
+	}
+
+	/**
+	 * Step: reserve/confirm the subdomain.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 * @throws \RuntimeException When the subdomain is unusable.
+	 */
+	private function step_reserve_subdomain( &$ctx ) {
+		$check = self::validate_subdomain( $ctx['store']->subdomain );
+		if ( ! $check['valid'] ) {
+			throw new \RuntimeException( __( 'The website address is not valid.', 'ecommerce-saas-manager' ) );
+		}
+		$other = $this->repository->get_store_by_subdomain( $check['subdomain'] );
+		if ( $other && (int) $other->id !== (int) $ctx['store']->id ) {
+			throw new \RuntimeException( __( 'That website address is already taken.', 'ecommerce-saas-manager' ) );
+		}
+		if ( ! $ctx['store']->blog_id && $this->subdomain_taken_by_site( $check['subdomain'] ) ) {
+			throw new \RuntimeException( __( 'That website address is already taken.', 'ecommerce-saas-manager' ) );
+		}
+		return array( 'subdomain' => $check['subdomain'] );
+	}
+
+	/**
+	 * Step: create the multisite site (idempotent by subdomain).
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 * @throws \RuntimeException When site creation fails.
+	 */
+	private function step_create_site( &$ctx ) {
+		$store = $ctx['store'];
+		if ( $store->blog_id && get_site( (int) $store->blog_id ) ) {
+			$ctx['blog_id'] = (int) $store->blog_id;
+			return array( 'site_id' => $ctx['blog_id'], 'existing' => true );
+		}
+		if ( ! is_multisite() ) {
+			throw new \RuntimeException( __( 'WordPress Multisite is required to generate websites.', 'ecommerce-saas-manager' ) );
+		}
+		if ( ! function_exists( 'wpmu_create_blog' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/ms.php';
+		}
+
+		$network = get_network();
+		$domain  = $store->subdomain . '.' . $network->domain;
+		$path    = $network->path ? $network->path : '/';
+
+		$existing = get_site_by_path( $domain, $path );
+		if ( $existing ) {
+			$blog_id = (int) $existing->blog_id;
+		} else {
+			$blog_id = wpmu_create_blog(
+				$domain,
+				$path,
+				$store->name,
+				(int) $store->owner_id,
+				array( 'public' => 0 ),
+				(int) $network->id
+			);
+			if ( is_wp_error( $blog_id ) ) {
+				throw new \RuntimeException( $blog_id->get_error_message() );
+			}
+			$blog_id = (int) $blog_id;
+		}
+
+		$this->repository->update_store( (int) $store->id, array( 'blog_id' => $blog_id ) );
+		$ctx['store']   = $this->repository->get_store( (int) $store->id );
+		$ctx['blog_id'] = $blog_id;
+
+		return array( 'site_id' => $blog_id, 'domain' => $domain );
+	}
+
+	/**
+	 * Step: mark the store preview-ready.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_mark_preview_ready( &$ctx ) {
+		$this->repository->update_store(
+			(int) $ctx['store']->id,
+			array(
+				'status'           => 'preview',
+				'last_activity_at' => gmdate( 'Y-m-d H:i:s' ),
+			)
+		);
+		$ctx['store'] = $this->repository->get_store( (int) $ctx['store']->id );
+		return array( 'status' => 'preview', 'preview_url' => $this->store_url( $ctx['store'] ) );
+	}
+
+	/**
+	 * Step: fire notification hooks (email system arrives later).
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_send_notifications( &$ctx ) {
+		do_action(
+			'ecommerce_saas_manager_notification',
+			'website_generation_completed',
+			array(
+				'store_id'    => (int) $ctx['store']->id,
+				'owner_id'    => (int) $ctx['store']->owner_id,
+				'website_url' => $this->store_url( $ctx['store'] ),
+				'preview_url' => $this->preview_link( $ctx['store'] ),
+			)
+		);
+		return array( 'notification' => 'website_generation_completed' );
+	}
+
+	// -----------------------------------------------------------------
+	// Preview / publish / lifecycle.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Public URL of a store.
+	 *
+	 * @param object $store Store row.
+	 * @return string
+	 */
+	public function store_url( $store ) {
+		if ( $store && ! empty( $store->blog_id ) ) {
+			return get_site_url( (int) $store->blog_id, '/' );
+		}
+		if ( $store && ! empty( $store->subdomain ) && is_multisite() ) {
+			$network = get_network();
+			return 'https://' . $store->subdomain . '.' . $network->domain . '/';
+		}
+		return home_url( '/' );
+	}
+
+	/**
+	 * Signed, short-lived preview link for a store.
+	 *
+	 * @param object $store Store row.
+	 * @param int    $ttl_seconds Link lifetime.
+	 * @return string
+	 */
+	public function preview_link( $store, $ttl_seconds = 86400 ) {
+		$expiry = time() + max( 300, (int) $ttl_seconds );
+		$token  = $expiry . '.' . hash_hmac(
+			'sha256',
+			(int) $store->id . '|' . (int) $store->blog_id . '|' . $expiry,
+			wp_salt()
+		);
+		return add_query_arg( 'saas_preview_token', $token, $this->store_url( $store ) );
+	}
+
+	/**
+	 * Validate a signed preview token for a store.
+	 *
+	 * @param object $store Store row.
+	 * @param string $token Token from the request.
+	 * @return bool
+	 */
+	public function preview_token_is_valid( $store, $token ) {
+		$parts = explode( '.', (string) $token, 2 );
+		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) ) {
+			return false;
+		}
+		$expiry = (int) $parts[0];
+		if ( $expiry < time() ) {
+			return false;
+		}
+		$expected = hash_hmac(
+			'sha256',
+			(int) $store->id . '|' . (int) $store->blog_id . '|' . $expiry,
+			wp_salt()
+		);
+		return hash_equals( $expected, $parts[1] );
+	}
+
+	/**
+	 * Preview details for a store the current user may access.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|WP_Error
+	 */
+	public function preview_store( $store_id ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		return array(
+			'store'        => $this->format_store( $store ),
+			'preview_url'  => $this->preview_link( $store ),
+			'website_url'  => $this->store_url( $store ),
+			'dashboard_url' => $store->blog_id ? get_admin_url( (int) $store->blog_id ) : null,
+		);
+	}
+
+	/**
+	 * Health report for a store the current user may access.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|WP_Error
+	 */
+	public function health_store( $store_id ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( ! $store->blog_id ) {
+			return array(
+				'healthy' => false,
+				'checks'  => array(
+					'site_exists' => array(
+						'passed' => false,
+						'label'  => __( 'Website exists', 'ecommerce-saas-manager' ),
+					),
+				),
+			);
+		}
+		switch_to_blog( (int) $store->blog_id );
+		try {
+			return $this->run_health_checks( $store );
+		} finally {
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Publish a preview store after the section 58 checklist passes.
+	 *
+	 * @param int   $store_id Store ID.
+	 * @param array $confirmations Owner confirmations (prices_confirmed,
+	 *                             stock_confirmed, sample_products_reviewed,
+	 *                             tax_confirmed, legal_reviewed, catalog_only).
+	 * @return array|WP_Error {store, checklist}
+	 */
+	public function publish_store( $store_id, $confirmations = array() ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( ! $store->blog_id ) {
+			return new \WP_Error( 'esm_store_not_generated', __( 'Generate the website before publishing it.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		if ( 'published' === $store->status ) {
+			return array( 'store' => $this->format_store( $store ), 'checklist' => null );
+		}
+		if ( ! in_array( $store->status, array( 'preview', 'active', 'trial' ), true ) ) {
+			return new \WP_Error( 'esm_store_not_publishable', __( 'Only a preview website can be published.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+
+		$confirmations = $this->strip_secrets( is_array( $confirmations ) ? $confirmations : array() );
+		switch_to_blog( (int) $store->blog_id );
+		try {
+			$facts     = $this->publishing_facts( $store, $confirmations );
+			$checklist = self::checklist_evaluate( $facts );
+			if ( ! $checklist['ready'] ) {
+				return new \WP_Error(
+					'esm_publish_checklist_failed',
+					__( 'The publishing checklist is not complete yet.', 'ecommerce-saas-manager' ),
+					array(
+						'status'    => 422,
+						'checklist' => $checklist,
+					)
+				);
+			}
+			// Persist owner confirmations for later publishes.
+			if ( ! empty( $confirmations['prices_confirmed'] ) ) {
+				update_option( 'ecommerce_saas_manager_prices_confirmed', 'yes' );
+			}
+			if ( ! empty( $confirmations['stock_confirmed'] ) ) {
+				update_option( 'ecommerce_saas_manager_stock_confirmed', 'yes' );
+			}
+			if ( ! empty( $confirmations['sample_products_reviewed'] ) ) {
+				update_option( 'ecommerce_saas_manager_sample_reviewed', 'yes' );
+			}
+			if ( ! empty( $confirmations['tax_confirmed'] ) ) {
+				update_option( 'ecommerce_saas_manager_tax_confirmed', 'yes' );
+			}
+			update_option( 'blog_public', 1 );
+			update_option( 'ecommerce_saas_manager_store_status', 'published' );
+			if ( function_exists( 'wp_cache_flush' ) ) {
+				wp_cache_flush();
+			}
+		} finally {
+			restore_current_blog();
+		}
+
+		$this->repository->update_store(
+			(int) $store->id,
+			array(
+				'status'           => 'published',
+				'published_at'     => gmdate( 'Y-m-d H:i:s' ),
+				'last_activity_at' => gmdate( 'Y-m-d H:i:s' ),
+			)
+		);
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.published', 'Website published.', array( 'store_id' => (int) $store->id ), (int) $store->blog_id );
+		}
+		do_action( 'ecommerce_saas_manager_notification', 'website_published', array( 'store_id' => (int) $store->id, 'owner_id' => (int) $store->owner_id, 'website_url' => $this->store_url( $store ) ) );
+		do_action( 'ecommerce_saas_manager_website_published', (int) $store->id );
+
+		return array(
+			'store'     => $this->format_store( $this->repository->get_store( $store_id ) ),
+			'checklist' => $checklist,
+		);
+	}
+
+	/**
+	 * Move a published store back to preview (coming-soon + noindex).
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|WP_Error Formatted store.
+	 */
+	public function unpublish_store( $store_id ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( $store->blog_id ) {
+			switch_to_blog( (int) $store->blog_id );
+			try {
+				update_option( 'blog_public', 0 );
+				update_option( 'ecommerce_saas_manager_store_status', 'preview' );
+			} finally {
+				restore_current_blog();
+			}
+		}
+		$this->repository->update_store( (int) $store->id, array( 'status' => 'preview' ) );
+		return $this->format_store( $this->repository->get_store( $store_id ) );
+	}
+
+	/**
+	 * Suspend or reactivate a store (platform admin / owner).
+	 *
+	 * @param int    $store_id Store ID.
+	 * @param string $action suspend|reactivate|archive.
+	 * @return array|WP_Error Formatted store.
+	 */
+	public function change_store_status( $store_id, $action ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+
+		if ( 'suspend' === $action ) {
+			$metadata = json_decode( (string) $store->metadata_json, true );
+			$metadata = is_array( $metadata ) ? $metadata : array();
+			$metadata['status_before_suspend'] = $store->status;
+			$this->repository->update_store(
+				(int) $store->id,
+				array(
+					'status'        => 'suspended',
+					'suspended_at'  => gmdate( 'Y-m-d H:i:s' ),
+					'metadata_json' => wp_json_encode( $metadata ),
+				)
+			);
+		} elseif ( 'reactivate' === $action ) {
+			$metadata = json_decode( (string) $store->metadata_json, true );
+			$previous = is_array( $metadata ) && ! empty( $metadata['status_before_suspend'] )
+				? $metadata['status_before_suspend']
+				: ( $store->published_at ? 'published' : 'preview' );
+			if ( ! in_array( $previous, array( 'preview', 'published', 'active', 'trial' ), true ) ) {
+				$previous = 'preview';
+			}
+			$this->repository->update_store(
+				(int) $store->id,
+				array(
+					'status'       => $previous,
+					'suspended_at' => null,
+				)
+			);
+		} elseif ( 'archive' === $action ) {
+			$this->repository->update_store(
+				(int) $store->id,
+				array(
+					'status'      => 'archived',
+					'archived_at' => gmdate( 'Y-m-d H:i:s' ),
+				)
+			);
+		} else {
+			return new \WP_Error( 'esm_store_action_invalid', __( 'Unknown website action.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+
+		$fresh = $this->repository->get_store( $store_id );
+		if ( $fresh->blog_id ) {
+			update_blog_option( (int) $fresh->blog_id, 'ecommerce_saas_manager_store_status', $fresh->status );
+			update_blog_option( (int) $fresh->blog_id, 'blog_public', 'published' === $fresh->status ? 1 : 0 );
+		}
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.' . $action, 'Website status changed.', array( 'store_id' => (int) $store_id, 'status' => $fresh->status ), $fresh->blog_id ? (int) $fresh->blog_id : 0 );
+		}
+		return $this->format_store( $fresh );
+	}
+
+	/**
+	 * Update editable store fields (name / business info).
+	 *
+	 * @param int   $store_id Store ID.
+	 * @param array $input name, answers (business info updates).
+	 * @return array|WP_Error Formatted store.
+	 */
+	public function update_store( $store_id, $input ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		$input = is_array( $input ) ? $input : array();
+		$data  = array();
+		if ( ! empty( $input['name'] ) ) {
+			$data['name'] = sanitize_text_field( (string) $input['name'] );
+		}
+		if ( isset( $input['answers'] ) && is_array( $input['answers'] ) ) {
+			$metadata = json_decode( (string) $store->metadata_json, true );
+			$metadata = is_array( $metadata ) ? $metadata : array();
+			$existing = isset( $metadata['answers'] ) && is_array( $metadata['answers'] ) ? $metadata['answers'] : array();
+			$metadata['answers'] = array_merge( $existing, $this->strip_secrets( $input['answers'] ) );
+			$data['metadata_json'] = wp_json_encode( $metadata );
+		}
+		if ( $data ) {
+			$this->repository->update_store( (int) $store->id, $data );
+		}
+		return $this->format_store( $this->repository->get_store( $store_id ) );
+	}
+
+	/**
+	 * Delete a store and its site. Super admin only, confirmed by caller.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return true|WP_Error
+	 */
+	public function delete_store( $store_id ) {
+		if ( ! is_super_admin() ) {
+			return new \WP_Error( 'esm_delete_forbidden', __( 'Only a Super Admin can delete a website.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+		$store = $this->repository->get_store( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( $store->blog_id && ! is_main_site( (int) $store->blog_id ) ) {
+			if ( ! function_exists( 'wpmu_delete_blog' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/ms.php';
+			}
+			wpmu_delete_blog( (int) $store->blog_id, true );
+		}
+		$this->repository->delete_jobs_for_store( (int) $store->id );
+		$this->repository->delete_store( (int) $store->id );
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.deleted', 'Website deleted by Super Admin.', array( 'store_id' => (int) $store_id, 'subdomain' => $store->subdomain ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Remove generated sample products from a store.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|WP_Error {removed: int}
+	 */
+	public function remove_sample_products( $store_id ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( ! $store->blog_id ) {
+			return array( 'removed' => 0 );
+		}
+		switch_to_blog( (int) $store->blog_id );
+		try {
+			$removed = $this->remove_sample_products_in_context();
+			update_option( 'ecommerce_saas_manager_sample_reviewed', 'yes' );
+		} finally {
+			restore_current_blog();
+		}
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.sample_products_removed', 'Sample products removed.', array( 'store_id' => (int) $store_id, 'removed' => $removed ), (int) $store->blog_id );
+		}
+		return array( 'removed' => $removed );
+	}
+
+	// -----------------------------------------------------------------
+	// Storefront guard (preview / suspended / archived).
+	// -----------------------------------------------------------------
+
+	/**
+	 * Current site's store record when it is not public, else null.
+	 *
+	 * @return object|null
+	 */
+	private function current_non_public_store() {
+		if ( ! is_multisite() || is_main_site() ) {
+			return null;
+		}
+		$store = $this->repository->get_store_by_blog_id( get_current_blog_id() );
+		if ( ! $store || 'published' === $store->status || 'active' === $store->status ) {
+			return null;
+		}
+		return $store;
+	}
+
+	/**
+	 * Whether the current visitor may view a non-public store.
+	 *
+	 * @param object $store Store row.
+	 * @return bool
+	 */
+	private function visitor_can_preview( $store ) {
+		if ( is_super_admin() || $this->capabilities->can_manage_platform() ) {
+			return true;
+		}
+		if ( get_current_user_id() > 0 && (int) $store->owner_id === get_current_user_id() ) {
+			return true;
+		}
+		$token = isset( $_GET['saas_preview_token'] ) ? sanitize_text_field( wp_unslash( $_GET['saas_preview_token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- signed preview link.
+		return '' !== $token && $this->preview_token_is_valid( $store, $token );
+	}
+
+	/**
+	 * Coming-soon gate for preview/suspended/archived stores.
+	 */
+	public function guard_preview_storefront() {
+		if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+		$store = $this->current_non_public_store();
+		if ( ! $store || $this->visitor_can_preview( $store ) ) {
+			return;
+		}
+		status_header( 503 );
+		nocache_headers();
+		wp_die(
+			esc_html__( 'This website is coming soon. Please check back shortly.', 'ecommerce-saas-manager' ),
+			esc_html( $store->name ),
+			array( 'response' => 503 )
+		);
+	}
+
+	/**
+	 * Noindex non-public stores.
+	 *
+	 * @param array $robots Robots directives.
+	 * @return array
+	 */
+	public function filter_robots( $robots ) {
+		if ( $this->current_non_public_store() ) {
+			$robots['noindex']  = true;
+			$robots['nofollow'] = true;
+		}
+		return $robots;
+	}
+
+	/**
+	 * Block purchases while a store is in preview (section 45).
+	 *
+	 * @param bool   $purchasable Current value.
+	 * @param object $product Product.
+	 * @return bool
+	 */
+	public function filter_purchasable( $purchasable, $product ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature.
+		return $this->current_non_public_store() ? false : $purchasable;
+	}
+
+	/**
+	 * Block checkout submission while a store is in preview.
+	 */
+	public function block_preview_checkout() {
+		if ( $this->current_non_public_store() && function_exists( 'wc_add_notice' ) ) {
+			wc_add_notice(
+				__( 'This store is not published yet, so checkout is unavailable.', 'ecommerce-saas-manager' ),
+				'error'
+			);
+		}
+	}
+
+	// -----------------------------------------------------------------
+	// Formatting.
+	// -----------------------------------------------------------------
+
+	/**
+	 * REST/admin representation of a store.
+	 *
+	 * @param object|null $store Store row.
+	 * @return array|null
+	 */
+	public function format_store( $store ) {
+		if ( ! $store ) {
+			return null;
+		}
+		$type     = $store->website_type_id ? $this->website_types->get_type( (int) $store->website_type_id ) : null;
+		$category = $store->business_category_id ? $this->website_types->get_category( (int) $store->business_category_id ) : null;
+		$plan     = $store->plan_id ? $this->plans->get_plan( (int) $store->plan_id ) : null;
+		$owner    = get_userdata( (int) $store->owner_id );
+
+		return array(
+			'id'                      => (int) $store->id,
+			'blog_id'                 => $store->blog_id ? (int) $store->blog_id : null,
+			'site_id'                 => $store->blog_id ? (int) $store->blog_id : null,
+			'owner_id'                => (int) $store->owner_id,
+			'owner_name'              => $owner ? $owner->display_name : null,
+			'owner_email'             => $owner ? $owner->user_email : null,
+			'name'                    => $store->name,
+			'subdomain'               => $store->subdomain,
+			'custom_domain'           => $store->custom_domain,
+			'url'                     => $this->store_url( $store ),
+			'dashboard_url'           => $store->blog_id ? get_admin_url( (int) $store->blog_id ) : null,
+			'plan_id'                 => $store->plan_id ? (int) $store->plan_id : null,
+			'plan_name'               => $plan ? $plan->name : null,
+			'subscription_id'         => $store->subscription_id ? (int) $store->subscription_id : null,
+			'website_type_id'         => $store->website_type_id ? (int) $store->website_type_id : null,
+			'website_type'            => $type ? $type->name : null,
+			'website_type_slug'       => $type ? $type->slug : null,
+			'business_category_id'    => $store->business_category_id ? (int) $store->business_category_id : null,
+			'business_category'       => $category ? $category->name : null,
+			'business_subcategory_id' => $store->business_subcategory_id ? (int) $store->business_subcategory_id : null,
+			'template_slug'           => $store->template_slug,
+			'onboarding_session_id'   => $store->onboarding_session_id ? (int) $store->onboarding_session_id : null,
+			'status'                  => $store->status,
+			'created_at'              => $store->created_at,
+			'published_at'            => $store->published_at,
+			'expires_at'              => $store->expires_at,
+		);
+	}
+
+	/**
+	 * REST/admin representation of a job (spec section 44 shape).
+	 *
+	 * @param object|null $job Job row.
+	 * @param bool        $with_steps Include step rows.
+	 * @return array|null
+	 */
+	public function format_job( $job, $with_steps = false ) {
+		if ( ! $job ) {
+			return null;
+		}
+		$store  = $this->repository->get_store( (int) $job->store_id );
+		$labels = self::steps();
+		$data   = array(
+			'job_id'          => (int) $job->id,
+			'id'              => (int) $job->id,
+			'store_id'        => (int) $job->store_id,
+			'status'          => $job->status,
+			'progress'        => (int) $job->progress_percent,
+			'progress_percent' => (int) $job->progress_percent,
+			'current_step'    => $job->current_step
+				? ( isset( $labels[ $job->current_step ] ) ? $labels[ $job->current_step ] : $job->current_step )
+				: null,
+			'current_step_key' => $job->current_step,
+			'completed_steps' => (int) $job->completed_steps,
+			'total_steps'     => (int) $job->total_steps,
+			'attempts'        => (int) $job->attempts,
+			'error_code'      => $job->error_code,
+			'error_message'   => $job->error_message,
+			'site_id'         => $store && $store->blog_id ? (int) $store->blog_id : null,
+			'preview_url'     => $store ? $this->store_url( $store ) : null,
+			'dashboard_url'   => $store && $store->blog_id ? get_admin_url( (int) $store->blog_id ) : null,
+			'queued_at'       => $job->queued_at,
+			'started_at'      => $job->started_at,
+			'completed_at'    => $job->completed_at,
+		);
+		if ( $with_steps ) {
+			$data['steps'] = array();
+			foreach ( $this->repository->list_steps( (int) $job->id ) as $step ) {
+				$data['steps'][] = array(
+					'step_key'     => $step->step_key,
+					'label'        => $step->label,
+					'status'       => $step->status,
+					'attempts'     => (int) $step->attempts,
+					'message'      => $step->message,
+					'started_at'   => $step->started_at,
+					'completed_at' => $step->completed_at,
+				);
+			}
+		}
+		return $data;
+	}
+}

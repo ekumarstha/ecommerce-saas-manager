@@ -1,0 +1,28 @@
+{
+  "categories": [
+    {
+      "name": "Electronics",
+      "slug": "electronics"
+    },
+    {
+      "name": "Home and Kitchen",
+      "slug": "home-and-kitchen"
+    },
+    {
+      "name": "Beauty",
+      "slug": "beauty"
+    },
+    {
+      "name": "Sports",
+      "slug": "sports"
+    },
+    {
+      "name": "Toys",
+      "slug": "toys"
+    },
+    {
+      "name": "Office",
+      "slug": "office"
+    }
+  ]
+}

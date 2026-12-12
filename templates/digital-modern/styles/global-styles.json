@@ -1,0 +1,67 @@
+{
+  "version": 3,
+  "settings": {
+    "color": {
+      "palette": [
+        {
+          "slug": "primary",
+          "color": "#4f46e5",
+          "name": "Primary"
+        },
+        {
+          "slug": "secondary",
+          "color": "#0f172a",
+          "name": "Secondary"
+        },
+        {
+          "slug": "accent",
+          "color": "#06b6d4",
+          "name": "Accent"
+        },
+        {
+          "slug": "background",
+          "color": "#f8fafc",
+          "name": "Background"
+        },
+        {
+          "slug": "text",
+          "color": "#0f172a",
+          "name": "Text"
+        }
+      ]
+    },
+    "typography": {
+      "fontFamilies": [
+        {
+          "slug": "body",
+          "name": "Body",
+          "fontFamily": "Inter, system-ui, -apple-system, Segoe UI, sans-serif"
+        },
+        {
+          "slug": "heading",
+          "name": "Heading",
+          "fontFamily": "Inter, system-ui, -apple-system, Segoe UI, sans-serif"
+        }
+      ]
+    }
+  },
+  "styles": {
+    "color": {
+      "background": "#f8fafc",
+      "text": "#0f172a"
+    },
+    "elements": {
+      "link": {
+        "color": {
+          "text": "#4f46e5"
+        }
+      },
+      "button": {
+        "color": {
+          "background": "#4f46e5",
+          "text": "#ffffff"
+        }
+      }
+    }
+  }
+}

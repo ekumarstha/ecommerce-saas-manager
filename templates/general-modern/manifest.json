@@ -1,0 +1,46 @@
+{
+  "id": "general-modern",
+  "name": "Modern General Store",
+  "version": "1.0.0",
+  "website_type": "general",
+  "categories": [
+    "general",
+    "retail"
+  ],
+  "theme": "saas-storefront",
+  "homepage": "patterns/homepage.html",
+  "shop": "patterns/shop.html",
+  "category": "patterns/category.html",
+  "contact": "patterns/contact.html",
+  "about": "patterns/about.html",
+  "header": "parts/header.html",
+  "footer": "parts/footer.html",
+  "global_styles": "styles/global-styles.json",
+  "sample_products": "data/products.json",
+  "sample_categories": "data/categories.json",
+  "sample_dataset": "general-store",
+  "pages": "data/pages.json",
+  "navigation": "data/navigation.json",
+  "settings": "data/settings.json",
+  "screenshot": "assets/screenshots/screenshot.png",
+  "required_plugins": [
+    "woocommerce",
+    "ecommerce-saas-manager",
+    "saas-ecommerce-blocks"
+  ],
+  "required_blocks": [
+    "saas/hero-banner",
+    "saas/category-grid",
+    "saas/product-grid",
+    "saas/announcement-bar",
+    "saas/newsletter",
+    "saas/business-hours",
+    "saas/contact-info"
+  ],
+  "supported_api_version": "v1",
+  "status": "active",
+  "plan": {
+    "availability": "free",
+    "premium": false
+  }
+}

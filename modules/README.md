@@ -8,7 +8,11 @@ Module / phase map:
 
 - Dashboard — Phase 9 (Super Admin dashboard; Phase 1 ships the network
   Dashboard page with live counts only).
-- Websites, Provisioning — Phase 4.
+- Provisioning — v1.5.0 (implemented: 28-step idempotent website
+  generation jobs with locking/progress/retry, WooCommerce config
+  mapping, bundled category templates, sample products, preview/
+  publish checklist, Websites admin page, stores REST API).
+  Websites directory remains a stub (admin UI lives in Provisioning).
 - BusinessOwners — Phase 1 (ownership checks live in
   `includes/Permissions/Capabilities.php`); full management UI in Phase 9.
 - Plans, Features — Phase 2 (implemented: plan CRUD/versioning/seeding,

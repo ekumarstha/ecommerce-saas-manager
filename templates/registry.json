@@ -1,0 +1,213 @@
+{
+  "version": "1.1.0",
+  "generated_for": "saas-storefront",
+  "templates": [
+    {
+      "id": "general-modern",
+      "name": "Modern General Store",
+      "website_type": "general",
+      "categories": [
+        "general",
+        "retail"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/general-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "restaurant-modern",
+      "name": "Modern Restaurant",
+      "website_type": "restaurant",
+      "categories": [
+        "indian",
+        "nepali",
+        "pizza",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/restaurant-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "fashion-modern",
+      "name": "Modern Fashion",
+      "website_type": "fashion",
+      "categories": [
+        "clothing",
+        "shoes",
+        "accessories",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/fashion-modern",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      }
+    },
+    {
+      "id": "grocery-modern",
+      "name": "Modern Grocery Store",
+      "website_type": "grocery",
+      "categories": [
+        "grocery",
+        "organic",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/grocery-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "digital-modern",
+      "name": "Modern Digital Products",
+      "website_type": "digital",
+      "categories": [
+        "digital",
+        "ebooks",
+        "courses",
+        "software",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/digital-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "general-classic",
+      "name": "Classic General Store",
+      "website_type": "general",
+      "categories": [
+        "general",
+        "retail"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/general-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "restaurant-traditional",
+      "name": "Traditional Restaurant",
+      "website_type": "restaurant",
+      "categories": [
+        "indian",
+        "nepali",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/restaurant-traditional",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "fashion-luxury",
+      "name": "Luxury Fashion",
+      "website_type": "fashion",
+      "categories": [
+        "clothing",
+        "shoes",
+        "accessories",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/fashion-luxury",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      }
+    },
+    {
+      "id": "indian-restaurant",
+      "name": "Indian Restaurant",
+      "website_type": "restaurant",
+      "categories": [
+        "indian"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/indian-restaurant",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "pizza-restaurant",
+      "name": "Pizza Restaurant",
+      "website_type": "restaurant",
+      "categories": [
+        "pizza"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/pizza-restaurant",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    }
+  ],
+  "datasets": [
+    {
+      "id": "indian-restaurant",
+      "path": "datasets/indian-restaurant.json",
+      "categories": 8,
+      "products": 18
+    },
+    {
+      "id": "pizza-restaurant",
+      "path": "datasets/pizza-restaurant.json",
+      "categories": 7,
+      "products": 17
+    },
+    {
+      "id": "fashion-store",
+      "path": "datasets/fashion-store.json",
+      "categories": 5,
+      "products": 16
+    },
+    {
+      "id": "general-store",
+      "path": "datasets/general-store.json",
+      "categories": 6,
+      "products": 16
+    },
+    {
+      "id": "grocery-store",
+      "path": "datasets/grocery-store.json",
+      "categories": 7,
+      "products": 18
+    },
+    {
+      "id": "digital-products",
+      "path": "datasets/digital-products.json",
+      "categories": 6,
+      "products": 16
+    }
+  ]
+}

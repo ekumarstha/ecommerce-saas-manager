@@ -1,0 +1,88 @@
+{
+  "primary": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "Women",
+      "url": "/shop/"
+    },
+    {
+      "title": "Men",
+      "url": "/shop/"
+    },
+    {
+      "title": "New Arrivals",
+      "url": "/new-arrivals/"
+    },
+    {
+      "title": "Sale",
+      "url": "/offers/"
+    },
+    {
+      "title": "Contact",
+      "url": "/contact/"
+    }
+  ],
+  "footer": [
+    {
+      "title": "About Us",
+      "url": "/about-us/"
+    },
+    {
+      "title": "Contact Us",
+      "url": "/contact-us/"
+    },
+    {
+      "title": "FAQ",
+      "url": "/faq/"
+    },
+    {
+      "title": "Shipping Policy",
+      "url": "/shipping-policy/"
+    },
+    {
+      "title": "Return Policy",
+      "url": "/return-policy/"
+    },
+    {
+      "title": "Refund Policy",
+      "url": "/refund-policy/"
+    },
+    {
+      "title": "Terms and Conditions",
+      "url": "/terms-and-conditions/"
+    },
+    {
+      "title": "Privacy Policy",
+      "url": "/privacy-policy/"
+    }
+  ],
+  "mobile": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "Women",
+      "url": "/shop/"
+    },
+    {
+      "title": "Men",
+      "url": "/shop/"
+    },
+    {
+      "title": "New Arrivals",
+      "url": "/new-arrivals/"
+    },
+    {
+      "title": "Sale",
+      "url": "/offers/"
+    },
+    {
+      "title": "Contact",
+      "url": "/contact/"
+    }
+  ]
+}

@@ -32,6 +32,10 @@ use EcommerceSaasManager\Modules\Payments\Stripe\StripeWebhookController;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlanService;
+use EcommerceSaasManager\Modules\Provisioning\ProvisioningRepository;
+use EcommerceSaasManager\Modules\Provisioning\ProvisioningRestController;
+use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
+use EcommerceSaasManager\Modules\Provisioning\WebsitesAdminPage;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionService;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionsAdminPage;
@@ -236,6 +240,27 @@ final class Plugin {
 	private $customers_admin;
 
 	/**
+	 * Website provisioning engine (v1.5.0).
+	 *
+	 * @var WebsiteProvisioningService
+	 */
+	private $provisioning;
+
+	/**
+	 * Provisioning REST controller (v1.5.0).
+	 *
+	 * @var ProvisioningRestController
+	 */
+	private $provisioning_rest;
+
+	/**
+	 * Websites admin page (v1.5.0).
+	 *
+	 * @var WebsitesAdminPage
+	 */
+	private $websites_admin;
+
+	/**
 	 * Private constructor enforces the singleton.
 	 */
 	private function __construct() {
@@ -354,13 +379,36 @@ final class Plugin {
 		$this->customer_rest   = new CustomerRestController( $this->customer_auth, $this->customer_bridge, $this->tenant );
 		$this->customers_admin = new CustomersAdminPage( $this->customer_auth, $this->capabilities );
 
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin );
+		// Website provisioning engine (v1.5.0): idempotent generation
+		// jobs, preview/publish, Websites admin, stores REST API.
+		$this->provisioning = new WebsiteProvisioningService(
+			new ProvisioningRepository(),
+			$plan_repository,
+			$this->entitlements,
+			$website_type_repository,
+			new OnboardingRepository(),
+			$subscription_repository,
+			$this->capabilities,
+			$this->logger
+		);
+		$this->provisioning->register_hooks();
+		$this->provisioning_rest = new ProvisioningRestController( $this->provisioning );
+		$this->websites_admin    = new WebsitesAdminPage(
+			$this->provisioning,
+			$website_type_repository,
+			$subscription_repository,
+			$plan_repository,
+			$this->capabilities
+		);
+
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin );
 		$this->rest       = new RestController( $this );
 
 		add_action( 'network_admin_menu', array( $this->admin_menu, 'register' ) );
 		add_action( 'admin_enqueue_scripts', array( $this->admin_menu, 'enqueue_assets' ) );
 		add_action( 'rest_api_init', array( $this->rest, 'register_routes' ) );
 		add_action( 'rest_api_init', array( $this->customer_rest, 'register_routes' ) );
+		add_action( 'rest_api_init', array( $this->provisioning_rest, 'register_routes' ) );
 		add_action( 'admin_init', array( $this, 'maybe_run_migrations' ) );
 		// After migrations/seeding (priority 10), before any output.
 		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
@@ -371,6 +419,7 @@ final class Plugin {
 			add_action( 'admin_init', array( $builder_page, 'handle_actions' ), 20 );
 		}
 		add_action( 'admin_init', array( $this->customers_admin, 'handle_actions' ), 20 );
+		add_action( 'admin_init', array( $this->websites_admin, 'handle_actions' ), 20 );
 
 		// Daily subscription lifecycle transitions (trial/period/grace
 		// expiry). Scheduled once on the main site only so subsites do
@@ -570,5 +619,23 @@ final class Plugin {
 	 */
 	public function customer_bridge() {
 		return $this->customer_bridge;
+	}
+
+	/**
+	 * Get the website provisioning service (v1.5.0).
+	 *
+	 * @return WebsiteProvisioningService
+	 */
+	public function provisioning() {
+		return $this->provisioning;
+	}
+
+	/**
+	 * Get the Websites admin page (v1.5.0).
+	 *
+	 * @return WebsitesAdminPage
+	 */
+	public function websites() {
+		return $this->websites_admin;
 	}
 }

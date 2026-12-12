@@ -32,7 +32,7 @@ class WebsiteTypeCatalog {
 			array( 'Beauty Store', 'beauty', '💄', 'beauty', 'beauty-store' ),
 			array( 'Jewelry Store', 'jewelry', '💎', 'jewelry', 'jewelry-store' ),
 			array( 'Furniture Store', 'furniture', '🛋️', 'furniture', 'furniture-store' ),
-			array( 'Digital Product Store', 'digital-products', '⬇️', 'digital', 'digital-store' ),
+			array( 'Digital Product Store', 'digital-products', '⬇️', 'digital', 'digital-products' ),
 			array( 'Wholesale Store', 'wholesale', '📦', 'wholesale', 'wholesale-store' ),
 			array( 'Service Business', 'service-business', '🧰', 'service', 'service-business' ),
 			array( 'Bakery Store', 'bakery', '🥐', 'bakery', 'bakery-store' ),
@@ -109,6 +109,8 @@ class WebsiteTypeCatalog {
 			$dataset = 'fashion-store';
 		} elseif ( 'grocery' === $type_slug ) {
 			$dataset = 'grocery-store';
+		} elseif ( 'digital-products' === $type_slug || 'digital' === $type_slug ) {
+			$dataset = 'digital-products';
 		} elseif ( 'electronics' === $type_slug ) {
 			$dataset = 'electronics-store';
 		}
@@ -131,7 +133,8 @@ class WebsiteTypeCatalog {
 	}
 
 	/**
-	 * Seeded template registry rows (the three built packages).
+	 * Seeded template registry rows (the ten bundled packages in
+	 * templates/; source of truth is the saas-templates repo).
 	 *
 	 * @return array[]
 	 */
@@ -142,9 +145,18 @@ class WebsiteTypeCatalog {
 				'slug'              => 'general-modern',
 				'description'       => __( 'Modern general eCommerce storefront.', 'ecommerce-saas-manager' ),
 				'website_type_slug' => 'general-ecommerce',
-				'categories'        => array( 'general' ),
+				'categories'        => array( 'general', 'retail' ),
 				'is_premium'        => 0,
 				'display_order'     => 10,
+			),
+			array(
+				'name'              => 'General Classic',
+				'slug'              => 'general-classic',
+				'description'       => __( 'Classic general storefront layout.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'general-ecommerce',
+				'categories'        => array( 'general', 'retail' ),
+				'is_premium'        => 0,
+				'display_order'     => 15,
 			),
 			array(
 				'name'              => 'Modern Restaurant',
@@ -156,6 +168,33 @@ class WebsiteTypeCatalog {
 				'display_order'     => 20,
 			),
 			array(
+				'name'              => 'Traditional Restaurant',
+				'slug'              => 'restaurant-traditional',
+				'description'       => __( 'Traditional restaurant storefront with menu sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'restaurant',
+				'categories'        => array( 'general', 'traditional' ),
+				'is_premium'        => 0,
+				'display_order'     => 25,
+			),
+			array(
+				'name'              => 'Indian Restaurant',
+				'slug'              => 'indian-restaurant',
+				'description'       => __( 'Indian/Nepali restaurant storefront with menu, pickup and delivery.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'restaurant',
+				'categories'        => array( 'indian', 'nepali' ),
+				'is_premium'        => 0,
+				'display_order'     => 27,
+			),
+			array(
+				'name'              => 'Pizza Restaurant',
+				'slug'              => 'pizza-restaurant',
+				'description'       => __( 'Pizza restaurant storefront with menu and ordering sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'restaurant',
+				'categories'        => array( 'pizza' ),
+				'is_premium'        => 0,
+				'display_order'     => 28,
+			),
+			array(
 				'name'              => 'Fashion Modern',
 				'slug'              => 'fashion-modern',
 				'description'       => __( 'Premium fashion storefront with collections and sale sections.', 'ecommerce-saas-manager' ),
@@ -163,6 +202,33 @@ class WebsiteTypeCatalog {
 				'categories'        => array( 'fashion', 'clothing', 'boutique' ),
 				'is_premium'        => 1,
 				'display_order'     => 30,
+			),
+			array(
+				'name'              => 'Fashion Luxury',
+				'slug'              => 'fashion-luxury',
+				'description'       => __( 'Premium luxury fashion storefront.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'fashion',
+				'categories'        => array( 'fashion', 'luxury', 'boutique' ),
+				'is_premium'        => 1,
+				'display_order'     => 35,
+			),
+			array(
+				'name'              => 'Grocery Modern',
+				'slug'              => 'grocery-modern',
+				'description'       => __( 'Grocery storefront with category aisles and delivery sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'grocery',
+				'categories'        => array( 'grocery', 'organic', 'general' ),
+				'is_premium'        => 0,
+				'display_order'     => 40,
+			),
+			array(
+				'name'              => 'Digital Modern',
+				'slug'              => 'digital-modern',
+				'description'       => __( 'Digital products storefront with downloads and licensing sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'digital-products',
+				'categories'        => array( 'digital', 'ebooks', 'software' ),
+				'is_premium'        => 0,
+				'display_order'     => 50,
 			),
 		);
 	}

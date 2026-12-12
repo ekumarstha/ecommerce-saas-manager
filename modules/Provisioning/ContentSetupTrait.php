@@ -1,0 +1,944 @@
+<?php
+/**
+ * Content provisioning steps: categories, sample products, homepage,
+ * default pages, navigation, template parts, page assignment, owner
+ * permissions, plan restrictions, SEO/preview state and health
+ * checks (builder spec sections 36-42, 58).
+ *
+ * Every step is idempotent — categories match by slug, products by
+ * SKU, pages/navigation/parts by slug — so a resumed job never
+ * duplicates content and never overwrites owner edits on generated
+ * pages after first creation.
+ *
+ * @package EcommerceSaasManager\Modules\Provisioning
+ */
+
+namespace EcommerceSaasManager\Modules\Provisioning;
+
+use EcommerceSaasManager\Modules\Customers\CustomerTables;
+use EcommerceSaasManager\Permissions\Capabilities;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Content generation steps.
+ */
+trait ContentSetupTrait {
+
+	/**
+	 * Sample dataset for this store (package data or bundled dataset).
+	 *
+	 * @param array $ctx Provisioning context.
+	 * @return array {categories: array, products: array, dataset: string}
+	 */
+	private function sample_dataset( $ctx ) {
+		$slug     = $ctx['store']->template_slug;
+		$manifest = isset( $ctx['manifest'] ) && is_array( $ctx['manifest'] ) ? $ctx['manifest'] : array();
+
+		$categories = TemplatePackage::package_json( $slug, isset( $manifest['sample_categories'] ) ? $manifest['sample_categories'] : 'data/categories.json' );
+		$products   = TemplatePackage::package_json( $slug, isset( $manifest['sample_products'] ) ? $manifest['sample_products'] : 'data/products.json' );
+
+		$dataset_id = isset( $manifest['sample_dataset'] ) ? $manifest['sample_dataset'] : '';
+		if ( ( ! $categories || ! $products ) && $dataset_id ) {
+			$dataset    = TemplatePackage::dataset( $dataset_id );
+			$categories = $categories ? $categories : $dataset;
+			$products   = $products ? $products : $dataset;
+		}
+
+		return array(
+			'dataset'    => $dataset_id ? $dataset_id : $slug,
+			'categories' => isset( $categories['categories'] ) && is_array( $categories['categories'] ) ? $categories['categories'] : array(),
+			'products'   => isset( $products['products'] ) && is_array( $products['products'] ) ? $products['products'] : array(),
+		);
+	}
+
+	/**
+	 * Step: create product categories from the template dataset.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_create_categories( &$ctx ) {
+		$dataset    = $this->sample_dataset( $ctx );
+		$ctx['category_ids'] = array();
+		$created    = 0;
+
+		foreach ( $dataset['categories'] as $category ) {
+			if ( empty( $category['name'] ) ) {
+				continue;
+			}
+			$name = sanitize_text_field( (string) $category['name'] );
+			$slug = isset( $category['slug'] ) ? sanitize_title( (string) $category['slug'] ) : sanitize_title( $name );
+			$term = get_term_by( 'slug', $slug, 'product_cat' );
+			if ( ! $term ) {
+				$result = wp_insert_term(
+					$name,
+					'product_cat',
+					array(
+						'slug'        => $slug,
+						'description' => isset( $category['description'] ) ? sanitize_textarea_field( (string) $category['description'] ) : '',
+					)
+				);
+				if ( is_wp_error( $result ) ) {
+					continue;
+				}
+				$term_id = (int) $result['term_id'];
+				$created++;
+				update_term_meta( $term_id, '_saas_sample_category', 'yes' );
+				update_term_meta( $term_id, '_saas_sample_dataset', $dataset['dataset'] );
+			} else {
+				$term_id = (int) $term->term_id;
+			}
+			$ctx['category_ids'][ $slug ] = $term_id;
+		}
+
+		return array( 'categories' => count( $ctx['category_ids'] ), 'created' => $created );
+	}
+
+	/**
+	 * Step: import sample products via WooCommerce CRUD (section 39).
+	 *
+	 * Products are drafts (never purchasable) marked with sample meta,
+	 * matched by SKU on re-runs, and capped by the plan product limit.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_import_sample_products( &$ctx ) {
+		if ( ! $this->bool_answer( $ctx, 'generate_sample_content', true ) ) {
+			return array( 'skipped' => 'sample content disabled' );
+		}
+		if ( ! function_exists( 'wc_get_product_id_by_sku' ) ) {
+			return array( 'skipped' => 'WooCommerce product API unavailable' );
+		}
+
+		$dataset = $this->sample_dataset( $ctx );
+		$limit   = $this->plan_limit_value( $ctx['store'], 'products' );
+
+		$existing_count = 0;
+		$counts         = wp_count_posts( 'product' );
+		if ( $counts ) {
+			foreach ( array( 'publish', 'draft', 'private', 'pending' ) as $status ) {
+				$existing_count += isset( $counts->$status ) ? (int) $counts->$status : 0;
+			}
+		}
+
+		$imported = 0;
+		$skipped  = 0;
+		foreach ( $dataset['products'] as $item ) {
+			if ( empty( $item['name'] ) || empty( $item['sku'] ) ) {
+				$skipped++;
+				continue;
+			}
+			$sku = sanitize_text_field( (string) $item['sku'] );
+			if ( wc_get_product_id_by_sku( $sku ) ) {
+				$skipped++;
+				continue;
+			}
+			if ( null !== $limit && ( $existing_count + $imported ) >= $limit ) {
+				$skipped++;
+				continue;
+			}
+
+			$type    = isset( $item['type'] ) ? sanitize_key( (string) $item['type'] ) : 'simple';
+			$product = 'variable' === $type && class_exists( 'WC_Product_Variable' )
+				? new \WC_Product_Variable()
+				: new \WC_Product_Simple();
+
+			$product->set_name( sanitize_text_field( (string) $item['name'] ) );
+			$product->set_sku( $sku );
+			// Draft until the owner reviews prices/stock (section 39).
+			$product->set_status( 'draft' );
+			$product->set_catalog_visibility( 'hidden' );
+			if ( isset( $item['regular_price'] ) && is_numeric( $item['regular_price'] ) ) {
+				$product->set_regular_price( (string) max( 0, (float) $item['regular_price'] ) );
+			}
+			if ( isset( $item['sale_price'] ) && is_numeric( $item['sale_price'] ) ) {
+				$product->set_sale_price( (string) max( 0, (float) $item['sale_price'] ) );
+			}
+			if ( ! empty( $item['description'] ) ) {
+				$product->set_description( sanitize_textarea_field( (string) $item['description'] ) );
+			}
+			if ( ! empty( $item['short_description'] ) ) {
+				$product->set_short_description( sanitize_textarea_field( (string) $item['short_description'] ) );
+			}
+			$product->set_featured( ! empty( $item['featured'] ) );
+			$product->set_manage_stock( ! empty( $item['manage_stock'] ) );
+			if ( isset( $item['stock_quantity'] ) && is_numeric( $item['stock_quantity'] ) ) {
+				$product->set_stock_quantity( max( 0, (int) $item['stock_quantity'] ) );
+			}
+			$product->set_stock_status( isset( $item['stock_status'] ) && 'outofstock' === $item['stock_status'] ? 'outofstock' : 'instock' );
+			if ( ! empty( $item['virtual'] ) ) {
+				$product->set_virtual( true );
+			}
+			if ( ! empty( $item['downloadable'] ) ) {
+				$product->set_downloadable( true );
+			}
+
+			$category_slug = isset( $item['category'] ) ? sanitize_title( (string) $item['category'] ) : '';
+			if ( $category_slug ) {
+				// Resolve by slug too: on a resumed job the categories
+				// step may have completed in an earlier run.
+				$category_id = isset( $ctx['category_ids'][ $category_slug ] )
+					? (int) $ctx['category_ids'][ $category_slug ]
+					: 0;
+				if ( ! $category_id ) {
+					$term        = get_term_by( 'slug', $category_slug, 'product_cat' );
+					$category_id = $term ? (int) $term->term_id : 0;
+				}
+				if ( $category_id ) {
+					$product->set_category_ids( array( $category_id ) );
+				}
+			}
+
+			$product_id = $product->save();
+			if ( ! $product_id ) {
+				$skipped++;
+				continue;
+			}
+			update_post_meta( $product_id, '_saas_sample_product', 'yes' );
+			update_post_meta( $product_id, '_saas_sample_dataset', $dataset['dataset'] );
+			update_post_meta( $product_id, '_saas_generation_job', (int) $ctx['job']->id );
+			$imported++;
+		}
+
+		return array(
+			'imported'     => $imported,
+			'skipped'      => $skipped,
+			'plan_limit'   => $limit,
+			'dataset'      => $dataset['dataset'],
+		);
+	}
+
+	/**
+	 * The 20 default store pages (spec section 40).
+	 *
+	 * @return array[] Each: title, slug, status, legal flag.
+	 */
+	private function default_pages() {
+		return array(
+			array( 'Home', 'home', 'publish', false ),
+			array( 'Shop', 'shop', 'publish', false ),
+			array( 'Product Categories', 'product-categories', 'publish', false ),
+			array( 'Shopping Cart', 'cart', 'publish', false ),
+			array( 'Checkout', 'checkout', 'publish', false ),
+			array( 'Customer Login', 'customer-login', 'publish', false ),
+			array( 'Customer Registration', 'customer-registration', 'publish', false ),
+			array( 'Forgot Password', 'forgot-password', 'publish', false ),
+			array( 'Reset Password', 'reset-password', 'publish', false ),
+			array( 'My Account', 'my-account', 'publish', false ),
+			array( 'My Orders', 'my-orders', 'publish', false ),
+			array( 'Wishlist', 'wishlist', 'publish', false ),
+			array( 'Contact Us', 'contact', 'publish', false ),
+			array( 'About Us', 'about', 'publish', false ),
+			array( 'FAQ', 'faq', 'publish', false ),
+			array( 'Privacy Policy', 'privacy-policy', 'draft', true ),
+			array( 'Terms and Conditions', 'terms-and-conditions', 'draft', true ),
+			array( 'Shipping Policy', 'shipping-policy', 'draft', true ),
+			array( 'Return Policy', 'return-policy', 'draft', true ),
+			array( 'Refund Policy', 'refund-policy', 'draft', true ),
+		);
+	}
+
+	/**
+	 * Default block content for a generated page slug.
+	 *
+	 * @param array  $ctx Provisioning context.
+	 * @param string $slug Page slug.
+	 * @param string $title Page title.
+	 * @return string Serialized block markup.
+	 */
+	private function default_page_content( $ctx, $slug, $title ) {
+		$business = $this->business_values( $ctx );
+		$manifest = isset( $ctx['manifest'] ) && is_array( $ctx['manifest'] ) ? $ctx['manifest'] : array();
+		$patterns = array(
+			'shop'               => isset( $manifest['shop'] ) ? $manifest['shop'] : 'patterns/shop.html',
+			'product-categories' => isset( $manifest['category'] ) ? $manifest['category'] : 'patterns/category.html',
+			'contact'            => isset( $manifest['contact'] ) ? $manifest['contact'] : 'patterns/contact.html',
+			'about'              => isset( $manifest['about'] ) ? $manifest['about'] : 'patterns/about.html',
+		);
+		if ( isset( $patterns[ $slug ] ) ) {
+			$content = TemplatePackage::package_text( $ctx['store']->template_slug, $patterns[ $slug ] );
+			if ( null !== $content && '' !== trim( $content ) ) {
+				return TemplatePackage::substitute( $content, $business );
+			}
+		}
+
+		switch ( $slug ) {
+			case 'cart':
+				return "<!-- wp:woocommerce/cart /-->\n";
+			case 'checkout':
+				return "<!-- wp:woocommerce/checkout /-->\n";
+			case 'my-account':
+			case 'customer-login':
+			case 'customer-registration':
+			case 'forgot-password':
+			case 'reset-password':
+			case 'my-orders':
+				return "<!-- wp:shortcode -->\n[woocommerce_my_account]\n<!-- /wp:shortcode -->\n";
+			case 'wishlist':
+				return "<!-- wp:paragraph -->\n<p>" . esc_html__( 'Products you save to your wishlist will appear here.', 'ecommerce-saas-manager' ) . "</p>\n<!-- /wp:paragraph -->\n";
+			case 'faq':
+				return "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">" . esc_html__( 'Frequently Asked Questions', 'ecommerce-saas-manager' ) . "</h2>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>" . esc_html__( 'Add your most common customer questions and answers here.', 'ecommerce-saas-manager' ) . "</p>\n<!-- /wp:paragraph -->\n";
+			default:
+				// Legal drafts and any other page: owner-review starter.
+				return "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">" . esc_html( $title ) . "</h2>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>"
+					. esc_html(
+						sprintf(
+							/* translators: %s: business name. */
+							__( 'This page was generated for %s and must be reviewed by the business owner before publishing.', 'ecommerce-saas-manager' ),
+							$business['business_name']
+						)
+					)
+					. "</p>\n<!-- /wp:paragraph -->\n";
+		}
+	}
+
+	/**
+	 * Find or create one generated page by slug. Existing pages are
+	 * never overwritten (owner edits survive re-runs).
+	 *
+	 * @param array  $ctx Provisioning context.
+	 * @param string $title Page title.
+	 * @param string $slug Page slug.
+	 * @param string $status Publish status for new pages.
+	 * @param string $content Block content for new pages.
+	 * @return int Page ID (0 on failure).
+	 */
+	private function ensure_page( $ctx, $title, $slug, $status, $content ) {
+		$existing = get_page_by_path( $slug, OBJECT, 'page' );
+		if ( $existing ) {
+			return (int) $existing->ID;
+		}
+		$page_id = wp_insert_post(
+			array(
+				'post_type'    => 'page',
+				'post_status'  => $status,
+				'post_title'   => $title,
+				'post_name'    => $slug,
+				'post_content' => wp_slash( $content ),
+				'post_author'  => (int) $ctx['store']->owner_id,
+			),
+			true
+		);
+		if ( is_wp_error( $page_id ) || ! $page_id ) {
+			return 0;
+		}
+		update_post_meta( (int) $page_id, '_saas_generated_page', 'yes' );
+		update_post_meta( (int) $page_id, '_saas_generation_job', (int) $ctx['job']->id );
+		return (int) $page_id;
+	}
+
+	/**
+	 * Step: generate the homepage from the template pattern (§36-37).
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 * @throws \RuntimeException When the homepage cannot be created.
+	 */
+	private function step_generate_homepage( &$ctx ) {
+		$manifest = isset( $ctx['manifest'] ) && is_array( $ctx['manifest'] ) ? $ctx['manifest'] : array();
+		$relative = isset( $manifest['homepage'] ) ? $manifest['homepage'] : 'patterns/homepage.html';
+		$content  = TemplatePackage::package_text( $ctx['store']->template_slug, $relative );
+		if ( null === $content || '' === trim( $content ) ) {
+			$content = "<!-- wp:saas/hero-banner {\"heading\":\"Welcome to Our Store\",\"buttonText\":\"Shop Now\",\"buttonUrl\":\"/shop/\"} /-->\n\n"
+				. "<!-- wp:saas/category-grid {\"heading\":\"Shop by Category\",\"desktopColumns\":4,\"mobileColumns\":2} /-->\n\n"
+				. "<!-- wp:saas/product-grid {\"heading\":\"Featured Products\",\"source\":\"featured\",\"productCount\":8,\"desktopColumns\":4,\"mobileColumns\":2} /-->\n\n"
+				. "<!-- wp:saas/newsletter {\"heading\":\"Stay Updated\"} /-->\n";
+		}
+		$content = TemplatePackage::substitute( $content, $this->business_values( $ctx ) );
+
+		$page_id = $this->ensure_page( $ctx, __( 'Home', 'ecommerce-saas-manager' ), 'home', 'publish', $content );
+		if ( ! $page_id ) {
+			throw new \RuntimeException( __( 'The homepage could not be created.', 'ecommerce-saas-manager' ) );
+		}
+		$ctx['page_ids']['home'] = $page_id;
+
+		return array( 'homepage_id' => $page_id );
+	}
+
+	/**
+	 * Step: generate the 20 default pages (legal pages as drafts).
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_generate_pages( &$ctx ) {
+		$created = 0;
+		foreach ( $this->default_pages() as $page ) {
+			list( $title, $slug, $status ) = $page;
+			if ( 'home' === $slug && ! empty( $ctx['page_ids']['home'] ) ) {
+				continue;
+			}
+			$before  = get_page_by_path( $slug, OBJECT, 'page' );
+			$content = $this->default_page_content( $ctx, $slug, $title );
+			$page_id = $this->ensure_page( $ctx, $title, $slug, $status, $content );
+			if ( $page_id ) {
+				$ctx['page_ids'][ $slug ] = $page_id;
+				if ( ! $before ) {
+					$created++;
+				}
+			}
+		}
+		return array( 'pages' => count( $ctx['page_ids'] ), 'created' => $created );
+	}
+
+	/**
+	 * Navigation link block markup for one menu item.
+	 *
+	 * @param string $title Link title.
+	 * @param string $url Link URL.
+	 * @return string
+	 */
+	private function navigation_link_block( $title, $url ) {
+		$attrs = wp_json_encode(
+			array(
+				'label' => $title,
+				'url'   => $url,
+				'kind'  => 'custom',
+				'type'  => 'custom',
+			)
+		);
+		return '<!-- wp:navigation-link ' . $attrs . ' /-->';
+	}
+
+	/**
+	 * Find or create a wp_navigation entity by slug.
+	 *
+	 * @param array  $ctx Provisioning context.
+	 * @param string $slug Navigation slug.
+	 * @param string $title Navigation title.
+	 * @param array  $items Items: each {title, url}.
+	 * @return int Navigation post ID (0 on failure).
+	 */
+	private function ensure_navigation( $ctx, $slug, $title, $items ) {
+		$existing = get_posts(
+			array(
+				'post_type'      => 'wp_navigation',
+				'post_status'    => 'publish',
+				'name'           => $slug,
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+			)
+		);
+		if ( $existing ) {
+			return (int) $existing[0];
+		}
+
+		$blocks = array();
+		foreach ( $items as $item ) {
+			if ( empty( $item['title'] ) ) {
+				continue;
+			}
+			$blocks[] = $this->navigation_link_block(
+				sanitize_text_field( (string) $item['title'] ),
+				isset( $item['url'] ) ? esc_url_raw( (string) $item['url'] ) : '/'
+			);
+		}
+
+		$nav_id = wp_insert_post(
+			array(
+				'post_type'    => 'wp_navigation',
+				'post_status'  => 'publish',
+				'post_title'   => $title,
+				'post_name'    => $slug,
+				'post_content' => wp_slash( implode( "\n", $blocks ) ),
+				'post_author'  => (int) $ctx['store']->owner_id,
+			),
+			true
+		);
+		if ( is_wp_error( $nav_id ) || ! $nav_id ) {
+			return 0;
+		}
+		update_post_meta( (int) $nav_id, '_saas_generated_navigation', 'yes' );
+		return (int) $nav_id;
+	}
+
+	/**
+	 * Step: generate primary/footer/mobile navigation (§41).
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_generate_navigation( &$ctx ) {
+		$manifest   = isset( $ctx['manifest'] ) && is_array( $ctx['manifest'] ) ? $ctx['manifest'] : array();
+		$navigation = TemplatePackage::package_json(
+			$ctx['store']->template_slug,
+			isset( $manifest['navigation'] ) ? $manifest['navigation'] : 'data/navigation.json'
+		);
+		if ( ! is_array( $navigation ) ) {
+			$navigation = array();
+		}
+
+		$defaults = array(
+			'primary' => array(
+				array( 'title' => 'Home', 'url' => '/' ),
+				array( 'title' => 'Shop', 'url' => '/shop/' ),
+				array( 'title' => 'Categories', 'url' => '/product-categories/' ),
+				array( 'title' => 'About', 'url' => '/about/' ),
+				array( 'title' => 'Contact', 'url' => '/contact/' ),
+			),
+			'footer'  => array(
+				array( 'title' => 'About Us', 'url' => '/about/' ),
+				array( 'title' => 'Contact Us', 'url' => '/contact/' ),
+				array( 'title' => 'FAQ', 'url' => '/faq/' ),
+				array( 'title' => 'Shipping Policy', 'url' => '/shipping-policy/' ),
+				array( 'title' => 'Return Policy', 'url' => '/return-policy/' ),
+				array( 'title' => 'Refund Policy', 'url' => '/refund-policy/' ),
+				array( 'title' => 'Terms and Conditions', 'url' => '/terms-and-conditions/' ),
+				array( 'title' => 'Privacy Policy', 'url' => '/privacy-policy/' ),
+			),
+		);
+
+		$ctx['navigation_ids'] = array();
+		foreach ( array( 'primary', 'footer', 'mobile' ) as $menu ) {
+			$items = isset( $navigation[ $menu ] ) && is_array( $navigation[ $menu ] )
+				? $navigation[ $menu ]
+				: ( isset( $defaults[ $menu ] ) ? $defaults[ $menu ] : $defaults['primary'] );
+			$nav_id = $this->ensure_navigation(
+				$ctx,
+				'saas-' . $menu . '-navigation',
+				ucfirst( $menu ) . ' Navigation',
+				$items
+			);
+			if ( $nav_id ) {
+				$ctx['navigation_ids'][ $menu ] = $nav_id;
+			}
+		}
+
+		return array( 'navigation' => $ctx['navigation_ids'] );
+	}
+
+	/**
+	 * Find or create a header/footer template part for this theme.
+	 *
+	 * @param array  $ctx Provisioning context.
+	 * @param string $slug Part slug (header/footer).
+	 * @param string $title Part title.
+	 * @param string $content Block markup.
+	 * @return int Part post ID (0 on failure).
+	 */
+	private function ensure_template_part( $ctx, $slug, $title, $content ) {
+		$existing = get_posts(
+			array(
+				'post_type'      => 'wp_template_part',
+				'post_status'    => 'publish',
+				'name'           => $slug,
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+			)
+		);
+		if ( $existing ) {
+			return (int) $existing[0];
+		}
+
+		$part_id = wp_insert_post(
+			array(
+				'post_type'    => 'wp_template_part',
+				'post_status'  => 'publish',
+				'post_title'   => $title,
+				'post_name'    => $slug,
+				'post_content' => wp_slash( $content ),
+				'post_author'  => (int) $ctx['store']->owner_id,
+			),
+			true
+		);
+		if ( is_wp_error( $part_id ) || ! $part_id ) {
+			return 0;
+		}
+		wp_set_object_terms( (int) $part_id, get_stylesheet(), 'wp_theme' );
+		wp_set_object_terms( (int) $part_id, 'header' === $slug ? 'header' : 'footer', 'wp_template_part_area' );
+		update_post_meta( (int) $part_id, '_saas_generated_template_part', 'yes' );
+		return (int) $part_id;
+	}
+
+	/**
+	 * Step: header/footer template parts from the package.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_generate_template_parts( &$ctx ) {
+		$manifest = isset( $ctx['manifest'] ) && is_array( $ctx['manifest'] ) ? $ctx['manifest'] : array();
+		$business = $this->business_values( $ctx );
+		$parts    = array();
+
+		foreach ( array( 'header', 'footer' ) as $slug ) {
+			$relative = isset( $manifest[ $slug ] ) ? $manifest[ $slug ] : 'parts/' . $slug . '.html';
+			$content  = TemplatePackage::package_text( $ctx['store']->template_slug, $relative );
+			if ( null === $content || '' === trim( $content ) ) {
+				$content = 'header' === $slug
+					? "<!-- wp:group {\"align\":\"full\",\"layout\":{\"type\":\"flex\",\"justifyContent\":\"space-between\"}} -->\n<div class=\"wp-block-group alignfull\"><!-- wp:site-logo {\"width\":140} /-->\n\n<!-- wp:site-title /-->\n\n<!-- wp:navigation /--></div>\n<!-- /wp:group -->\n"
+					: "<!-- wp:group {\"align\":\"full\",\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group alignfull\"><!-- wp:site-title /-->\n\n<!-- wp:saas/contact-info /-->\n\n<!-- wp:paragraph -->\n<p>© Your Business Name. All rights reserved.</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n";
+			}
+			$content = TemplatePackage::substitute( $content, $business );
+
+			// Point the header navigation block at the generated menu
+			// (resolve by slug on resumed jobs too).
+			if ( 'header' === $slug && empty( $ctx['navigation_ids']['primary'] ) ) {
+				$existing_nav = get_posts(
+					array(
+						'post_type'      => 'wp_navigation',
+						'post_status'    => 'publish',
+						'name'           => 'saas-primary-navigation',
+						'posts_per_page' => 1,
+						'fields'         => 'ids',
+					)
+				);
+				if ( $existing_nav ) {
+					$ctx['navigation_ids']['primary'] = (int) $existing_nav[0];
+				}
+			}
+			if ( 'header' === $slug && ! empty( $ctx['navigation_ids']['primary'] ) ) {
+				$content = preg_replace(
+					'/<!-- wp:navigation(\s+\{[^}]*\})?\s*\/-->/',
+					'<!-- wp:navigation {"ref":' . (int) $ctx['navigation_ids']['primary'] . ',"layout":{"type":"flex","justifyContent":"center"}} /-->',
+					$content,
+					1
+				);
+			}
+
+			$part_id = $this->ensure_template_part( $ctx, $slug, ucfirst( $slug ), $content );
+			if ( $part_id ) {
+				$parts[ $slug ] = $part_id;
+			}
+		}
+
+		return array( 'parts' => $parts );
+	}
+
+	/**
+	 * Step: assign front page + WooCommerce page IDs (§40).
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_assign_woocommerce_pages( &$ctx ) {
+		$pages = isset( $ctx['page_ids'] ) && is_array( $ctx['page_ids'] ) ? $ctx['page_ids'] : array();
+
+		// Resolve any page the earlier steps did not record.
+		foreach ( array( 'home', 'shop', 'cart', 'checkout', 'my-account' ) as $slug ) {
+			if ( empty( $pages[ $slug ] ) ) {
+				$page = get_page_by_path( $slug, OBJECT, 'page' );
+				if ( $page ) {
+					$pages[ $slug ] = (int) $page->ID;
+				}
+			}
+		}
+
+		if ( ! empty( $pages['home'] ) ) {
+			update_option( 'show_on_front', 'page' );
+			update_option( 'page_on_front', (int) $pages['home'] );
+		}
+		$map = array(
+			'shop'       => 'woocommerce_shop_page_id',
+			'cart'       => 'woocommerce_cart_page_id',
+			'checkout'   => 'woocommerce_checkout_page_id',
+			'my-account' => 'woocommerce_myaccount_page_id',
+		);
+		foreach ( $map as $slug => $option ) {
+			if ( ! empty( $pages[ $slug ] ) ) {
+				update_option( $option, (int) $pages[ $slug ] );
+			}
+		}
+		$ctx['page_ids'] = $pages;
+
+		return array( 'page_ids' => $pages );
+	}
+
+	/**
+	 * Step: assign the owner as site administrator.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 * @throws \RuntimeException When the owner cannot be added.
+	 */
+	private function step_assign_owner_permissions( &$ctx ) {
+		$owner_id = (int) $ctx['store']->owner_id;
+		if ( ! is_user_member_of_blog( $owner_id, (int) $ctx['blog_id'] ) ) {
+			$result = add_user_to_blog( (int) $ctx['blog_id'], $owner_id, 'administrator' );
+			if ( is_wp_error( $result ) ) {
+				throw new \RuntimeException( $result->get_error_message() );
+			}
+		} else {
+			$user = new \WP_User( $owner_id );
+			if ( ! in_array( 'administrator', (array) $user->roles, true ) && ! is_super_admin( $owner_id ) ) {
+				$user->set_role( 'administrator' );
+			}
+		}
+
+		$user = new \WP_User( $owner_id );
+		$user->add_cap( Capabilities::MANAGE_OWN_STORES );
+
+		return array( 'owner_id' => $owner_id, 'role' => 'administrator' );
+	}
+
+	/**
+	 * Step: record plan restrictions on the store.
+	 *
+	 * Entitlements are always re-resolved server-side by the
+	 * FeatureLimitEngine; this snapshot is for display/audit.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_apply_plan_restrictions( &$ctx ) {
+		$entitlements = $this->entitlements->get_entitlements_for_blog( (int) $ctx['blog_id'] );
+		update_option(
+			'ecommerce_saas_manager_plan_restrictions',
+			array(
+				'plan_id'             => $entitlements['plan_id'],
+				'subscription_status' => $entitlements['subscription_status'],
+				'features'            => $entitlements['features'],
+				'limits'              => $entitlements['limits'],
+				'recorded_at'         => gmdate( 'Y-m-d H:i:s' ),
+			)
+		);
+		return array(
+			'plan_id'             => $entitlements['plan_id'],
+			'subscription_active' => $entitlements['subscription_active'],
+		);
+	}
+
+	/**
+	 * Step: SEO basics — preview stores stay noindex (§45/§60).
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_configure_seo_preview( &$ctx ) {
+		update_option( 'blog_public', 0 );
+		update_option( 'ecommerce_saas_manager_store_status', 'preview' );
+		update_option( 'permalink_structure', '/%postname%/' );
+		return array( 'blog_public' => 0, 'status' => 'preview' );
+	}
+
+	/**
+	 * Health checks for a store site. Runs in the store context.
+	 *
+	 * @param object $store Store row.
+	 * @return array {healthy: bool, checks: array<string,array>}
+	 */
+	private function run_health_checks( $store ) {
+		$checks = array();
+
+		$checks['site_exists'] = array(
+			'passed' => (bool) get_site( (int) $store->blog_id ),
+			'label'  => __( 'Website exists', 'ecommerce-saas-manager' ),
+		);
+		$checks['theme'] = array(
+			'passed' => 'saas-storefront' === get_stylesheet(),
+			'label'  => __( 'Universal storefront theme active', 'ecommerce-saas-manager' ),
+		);
+		$checks['woocommerce'] = array(
+			'passed' => class_exists( 'WooCommerce' ),
+			'label'  => __( 'WooCommerce active', 'ecommerce-saas-manager' ),
+		);
+		$checks['blocks_plugin'] = array(
+			'passed' => function_exists( 'is_plugin_active' )
+				&& ( is_plugin_active( 'saas-ecommerce-blocks/saas-ecommerce-blocks.php' )
+					|| is_plugin_active_for_network( 'saas-ecommerce-blocks/saas-ecommerce-blocks.php' ) ),
+			'label'  => __( 'Shared blocks plugin active', 'ecommerce-saas-manager' ),
+		);
+		$checks['customer_tables'] = array(
+			'passed' => CustomerTables::is_installed( (int) $store->blog_id ),
+			'label'  => __( 'Independent customer tables installed', 'ecommerce-saas-manager' ),
+		);
+		$checks['homepage'] = array(
+			'passed' => (int) get_option( 'page_on_front' ) > 0,
+			'label'  => __( 'Homepage assigned', 'ecommerce-saas-manager' ),
+		);
+		$checks['woocommerce_pages'] = array(
+			'passed' => (int) get_option( 'woocommerce_shop_page_id' ) > 0
+				&& (int) get_option( 'woocommerce_cart_page_id' ) > 0
+				&& (int) get_option( 'woocommerce_checkout_page_id' ) > 0
+				&& (int) get_option( 'woocommerce_myaccount_page_id' ) > 0,
+			'label'  => __( 'Shop/cart/checkout/account pages assigned', 'ecommerce-saas-manager' ),
+		);
+		$checks['owner_access'] = array(
+			'passed' => is_user_member_of_blog( (int) $store->owner_id, (int) $store->blog_id ) || is_super_admin( (int) $store->owner_id ),
+			'label'  => __( 'Owner can access the website', 'ecommerce-saas-manager' ),
+		);
+		$subscription = ! empty( $store->subscription_id )
+			? $this->subscriptions->get( (int) $store->subscription_id )
+			: null;
+		$checks['subscription'] = array(
+			'passed' => $subscription && $this->entitlements->subscription_is_entitled( $subscription ),
+			'label'  => __( 'Subscription active or eligible trial', 'ecommerce-saas-manager' ),
+		);
+
+		$healthy = true;
+		foreach ( $checks as $check ) {
+			if ( empty( $check['passed'] ) ) {
+				$healthy = false;
+				break;
+			}
+		}
+
+		return array(
+			'healthy' => $healthy,
+			'checks'  => $checks,
+		);
+	}
+
+	/**
+	 * Step: run website health checks.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function step_health_checks( &$ctx ) {
+		$store  = $this->repository->get_store( (int) $ctx['store']->id );
+		$health = $this->run_health_checks( $store );
+		$ctx['health'] = $health;
+		update_option( 'ecommerce_saas_manager_last_health_check', array_merge( $health, array( 'checked_at' => gmdate( 'Y-m-d H:i:s' ) ) ) );
+		return array( 'healthy' => $health['healthy'] );
+	}
+
+	/**
+	 * Remove only generated sample products from a store.
+	 * Runs in the store context; real products are never touched.
+	 *
+	 * @return int Number removed.
+	 */
+	private function remove_sample_products_in_context() {
+		$ids = get_posts(
+			array(
+				'post_type'      => 'product',
+				'post_status'    => array( 'publish', 'draft', 'private', 'pending' ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- bounded to one store.
+					array(
+						'key'   => '_saas_sample_product',
+						'value' => 'yes',
+					),
+				),
+			)
+		);
+		$removed = 0;
+		foreach ( (array) $ids as $product_id ) {
+			$product = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : null;
+			if ( $product ) {
+				if ( $product->delete( true ) ) {
+					$removed++;
+				}
+			} elseif ( wp_delete_post( (int) $product_id, true ) ) {
+				$removed++;
+			}
+		}
+		return $removed;
+	}
+
+	/**
+	 * Count sample products in the current store context.
+	 *
+	 * @return int
+	 */
+	private function count_sample_products_in_context() {
+		$query = new \WP_Query(
+			array(
+				'post_type'      => 'product',
+				'post_status'    => array( 'publish', 'draft', 'private', 'pending' ),
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- bounded to one store.
+					array(
+						'key'   => '_saas_sample_product',
+						'value' => 'yes',
+					),
+				),
+			)
+		);
+		return (int) $query->found_posts;
+	}
+
+	/**
+	 * Gather publishing-checklist facts. Runs in the store context.
+	 *
+	 * @param object $store Store row.
+	 * @param array  $confirmations Owner confirmations from the request.
+	 * @return array Facts for checklist_evaluate().
+	 */
+	private function publishing_facts( $store, $confirmations ) {
+		$business = get_option( 'ecommerce_saas_manager_business_info', array() );
+		$business = is_array( $business ) ? $business : array();
+
+		$page_exists = function ( $slug ) {
+			return (bool) get_page_by_path( $slug, OBJECT, 'page' );
+		};
+		$legal_published = true;
+		foreach ( array( 'privacy-policy', 'terms-and-conditions', 'shipping-policy', 'return-policy', 'refund-policy' ) as $slug ) {
+			$page = get_page_by_path( $slug, OBJECT, 'page' );
+			if ( ! $page || 'publish' !== $page->post_status ) {
+				$legal_published = false;
+				break;
+			}
+		}
+
+		$real_products = new \WP_Query(
+			array(
+				'post_type'      => 'product',
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- bounded to one store.
+					'relation' => 'OR',
+					array(
+						'key'     => '_saas_sample_product',
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => '_saas_sample_product',
+						'value'   => 'yes',
+						'compare' => '!=',
+					),
+				),
+			)
+		);
+
+		$payment_enabled = false;
+		foreach ( array( 'woocommerce_cod_settings', 'woocommerce_bacs_settings', 'woocommerce_stripe_settings', 'woocommerce_paypal_settings', 'woocommerce_square_settings' ) as $option ) {
+			$settings = get_option( $option, array() );
+			if ( is_array( $settings ) && isset( $settings['enabled'] ) && 'yes' === $settings['enabled'] ) {
+				$payment_enabled = true;
+				break;
+			}
+		}
+
+		$health       = $this->run_health_checks( $store );
+		$subscription = ! empty( $store->subscription_id )
+			? $this->subscriptions->get( (int) $store->subscription_id )
+			: null;
+
+		return array(
+			'business_name'         => ! empty( $business['business_name'] ) || '' !== (string) get_option( 'blogname' ),
+			'contact_information'   => ! empty( $business['business_email'] ) || ! empty( $business['business_phone'] ),
+			'domain_valid'          => ! empty( $store->subdomain ) || ! empty( $store->custom_domain ),
+			'ssl_configured'        => 0 === strpos( (string) get_site_url( (int) $store->blog_id ), 'https://' ),
+			'homepage'              => (int) get_option( 'page_on_front' ) > 0,
+			'shop_page'             => $page_exists( 'shop' ),
+			'cart_page'             => $page_exists( 'cart' ),
+			'checkout_page'         => $page_exists( 'checkout' ),
+			'account_page'          => $page_exists( 'my-account' ),
+			'real_product'          => (int) $real_products->found_posts > 0,
+			'prices_confirmed'      => ! empty( $confirmations['prices_confirmed'] ) || 'yes' === get_option( 'ecommerce_saas_manager_prices_confirmed' ),
+			'stock_confirmed'       => ! empty( $confirmations['stock_confirmed'] ) || 'yes' === get_option( 'ecommerce_saas_manager_stock_confirmed' ),
+			'sample_reviewed'       => 0 === $this->count_sample_products_in_context()
+				|| ! empty( $confirmations['sample_products_reviewed'] )
+				|| 'yes' === get_option( 'ecommerce_saas_manager_sample_reviewed' ),
+			'shipping_configured'   => class_exists( 'WC_Shipping_Zones' ) && count( \WC_Shipping_Zones::get_zones() ) > 0,
+			'tax_confirmed'         => ! empty( $confirmations['tax_confirmed'] ) || 'yes' === get_option( 'ecommerce_saas_manager_tax_confirmed' ),
+			'payment_method'        => $payment_enabled,
+			'legal_reviewed'        => $legal_published || ! empty( $confirmations['legal_reviewed'] ),
+			'subscription_active'   => $subscription && $this->entitlements->subscription_is_entitled( $subscription ),
+			'required_plugins'      => $health['checks']['woocommerce']['passed'] && $health['checks']['blocks_plugin']['passed'],
+			'required_blocks'       => class_exists( 'WP_Block_Type_Registry' )
+				&& null !== \WP_Block_Type_Registry::get_instance()->get_registered( 'saas/product-grid' ),
+			'health_check'          => $health['healthy'],
+			'catalog_only'          => ! empty( $confirmations['catalog_only'] ),
+		);
+	}
+}

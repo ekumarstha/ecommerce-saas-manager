@@ -56,6 +56,8 @@ $tables = array(
 	'saas_templates',
 	'saas_plan_templates',
 	'saas_plan_blocks',
+	'saas_provisioning_jobs',
+	'saas_provisioning_steps',
 	'saas_settings',
 	'saas_audit_logs',
 	'saas_system_logs',
@@ -97,6 +99,7 @@ if ( is_array( $esm_product_options ) ) {
 }
 delete_site_option( 'ecommerce_saas_manager_dummy_password_hash' );
 wp_clear_scheduled_hook( 'ecommerce_saas_manager_daily_billing' );
+wp_clear_scheduled_hook( 'ecommerce_saas_manager_provision_store' );
 
 // Per-site customer tables + options (v1.4.0). Only reached after the
 // explicit opt-in above; without it nothing is removed.

@@ -1,0 +1,28 @@
+{
+  "categories": [
+    {
+      "name": "eBooks",
+      "slug": "ebooks"
+    },
+    {
+      "name": "Courses",
+      "slug": "courses"
+    },
+    {
+      "name": "Software",
+      "slug": "software"
+    },
+    {
+      "name": "Templates",
+      "slug": "templates"
+    },
+    {
+      "name": "Audio",
+      "slug": "audio"
+    },
+    {
+      "name": "Graphics",
+      "slug": "graphics"
+    }
+  ]
+}

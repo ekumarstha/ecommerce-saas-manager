@@ -7,15 +7,80 @@ the main site is the store front; each business owner gets an independent store
 (`store1.myecommercey.com`, or a custom domain) with its own products,
 customers, orders, payment gateways and settings.
 
-## Status: Independent Customer Database & Authentication (v1.4.0)
+## Status: Website Provisioning Engine (v1.5.0)
 
 Phase 1 provided the foundation, Phase 2 added plan management, Phase 3
 added subscriptions and payments, v1.3.0 added website types, business
-categories and the dynamic onboarding question engine, and v1.4.0 adds
-the independent per-store customer database and authentication
-(first spec sections 18-19, builder spec sections 15/30/49/56).
-No provisioning/site creation, wizard frontend, OAuth flows, SMTP,
-notifications or domains yet.
+categories and the dynamic onboarding question engine, v1.4.0 added
+the independent per-store customer database and authentication, and
+v1.5.0 adds the website provisioning engine (builder spec sections
+04, 09-16, 36-45, 49, 56, 58; first spec sections 06 and 21).
+No wizard frontend, owner registration UI, OAuth flows, SMTP,
+notifications, custom domains or template switching yet.
+
+> **Provisioning prerequisites:** WooCommerce and the
+> `saas-ecommerce-blocks` plugin must be installed on the network and
+> the `saas-storefront` theme installed (provisioning network-enables
+> it and activates WooCommerce + blocks per store; the manager stays
+> network-active). The engine has not yet run against a live network —
+> deploy, let migration 005 run, then generate a disposable test
+> store and verify preview/publish before relying on it.
+
+What v1.5.0 adds:
+
+- **Migration 005** (`database/migrations/005-provisioning.php`) —
+  `saas_provisioning_jobs` + `saas_provisioning_steps`; `saas_stores`
+  extended (nullable `blog_id`, website type/category/subcategory,
+  template, onboarding session, provisioning idempotency key,
+  lifecycle timestamps, wider status).
+- **Provisioning service** (`modules/Provisioning/`) — 28 discrete
+  idempotent steps with persisted job/step state, progress percent,
+  atomic locking, retry/resume without duplicates (check-before-create
+  by slug/SKU/meta), audit/system logging, and background execution
+  via Action Scheduler or WP-Cron plus a synchronous admin fallback.
+  Steps validate owner/subscription/plan website quota/type/template,
+  reserve the subdomain (format, reserved names, uniqueness), create
+  the multisite site, initialize customer tables, activate the
+  `saas-storefront` theme and required plugins, initialize WooCommerce
+  with HPOS, map onboarding answers to native WooCommerce options
+  (store settings, selling/shipping locations, shipping zones/methods,
+  tax settings + manual rates, COD/bank-transfer only — unverified
+  live gateways are recorded as pending connection, never activated,
+  and secrets never come from answers), write customer-account
+  settings, import template global styles as per-site overrides,
+  create categories, import draft/non-purchasable sample products
+  (marked `_saas_sample_product`, plan product limit respected),
+  generate homepage/20 default pages (legal = draft)/navigation/
+  header-footer parts, assign WooCommerce pages + front page, make
+  the owner site administrator, record plan restrictions, set
+  noindex preview state, run health checks, mark preview-ready and
+  fire notification hooks.
+- **Bundled templates** (`templates/`) — copies of the ten template
+  packages (general-modern, general-classic, restaurant-modern,
+  restaurant-traditional, indian-restaurant, pizza-restaurant,
+  fashion-modern, fashion-luxury, grocery-modern, digital-modern),
+  six sample datasets and `registry.json`, so provisioning needs no
+  external fetches. **The `saas-templates` repository is the source
+  of truth — re-sync these bundled copies whenever a package changes
+  there.** When no template is chosen, the category template
+  auto-applies (pizza/Indian categories get their own designs).
+- **Preview/publish** — preview = coming-soon + noindex + public
+  checkout blocked (owner/admin/signed-link can view); publish runs
+  the section 58 checklist (catalog-only waivers supported) and
+  flips indexing on; unpublish returns to preview.
+- **Websites admin** (Network Admin → Websites) — All Websites list
+  with Active/Trial/Suspended/Expired/Archived/Failed views, Add
+  Website, detail with job progress + steps, and nonce/capability
+  protected publish/unpublish/suspend/reactivate/archive/retry/
+  remove-sample-products/delete (Super Admin only) actions.
+- **Stores REST API** — `GET/POST /wp-json/saas/v1/stores`,
+  `GET/PUT /stores/{id}`, `POST /stores/{id}/generate`,
+  `GET /provisioning/{job_id}` (section 44 shape),
+  `GET /stores/{id}/preview`, `POST /stores/{id}/publish`,
+  `POST /stores/{id}/unpublish`, `GET /stores/{id}/health`,
+  `POST /stores/{id}/remove-sample-products`. Authenticated and
+  owner-scoped (platform admins see all); quota/subscription
+  enforced server-side.
 
 > **Stripe note:** the Stripe integration is code-complete but has not been
 > tested against Stripe yet — no Stripe test keys are available. Configure
@@ -252,7 +317,8 @@ What v1.4.0 adds:
 - All user-facing strings use the `ecommerce-saas-manager` text domain.
 - Tests: `vendor/bin/phpunit` (PHPUnit 9). Pure unit tests (Logger
   redaction, plan/onboarding catalogs, billing math, customer auth
-  token/session/lockout logic) run without WordPress.
+  token/session/lockout logic, provisioning subdomain/progress/
+  checklist/template logic) run without WordPress.
 
 ## Roadmap (spec phases)
 
@@ -260,7 +326,7 @@ What v1.4.0 adds:
 2. ✅ Plan Management — dynamic plans, features, limits, plan themes/plugins
 3. ✅ Subscription & Payment — Stripe Billing, lifecycle, invoices, coupons
 3.5. ✅ Website Types, Categories & Onboarding Engine
-4. Website Provisioning — auto site creation, WooCommerce init, templates
+4. ✅ Website Provisioning — auto site creation, WooCommerce init, templates (v1.5.0)
 5. Themes & Plugins — catalog, plan-based availability, activation
 6. ✅ Customer Management — per-site customer tables, auth, Woo bridge (v1.4.0)
 7. Authentication — Google, Apple, OTP, 2FA

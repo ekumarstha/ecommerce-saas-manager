@@ -1,0 +1,36 @@
+{
+  "categories": [
+    {
+      "name": "Appetizers",
+      "slug": "appetizers"
+    },
+    {
+      "name": "Vegetarian",
+      "slug": "vegetarian"
+    },
+    {
+      "name": "Chicken",
+      "slug": "chicken"
+    },
+    {
+      "name": "Lamb",
+      "slug": "lamb"
+    },
+    {
+      "name": "Rice",
+      "slug": "rice"
+    },
+    {
+      "name": "Breads",
+      "slug": "breads"
+    },
+    {
+      "name": "Desserts",
+      "slug": "desserts"
+    },
+    {
+      "name": "Beverages",
+      "slug": "beverages"
+    }
+  ]
+}

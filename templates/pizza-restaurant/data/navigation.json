@@ -1,0 +1,88 @@
+{
+  "primary": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "Menu",
+      "url": "/menu/"
+    },
+    {
+      "title": "Order Online",
+      "url": "/order-online/"
+    },
+    {
+      "title": "Deals",
+      "url": "/offers/"
+    },
+    {
+      "title": "About",
+      "url": "/about/"
+    },
+    {
+      "title": "Contact",
+      "url": "/contact/"
+    }
+  ],
+  "footer": [
+    {
+      "title": "About Us",
+      "url": "/about-us/"
+    },
+    {
+      "title": "Contact Us",
+      "url": "/contact-us/"
+    },
+    {
+      "title": "FAQ",
+      "url": "/faq/"
+    },
+    {
+      "title": "Shipping Policy",
+      "url": "/shipping-policy/"
+    },
+    {
+      "title": "Return Policy",
+      "url": "/return-policy/"
+    },
+    {
+      "title": "Refund Policy",
+      "url": "/refund-policy/"
+    },
+    {
+      "title": "Terms and Conditions",
+      "url": "/terms-and-conditions/"
+    },
+    {
+      "title": "Privacy Policy",
+      "url": "/privacy-policy/"
+    }
+  ],
+  "mobile": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "Menu",
+      "url": "/menu/"
+    },
+    {
+      "title": "Order Online",
+      "url": "/order-online/"
+    },
+    {
+      "title": "Deals",
+      "url": "/offers/"
+    },
+    {
+      "title": "About",
+      "url": "/about/"
+    },
+    {
+      "title": "Contact",
+      "url": "/contact/"
+    }
+  ]
+}

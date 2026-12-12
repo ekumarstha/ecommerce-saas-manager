@@ -7,8 +7,9 @@
  * install), Plans is a real management page (Phase 2), and
  * Subscriptions/Payments/Invoices/Coupons are real billing pages
  * (Phase 3), Website Types / Onboarding Wizard are real
- * builder pages (v1.3.0), and Customers is a real per-site customer
- * page (v1.4.0). Remaining submenu pages render a placeholder
+ * builder pages (v1.3.0), Customers is a real per-site customer
+ * page (v1.4.0), and Websites is the real provisioning page
+ * (v1.5.0). Remaining submenu pages render a placeholder
  * until their phase is built.
  *
  * @package EcommerceSaasManager\Core
@@ -21,6 +22,7 @@ use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
 use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
+use EcommerceSaasManager\Modules\Provisioning\WebsitesAdminPage;
 use EcommerceSaasManager\Modules\Onboarding\OnboardingAdminPage;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionsAdminPage;
 use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypesAdminPage;
@@ -124,6 +126,13 @@ class AdminMenu {
 	private $customers_admin;
 
 	/**
+	 * Websites admin page (v1.5.0).
+	 *
+	 * @var WebsitesAdminPage|null
+	 */
+	private $websites_admin;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin             $plugin      Plugin instance.
@@ -131,13 +140,15 @@ class AdminMenu {
 	 * @param object[]           $billing_admin_pages Billing pages by key.
 	 * @param object[]           $builder_admin_pages Builder pages by key.
 	 * @param CustomersAdminPage|null $customers_admin Customers admin page.
+	 * @param WebsitesAdminPage|null  $websites_admin Websites admin page.
 	 */
-	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null ) {
+	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null ) {
 		$this->plugin              = $plugin;
 		$this->plans_admin         = $plans_admin;
 		$this->billing_admin_pages = $billing_admin_pages;
 		$this->builder_admin_pages = $builder_admin_pages;
 		$this->customers_admin     = $customers_admin;
+		$this->websites_admin      = $websites_admin;
 	}
 
 	/**
@@ -182,7 +193,9 @@ class AdminMenu {
 
 		foreach ( $this->pages as $slug => $title ) {
 			$callback = array( $this, 'render_placeholder_page' );
-			if ( CustomersAdminPage::PAGE_SLUG === $slug && $this->customers_admin ) {
+			if ( WebsitesAdminPage::PAGE_SLUG === $slug && $this->websites_admin ) {
+				$callback = array( $this->websites_admin, 'render' );
+			} elseif ( CustomersAdminPage::PAGE_SLUG === $slug && $this->customers_admin ) {
 				$callback = array( $this->customers_admin, 'render' );
 			} elseif ( isset( $builder_slugs[ $slug ] ) && isset( $this->builder_admin_pages[ $builder_slugs[ $slug ] ] ) ) {
 				$callback = array( $this->builder_admin_pages[ $builder_slugs[ $slug ] ], 'render' );
@@ -261,7 +274,7 @@ class AdminMenu {
 		$stores_total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$base}saas_stores" );
 
 		$stores_by_status = array();
-		foreach ( array( 'active', 'trial', 'suspended', 'expired', 'archived' ) as $status ) {
+		foreach ( array( 'active', 'trial', 'suspended', 'expired', 'archived', 'provisioning', 'preview', 'published', 'failed' ) as $status ) {
 			$stores_by_status[ $status ] = (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT COUNT(*) FROM {$base}saas_stores WHERE status = %s",
@@ -308,6 +321,10 @@ class AdminMenu {
 			'stores_suspended'        => $stores_by_status['suspended'],
 			'stores_expired'          => $stores_by_status['expired'],
 			'stores_archived'         => $stores_by_status['archived'],
+			'stores_provisioning'     => $stores_by_status['provisioning'],
+			'stores_preview'          => $stores_by_status['preview'],
+			'stores_published'        => $stores_by_status['published'],
+			'stores_failed'           => $stores_by_status['failed'],
 			'subscriptions_active'    => $subscriptions_active,
 			'subscriptions_trialing'  => $subscriptions_trialing,
 			'subscriptions_cancelled' => $subscriptions_cancelled,

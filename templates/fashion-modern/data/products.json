@@ -1,0 +1,579 @@
+{
+  "dataset": "fashion-store",
+  "products": [
+    {
+      "name": "Classic T-Shirt",
+      "sku": "DEMO-CLASSIC-T-SHIRT",
+      "type": "variable",
+      "regular_price": "19.99",
+      "category": "men",
+      "description": "Sample product description for Classic T-Shirt. Replace with your real product details before publishing.",
+      "short_description": "Sample classic t-shirt — demo content only.",
+      "image": "images/classic-t-shirt.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true,
+      "attributes": [
+        {
+          "name": "Size",
+          "options": [
+            "S",
+            "M",
+            "L",
+            "XL"
+          ]
+        },
+        {
+          "name": "Color",
+          "options": [
+            "Black",
+            "White",
+            "Navy"
+          ]
+        }
+      ],
+      "variations": [
+        {
+          "attributes": {
+            "Size": "S",
+            "Color": "Black"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "S-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "S",
+            "Color": "White"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "S-WHITE",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "S",
+            "Color": "Navy"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "S-NAVY",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "M",
+            "Color": "Black"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "M-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "M",
+            "Color": "White"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "M-WHITE",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "M",
+            "Color": "Navy"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "M-NAVY",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "L",
+            "Color": "Black"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "L-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "L",
+            "Color": "White"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "L-WHITE",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "L",
+            "Color": "Navy"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "L-NAVY",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "XL",
+            "Color": "Black"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "XL-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "XL",
+            "Color": "White"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "XL-WHITE",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "XL",
+            "Color": "Navy"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "XL-NAVY",
+          "stock_status": "instock"
+        }
+      ]
+    },
+    {
+      "name": "Casual Shirt",
+      "sku": "DEMO-CASUAL-SHIRT",
+      "type": "simple",
+      "regular_price": "34.99",
+      "category": "men",
+      "description": "Sample product description for Casual Shirt. Replace with your real product details before publishing.",
+      "short_description": "Sample casual shirt — demo content only.",
+      "image": "images/casual-shirt.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Denim Jeans",
+      "sku": "DEMO-DENIM-JEANS",
+      "type": "variable",
+      "regular_price": "49.99",
+      "category": "men",
+      "description": "Sample product description for Denim Jeans. Replace with your real product details before publishing.",
+      "short_description": "Sample denim jeans — demo content only.",
+      "image": "images/denim-jeans.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true,
+      "attributes": [
+        {
+          "name": "Size",
+          "options": [
+            "30",
+            "32",
+            "34",
+            "36"
+          ]
+        },
+        {
+          "name": "Color",
+          "options": [
+            "Blue",
+            "Black"
+          ]
+        }
+      ],
+      "variations": [
+        {
+          "attributes": {
+            "Size": "30",
+            "Color": "Blue"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "30-BLUE",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "30",
+            "Color": "Black"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "30-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "32",
+            "Color": "Blue"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "32-BLUE",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "32",
+            "Color": "Black"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "32-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "34",
+            "Color": "Blue"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "34-BLUE",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "34",
+            "Color": "Black"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "34-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "36",
+            "Color": "Blue"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "36-BLUE",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "36",
+            "Color": "Black"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "36-BLACK",
+          "stock_status": "instock"
+        }
+      ]
+    },
+    {
+      "name": "Summer Dress",
+      "sku": "DEMO-SUMMER-DRESS",
+      "type": "variable",
+      "regular_price": "44.99",
+      "category": "women",
+      "description": "Sample product description for Summer Dress. Replace with your real product details before publishing.",
+      "short_description": "Sample summer dress — demo content only.",
+      "image": "images/summer-dress.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true,
+      "attributes": [
+        {
+          "name": "Size",
+          "options": [
+            "XS",
+            "S",
+            "M",
+            "L"
+          ]
+        },
+        {
+          "name": "Color",
+          "options": [
+            "Red",
+            "Floral",
+            "Black"
+          ]
+        }
+      ],
+      "variations": [
+        {
+          "attributes": {
+            "Size": "XS",
+            "Color": "Red"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "XS-RED",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "XS",
+            "Color": "Floral"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "XS-FLORAL",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "XS",
+            "Color": "Black"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "XS-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "S",
+            "Color": "Red"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "S-RED",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "S",
+            "Color": "Floral"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "S-FLORAL",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "S",
+            "Color": "Black"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "S-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "M",
+            "Color": "Red"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "M-RED",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "M",
+            "Color": "Floral"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "M-FLORAL",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "M",
+            "Color": "Black"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "M-BLACK",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "L",
+            "Color": "Red"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "L-RED",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "L",
+            "Color": "Floral"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "L-FLORAL",
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Size": "L",
+            "Color": "Black"
+          },
+          "regular_price": "44.99",
+          "sku_suffix": "L-BLACK",
+          "stock_status": "instock"
+        }
+      ]
+    },
+    {
+      "name": "Women Blouse",
+      "sku": "DEMO-WOMEN-BLOUSE",
+      "type": "simple",
+      "regular_price": "29.99",
+      "category": "women",
+      "description": "Sample product description for Women Blouse. Replace with your real product details before publishing.",
+      "short_description": "Sample women blouse — demo content only.",
+      "image": "images/women-blouse.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Kids Hoodie",
+      "sku": "DEMO-KIDS-HOODIE",
+      "type": "simple",
+      "regular_price": "24.99",
+      "category": "kids",
+      "description": "Sample product description for Kids Hoodie. Replace with your real product details before publishing.",
+      "short_description": "Sample kids hoodie — demo content only.",
+      "image": "images/kids-hoodie.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Kids T-Shirt",
+      "sku": "DEMO-KIDS-T-SHIRT",
+      "type": "simple",
+      "regular_price": "14.99",
+      "category": "kids",
+      "description": "Sample product description for Kids T-Shirt. Replace with your real product details before publishing.",
+      "short_description": "Sample kids t-shirt — demo content only.",
+      "image": "images/kids-t-shirt.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Sneakers",
+      "sku": "DEMO-SNEAKERS",
+      "type": "simple",
+      "regular_price": "69.99",
+      "category": "shoes",
+      "description": "Sample product description for Sneakers. Replace with your real product details before publishing.",
+      "short_description": "Sample sneakers — demo content only.",
+      "image": "images/sneakers.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Running Shoes",
+      "sku": "DEMO-RUNNING-SHOES",
+      "type": "simple",
+      "regular_price": "79.99",
+      "category": "shoes",
+      "description": "Sample product description for Running Shoes. Replace with your real product details before publishing.",
+      "short_description": "Sample running shoes — demo content only.",
+      "image": "images/running-shoes.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Handbag",
+      "sku": "DEMO-HANDBAG",
+      "type": "simple",
+      "regular_price": "59.99",
+      "category": "accessories",
+      "description": "Sample product description for Handbag. Replace with your real product details before publishing.",
+      "short_description": "Sample handbag — demo content only.",
+      "image": "images/handbag.jpg",
+      "featured": true,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Sunglasses",
+      "sku": "DEMO-SUNGLASSES",
+      "type": "simple",
+      "regular_price": "24.99",
+      "category": "accessories",
+      "description": "Sample product description for Sunglasses. Replace with your real product details before publishing.",
+      "short_description": "Sample sunglasses — demo content only.",
+      "image": "images/sunglasses.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Leather Belt",
+      "sku": "DEMO-LEATHER-BELT",
+      "type": "simple",
+      "regular_price": "19.99",
+      "category": "accessories",
+      "description": "Sample product description for Leather Belt. Replace with your real product details before publishing.",
+      "short_description": "Sample leather belt — demo content only.",
+      "image": "images/leather-belt.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Wool Scarf",
+      "sku": "DEMO-WOOL-SCARF",
+      "type": "simple",
+      "regular_price": "22.99",
+      "category": "accessories",
+      "description": "Sample product description for Wool Scarf. Replace with your real product details before publishing.",
+      "short_description": "Sample wool scarf — demo content only.",
+      "image": "images/wool-scarf.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Summer Shorts",
+      "sku": "DEMO-SUMMER-SHORTS",
+      "type": "simple",
+      "regular_price": "27.99",
+      "category": "men",
+      "description": "Sample product description for Summer Shorts. Replace with your real product details before publishing.",
+      "short_description": "Sample summer shorts — demo content only.",
+      "image": "images/summer-shorts.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Evening Gown",
+      "sku": "DEMO-EVENING-GOWN",
+      "type": "simple",
+      "regular_price": "119.99",
+      "category": "women",
+      "description": "Sample product description for Evening Gown. Replace with your real product details before publishing.",
+      "short_description": "Sample evening gown — demo content only.",
+      "image": "images/evening-gown.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    },
+    {
+      "name": "Kids Sneakers",
+      "sku": "DEMO-KIDS-SNEAKERS",
+      "type": "simple",
+      "regular_price": "39.99",
+      "category": "shoes",
+      "description": "Sample product description for Kids Sneakers. Replace with your real product details before publishing.",
+      "short_description": "Sample kids sneakers — demo content only.",
+      "image": "images/kids-sneakers.jpg",
+      "featured": false,
+      "manage_stock": false,
+      "stock_status": "instock",
+      "sample": true
+    }
+  ]
+}

@@ -308,7 +308,10 @@ class WebsiteTypeService {
 	 * @return bool
 	 */
 	public function seed_defaults() {
-		if ( get_site_option( self::SEEDED_OPTION ) ) {
+		// Re-run (idempotently) when the plugin version changes so new
+		// seeded templates/types land on existing installs; existing
+		// rows and admin edits are never overwritten.
+		if ( ECOMMERCE_SAAS_MANAGER_VERSION === (string) get_site_option( self::SEEDED_OPTION ) ) {
 			return true;
 		}
 		if ( ! $this->current_user_can_manage() && ! $this->capabilities->is_super_admin() ) {

@@ -1,0 +1,24 @@
+{
+  "categories": [
+    {
+      "name": "Men",
+      "slug": "men"
+    },
+    {
+      "name": "Women",
+      "slug": "women"
+    },
+    {
+      "name": "Kids",
+      "slug": "kids"
+    },
+    {
+      "name": "Shoes",
+      "slug": "shoes"
+    },
+    {
+      "name": "Accessories",
+      "slug": "accessories"
+    }
+  ]
+}
