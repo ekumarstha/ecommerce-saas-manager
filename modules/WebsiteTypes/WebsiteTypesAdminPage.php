@@ -182,7 +182,7 @@ class WebsiteTypesAdminPage {
 			if ( empty( $types ) ) {
 				echo '<div class="esm-types-empty"><strong>' . esc_html__( 'No website types yet.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Add your first website type with the Add button above.', 'ecommerce-saas-manager' ) . '</span></div>';
 			} else {
-				echo '<div class="esm-types-table-wrap"><table class="wp-list-table widefat striped esm-types-table" id="esm-types-table">';
+				echo '<div class="esm-types-table-wrap"><table class="widefat striped esm-types-table" id="esm-types-table">';
 				echo '<thead><tr>';
 				foreach ( array( 'Name', 'Template', 'Sample Data', 'Actions' ) as $heading ) {
 					echo '<th scope="col">' . esc_html( $heading ) . '</th>';

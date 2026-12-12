@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.10
+Stable tag: 1.18.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.11 =
+* Website Types mobile: forced real table row per type with horizontal scroll (Name | Template | Sample Data | Actions each in its column, small inline Edit/Delete); removed wp-list-table class so WordPress responsive stacking no longer applies. Small + button top-right, search, pagination and popups unchanged.
 
 = 1.18.10 =
 * Website Types Add button is now only a small + button in the top-right corner (tooltip/aria-label "Add Website Type"). Table stays Name | Template | Sample Data | Actions with compact mobile rows, search, pagination and Add/Edit/Delete popups.

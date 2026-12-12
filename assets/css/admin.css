@@ -239,3 +239,27 @@ body.esm-type-modal-open{overflow:hidden}
 /* Website Types + only Add button (v1.18.10). */
 .esm-types-add.button{display:inline-grid;place-items:center;width:32px;height:32px;min-height:32px;padding:0;font-size:20px;font-weight:700;line-height:1;border-radius:9px}
 @media(max-width:782px){.esm-types-hero{padding-right:58px}.esm-types-add.button{width:32px;height:32px;min-height:32px;padding:0;font-size:20px}}
+
+/* Website Types mobile real row (v1.18.11): one row per type, scroll sideways.
+   Table no longer carries .wp-list-table, so WP core responsive stacking
+   (td{display:block}) never applies; rules below also out-specify it. */
+.esm-types-table{border-collapse:collapse;background:#fff}
+.esm-types-table tbody tr:nth-child(odd){background:#f6f7f7}
+.esm-types-table th,.esm-types-table td{border-bottom:1px solid #eef0f2;text-align:left}
+@media(max-width:782px){
+.wrap.esm-website-types .esm-types-table-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+.wrap.esm-website-types table.esm-types-table{display:table!important;width:650px!important;min-width:650px!important;table-layout:fixed!important;border-collapse:collapse!important}
+.wrap.esm-website-types table.esm-types-table thead{display:table-header-group!important}
+.wrap.esm-website-types table.esm-types-table tbody{display:table-row-group!important}
+.wrap.esm-website-types table.esm-types-table tr{display:table-row!important}
+.wrap.esm-website-types table.esm-types-table th,.wrap.esm-website-types table.esm-types-table td{display:table-cell!important;float:none!important;position:static!important;vertical-align:middle!important;padding:7px 8px!important;font-size:13px!important;line-height:1.35!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.wrap.esm-website-types table.esm-types-table th:nth-child(1),.wrap.esm-website-types table.esm-types-table td:nth-child(1){width:220px!important}
+.wrap.esm-website-types table.esm-types-table th:nth-child(2),.wrap.esm-website-types table.esm-types-table td:nth-child(2){width:130px!important}
+.wrap.esm-website-types table.esm-types-table th:nth-child(3),.wrap.esm-website-types table.esm-types-table td:nth-child(3){width:150px!important}
+.wrap.esm-website-types table.esm-types-table th:nth-child(4),.wrap.esm-website-types table.esm-types-table td:nth-child(4){width:150px!important}
+.wrap.esm-website-types table.esm-types-table td:before{content:none!important;display:none!important}
+.wrap.esm-website-types .esm-type-name .esm-type-icon{width:24px!important;height:24px!important;font-size:14px!important;margin-right:6px!important}
+.wrap.esm-website-types .esm-type-actions{display:flex!important;flex-wrap:nowrap!important;gap:5px!important;align-items:center!important}
+.wrap.esm-website-types .esm-type-actions .button{flex:0 0 auto!important;width:auto!important;min-height:28px!important;height:28px!important;padding:0 9px!important;font-size:12px!important;line-height:26px!important}
+.wrap.esm-website-types .esm-type-actions form{display:inline-block!important;margin:0!important}
+}
