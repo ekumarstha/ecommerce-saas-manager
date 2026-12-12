@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.15.2
+Stable tag: 1.15.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.15.3 =
+* Admin bar cleanup: "My Sites" network menu removed for non-super-admins on every site — store owners only see their own site, never the network/main-site switcher. Super admins keep My Sites; site-name, profile and logout nodes untouched.
 
 = 1.15.2 =
 * Store wp-admin dashboard cleanup: store owners entering their site admin see only the WooCommerce Status widget — WooCommerce Setup, Recent Reviews, At a Glance, Activity, Quick Draft, Events and News, Welcome panel and all other dashboard widgets removed. Main site and super admins untouched.

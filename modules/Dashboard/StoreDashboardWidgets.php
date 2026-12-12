@@ -1,6 +1,6 @@
 <?php
 /**
- * Store wp-admin dashboard cleanup (v1.15.2).
+ * Store wp-admin dashboard cleanup (v1.15.2, admin bar v1.15.3).
  *
  * User directive: when a store owner enters their site admin, show
  * ONLY the WooCommerce Status widget — remove everything else
@@ -8,9 +8,17 @@
  * Activity, Quick Draft, WordPress Events and News, the Welcome
  * panel, and any other registered dashboard meta box).
  *
- * Scope: store subsites only. The main site (blog_id 1) and super
- * admins are never touched, so the platform dashboard on
- * myecommercey.com stays exactly as it is.
+ * User directive (v1.15.3): "Only show user site, don't show
+ * network site" — remove the admin-bar "My Sites" menu for
+ * non-super-admins so owners only ever see their own site, never
+ * the network/main-site switcher. Owners hold a subscriber role
+ * on the main site, so without this the My Sites menu would list
+ * the main site alongside their store.
+ *
+ * Scope: dashboard widgets — store subsites only; the main site
+ * (blog_id 1) dashboard is never touched. Admin bar — every site
+ * where a non-super-admin sees it. Super admins always keep both
+ * the full dashboard and My Sites (they need network access).
  *
  * @package EcommerceSaasManager\Modules\Dashboard
  */
@@ -34,6 +42,28 @@ class StoreDashboardWidgets {
 		add_action( 'wp_dashboard_setup', array( $this, 'setup' ), 999 );
 		// Remove the Welcome panel before the dashboard renders.
 		add_action( 'admin_init', array( $this, 'remove_welcome_panel' ) );
+		// Late priority: core adds "My Sites" at priority 20, so
+		// strip it after every node is registered.
+		add_action( 'admin_bar_menu', array( $this, 'remove_my_sites_menu' ), 999 );
+	}
+
+	/**
+	 * Remove the admin-bar "My Sites" network menu for
+	 * non-super-admins, on every site (store admin, main site,
+	 * front end). The site-name/home node, profile and logout
+	 * nodes are left untouched. Super admins keep My Sites.
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
+	 */
+	public function remove_my_sites_menu( $wp_admin_bar ) {
+		if ( ! is_multisite() || ! is_user_logged_in() || is_super_admin() ) {
+			return;
+		}
+
+		// Removing the parent drops its whole subtree (Network
+		// Admin link and the per-site switcher entries).
+		$wp_admin_bar->remove_node( 'my-sites' );
+		$wp_admin_bar->remove_node( 'my-sites-super-admin' );
 	}
 
 	/**
