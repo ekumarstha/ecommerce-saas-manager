@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.17.4
+Stable tag: 1.17.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.17.5 =
+* Bundled templates library v1.5.2: all 15 packages homepage newsletter bar variant (inline Subscribe), footer divider wide + copyright centered, header sticky class. Existing stores covered by storefront 1.3.12 + blocks 1.3.5 CSS.
 
 = 1.17.4 =
 * Button text contrast in pattern enforcement: link-color rule no longer applies to filled buttons (cart Proceed to Checkout was navy-on-navy invisible); Woo cart/checkout/place-order/add-to-cart buttons forced white text on primary; sale badge dark text on accent.
