@@ -1,7 +1,7 @@
 {
   "id": "grocery-modern",
   "name": "Modern Grocery Store",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "website_type": "grocery",
   "categories": [
     "grocery",

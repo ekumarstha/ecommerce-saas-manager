@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -10,7 +10,7 @@
         "general",
         "retail"
       ],
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "active",
       "path": "templates/general-modern",
       "plan": {
@@ -28,7 +28,7 @@
         "pizza",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active",
       "path": "templates/restaurant-modern",
       "plan": {
@@ -46,7 +46,7 @@
         "accessories",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active",
       "path": "templates/fashion-modern",
       "plan": {
@@ -63,7 +63,7 @@
         "organic",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active",
       "path": "templates/grocery-modern",
       "plan": {
@@ -82,7 +82,7 @@
         "software",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active",
       "path": "templates/digital-modern",
       "plan": {
@@ -98,7 +98,7 @@
         "general",
         "retail"
       ],
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "active",
       "path": "templates/general-classic",
       "plan": {
@@ -115,7 +115,7 @@
         "nepali",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active",
       "path": "templates/restaurant-traditional",
       "plan": {
@@ -133,7 +133,7 @@
         "accessories",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active",
       "path": "templates/fashion-luxury",
       "plan": {
@@ -148,7 +148,7 @@
       "categories": [
         "indian"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active",
       "path": "templates/indian-restaurant",
       "plan": {
@@ -163,9 +163,96 @@
       "categories": [
         "pizza"
       ],
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active",
       "path": "templates/pizza-restaurant",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "general-bold",
+      "name": "Bold General Store",
+      "website_type": "general",
+      "categories": [
+        "general",
+        "retail"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/general-bold",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "restaurant-elegant",
+      "name": "Elegant Restaurant",
+      "website_type": "restaurant",
+      "categories": [
+        "indian",
+        "nepali",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/restaurant-elegant",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      }
+    },
+    {
+      "id": "fashion-minimal",
+      "name": "Minimal Fashion",
+      "website_type": "fashion",
+      "categories": [
+        "clothing",
+        "shoes",
+        "accessories",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/fashion-minimal",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "grocery-fresh",
+      "name": "Fresh Market Grocery",
+      "website_type": "grocery",
+      "categories": [
+        "grocery",
+        "organic",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/grocery-fresh",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
+    },
+    {
+      "id": "digital-creator",
+      "name": "Creator Digital Store",
+      "website_type": "digital",
+      "categories": [
+        "digital",
+        "ebooks",
+        "courses",
+        "software",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/digital-creator",
       "plan": {
         "availability": "free",
         "premium": false

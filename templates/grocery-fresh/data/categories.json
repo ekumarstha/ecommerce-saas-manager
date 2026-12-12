@@ -1,0 +1,32 @@
+{
+  "categories": [
+    {
+      "name": "Fresh Produce",
+      "slug": "fresh-produce"
+    },
+    {
+      "name": "Dairy",
+      "slug": "dairy"
+    },
+    {
+      "name": "Meat and Seafood",
+      "slug": "meat-and-seafood"
+    },
+    {
+      "name": "Bakery",
+      "slug": "bakery"
+    },
+    {
+      "name": "Snacks",
+      "slug": "snacks"
+    },
+    {
+      "name": "Beverages",
+      "slug": "beverages"
+    },
+    {
+      "name": "Pantry",
+      "slug": "pantry"
+    }
+  ]
+}

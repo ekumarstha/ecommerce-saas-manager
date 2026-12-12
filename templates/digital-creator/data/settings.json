@@ -1,0 +1,25 @@
+{
+  "currency": "USD",
+  "currency_position": "left",
+  "price_num_decimals": 2,
+  "price_decimal_separator": ".",
+  "price_thousand_separator": ",",
+  "weight_unit": "lbs",
+  "dimension_unit": "in",
+  "enable_coupons": true,
+  "manage_stock": false,
+  "enable_reviews": true,
+  "enable_guest_checkout": true,
+  "enable_customer_registration": true,
+  "selling_locations": "all",
+  "shipping_locations": "none",
+  "default_customer_location": "base",
+  "taxes_enabled": false,
+  "prices_include_tax": false,
+  "custom": {
+    "shipping_required": false,
+    "digital_delivery": true,
+    "download_limit": 5,
+    "download_expiry_days": 365
+  }
+}

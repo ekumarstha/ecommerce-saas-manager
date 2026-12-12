@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.13.1
+Stable tag: 1.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,22 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.14.0 =
+* Template library complete (saas-templates v1.3.0): 15 templates.
+  Five new styles bundled and seeded into the template registry
+  (seed re-runs on version change; visit Network Admin once after
+  updating): General Bold (free), Elegant Restaurant (premium),
+  Fashion Minimal (free), Fresh Market Grocery (free), and
+  Creator Digital (free). They appear in the Get Started design
+  template list filtered by website type, reuse the existing
+  sample datasets, and follow the homepage section discipline
+  with preset palette colors only.
+* All 15 template homepages now alternate saas-section /
+  saas-section-alt classes on top-level sections after the hero,
+  so the storefront color-pattern section tint applies instead
+  of plain white sections. Existing templates version-bumped;
+  already-generated stores keep their current homepage content.
 
 = 1.13.1 =
 * Fix: onboarding color pattern now actually recolors the store.

@@ -1,0 +1,53 @@
+{
+  "id": "grocery-fresh",
+  "name": "Fresh Market Grocery",
+  "version": "1.0.0",
+  "website_type": "grocery",
+  "categories": [
+    "grocery",
+    "organic",
+    "general"
+  ],
+  "theme": "saas-storefront",
+  "homepage": "patterns/homepage.html",
+  "shop": "patterns/shop.html",
+  "category": "patterns/category.html",
+  "contact": "patterns/contact.html",
+  "about": "patterns/about.html",
+  "header": "parts/header.html",
+  "footer": "parts/footer.html",
+  "global_styles": "styles/global-styles.json",
+  "sample_products": "data/products.json",
+  "sample_categories": "data/categories.json",
+  "sample_dataset": "grocery-store",
+  "pages": "data/pages.json",
+  "navigation": "data/navigation.json",
+  "settings": "data/settings.json",
+  "screenshot": "assets/screenshots/screenshot.png",
+  "required_plugins": [
+    "woocommerce",
+    "ecommerce-saas-manager",
+    "saas-ecommerce-blocks"
+  ],
+  "required_blocks": [
+    "saas/announcement-bar",
+    "saas/business-hours",
+    "saas/category-grid",
+    "saas/contact-form",
+    "saas/contact-info",
+    "saas/faq",
+    "saas/features",
+    "saas/free-shipping-notice",
+    "saas/hero-banner",
+    "saas/newsletter",
+    "saas/product-grid",
+    "saas/social-links",
+    "saas/testimonials"
+  ],
+  "supported_api_version": "v1",
+  "status": "active",
+  "plan": {
+    "availability": "free",
+    "premium": false
+  }
+}

@@ -149,8 +149,8 @@ class WebsiteTypeCatalog {
 	}
 
 	/**
-	 * Seeded template registry rows (the ten bundled packages in
-	 * templates/; source of truth is the saas-templates repo).
+	 * Seeded template registry rows (the fifteen bundled packages
+	 * in templates/; source of truth is the saas-templates repo).
 	 *
 	 * @return array[]
 	 */
@@ -173,6 +173,15 @@ class WebsiteTypeCatalog {
 				'categories'        => array( 'general', 'retail' ),
 				'is_premium'        => 0,
 				'display_order'     => 15,
+			),
+			array(
+				'name'              => 'General Bold',
+				'slug'              => 'general-bold',
+				'description'       => __( 'Bold colorful general eCommerce storefront.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'general-ecommerce',
+				'categories'        => array( 'general', 'retail' ),
+				'is_premium'        => 0,
+				'display_order'     => 17,
 			),
 			array(
 				'name'              => 'Modern Restaurant',
@@ -211,6 +220,15 @@ class WebsiteTypeCatalog {
 				'display_order'     => 28,
 			),
 			array(
+				'name'              => 'Elegant Restaurant',
+				'slug'              => 'restaurant-elegant',
+				'description'       => __( 'Premium fine-dining restaurant storefront with menu sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'restaurant',
+				'categories'        => array( 'indian', 'nepali', 'general' ),
+				'is_premium'        => 1,
+				'display_order'     => 29,
+			),
+			array(
 				'name'              => 'Fashion Modern',
 				'slug'              => 'fashion-modern',
 				'description'       => __( 'Premium fashion storefront with collections and sale sections.', 'ecommerce-saas-manager' ),
@@ -229,6 +247,15 @@ class WebsiteTypeCatalog {
 				'display_order'     => 35,
 			),
 			array(
+				'name'              => 'Fashion Minimal',
+				'slug'              => 'fashion-minimal',
+				'description'       => __( 'Clean minimal fashion storefront with essentials and new arrivals.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'fashion',
+				'categories'        => array( 'clothing', 'shoes', 'accessories', 'general' ),
+				'is_premium'        => 0,
+				'display_order'     => 37,
+			),
+			array(
 				'name'              => 'Grocery Modern',
 				'slug'              => 'grocery-modern',
 				'description'       => __( 'Grocery storefront with category aisles and delivery sections.', 'ecommerce-saas-manager' ),
@@ -238,6 +265,15 @@ class WebsiteTypeCatalog {
 				'display_order'     => 40,
 			),
 			array(
+				'name'              => 'Fresh Market Grocery',
+				'slug'              => 'grocery-fresh',
+				'description'       => __( 'Fresh market grocery storefront with local delivery sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'grocery',
+				'categories'        => array( 'grocery', 'organic', 'general' ),
+				'is_premium'        => 0,
+				'display_order'     => 45,
+			),
+			array(
 				'name'              => 'Digital Modern',
 				'slug'              => 'digital-modern',
 				'description'       => __( 'Digital products storefront with downloads and licensing sections.', 'ecommerce-saas-manager' ),
@@ -245,6 +281,15 @@ class WebsiteTypeCatalog {
 				'categories'        => array( 'digital', 'ebooks', 'software' ),
 				'is_premium'        => 0,
 				'display_order'     => 50,
+			),
+			array(
+				'name'              => 'Creator Digital',
+				'slug'              => 'digital-creator',
+				'description'       => __( 'Creator digital storefront for downloads, courses and templates.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'digital-products',
+				'categories'        => array( 'digital', 'ebooks', 'courses', 'software', 'general' ),
+				'is_premium'        => 0,
+				'display_order'     => 55,
 			),
 		);
 	}
