@@ -584,6 +584,8 @@ class GetStartedShortcode {
 							</div>
 							<div class="esm-gs-plans" data-gs-plans></div>
 							<p class="esm-gs-error" data-error-for="plan_slug" hidden></p>
+							<div class="esm-gs-start-choice" data-gs-start-choice></div>
+							<p class="esm-gs-error" data-error-for="start_mode" hidden></p>
 						</fieldset>
 
 						<!-- Step 5: Review + create -->

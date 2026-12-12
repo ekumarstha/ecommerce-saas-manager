@@ -70,7 +70,10 @@ class PaymentsAdminPage {
 	 * Handle payment POST actions on admin_init.
 	 */
 	public function handle_actions() {
-		if ( ! isset( $_REQUEST['page'] ) || self::PAGE_SLUG !== sanitize_key( wp_unslash( $_REQUEST['page'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only.
+		$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only.
+		// Stripe settings also save from Settings > Payments
+		// (v1.20.1); same storage, both forms stay in sync.
+		if ( self::PAGE_SLUG !== $page && 'saas-settings' !== $page ) {
 			return;
 		}
 		if ( empty( $_POST['esm_payment_action'] ) ) {
@@ -84,6 +87,12 @@ class PaymentsAdminPage {
 			check_admin_referer( 'esm_stripe_settings' );
 			$input  = isset( $_POST['stripe'] ) && is_array( $_POST['stripe'] ) ? wp_unslash( $_POST['stripe'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in StripeSettings::save().
 			$result = $this->stripe_settings->save( $input );
+			if ( isset( $_POST['esm_stripe_return'] ) && 'settings' === sanitize_key( wp_unslash( $_POST['esm_stripe_return'] ) ) ) {
+				$url = network_admin_url( 'admin.php?page=saas-settings&tab=payments' );
+				$url = add_query_arg( 'esm_stripe_saved', is_wp_error( $result ) || false === $result ? 'error' : '1', $url );
+				wp_safe_redirect( $url );
+				exit;
+			}
 			$this->redirect_with_notice(
 				self::url(),
 				is_wp_error( $result ) || false === $result,
@@ -301,7 +310,8 @@ class PaymentsAdminPage {
 		$this->secret_row( 'secret_key_test', __( 'Test secret key', 'ecommerce-saas-manager' ), $settings['secret_key_test_masked'] );
 		$this->text_row( 'publishable_key_live', __( 'Live publishable key', 'ecommerce-saas-manager' ), $settings['publishable_key_live'] );
 		$this->secret_row( 'secret_key_live', __( 'Live secret key', 'ecommerce-saas-manager' ), $settings['secret_key_live_masked'] );
-		$this->secret_row( 'webhook_secret', __( 'Webhook signing secret', 'ecommerce-saas-manager' ), $settings['webhook_secret_masked'] );
+		$this->secret_row( 'webhook_secret_test', __( 'Test webhook signing secret', 'ecommerce-saas-manager' ), $settings['webhook_secret_test_masked'] );
+		$this->secret_row( 'webhook_secret_live', __( 'Live webhook signing secret', 'ecommerce-saas-manager' ), $settings['webhook_secret_live_masked'] );
 
 		$this->text_row( 'currency', __( 'Default currency', 'ecommerce-saas-manager' ), $settings['currency'] );
 

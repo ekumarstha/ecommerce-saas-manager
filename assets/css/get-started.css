@@ -307,6 +307,20 @@
 .esm-gs-plan li { padding: 3px 0 3px 20px; position: relative; }
 .esm-gs-plan li::before { content: "✓"; position: absolute; left: 0; color: #22a35a; font-weight: 800; }
 
+/* Trial / Pay now choice */
+.esm-gs-start-choice { margin-top: 18px; }
+.esm-gs-start-title { font-weight: 800; color: var(--esm-navy); margin: 0 0 10px; }
+.esm-gs-start-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.esm-gs-start-option {
+	text-align: left; border: 2px solid var(--esm-border); border-radius: 14px;
+	background: #fff; padding: 14px 16px; cursor: pointer; font: inherit; color: inherit; width: 100%;
+}
+.esm-gs-start-option strong { display: block; font-size: 15px; color: var(--esm-navy); }
+.esm-gs-start-option small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--esm-muted); }
+.esm-gs-start-option.is-selected { border-color: var(--esm-blue); box-shadow: 0 8px 22px rgba(8, 102, 245, 0.14); }
+.esm-gs-start-option:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 560px) { .esm-gs-start-options { grid-template-columns: 1fr; } }
+
 /* Review + progress */
 .esm-gs-review {
 	background: var(--esm-bg);

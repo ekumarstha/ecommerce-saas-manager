@@ -93,9 +93,13 @@ class StripeSettings {
 		$settings['secret_key_test_masked']    = self::mask_secret( $secrets['secret_key_test'] );
 		$settings['secret_key_live_masked']    = self::mask_secret( $secrets['secret_key_live'] );
 		$settings['webhook_secret_masked']     = self::mask_secret( $secrets['webhook_secret'] );
+		$settings['webhook_secret_test_masked'] = self::mask_secret( '' !== $secrets['webhook_secret_test'] ? $secrets['webhook_secret_test'] : $secrets['webhook_secret'] );
+		$settings['webhook_secret_live_masked'] = self::mask_secret( '' !== $secrets['webhook_secret_live'] ? $secrets['webhook_secret_live'] : $secrets['webhook_secret'] );
 		$settings['has_secret_key_test']       = '' !== $secrets['secret_key_test'];
 		$settings['has_secret_key_live']       = '' !== $secrets['secret_key_live'];
-		$settings['has_webhook_secret']        = '' !== $secrets['webhook_secret'];
+		$settings['has_webhook_secret']        = '' !== $this->get_webhook_secret();
+		$settings['has_webhook_secret_test']   = '' !== $secrets['webhook_secret_test'] || '' !== $secrets['webhook_secret'];
+		$settings['has_webhook_secret_live']   = '' !== $secrets['webhook_secret_live'] || '' !== $secrets['webhook_secret'];
 		$settings['webhook_endpoint']          = rest_url( 'saas/v1/webhooks/stripe' );
 		$settings['is_configured']             = $this->is_configured();
 
@@ -171,7 +175,10 @@ class StripeSettings {
 	 */
 	public function get_webhook_secret() {
 		$secrets = $this->get_secrets();
-		return $secrets['webhook_secret'];
+		$secret  = 'live' === $this->mode() ? $secrets['webhook_secret_live'] : $secrets['webhook_secret_test'];
+		// Legacy single webhook secret (pre-v1.20.1) still works
+		// until a mode-specific secret is saved.
+		return '' !== $secret ? $secret : $secrets['webhook_secret'];
 	}
 
 	/**
@@ -199,18 +206,18 @@ class StripeSettings {
 			'currency'             => isset( $input['currency'] ) && '' !== $input['currency']
 				? strtoupper( sanitize_text_field( $input['currency'] ) )
 				: $current['currency'],
-			'trial_card_required'  => ! empty( $input['trial_card_required'] ) ? 1 : 0,
+			'trial_card_required'  => isset( $input['trial_card_required'] ) ? ( ! empty( $input['trial_card_required'] ) ? 1 : 0 ) : (int) $current['trial_card_required'],
 			'proration_behavior'   => isset( $input['proration_behavior'] ) && in_array( $input['proration_behavior'], array( 'create_prorations', 'always_invoice', 'none' ), true )
 				? $input['proration_behavior']
-				: 'create_prorations',
-			'cancel_behavior'      => isset( $input['cancel_behavior'] ) && 'immediate' === $input['cancel_behavior'] ? 'immediate' : 'period_end',
-			'automatic_tax'        => ! empty( $input['automatic_tax'] ) ? 1 : 0,
-			'checkout_success_url' => isset( $input['checkout_success_url'] ) ? esc_url_raw( $input['checkout_success_url'] ) : '',
-			'checkout_cancel_url'  => isset( $input['checkout_cancel_url'] ) ? esc_url_raw( $input['checkout_cancel_url'] ) : '',
-			'portal_return_url'    => isset( $input['portal_return_url'] ) ? esc_url_raw( $input['portal_return_url'] ) : '',
+				: $current['proration_behavior'],
+			'cancel_behavior'      => isset( $input['cancel_behavior'] ) ? ( 'immediate' === $input['cancel_behavior'] ? 'immediate' : 'period_end' ) : $current['cancel_behavior'],
+			'automatic_tax'        => isset( $input['automatic_tax'] ) ? ( ! empty( $input['automatic_tax'] ) ? 1 : 0 ) : (int) $current['automatic_tax'],
+			'checkout_success_url' => isset( $input['checkout_success_url'] ) ? esc_url_raw( $input['checkout_success_url'] ) : $current['checkout_success_url'],
+			'checkout_cancel_url'  => isset( $input['checkout_cancel_url'] ) ? esc_url_raw( $input['checkout_cancel_url'] ) : $current['checkout_cancel_url'],
+			'portal_return_url'    => isset( $input['portal_return_url'] ) ? esc_url_raw( $input['portal_return_url'] ) : $current['portal_return_url'],
 		);
 
-		foreach ( array( 'secret_key_test', 'secret_key_live', 'webhook_secret' ) as $field ) {
+		foreach ( array( 'secret_key_test', 'secret_key_live', 'webhook_secret', 'webhook_secret_test', 'webhook_secret_live' ) as $field ) {
 			if ( ! empty( $input[ 'clear_' . $field ] ) ) {
 				$secrets[ $field ] = '';
 			} elseif ( isset( $input[ $field ] ) && '' !== trim( (string) $input[ $field ] ) ) {
@@ -251,13 +258,15 @@ class StripeSettings {
 	/**
 	 * Decrypted secrets (server-side only).
 	 *
-	 * @return array{secret_key_test:string,secret_key_live:string,webhook_secret:string}
+	 * @return array{secret_key_test:string,secret_key_live:string,webhook_secret:string,webhook_secret_test:string,webhook_secret_live:string}
 	 */
 	private function get_secrets() {
 		$secrets = array(
 			'secret_key_test' => '',
 			'secret_key_live' => '',
 			'webhook_secret'  => '',
+			'webhook_secret_test' => '',
+			'webhook_secret_live' => '',
 		);
 
 		$row = $this->get_gateway_row();

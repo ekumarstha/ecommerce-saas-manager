@@ -16,6 +16,8 @@
 namespace EcommerceSaasManager\Modules\OwnerAuth;
 
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
+use EcommerceSaasManager\Modules\Payments\Stripe\StripeService;
+use EcommerceSaasManager\Modules\Payments\Stripe\StripeSettings;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Plans\PlanService;
@@ -63,6 +65,12 @@ class OwnerAuthService {
 	/** @var object|null Logger. */
 	private $logger;
 
+	/** @var StripeSettings|null */
+	private $stripe_settings;
+
+	/** @var StripeService|null */
+	private $stripe_service;
+
 	/**
 	 * Constructor.
 	 *
@@ -93,6 +101,26 @@ class OwnerAuthService {
 		$this->website_type_service    = $website_type_service;
 		$this->provisioning            = $provisioning;
 		$this->logger                  = $logger;
+	}
+
+	/**
+	 * Wire Stripe (Settings > Payments) for the Pay now choice.
+	 *
+	 * @param StripeSettings $settings Stripe settings.
+	 * @param StripeService  $service  Stripe service.
+	 */
+	public function set_stripe( StripeSettings $settings, StripeService $service ) {
+		$this->stripe_settings = $settings;
+		$this->stripe_service  = $service;
+	}
+
+	/**
+	 * Whether Pay now (Stripe Checkout) is available right now.
+	 *
+	 * @return bool
+	 */
+	private function stripe_configured() {
+		return $this->stripe_settings && $this->stripe_service && $this->stripe_settings->is_configured();
 	}
 
 	// -----------------------------------------------------------------
@@ -375,6 +403,10 @@ class OwnerAuthService {
 			'default_plan_slug' => $default_plan_slug,
 			'website_types'     => $types,
 			'templates'         => $templates,
+			'stripe'            => array(
+				'configured' => $this->stripe_configured(),
+				'mode'       => $this->stripe_settings ? $this->stripe_settings->mode() : 'test',
+			),
 			'subdomain_suffix'  => $network ? '.' . $network->domain : '',
 			'site_name'         => get_bloginfo( 'name' ),
 		);
@@ -604,6 +636,12 @@ class OwnerAuthService {
 		$billing_cycle = isset( $input['billing_cycle'] ) ? sanitize_key( (string) $input['billing_cycle'] ) : 'monthly';
 		if ( ! in_array( $billing_cycle, array( 'monthly', 'yearly' ), true ) ) {
 			$billing_cycle = 'monthly';
+		}
+		// Trial or Paid choice (v1.20.1): trial = free, no card;
+		// paid = Stripe Checkout now, webhook activates.
+		$start_mode = isset( $input['start_mode'] ) ? sanitize_key( (string) $input['start_mode'] ) : 'trial';
+		if ( ! in_array( $start_mode, array( 'trial', 'paid' ), true ) ) {
+			$start_mode = 'trial';
 		}
 
 		// Shipping + payment choices (WooCommerce methods). Defaults:
@@ -836,6 +874,23 @@ class OwnerAuthService {
 			}
 		}
 
+		// Trial/Paid validation (skipped when the current plan
+		// already covers this website — nothing new to pay for).
+		if ( $plan && ! $reuse_subscription && ! isset( $fields['plan_slug'] ) ) {
+			$aggregate   = $this->plan_service->get_plan_aggregate( (int) $plan->id );
+			$price_row   = $aggregate && isset( $aggregate['prices'][ $billing_cycle ] ) ? $aggregate['prices'][ $billing_cycle ] : null;
+			$trial_ok    = $price_row && ! empty( $price_row->trial_enabled ) && (int) $price_row->trial_days > 0;
+			if ( 'paid' === $start_mode && ! $this->stripe_configured() ) {
+				$fields['start_mode'] = __( 'Online payment is not available yet. Please start with the free trial instead.', 'ecommerce-saas-manager' );
+			} elseif ( 'trial' === $start_mode && ! $trial_ok ) {
+				if ( $this->stripe_configured() ) {
+					$start_mode = 'paid';
+				} else {
+					$fields['start_mode'] = __( 'This plan has no free trial and online payment is not available yet. Please choose another plan.', 'ecommerce-saas-manager' );
+				}
+			}
+		}
+
 		if ( $fields ) {
 			return $this->validation_error( $fields );
 		}
@@ -899,8 +954,8 @@ class OwnerAuthService {
 				'owner_id'            => $user_id,
 				'plan_id'             => (int) $plan->id,
 				'billing_cycle'       => $billing_cycle,
-				'provider'            => 'manual',
-				'use_trial'           => true,
+				'provider'            => 'paid' === $start_mode && ! $reuse_subscription ? 'stripe' : 'manual',
+				'use_trial'           => 'trial' === $start_mode,
 				'require_public_plan' => true,
 			)
 		);
@@ -940,6 +995,32 @@ class OwnerAuthService {
 		$payload['job']        = null;
 		$payload['job_id']     = null;
 
+		$store_answers = array(
+			'business_name'           => $business_name,
+			'business_email'          => $email,
+			'business_phone'          => $phone,
+			'business_country'        => $country,
+			'business_city'           => $city,
+			'color_pattern'           => $color_pattern,
+			'shipping_methods'        => $shipping_methods,
+			'flat_rate_cost'          => $flat_rate_cost,
+			'free_shipping_minimum'   => $free_shipping_minimum,
+			'payment_methods'         => $payment_methods,
+			'selling_locations'       => $selling_locations,
+			'selling_countries'       => $selling_countries,
+			'tax_mode'                => $tax_mode,
+			'tax_rates'               => ( 'manual' === $tax_mode && $tax_rate > 0 )
+				? array( array( 'country' => $country, 'state' => '', 'rate' => $tax_rate, 'name' => 'Tax' ) )
+				: array(),
+			'prices_include_tax'      => $prices_include_tax,
+			'products_mode'           => $products_mode,
+			'product_categories'      => $product_categories,
+			'first_product_name'      => $first_product_name,
+			'first_product_price'     => $first_product_price,
+			'import_products'         => $import_products,
+			'generate_sample_content' => 'sample' === $products_mode,
+		);
+
 		// Pending subscription (no trial): payment must activate it
 		// before a store can be generated.
 		if ( ! $this->subscription_entitled( $subscription ) ) {
@@ -947,6 +1028,35 @@ class OwnerAuthService {
 			$payload['message']   = $existing_user
 				? __( 'Complete payment to activate this plan and generate your new website.', 'ecommerce-saas-manager' )
 				: __( 'Your account is ready. Complete payment to activate your plan and generate your store.', 'ecommerce-saas-manager' );
+			// Pay now: save the onboarding answers on the pending
+			// subscription so the Stripe webhook can generate the
+			// store right after payment confirms, then send the
+			// owner to Stripe Checkout (active mode keys).
+			$this->save_pending_onboarding( $subscription, array(
+				'website_type_id'      => (int) $type->id,
+				'business_category_id' => $category ? (int) $category->id : 0,
+				'template_slug'        => $template_slug,
+				'subdomain'            => $subdomain,
+				'business_name'        => $business_name,
+				'client_request_id'    => ( $existing_user ? 'owner-add-' : 'owner-register-' ) . $user_id . '-' . $subdomain,
+				'answers'              => $store_answers,
+			) );
+			if ( 'paid' === $start_mode && $this->stripe_configured() ) {
+				$checkout = $this->stripe_service->create_checkout_session(
+					$subscription,
+					array(
+						'success_url' => home_url( '/dashboard/?section=websites&checkout=success' ),
+						'cancel_url'  => home_url( '/dashboard/?section=subscriptions&checkout=cancelled' ),
+					)
+				);
+				if ( ! is_wp_error( $checkout ) && ! empty( $checkout['checkout_url'] ) ) {
+					$payload['next_step']    = 'checkout';
+					$payload['checkout_url'] = $checkout['checkout_url'];
+					$payload['message']      = __( 'Redirecting to secure Stripe Checkout…', 'ecommerce-saas-manager' );
+				} else {
+					$payload['message'] = __( 'We could not start Stripe Checkout. Your account and plan are saved — please try paying again from your dashboard Subscriptions.', 'ecommerce-saas-manager' );
+				}
+			}
 			return $payload;
 		}
 
@@ -962,31 +1072,7 @@ class OwnerAuthService {
 				'business_name'        => $business_name,
 				'client_request_id'    => ( $existing_user ? 'owner-add-' : 'owner-register-' ) . $user_id . '-' . $subdomain,
 				'run_immediately'      => false,
-				'answers'              => array(
-					'business_name'           => $business_name,
-					'business_email'          => $email,
-					'business_phone'          => $phone,
-					'business_country'        => $country,
-					'business_city'           => $city,
-					'color_pattern'           => $color_pattern,
-					'shipping_methods'        => $shipping_methods,
-					'flat_rate_cost'          => $flat_rate_cost,
-					'free_shipping_minimum'   => $free_shipping_minimum,
-					'payment_methods'         => $payment_methods,
-					'selling_locations'       => $selling_locations,
-					'selling_countries'       => $selling_countries,
-					'tax_mode'                => $tax_mode,
-					'tax_rates'               => ( 'manual' === $tax_mode && $tax_rate > 0 )
-						? array( array( 'country' => $country, 'state' => '', 'rate' => $tax_rate, 'name' => 'Tax' ) )
-						: array(),
-					'prices_include_tax'      => $prices_include_tax,
-					'products_mode'           => $products_mode,
-					'product_categories'      => $product_categories,
-					'first_product_name'      => $first_product_name,
-					'first_product_price'     => $first_product_price,
-					'import_products'         => $import_products,
-					'generate_sample_content' => 'sample' === $products_mode,
-				),
+				'answers'              => $store_answers,
 			)
 		);
 
@@ -1028,6 +1114,138 @@ class OwnerAuthService {
 		$payload['subscription'] = $refreshed['subscription'];
 
 		return $payload;
+	}
+
+	/**
+	 * Save onboarding answers on a pending (unpaid) subscription
+	 * so store generation can run when payment confirms.
+	 *
+	 * @param object $subscription Subscription row.
+	 * @param array  $pending      Pending onboarding payload.
+	 */
+	private function save_pending_onboarding( $subscription, $pending ) {
+		$metadata = array();
+		if ( ! empty( $subscription->metadata_json ) ) {
+			$decoded = json_decode( $subscription->metadata_json, true );
+			if ( is_array( $decoded ) ) {
+				$metadata = $decoded;
+			}
+		}
+		$metadata['pending_onboarding'] = $pending;
+		$this->subscription_repository->update(
+			(int) $subscription->id,
+			array( 'metadata_json' => wp_json_encode( $metadata ) )
+		);
+	}
+
+	/**
+	 * After a subscription becomes entitled (Stripe webhook
+	 * confirmed payment, or manual activation), generate the
+	 * store saved by Pay-now onboarding. Idempotent: the
+	 * provisioning client_request_id dedupes, and the pending
+	 * payload is cleared after a successful queue.
+	 *
+	 * Hooked to ecommerce_saas_manager_subscription_status_changed.
+	 *
+	 * @param object $subscription Updated subscription row.
+	 * @param string $old_status   Previous status.
+	 * @param string $new_status   New status.
+	 */
+	public function maybe_provision_pending_onboarding( $subscription, $old_status, $new_status ) {
+		if ( ! in_array( $new_status, array( 'active', 'trialing' ), true ) || ! $subscription ) {
+			return;
+		}
+		$metadata = ! empty( $subscription->metadata_json ) ? json_decode( $subscription->metadata_json, true ) : null;
+		if ( ! is_array( $metadata ) || empty( $metadata['pending_onboarding'] ) || ! is_array( $metadata['pending_onboarding'] ) ) {
+			return;
+		}
+		$pending  = $metadata['pending_onboarding'];
+		$owner_id = (int) $subscription->owner_id;
+		if ( ! $owner_id || empty( $pending['subdomain'] ) ) {
+			return;
+		}
+
+		// Provisioning scopes ownership to the current user; the
+		// webhook request is unauthenticated, so act as the owner
+		// for this call only and restore afterwards.
+		$previous_user = get_current_user_id();
+		wp_set_current_user( $owner_id );
+		$result = $this->provisioning->create_store(
+			array(
+				'subscription_id'      => (int) $subscription->id,
+				'website_type_id'      => isset( $pending['website_type_id'] ) ? (int) $pending['website_type_id'] : 0,
+				'business_category_id' => isset( $pending['business_category_id'] ) ? (int) $pending['business_category_id'] : 0,
+				'template_slug'        => isset( $pending['template_slug'] ) ? (string) $pending['template_slug'] : '',
+				'subdomain'            => (string) $pending['subdomain'],
+				'business_name'        => isset( $pending['business_name'] ) ? (string) $pending['business_name'] : '',
+				'client_request_id'    => isset( $pending['client_request_id'] ) ? (string) $pending['client_request_id'] : 'owner-paid-' . $owner_id . '-' . $pending['subdomain'],
+				'run_immediately'      => false,
+				'answers'              => isset( $pending['answers'] ) && is_array( $pending['answers'] ) ? $pending['answers'] : array(),
+			)
+		);
+		wp_set_current_user( $previous_user );
+
+		if ( is_wp_error( $result ) ) {
+			if ( $this->logger ) {
+				$this->logger->warning(
+					'owner.paid_provisioning_failed',
+					'Store generation after payment could not start.',
+					array(
+						'user_id'         => $owner_id,
+						'subscription_id' => (int) $subscription->id,
+						'code'            => $result->get_error_code(),
+					)
+				);
+			}
+			return;
+		}
+
+		unset( $metadata['pending_onboarding'] );
+		$this->subscription_repository->update(
+			(int) $subscription->id,
+			array( 'metadata_json' => wp_json_encode( $metadata ) )
+		);
+	}
+
+	/**
+	 * Dashboard "Pay now" retry for a pending subscription
+	 * (cancelled/failed Checkout return). Nonce + ownership +
+	 * pending status checked; redirects to Stripe Checkout.
+	 *
+	 * Hooked to template_redirect.
+	 */
+	public function maybe_handle_pay_now() {
+		if ( empty( $_GET['esm_pay_subscription'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce verified below.
+			return;
+		}
+		$subscription_id = absint( wp_unslash( $_GET['esm_pay_subscription'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce verified below.
+		if ( ! is_user_logged_in() || ! isset( $_GET['_wpnonce'] )
+			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'esm_pay_subscription_' . $subscription_id ) ) {
+			return;
+		}
+		$fallback = home_url( '/dashboard/?section=subscriptions&checkout=failed' );
+		$subscription = $this->subscription_repository->get( $subscription_id );
+		if ( ! $subscription || (int) $subscription->owner_id !== get_current_user_id()
+			|| ! in_array( $subscription->status, array( 'pending', 'past_due' ), true )
+			|| ! $this->stripe_configured() ) {
+			wp_safe_redirect( $fallback );
+			exit;
+		}
+		$checkout = $this->stripe_service->create_checkout_session(
+			$subscription,
+			array(
+				'success_url' => home_url( '/dashboard/?section=websites&checkout=success' ),
+				'cancel_url'  => home_url( '/dashboard/?section=subscriptions&checkout=cancelled' ),
+			)
+		);
+		if ( is_wp_error( $checkout ) || empty( $checkout['checkout_url'] ) ) {
+			wp_safe_redirect( $fallback );
+			exit;
+		}
+		// Stripe Checkout is an external host; wp_safe_redirect
+		// would block it, and the URL comes from Stripe's API.
+		wp_redirect( $checkout['checkout_url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Stripe Checkout URL from API.
+		exit;
 	}
 
 	// -----------------------------------------------------------------

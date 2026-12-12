@@ -1109,6 +1109,29 @@
 			wrap.querySelectorAll( '.esm-design-table-wrap, .esm-types-table-wrap' ).forEach( function ( scroller ) { scroller.scrollLeft = 0; } );
 		} );
 
+		/* Hidden settings section toggle (e.g. Google sign-in
+		   form): button or its methods-table row shows/hides it. */
+		wrap.querySelectorAll( '[data-esm-toggle-target]' ).forEach( function ( btn ) {
+			var target = document.getElementById( btn.getAttribute( 'data-esm-toggle-target' ) );
+			if ( ! target ) { return; }
+			function toggle() {
+				target.hidden = ! target.hidden;
+				btn.setAttribute( 'aria-expanded', target.hidden ? 'false' : 'true' );
+				if ( ! target.hidden ) { target.scrollIntoView( { behavior: 'smooth', block: 'start' } ); }
+			}
+			btn.addEventListener( 'click', toggle );
+			var rowLabel = btn.getAttribute( 'data-esm-toggle-row' );
+			if ( rowLabel ) {
+				wrap.querySelectorAll( 'table tbody tr' ).forEach( function ( row ) {
+					if ( row.textContent.indexOf( rowLabel ) !== -1 ) {
+						row.style.cursor = 'pointer';
+						row.title = rowLabel + ' settings';
+						row.addEventListener( 'click', toggle );
+					}
+				} );
+			}
+		} );
+
 		/* Editing via direct URL auto-opens its popup. */
 		if ( /[?&](coupon_id|question_id|template_id)=\d+/.test( window.location.search ) && popupSections.length ) {
 			openModal( popupSections[0].title, popupSections[0].nodes, null );

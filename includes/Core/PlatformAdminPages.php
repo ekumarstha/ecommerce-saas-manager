@@ -17,6 +17,7 @@
 namespace EcommerceSaasManager\Core;
 
 use EcommerceSaasManager\Modules\Authentication\Google\GoogleSettings;
+use EcommerceSaasManager\Modules\Payments\Stripe\StripeSettings;
 use EcommerceSaasManager\Security\Security;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -35,16 +36,18 @@ class PlatformAdminPages {
 	 * @param string $title Page title.
 	 */
 	public static function render( $slug, $title ) {
-		// Settings page tabs: General | Email & SMTP | API |
-		// Authentication (v1.19.10/v1.19.15). Those pages
+		// Settings page tabs: General | Payments | Email & SMTP |
+		// API | Authentication (v1.19.10/v1.19.15/v1.20.1). Those pages
 		// live here as tabs; their old menu URLs redirect to
 		// the matching tab. Email Templates is its own
 		// left-menu page again (v1.19.19), not a Settings tab.
 		$settings_tab = '';
 		if ( 'saas-settings' === $slug ) {
 			$requested = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-			$settings_tab = in_array( $requested, array( 'general', 'email-smtp', 'api', 'authentication' ), true ) ? $requested : 'general';
-			if ( 'email-smtp' === $settings_tab ) {
+			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication' ), true ) ? $requested : 'general';
+			if ( 'payments' === $settings_tab ) {
+				$slug = 'saas-payments-settings';
+			} elseif ( 'email-smtp' === $settings_tab ) {
 				$slug = 'saas-email-smtp';
 			} elseif ( 'api' === $settings_tab ) {
 				$slug = 'saas-api';
@@ -61,6 +64,7 @@ class PlatformAdminPages {
 		if ( '' !== $settings_tab ) {
 			$tabs = array(
 				'general'         => 'General',
+				'payments'        => 'Payments',
 				'email-smtp'      => 'Email & SMTP',
 				'api'             => 'API',
 				'authentication'  => 'Authentication',
@@ -78,6 +82,11 @@ class PlatformAdminPages {
 			echo '</nav>';
 		}
 
+		if ( 'saas-payments-settings' === $slug ) {
+			self::render_stripe_settings();
+			echo '</div>';
+			return;
+		}
 		if ( 'saas-authentication' === $slug ) {
 			self::render_authentication();
 			echo '</div>';
@@ -143,6 +152,128 @@ class PlatformAdminPages {
 
 
 	/**
+	 * Settings > Payments tab (v1.20.1): dedicated Stripe Payment
+	 * Settings. Test keys and Live keys are separate sections
+	 * (publishable / secret / webhook secret each), one active
+	 * mode toggle, encrypted secrets (masked, never shown),
+	 * webhook URL + live status. Same storage as the Payments
+	 * page form, so both stay in sync.
+	 */
+	private static function render_stripe_settings() {
+		$stripe   = new StripeSettings( new Security() );
+		$settings = $stripe->get_masked_settings();
+		$mode     = 'live' === $settings['mode'] ? 'live' : 'test';
+		$saved    = isset( $_GET['esm_stripe_saved'] ) ? sanitize_key( wp_unslash( $_GET['esm_stripe_saved'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+		if ( '1' === $saved ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Stripe settings saved.', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'error' === $saved ) {
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Stripe settings could not be saved. Please try again.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+
+		$status = ! empty( $settings['is_configured'] )
+			? sprintf(
+				/* translators: %s: test or live. */
+				__( 'Active (%s mode)', 'ecommerce-saas-manager' ),
+				$mode
+			)
+			: ( ! empty( $settings['enabled'] ) ? __( 'Enabled — add the secret key for the active mode', 'ecommerce-saas-manager' ) : __( 'Not configured', 'ecommerce-saas-manager' ) );
+
+		self::render_table(
+			array( 'Setting', 'Value' ),
+			array(
+				array( __( 'Gateway', 'ecommerce-saas-manager' ), 'Stripe' ),
+				array( __( 'Status', 'ecommerce-saas-manager' ), $status ),
+				array( __( 'Active mode', 'ecommerce-saas-manager' ), ucfirst( $mode ) ),
+				array( __( 'Test publishable key', 'ecommerce-saas-manager' ), '' !== $settings['publishable_key_test'] ? $settings['publishable_key_test'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'Test secret key', 'ecommerce-saas-manager' ), '' !== $settings['secret_key_test_masked'] ? $settings['secret_key_test_masked'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'Test webhook secret', 'ecommerce-saas-manager' ), '' !== $settings['webhook_secret_test_masked'] ? $settings['webhook_secret_test_masked'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'Live publishable key', 'ecommerce-saas-manager' ), '' !== $settings['publishable_key_live'] ? $settings['publishable_key_live'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'Live secret key', 'ecommerce-saas-manager' ), '' !== $settings['secret_key_live_masked'] ? $settings['secret_key_live_masked'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'Live webhook secret', 'ecommerce-saas-manager' ), '' !== $settings['webhook_secret_live_masked'] ? $settings['webhook_secret_live_masked'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'Webhook URL', 'ecommerce-saas-manager' ), $settings['webhook_endpoint'] ),
+			),
+			'settings'
+		);
+
+		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=payments' ) ) . '" autocomplete="off">';
+		wp_nonce_field( 'esm_stripe_settings' );
+		echo '<input type="hidden" name="esm_payment_action" value="stripe_settings">';
+		echo '<input type="hidden" name="esm_stripe_return" value="settings">';
+
+		echo '<section class="esm-design-form-card">';
+		echo '<h2>' . esc_html__( 'Stripe Payment Settings', 'ecommerce-saas-manager' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Owners choose Start free trial (no card) or Pay now in onboarding. Pay now opens Stripe Checkout with the active mode keys below; the webhook confirms payment and activates the subscription.', 'ecommerce-saas-manager' ) . '</p>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th scope="row">' . esc_html__( 'Enable Stripe', 'ecommerce-saas-manager' ) . '</th><td>';
+		echo '<label class="esm-switch"><input type="checkbox" name="stripe[enabled]" value="1"' . checked( ! empty( $settings['enabled'] ), true, false ) . '>';
+		echo '<span class="esm-switch-track" aria-hidden="true"><span class="esm-switch-knob"></span></span>';
+		echo '<span class="esm-switch-label">' . esc_html__( 'Accept Stripe payments', 'ecommerce-saas-manager' ) . '</span></label></td></tr>';
+		echo '<tr><th scope="row">' . esc_html__( 'Active mode', 'ecommerce-saas-manager' ) . '</th><td>';
+		foreach ( array( 'test' => __( 'Test', 'ecommerce-saas-manager' ), 'live' => __( 'Live', 'ecommerce-saas-manager' ) ) as $value => $label ) {
+			printf(
+				'<label style="margin-right:16px"><input type="radio" name="stripe[mode]" value="%s"%s> %s</label>',
+				esc_attr( $value ),
+				checked( $mode, $value, false ),
+				esc_html( $label )
+			);
+		}
+		echo '<p class="description">' . esc_html__( 'Checkout, prices and webhooks use the active mode keys.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+		echo '<tr><th scope="row"><label for="esm-stripe-currency">' . esc_html__( 'Default currency', 'ecommerce-saas-manager' ) . '</label></th><td>';
+		echo '<input class="small-text" type="text" id="esm-stripe-currency" name="stripe[currency]" maxlength="3" value="' . esc_attr( $settings['currency'] ) . '"></td></tr>';
+		echo '<tr><th scope="row"><label for="esm-stripe-webhook-url">' . esc_html__( 'Webhook URL', 'ecommerce-saas-manager' ) . '</label></th><td>';
+		echo '<input class="regular-text" type="text" id="esm-stripe-webhook-url" readonly onclick="this.select()" value="' . esc_attr( $settings['webhook_endpoint'] ) . '">';
+		echo '<p class="description">' . esc_html__( 'Add this endpoint in Stripe Dashboard (test mode and live mode separately), then paste each signing secret in its section below.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+		echo '</tbody></table></section>';
+
+		foreach ( array( 'test' => __( 'Test keys', 'ecommerce-saas-manager' ), 'live' => __( 'Live keys', 'ecommerce-saas-manager' ) ) as $key_mode => $section_title ) {
+			echo '<section class="esm-design-form-card">';
+			echo '<h2>' . esc_html( $section_title ) . ( $mode === $key_mode ? ' <span class="esm-design-badge">' . esc_html__( 'Active', 'ecommerce-saas-manager' ) . '</span>' : '' ) . '</h2>';
+			echo '<table class="form-table" role="presentation"><tbody>';
+
+			printf(
+				'<tr><th scope="row"><label for="esm-stripe-pk-%1$s">%2$s</label></th><td><input class="regular-text" type="text" id="esm-stripe-pk-%1$s" name="stripe[publishable_key_%1$s]" autocomplete="off" spellcheck="false" placeholder="pk_%1$s_…" value="%3$s"></td></tr>',
+				esc_attr( $key_mode ),
+				esc_html__( 'Publishable key', 'ecommerce-saas-manager' ),
+				esc_attr( $settings[ 'publishable_key_' . $key_mode ] )
+			);
+			self::stripe_secret_row( 'secret_key_' . $key_mode, __( 'Secret key', 'ecommerce-saas-manager' ), $settings[ 'secret_key_' . $key_mode . '_masked' ], 'sk_' . $key_mode . '_…' );
+			self::stripe_secret_row( 'webhook_secret_' . $key_mode, __( 'Webhook signing secret', 'ecommerce-saas-manager' ), $settings[ 'webhook_secret_' . $key_mode . '_masked' ], 'whsec_…' );
+
+			echo '</tbody></table></section>';
+		}
+
+		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save Stripe Settings', 'ecommerce-saas-manager' ) . '</button></p>';
+		echo '</form>';
+	}
+
+	/**
+	 * Secret row for the Stripe settings form: blank password
+	 * input, masked placeholder, clear checkbox. The saved
+	 * secret is never rendered; stored encrypted.
+	 *
+	 * @param string $field       Field key.
+	 * @param string $label       Label.
+	 * @param string $masked      Masked saved value.
+	 * @param string $placeholder Placeholder when not set.
+	 */
+	private static function stripe_secret_row( $field, $label, $masked, $placeholder ) {
+		printf(
+			'<tr><th scope="row"><label for="esm-stripe-%1$s">%2$s</label></th><td><input class="regular-text" type="password" id="esm-stripe-%1$s" name="stripe[%1$s]" value="" autocomplete="new-password" spellcheck="false" placeholder="%3$s">',
+			esc_attr( $field ),
+			esc_html( $label ),
+			esc_attr( '' !== $masked ? $masked : $placeholder )
+		);
+		if ( '' !== $masked ) {
+			printf(
+				' <label><input type="checkbox" name="stripe[clear_%1$s]" value="1"> %2$s</label>',
+				esc_attr( $field ),
+				esc_html__( 'Remove saved value', 'ecommerce-saas-manager' )
+			);
+		}
+		echo '<p class="description">' . esc_html__( 'Leave blank to keep the saved value. Stored encrypted; never shown in full.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+	}
+
+	/**
 	 * Settings > Authentication tab (v1.20.0): methods table with
 	 * live Google status, Google client settings form (secret
 	 * encrypted, never shown), exact callback URL + setup steps.
@@ -171,6 +302,12 @@ class PlatformAdminPages {
 			'methods'
 		);
 
+		// Google form hidden first (v1.20.1): click the Google
+		// sign-in row or this button to show it. Reopens after a
+		// save so the result is visible in context.
+		$google_open = '' !== $saved;
+		echo '<p><button type="button" class="button" data-esm-toggle-target="esm-google-settings" data-esm-toggle-row="Google sign-in" aria-expanded="' . ( $google_open ? 'true' : 'false' ) . '">' . esc_html__( 'Google sign-in settings', 'ecommerce-saas-manager' ) . ' <span aria-hidden="true">›</span></button></p>';
+		echo '<div id="esm-google-settings"' . ( $google_open ? '' : ' hidden' ) . '>';
 		echo '<section class="esm-design-form-card">';
 		echo '<h2>' . esc_html__( 'Google (Gmail) sign-in', 'ecommerce-saas-manager' ) . '</h2>';
 		echo '<p>' . esc_html__( 'Owners get "Continue with Google" on Get Started and land in their dashboard (new owners go straight to Add Site onboarding). Store customers get it on My Account and sign in to that store only.', 'ecommerce-saas-manager' ) . '</p>';
@@ -230,6 +367,7 @@ class PlatformAdminPages {
 		echo '<a class="button" target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/apis/credentials">' . esc_html__( 'Open Google Cloud Credentials', 'ecommerce-saas-manager' ) . '</a> ';
 		echo '<a class="button" target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/apis/credentials/consent">' . esc_html__( 'Open OAuth consent screen', 'ecommerce-saas-manager' ) . '</a>';
 		echo '</p></section>';
+		echo '</div>';
 	}
 
 	/**
@@ -457,18 +595,48 @@ class PlatformAdminPages {
 					'table'       => array( array( 'Job', 'Store', 'Status', 'Step', 'Progress', 'Attempts', 'Created' ), $rows ),
 				);
 
+			case 'saas-payments-settings':
+				return array( 'description' => 'Stripe payment settings.', 'noun' => 'settings' );
+
 			case 'saas-settings':
-				$rows = array();
-				foreach ( self::rows( 'saas_settings', 'setting_key, autoload, updated_at', 'setting_key ASC' ) as $setting ) {
-					$rows[] = array( $setting->setting_key, $setting->autoload, $setting->updated_at ? $setting->updated_at : '—' );
-				}
+				// General tab (v1.20.1): clean platform info only.
+				// No empty settings search/table and no shortcut
+				// cards — Payments and Wizard Settings have their
+				// own left-menu pages.
 				return array(
-					'description' => 'Saved platform settings (values are never shown here — keys only, so secrets stay hidden). Email & SMTP and API are tabs on this page; edit other settings on their own pages: Payments (Stripe), Wizard Settings (including Default Answers).',
+					'description' => 'General platform information. Email, API and sign-in options are in the tabs above.',
 					'noun'        => 'settings',
-					'table'       => array( array( 'Setting', 'Autoload', 'Updated' ), $rows ),
 					'cards'       => array(
-						array( 'Payments & Stripe', 'Stripe keys, mode and billing behavior.', array(), array( 'Open Payments', network_admin_url( 'admin.php?page=saas-payments' ) ) ),
-						array( 'Wizard Settings', 'Onboarding wizard steps, resume, session expiry and default answers.', array(), array( 'Open Wizard Settings', network_admin_url( 'admin.php?page=saas-onboarding-settings' ) ) ),
+						array(
+							'Platform',
+							'',
+							array(
+								'Name'          => get_site_option( 'site_name', '' ),
+								'Main site'     => home_url( '/' ),
+								'Admin email'   => get_site_option( 'admin_email', '' ),
+								'System Manager' => 'Version ' . ECOMMERCE_SAAS_MANAGER_VERSION,
+							),
+						),
+						array(
+							'Owner access',
+							'Owners sign up on Get Started and manage their websites from the dashboard.',
+							array(
+								'Get Started'     => home_url( '/get-started/' ),
+								'Login'           => home_url( '/get-started/#login' ),
+								'Owner dashboard' => home_url( '/dashboard/' ),
+							),
+							array( 'Open Get Started', home_url( '/get-started/' ) ),
+						),
+						array(
+							'Network',
+							'',
+							array(
+								'Sites' => (string) get_blog_count(),
+								'Users' => (string) get_user_count(),
+								'Plans' => (string) self::count_rows( 'saas_plans' ),
+							),
+							array( 'Open Sites', network_admin_url( 'sites.php' ) ),
+						),
 					),
 				);
 

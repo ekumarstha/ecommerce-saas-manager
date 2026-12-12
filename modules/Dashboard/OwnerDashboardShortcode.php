@@ -543,6 +543,22 @@ class OwnerDashboardShortcode {
 
 				<main class="esm-dash-content">
 					<?php
+					// Stripe Checkout return (v1.20.1): success waits for
+					// the webhook to confirm before status flips active;
+					// cancel keeps the pending plan for a retry.
+					$checkout_return = isset( $_GET['checkout'] ) ? sanitize_key( wp_unslash( $_GET['checkout'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+					if ( 'success' === $checkout_return ) {
+						$sub_status = ! empty( $data['subscription']['status'] ) ? $data['subscription']['status'] : '';
+						if ( in_array( $sub_status, array( 'active', 'trialing' ), true ) ) {
+							echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Payment confirmed — your plan is active and your website is being generated.', 'ecommerce-saas-manager' ) . '</div>';
+						} else {
+							echo '<div class="alert alert-info" role="alert">' . esc_html__( 'Payment received — confirming with Stripe. Your plan activates and your website generates automatically in a moment; refresh this page to check.', 'ecommerce-saas-manager' ) . '</div>';
+						}
+					} elseif ( 'failed' === $checkout_return ) {
+						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not start Stripe Checkout. Please try Pay now again, or contact support if it keeps failing.', 'ecommerce-saas-manager' ) . '</div>';
+					} elseif ( 'cancelled' === $checkout_return ) {
+						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'Checkout was cancelled — no payment was taken. Your plan is saved below; pay when you are ready, or add a website with a free trial.', 'ecommerce-saas-manager' ) . '</div>';
+					}
 					switch ( $section ) {
 						case 'websites':
 							$this->render_websites( $data );
@@ -885,6 +901,9 @@ class OwnerDashboardShortcode {
 									<td><?php echo esc_html( $this->format_date( $expire ) ? $this->format_date( $expire ) : '—' ); ?></td>
 									<td><?php echo $this->badge( $sub['status'], $this->subscription_status_label( $sub['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
 									<td class="text-end">
+										<?php if ( in_array( $sub['status'], array( 'pending', 'past_due' ), true ) ) : ?>
+											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
+										<?php endif; ?>
 										<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>">
 											<?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?>
 										</a>

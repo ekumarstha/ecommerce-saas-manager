@@ -469,7 +469,12 @@ final class Plugin {
 			$this->provisioning,
 			$this->logger
 		);
+		$this->owner_auth->set_stripe( $this->stripe_settings, $this->stripe_service );
 		$this->owner_rest  = new OwnerRestController( $this->owner_auth );
+		// Pay-now onboarding: generate the store when the Stripe
+		// webhook (or manual activation) entitles the subscription.
+		add_action( 'ecommerce_saas_manager_subscription_status_changed', array( $this->owner_auth, 'maybe_provision_pending_onboarding' ), 10, 3 );
+		add_action( 'template_redirect', array( $this->owner_auth, 'maybe_handle_pay_now' ) );
 
 		// Google (Gmail) sign-in (v1.20.0): owners on Get Started,
 		// per-store customers on My Account. One network OAuth

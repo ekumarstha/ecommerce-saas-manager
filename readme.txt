@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.0
+Stable tag: 1.20.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,12 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.1 =
+* Settings General tab cleaned: Payments & Stripe and Wizard Settings shortcut cards removed, empty settings search/table removed; clean Platform / Owner access / Network info cards only.
+* Dedicated Stripe Payment Settings in Settings > Payments tab: status list, enable toggle, active mode Test/Live, separate Test keys and Live keys sections (publishable key, secret key, webhook signing secret each), webhook URL, default currency. Secrets encrypted and masked; same storage as the Payments page form so both stay in sync. Webhook secret is now per-mode (legacy single secret still works until a mode secret is saved).
+* Trial or Paid choice in onboarding/dashboard Add Website plan step: Start free trial (no card, subscription trialing, store generates) or Pay now (Stripe Checkout with active-mode keys, subscription pending until the webhook confirms payment, then active and the saved onboarding store generates automatically). Pay now is honestly disabled when Stripe is not configured; trial still works. Dashboard shows checkout success/cancel/failure notices and a Pay now retry on pending subscriptions; subscription/invoice/payment records come from the existing Stripe webhook sync.
+* Settings > Authentication: Google form hidden first; click the Google sign-in row or the Google sign-in settings button to show it (reopens after save).
 
 = 1.20.0 =
 * Google (Gmail) authentication works end-to-end. Settings > Authentication: Google Client ID + Client Secret (encrypted, never shown), enable toggle, exact authorized redirect URI + JavaScript origin, and Google Cloud setup steps. OAuth 2.0 authorization-code flow with PKCE, state cookie + server-side state, nonce, and verified-email ID-token checks; secrets/tokens are never logged or stored.

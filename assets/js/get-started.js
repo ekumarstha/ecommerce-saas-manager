@@ -88,6 +88,7 @@
 			csvHeaders: [],
 			cycle: 'monthly',
 			planSlug: '',
+			startMode: 'trial',
 			subdomainState: '', // '' | checking | ok | bad
 			subdomainTouched: false,
 			pollTimer: null,
@@ -300,6 +301,42 @@
 					state.planSlug = btn.getAttribute('data-gs-plan');
 					setFieldError('plan_slug', '');
 					renderPlans();
+				});
+			});
+			renderStartChoice();
+		}
+
+		// Trial or Paid choice (v1.20.1): Start free trial (no
+		// card) or Pay now (Stripe Checkout). Paid is honestly
+		// disabled when Stripe is not configured; trial is
+		// disabled when the selected plan has no trial. Hidden
+		// when the current plan already covers this website.
+		function renderStartChoice() {
+			var box = $('[data-gs-start-choice]');
+			if (!box || !state.options) { return; }
+			var plan = selectedPlan();
+			var price = plan ? planPrice(plan, state.cycle) : null;
+			var reuse = addMode && addContext && addContext.can_reuse && plan && plan.slug === addContext.current_plan_slug;
+			if (reuse || !plan) { box.innerHTML = ''; box.hidden = true; return; }
+			box.hidden = false;
+			var trialOk = !!(price && price.trialEnabled && price.trialDays > 0);
+			var stripe = state.options.stripe || {};
+			var paidOk = !!stripe.configured;
+			if (state.startMode === 'trial' && !trialOk && paidOk) { state.startMode = 'paid'; }
+			if (state.startMode === 'paid' && !paidOk && trialOk) { state.startMode = 'trial'; }
+			box.innerHTML =
+				'<p class="esm-gs-start-title">How do you want to start?</p>' +
+				'<div class="esm-gs-start-options">' +
+				'<button type="button" class="esm-gs-start-option' + (state.startMode === 'trial' ? ' is-selected' : '') + '" data-gs-start="trial" aria-pressed="' + (state.startMode === 'trial') + '"' + (trialOk ? '' : ' disabled') + '>' +
+				'<strong>Start free trial</strong><small>' + (trialOk ? price.trialDays + ' days free · No card needed' : 'No free trial on this plan') + '</small></button>' +
+				'<button type="button" class="esm-gs-start-option' + (state.startMode === 'paid' ? ' is-selected' : '') + '" data-gs-start="paid" aria-pressed="' + (state.startMode === 'paid') + '"' + (paidOk ? '' : ' disabled') + '>' +
+				'<strong>Pay now</strong><small>' + (paidOk ? 'Secure Stripe Checkout' + (stripe.mode === 'test' ? ' (test mode)' : '') : 'Online payment is not available yet') + '</small></button>' +
+				'</div>';
+			$$('[data-gs-start]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					state.startMode = btn.getAttribute('data-gs-start');
+					setFieldError('start_mode', '');
+					renderStartChoice();
 				});
 			});
 		}
@@ -688,7 +725,7 @@
 					: radioValue('tax_mode') === 'exempt' ? 'Tax exempt' : 'Set up later'],
 				['Plan', plan && price ? plan.name + ' — ' + money(price.amount, price.currency) +
 					'/' + (state.cycle === 'yearly' ? 'year' : 'month') +
-					(price.trialEnabled ? ' (' + price.trialDays + '-day free trial)' : '') : (plan ? plan.name : '')]
+					(state.startMode === 'paid' ? ' — Pay now with Stripe' : price.trialEnabled ? ' (' + price.trialDays + '-day free trial, no card)' : '') : (plan ? plan.name : '')]
 			];
 			$('[data-gs-review]').innerHTML = '<dl>' + rows.map(function (row) {
 				return '<dt>' + esc(row[0]) + '</dt><dd>' + esc(row[1]) + '</dd>';
@@ -814,11 +851,17 @@
 					tax_rate: value('tax_rate'),
 					prices_include_tax: checkedValues('prices_include_tax').length > 0,
 					plan_slug: state.planSlug,
-					billing_cycle: state.cycle
+					billing_cycle: state.cycle,
+					start_mode: state.startMode
 				}
 			}).then(function (data) {
 				if (data.rest_nonce) { nonce = data.rest_nonce; }
 
+				if (data.next_step === 'checkout' && data.checkout_url) {
+					showProgress('Redirecting to Stripe Checkout…', 'Complete payment to activate your plan. Your website generates automatically after payment.', 100);
+					window.location.href = data.checkout_url;
+					return;
+				}
 				if (data.next_step === 'payment_required') {
 					showProgress(addMode ? 'Plan created' : 'Account created', 'Payment is required to activate this plan.', 100);
 					showResult(
