@@ -149,7 +149,8 @@ class InvoicesAdminPage {
 		echo '<h1>' . esc_html__( 'Invoices', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 
-		echo '<ul class="subsubsub">';
+		echo '<label class="esm-design-filter-select"><span class="screen-reader-text">' . esc_html__( 'Filter invoices', 'ecommerce-saas-manager' ) . '</span>';
+		echo '<select id="esm-invoice-filter" aria-label="' . esc_attr__( 'Filter invoices', 'ecommerce-saas-manager' ) . '">';
 		$filters = array(
 			''         => __( 'All', 'ecommerce-saas-manager' ),
 			'paid'     => __( 'Paid', 'ecommerce-saas-manager' ),
@@ -160,13 +161,13 @@ class InvoicesAdminPage {
 		);
 		foreach ( $filters as $key => $label ) {
 			printf(
-				'<li><a href="%s"%s>%s</a> | </li>',
+				'<option value="%s"%s>%s</option>',
 				esc_url( self::url( '' === $key ? array() : array( 'status' => $key ) ) ),
-				$status === $key ? ' class="current"' : '',
+				$status === $key ? ' selected' : '',
 				esc_html( $label )
 			);
 		}
-		echo '</ul><div class="clear"></div>';
+		echo '</select></label>';
 
 		echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
 		foreach ( array( 'Number', 'Owner', 'Subscription', 'Total', 'Paid', 'Due', 'Status', 'Provider', 'Issued', 'Due Date' ) as $heading ) {

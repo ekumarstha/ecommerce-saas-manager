@@ -159,7 +159,10 @@ class PaymentsAdminPage {
 		echo '<h1>' . esc_html__( 'Payments', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 
-		echo '<ul class="subsubsub">';
+		/* Filter select dropdown (moved inline with toolbar search by admin.js). */
+		$current_filter = '' !== $provider ? 'provider:' . $provider : $status;
+		echo '<label class="esm-design-filter-select"><span class="screen-reader-text">' . esc_html__( 'Filter payments', 'ecommerce-saas-manager' ) . '</span>';
+		echo '<select id="esm-payment-filter" aria-label="' . esc_attr__( 'Filter payments', 'ecommerce-saas-manager' ) . '">';
 		$filters = array(
 			''                   => __( 'All', 'ecommerce-saas-manager' ),
 			'completed'          => __( 'Completed', 'ecommerce-saas-manager' ),
@@ -170,21 +173,21 @@ class PaymentsAdminPage {
 		);
 		foreach ( $filters as $key => $label ) {
 			printf(
-				'<li><a href="%s"%s>%s</a> | </li>',
+				'<option value="%s"%s>%s</option>',
 				esc_url( self::url( '' === $key ? array() : array( 'status' => $key ) ) ),
-				$status === $key && '' === $provider ? ' class="current"' : '',
+				$current_filter === $key ? ' selected' : '',
 				esc_html( $label )
 			);
 		}
 		foreach ( array( 'stripe' => 'Stripe', 'manual' => __( 'Manual', 'ecommerce-saas-manager' ) ) as $key => $label ) {
 			printf(
-				'<li><a href="%s"%s>%s</a> | </li>',
+				'<option value="%s"%s>%s</option>',
 				esc_url( self::url( array( 'provider' => $key ) ) ),
-				$provider === $key ? ' class="current"' : '',
+				'provider:' . $key === $current_filter ? ' selected' : '',
 				esc_html( $label )
 			);
 		}
-		echo '</ul><div class="clear"></div>';
+		echo '</select></label>';
 
 		echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
 		foreach ( array( 'ID', 'Owner', 'Subscription', 'Invoice', 'Amount', 'Refunded', 'Provider', 'Method', 'Status', 'Paid At', 'Refund' ) as $heading ) {

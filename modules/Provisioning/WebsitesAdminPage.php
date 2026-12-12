@@ -312,7 +312,8 @@ class WebsitesAdminPage {
 		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		$counts = $this->provisioning->repository()->count_stores_by_status();
-		echo '<ul class="subsubsub">';
+		echo '<label class="esm-design-filter-select"><span class="screen-reader-text">' . esc_html__( 'Filter websites', 'ecommerce-saas-manager' ) . '</span>';
+		echo '<select id="esm-website-filter" aria-label="' . esc_attr__( 'Filter websites', 'ecommerce-saas-manager' ) . '">';
 		$links = array();
 		foreach ( $views as $key => $view ) {
 			$count = 0;
@@ -324,15 +325,15 @@ class WebsitesAdminPage {
 				}
 			}
 			$links[] = sprintf(
-				'<li><a href="%s"%s>%s <span class="count">(%d)</span></a></li>',
+				'<option value="%s"%s>%s (%d)</option>',
 				esc_url( self::url( array( 'status' => $key ) ) ),
-				$key === $current ? ' class="current"' : '',
+				$key === $current ? ' selected' : '',
 				esc_html( $view[0] ),
 				$count
 			);
 		}
-		echo implode( ' | ', $links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
-		echo '</ul>';
+		echo implode( '', $links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+		echo '</select></label>';
 
 		echo '<form method="get" action="' . esc_url( network_admin_url( 'admin.php' ) ) . '">';
 		echo '<input type="hidden" name="page" value="' . esc_attr( self::PAGE_SLUG ) . '" />';

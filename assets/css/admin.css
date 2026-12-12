@@ -579,10 +579,14 @@ table.esm-design-table td:before{content:none!important;display:none!important}
 body.themes-php .wp-list-table .theme-description,
 body.plugins-php .wp-list-table .plugin-description{display:none!important}
 
-/* v1.20.3: native Network Sites status tabs (All/Active/Draft/Pending/Suspended)
-   stay on one line on mobile and scroll sideways, never wrap. */
+/* v1.20.21: native Network Sites status filter is a select
+   dropdown inline with the core search box (admin.js). */
+body.sites-php .search-box{display:flex;align-items:center;gap:8px;float:right}
+body.sites-php .esm-sites-filter-select{flex:0 1 200px;min-width:150px}
+body.sites-php .esm-sites-filter-select select{width:100%;min-height:32px;border-radius:8px;font-weight:700;color:#102e63}
 @media(max-width:782px){
-body.sites-php .subsubsub{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;white-space:nowrap;max-width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-body.sites-php .subsubsub::-webkit-scrollbar{display:none}
-body.sites-php .subsubsub li{flex:0 0 auto;white-space:nowrap}
+body.sites-php .search-box{float:none;width:100%}
+body.sites-php .search-box input[type=search]{flex:1 1 auto;min-width:0}
+body.sites-php .esm-sites-filter-select{flex:0 1 42%;min-width:0}
+body.sites-php .esm-sites-filter-select select{min-height:40px}
 }

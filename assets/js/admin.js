@@ -14,6 +14,37 @@
 	} );
 })();
 
+/* Native Network Sites: status filter tabs become a select
+   dropdown inline with the core search box. */
+(function () {
+	'use strict';
+	if ( ! document.body.classList.contains( 'sites-php' ) ) { return; }
+	var filters = document.querySelector( '.wrap > ul.subsubsub' );
+	var searchBox = document.querySelector( '.wrap .search-box' );
+	if ( ! filters || ! searchBox ) { return; }
+	var label = document.createElement( 'label' );
+	label.className = 'esm-design-filter-select esm-sites-filter-select';
+	var select = document.createElement( 'select' );
+	select.id = 'esm-site-status-filter';
+	select.setAttribute( 'aria-label', 'Filter sites by status' );
+	filters.querySelectorAll( 'li > a' ).forEach( function ( link ) {
+		var option = document.createElement( 'option' );
+		option.value = link.href;
+		option.textContent = link.textContent.replace( /\s+/g, ' ' ).trim();
+		option.selected = link.classList.contains( 'current' );
+		select.appendChild( option );
+	} );
+	if ( ! select.options.length ) { return; }
+	label.appendChild( select );
+	searchBox.insertBefore( label, searchBox.firstChild );
+	filters.remove();
+	var clear = document.querySelector( '.wrap > br.clear' );
+	if ( clear ) { clear.remove(); }
+	select.addEventListener( 'change', function () {
+		if ( this.value ) { window.location.href = this.value; }
+	} );
+})();
+
 /* Website Types table search/filter + pagination (12/page). */
 (function () {
 	'use strict';
@@ -1089,18 +1120,21 @@
 				enhanceTable( table, 0 === index ? noun : 'items' );
 			} );
 
-		/* Filter select dropdown sits inline with the search
-		   (same toolbar row), replacing the tab row. */
-		var filterSelect = wrap.querySelector( ':scope > .esm-design-filter-select' );
-		var toolbar = wrap.querySelector( ':scope > .esm-design-toolbar' );
-		if ( filterSelect && toolbar ) {
-			toolbar.insertBefore( filterSelect, toolbar.firstChild );
-		}
-		if ( filterSelect ) {
-			filterSelect.querySelector( 'select' ).addEventListener( 'change', function () {
-				if ( this.value ) { window.location.href = this.value; }
+		/* Filter select dropdown(s) sit inline with the search
+		   (same toolbar row), replacing the tab rows. Logs keeps
+		   its dropdown in its server toolbar beside its search. */
+		var toolbar = wrap.querySelector( ':scope > .esm-design-toolbar:not(.esm-logs-toolbar)' ) || wrap.querySelector( ':scope > .esm-design-toolbar' );
+		var filterSelects = Array.prototype.slice.call( wrap.querySelectorAll( ':scope > .esm-design-filter-select' ) );
+		if ( toolbar ) {
+			filterSelects.slice().reverse().forEach( function ( filterSelect ) {
+				toolbar.insertBefore( filterSelect, toolbar.firstChild );
 			} );
 		}
+		wrap.querySelectorAll( '.esm-design-filter-select select' ).forEach( function ( select ) {
+			select.addEventListener( 'change', function () {
+				if ( this.value ) { window.location.href = this.value; }
+			} );
+		} );
 
 		/* Server search box duplicates the toolbar search. */
 		wrap.querySelectorAll( ':scope > form .search-box' ).forEach( function ( node ) {

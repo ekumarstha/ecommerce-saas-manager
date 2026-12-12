@@ -353,36 +353,36 @@ class EmailTemplatesAdminPage {
 
 		$this->render_notice();
 
-		// Email | Notification tabs.
-		echo '<ul class="subsubsub">';
+		// Channel + group filter dropdowns (inline with search).
+		echo '<label class="esm-design-filter-select"><span class="screen-reader-text">' . esc_html__( 'Filter templates by channel', 'ecommerce-saas-manager' ) . '</span>';
+		echo '<select id="esm-template-channel-filter" aria-label="' . esc_attr__( 'Filter templates by channel', 'ecommerce-saas-manager' ) . '">';
 		foreach ( self::channels() as $channel => $label ) {
 			printf(
-				'<li><a href="%s"%s>%s <span class="count">(%d)</span></a></li>',
+				'<option value="%s"%s>%s (%d)</option>',
 				esc_url( self::url( array( 'channel' => $channel ) ) ),
-				$channel === $tab ? ' class="current"' : '',
+				$channel === $tab ? ' selected' : '',
 				esc_html( $label ),
 				(int) $counts[ $channel ]
 			);
 		}
-		echo '</ul><br class="clear">';
-
-		// Group filter pills.
-		echo '<ul class="esm-design-filters">';
+		echo '</select></label>';
+		echo '<label class="esm-design-filter-select"><span class="screen-reader-text">' . esc_html__( 'Filter templates by group', 'ecommerce-saas-manager' ) . '</span>';
+		echo '<select id="esm-template-group-filter" aria-label="' . esc_attr__( 'Filter templates by group', 'ecommerce-saas-manager' ) . '">';
 		printf(
-			'<li><a href="%s"%s>%s</a></li>',
+			'<option value="%s"%s>%s</option>',
 			esc_url( self::url( array( 'channel' => $tab ) ) ),
-			'' === $group_filter ? ' class="current"' : '',
+			'' === $group_filter ? ' selected' : '',
 			esc_html__( 'All groups', 'ecommerce-saas-manager' )
 		);
 		foreach ( self::groups() as $group => $label ) {
 			printf(
-				'<li><a href="%s"%s>%s</a></li>',
+				'<option value="%s"%s>%s</option>',
 				esc_url( self::url( array( 'channel' => $tab, 'group' => $group ) ) ),
-				$group === $group_filter ? ' class="current"' : '',
+				$group === $group_filter ? ' selected' : '',
 				esc_html( $label )
 			);
 		}
-		echo '</ul>';
+		echo '</select></label>';
 
 		echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
 		foreach ( array( 'Template', 'Group', 'Subject', 'Status', 'Actions' ) as $heading ) {

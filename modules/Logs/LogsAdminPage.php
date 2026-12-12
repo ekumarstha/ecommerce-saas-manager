@@ -202,8 +202,10 @@ class LogsAdminPage {
 		echo '<h1>' . esc_html__( 'Logs', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 
-		// Category filter pills.
-		echo '<ul class="esm-design-filters">';
+		// Search + retention actions.
+		echo '<div class="esm-design-toolbar esm-logs-toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px;">';
+		echo '<label class="esm-design-filter-select"><span class="screen-reader-text">' . esc_html__( 'Filter logs', 'ecommerce-saas-manager' ) . '</span>';
+		echo '<select id="esm-log-filter" aria-label="' . esc_attr__( 'Filter logs', 'ecommerce-saas-manager' ) . '">';
 		foreach ( $categories as $slug => $definition ) {
 			$url = add_query_arg(
 				array_filter(
@@ -216,16 +218,13 @@ class LogsAdminPage {
 				network_admin_url( 'admin.php' )
 			);
 			printf(
-				'<li><a href="%s"%s>%s</a></li>',
+				'<option value="%s"%s>%s</option>',
 				esc_url( $url ),
-				$slug === $category ? ' class="current"' : '',
+				$slug === $category ? ' selected' : '',
 				esc_html( $definition[0] )
 			);
 		}
-		echo '</ul>';
-
-		// Search + retention actions.
-		echo '<div class="esm-design-toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px;">';
+		echo '</select></label>';
 		echo '<form method="get" action="' . esc_url( network_admin_url( 'admin.php' ) ) . '" style="display:flex;gap:6px;">';
 		echo '<input type="hidden" name="page" value="' . esc_attr( self::PAGE_SLUG ) . '">';
 		if ( 'all' !== $category ) {

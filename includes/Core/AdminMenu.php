@@ -393,8 +393,8 @@ class AdminMenu {
 	 * the admin CSS (only) on the inbuilt Network Themes/Plugins
 	 * list pages so their description text can be hidden while
 	 * name, version and actions stay visible, and on the inbuilt
-	 * Network Sites list so the status filter tabs stay on one
-	 * horizontally scrollable line on mobile (v1.20.3).
+	 * Network Sites list so its status filter tabs become a
+	 * select dropdown inline with search (v1.20.21).
 	 *
 	 * @param string $hook_suffix Current admin page hook suffix.
 	 */
@@ -411,7 +411,7 @@ class AdminMenu {
 			ECOMMERCE_SAAS_MANAGER_VERSION
 		);
 
-		if ( $native_list ) {
+		if ( $native_list && 'sites.php' !== $hook_suffix ) {
 			return;
 		}
 
