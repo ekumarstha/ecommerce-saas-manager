@@ -396,29 +396,6 @@ class PlatformAdminPages {
 					),
 				);
 
-			case 'saas-email-templates':
-			case 'saas-notification-templates':
-				$names = array( 'Welcome', 'Verify email', 'Password reset', 'Subscription trial started', 'Payment received', 'Payment failed', 'Subscription cancelled', 'Store ready', 'Invoice issued', 'Renewal reminder' );
-				$rows  = array();
-				foreach ( $names as $name ) {
-					$rows[] = array( $name, 'Email', 'Pending' );
-				}
-				return array(
-					'description' => 'Transactional templates. Editing arrives with the SMTP/email phase; names below are the planned set.',
-					'noun'        => 'templates',
-					'table'       => array( array( 'Template', 'Channel', 'Status' ), $rows ),
-				);
-
-			case 'saas-notifications':
-				return array(
-					'description' => 'Owner notifications. The dashboard bell currently counts unpaid invoices and past-due/suspended/expired subscriptions.',
-					'noun'        => 'notifications',
-					'cards'       => array(
-						array( 'Billing alerts', 'Unpaid invoices and subscription problems show on the owner dashboard bell.', array( 'Channel' => 'Owner dashboard' ), array( 'Open Dashboard', home_url( '/dashboard/' ) ) ),
-						array( 'Email notifications', 'Arrives with the SMTP/email phase.', array( 'Status' => 'Pending' ) ),
-					),
-				);
-
 			case 'saas-api':
 				$rows = array(
 					array( 'GET /wp-json/saas/v1/plans', 'Public plans', 'Active' ),

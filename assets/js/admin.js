@@ -1074,7 +1074,7 @@
 		} );
 
 		/* Edit/detail links open in the popup (form fetched with nonce). */
-		wrap.querySelectorAll( 'table a[href*="action=edit"], table a[href*="coupon_id="], table a[href*="subscription_id="], table a[href*="invoice_id="], table a[href*="view=detail"]' )
+		wrap.querySelectorAll( 'table a[href*="action=edit"], table a[href*="coupon_id="], table a[href*="subscription_id="], table a[href*="invoice_id="], table a[href*="template_id="], table a[href*="view=detail"]' )
 			.forEach( function ( link ) {
 				link.addEventListener( 'click', function ( event ) {
 					event.preventDefault();
@@ -1110,7 +1110,7 @@
 		} );
 
 		/* Editing via direct URL auto-opens its popup. */
-		if ( /[?&](coupon_id|question_id)=\d+/.test( window.location.search ) && popupSections.length ) {
+		if ( /[?&](coupon_id|question_id|template_id)=\d+/.test( window.location.search ) && popupSections.length ) {
 			openModal( popupSections[0].title, popupSections[0].nodes, null );
 		}
 	} );

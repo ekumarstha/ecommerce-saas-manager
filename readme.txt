@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.6
+Stable tag: 1.19.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.19.7 =
+* Email Templates is the only template menu: Notifications and Notification Templates merged into it as Email | Notification tabs, their submenu items removed and old URLs redirect to the Notification tab. + Template button top right opens the form popup; templates are grouped (Account, Subscriptions, Notification, Orders, Payments, Support, General) with group badge + group filter in the list, search, pagination (12/page), Edit popup and Delete confirm modal. Templates are stored for real in a network option (seeded with the planned set), saved/deleted with nonce + manage_network checks.
 
 = 1.19.6 =
 * SaaS Domains and Login & Signup submenu items removed; use the inbuilt Sites/Users screens. Old saas-domains/saas-login-signup URLs redirect to native sites.php/users.php.

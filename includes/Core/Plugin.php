@@ -20,6 +20,7 @@ use EcommerceSaasManager\Modules\Dashboard\NetworkListColumns;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
 use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
+use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -492,7 +493,8 @@ final class Plugin {
 		$network_list_columns = new NetworkListColumns();
 		$network_list_columns->register();
 
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin );
+		$email_templates_admin = new EmailTemplatesAdminPage();
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin );
 		$this->rest       = new RestController( $this );
 
 		// Color pattern enforcement for already-provisioned stores:
@@ -532,6 +534,7 @@ final class Plugin {
 		}
 		add_action( 'admin_init', array( $this->customers_admin, 'handle_actions' ), 20 );
 		add_action( 'admin_init', array( $this->websites_admin, 'handle_actions' ), 20 );
+		add_action( 'admin_init', array( $email_templates_admin, 'handle_actions' ), 20 );
 
 		// Daily subscription lifecycle transitions (trial/period/grace
 		// expiry). Scheduled once on the main site only so subsites do

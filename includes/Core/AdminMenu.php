@@ -35,7 +35,11 @@
  * v1.19.5), and Domains / Login & Signup submenu
  * entries are hidden too (use the inbuilt Sites/Users;
  * old URLs redirect to native sites.php / users.php,
- * v1.19.6), while the other hidden pages stay
+ * v1.19.6), and Notifications / Notification Templates
+ * are merged into the Email Templates page as its
+ * Notification tab (Email | Notification) so their
+ * submenu entries are hidden and their old URLs redirect
+ * there (v1.19.7), while the other hidden pages stay
  * reachable by URL
  * for links elsewhere. Remaining submenu pages render designed real-data /
  * grouped-card pages via PlatformAdminPages (v1.19.0) until
@@ -48,6 +52,7 @@ namespace EcommerceSaasManager\Core;
 
 use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
+use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
@@ -138,7 +143,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -176,6 +181,13 @@ class AdminMenu {
 	private $websites_admin;
 
 	/**
+	 * Email Templates admin page (v1.19.7).
+	 *
+	 * @var EmailTemplatesAdminPage|null
+	 */
+	private $email_templates_admin;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin             $plugin      Plugin instance.
@@ -185,13 +197,14 @@ class AdminMenu {
 	 * @param CustomersAdminPage|null $customers_admin Customers admin page.
 	 * @param WebsitesAdminPage|null  $websites_admin Websites admin page.
 	 */
-	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null ) {
+	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null, $email_templates_admin = null ) {
 		$this->plugin              = $plugin;
 		$this->plans_admin         = $plans_admin;
 		$this->billing_admin_pages = $billing_admin_pages;
 		$this->builder_admin_pages = $builder_admin_pages;
 		$this->customers_admin     = $customers_admin;
 		$this->websites_admin      = $websites_admin;
+		$this->email_templates_admin = $email_templates_admin;
 	}
 
 	/**
@@ -246,6 +259,8 @@ class AdminMenu {
 				$callback = array( $this->plans_admin, 'render' );
 			} elseif ( isset( $billing_slugs[ $slug ] ) && isset( $this->billing_admin_pages[ $billing_slugs[ $slug ] ] ) ) {
 				$callback = array( $this->billing_admin_pages[ $billing_slugs[ $slug ] ], 'render' );
+			} elseif ( EmailTemplatesAdminPage::PAGE_SLUG === $slug && $this->email_templates_admin ) {
+				$callback = array( $this->email_templates_admin, 'render' );
 			}
 
 			// Hidden pages get a null parent: no sidebar entry, but the
@@ -269,7 +284,9 @@ class AdminMenu {
 	 * land on the native themes.php / plugins.php, and
 	 * saas-addons lands on Website Types, and
 	 * saas-domains|saas-login-signup land on the native
-	 * sites.php / users.php instead.
+	 * sites.php / users.php instead, and
+	 * saas-notifications|saas-notification-templates land
+	 * on the Email Templates Notification tab.
 	 */
 	public function maybe_redirect_native_pages() {
 		if ( ! is_network_admin() || ! current_user_can( 'manage_network' ) ) {
@@ -283,6 +300,8 @@ class AdminMenu {
 			'saas-addons'    => 'admin.php?page=saas-website-types',
 			'saas-domains'   => 'sites.php',
 			'saas-login-signup' => 'users.php',
+			'saas-notifications' => 'admin.php?page=saas-email-templates&tab=notification',
+			'saas-notification-templates' => 'admin.php?page=saas-email-templates&tab=notification',
 		);
 		if ( isset( $native[ $page ] ) ) {
 			wp_safe_redirect( network_admin_url( $native[ $page ] ) );
