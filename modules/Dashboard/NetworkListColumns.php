@@ -7,10 +7,12 @@
  * Business Owners/Customers submenu entries), so plan/owner
  * information is surfaced here instead:
  *
- * - Sites list: SaaS Plan (links to the subscription manage screen
- *   where the plan can be updated), Subscription Status, Owner,
- *   plus a Filter by owner dropdown so sites (and their customers)
- *   are filtered by site user.
+ * - Sites list: All | Active | Draft | Pending | Suspended status
+ *   filter tabs with counts (v1.20.2, by SaaS store status),
+ *   SaaS Plan (links to the subscription manage screen where the
+ *   plan can be updated), Store Status, Subscription Status,
+ *   Owner, plus a Filter by owner dropdown so sites (and their
+ *   customers) are filtered by site user.
  * - Users list: Plan / Websites for business owners, linking to
  *   the owner-filtered Sites list.
  *
@@ -49,7 +51,8 @@ class NetworkListColumns {
 		add_filter( 'wpmu_blogs_columns', array( $this, 'sites_columns' ) );
 		add_action( 'manage_sites_custom_column', array( $this, 'sites_column_content' ), 10, 2 );
 		add_action( 'restrict_manage_sites', array( $this, 'sites_owner_filter' ) );
-		add_filter( 'ms_sites_list_table_query_args', array( $this, 'sites_owner_query_args' ) );
+		add_filter( 'ms_sites_list_table_query_args', array( $this, 'sites_query_args' ) );
+		add_filter( 'views_sites-network', array( $this, 'sites_status_views' ) );
 		add_filter( 'wpmu_users_columns', array( $this, 'users_columns' ) );
 		add_filter( 'manage_users_custom_column', array( $this, 'users_column_content' ), 10, 3 );
 	}
@@ -66,6 +69,7 @@ class NetworkListColumns {
 		}
 
 		$saas = array(
+			'saas_store_status'        => __( 'Store Status', 'ecommerce-saas-manager' ),
 			'saas_plan'                => __( 'SaaS Plan', 'ecommerce-saas-manager' ),
 			'saas_subscription_status' => __( 'Subscription Status', 'ecommerce-saas-manager' ),
 			'saas_owner'               => __( 'Owner', 'ecommerce-saas-manager' ),
@@ -94,7 +98,7 @@ class NetworkListColumns {
 	 * @param int    $blog_id Site ID.
 	 */
 	public function sites_column_content( $column, $blog_id ) {
-		if ( ! in_array( $column, array( 'saas_plan', 'saas_subscription_status', 'saas_owner' ), true ) ) {
+		if ( ! in_array( $column, array( 'saas_store_status', 'saas_plan', 'saas_subscription_status', 'saas_owner' ), true ) ) {
 			return;
 		}
 
@@ -106,7 +110,9 @@ class NetworkListColumns {
 			return;
 		}
 
-		if ( 'saas_plan' === $column ) {
+		if ( 'saas_store_status' === $column ) {
+			echo esc_html( $this->store_status_label( $store->status ) );
+		} elseif ( 'saas_plan' === $column ) {
 			echo $this->plan_link( $store ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
 		} elseif ( 'saas_subscription_status' === $column ) {
 			echo esc_html( $store->subscription_status ? $this->status_label( $store->subscription_status ) : '—' );
@@ -147,7 +153,11 @@ class NetworkListColumns {
 		}
 
 		$selected = $this->selected_owner_id();
+		$status   = $this->selected_status();
 		?>
+		<?php if ( $status ) : ?>
+			<input type="hidden" name="saas_status" value="<?php echo esc_attr( $status ); ?>">
+		<?php endif; ?>
 		<label class="screen-reader-text" for="saas-owner-filter"><?php esc_html_e( 'Filter by owner', 'ecommerce-saas-manager' ); ?></label>
 		<select name="saas_owner_id" id="saas-owner-filter">
 			<option value="0"><?php esc_html_e( 'All owners', 'ecommerce-saas-manager' ); ?></option>
@@ -169,31 +179,206 @@ class NetworkListColumns {
 	}
 
 	/**
-	 * Limit the native Sites list query to the selected owner.
+	 * Status filter tabs above the native Sites list (v1.20.2).
+	 *
+	 * Replaces the core All/Public views with SaaS store-status
+	 * tabs: All | Active | Draft | Pending | Suspended, each with
+	 * a count. Active = published/active/trial stores, Draft =
+	 * preview (not yet live), Pending = provisioning (building),
+	 * Suspended = suspended. All counts every site in the network
+	 * (main site included); the other counts are stores with a
+	 * site. Owner filter and search are preserved in tab links.
+	 *
+	 * @param array $views Core list-table views.
+	 * @return array
+	 */
+	public function sites_status_views( $views ) {
+		if ( ! current_user_can( 'manage_network' ) ) {
+			return $views;
+		}
+
+		$this->load_stores();
+		$counts  = $this->status_counts();
+		$current = $this->selected_status();
+		$tabs    = array(
+			''          => __( 'All', 'ecommerce-saas-manager' ),
+			'active'    => __( 'Active', 'ecommerce-saas-manager' ),
+			'draft'     => __( 'Draft', 'ecommerce-saas-manager' ),
+			'pending'   => __( 'Pending', 'ecommerce-saas-manager' ),
+			'suspended' => __( 'Suspended', 'ecommerce-saas-manager' ),
+		);
+
+		$result = array();
+		foreach ( $tabs as $key => $label ) {
+			$args = array();
+			if ( $key ) {
+				$args['saas_status'] = $key;
+			}
+			$owner_id = $this->selected_owner_id();
+			if ( $owner_id ) {
+				$args['saas_owner_id'] = $owner_id;
+			}
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter.
+			if ( ! empty( $_GET['s'] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter.
+				$args['s'] = sanitize_text_field( wp_unslash( $_GET['s'] ) );
+			}
+			$url = $args ? add_query_arg( $args, network_admin_url( 'sites.php' ) ) : network_admin_url( 'sites.php' );
+
+			$result[ $key ? 'saas_' . $key : 'all' ] = sprintf(
+				'<a href="%s"%s>%s <span class="count">(%s)</span></a>',
+				esc_url( $url ),
+				$current === $key ? ' class="current" aria-current="page"' : '',
+				esc_html( $label ),
+				esc_html( number_format_i18n( isset( $counts[ $key ] ) ? $counts[ $key ] : 0 ) )
+			);
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Limit the native Sites list query to the selected owner
+	 * and/or store-status tab. Both filters intersect; search
+	 * and pagination stay with core.
 	 *
 	 * @param array $args get_sites() arguments from core.
 	 * @return array
 	 */
-	public function sites_owner_query_args( $args ) {
+	public function sites_query_args( $args ) {
+		if ( ! current_user_can( 'manage_network' ) ) {
+			return $args;
+		}
+
 		$owner_id = $this->selected_owner_id();
-		if ( ! $owner_id || ! current_user_can( 'manage_network' ) ) {
+		$status   = $this->selected_status();
+		if ( ! $owner_id && ! $status ) {
 			return $args;
 		}
 
 		$this->load_stores();
-		$blog_ids = array();
-		if ( isset( $this->stores_by_owner[ $owner_id ] ) ) {
-			foreach ( $this->stores_by_owner[ $owner_id ] as $store ) {
-				if ( $store->blog_id ) {
-					$blog_ids[] = (int) $store->blog_id;
+		$blog_ids = null;
+
+		if ( $owner_id ) {
+			$blog_ids = array();
+			if ( isset( $this->stores_by_owner[ $owner_id ] ) ) {
+				foreach ( $this->stores_by_owner[ $owner_id ] as $store ) {
+					if ( $store->blog_id ) {
+						$blog_ids[] = (int) $store->blog_id;
+					}
 				}
 			}
 		}
 
-		// No websites for this owner: match nothing, not everything.
+		if ( $status ) {
+			$status_ids = $this->blog_ids_for_status( $status );
+			$blog_ids   = null === $blog_ids ? $status_ids : array_values( array_intersect( $blog_ids, $status_ids ) );
+		}
+
+		// No matching websites: match nothing, not everything.
 		$args['site__in'] = $blog_ids ? $blog_ids : array( 0 );
 
 		return $args;
+	}
+
+	/**
+	 * Store-status tab selected in the Sites list ('' = All).
+	 *
+	 * @return string
+	 */
+	private function selected_status() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
+		$status = isset( $_GET['saas_status'] ) ? sanitize_key( wp_unslash( $_GET['saas_status'] ) ) : '';
+		return in_array( $status, array( 'active', 'draft', 'pending', 'suspended' ), true ) ? $status : '';
+	}
+
+	/**
+	 * Raw store statuses behind each filter tab.
+	 *
+	 * @return array Tab key => raw status slugs.
+	 */
+	private function status_map() {
+		return array(
+			'active'    => array( 'published', 'active', 'trial' ),
+			'draft'     => array( 'preview', 'draft' ),
+			'pending'   => array( 'provisioning', 'pending' ),
+			'suspended' => array( 'suspended' ),
+		);
+	}
+
+	/**
+	 * Tab key for a raw store status ('' when no tab covers it,
+	 * e.g. archived/failed/expired — those show under All only).
+	 *
+	 * @param string $status Raw store status.
+	 * @return string
+	 */
+	private function status_tab( $status ) {
+		foreach ( $this->status_map() as $tab => $raw ) {
+			if ( in_array( (string) $status, $raw, true ) ) {
+				return $tab;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Site IDs of stores in one status tab.
+	 *
+	 * @param string $tab Tab key.
+	 * @return int[]
+	 */
+	private function blog_ids_for_status( $tab ) {
+		$ids = array();
+		foreach ( $this->stores_by_blog as $blog_id => $store ) {
+			if ( $tab === $this->status_tab( $store->status ) ) {
+				$ids[] = (int) $blog_id;
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Counts for the status tabs. All = every network site;
+	 * the rest = stores with a site in that tab.
+	 *
+	 * @return array Tab key => count ('' = All).
+	 */
+	private function status_counts() {
+		$counts = array(
+			''          => function_exists( 'get_sites' ) ? (int) get_sites( array( 'count' => true ) ) : count( $this->stores_by_blog ),
+			'active'    => 0,
+			'draft'     => 0,
+			'pending'   => 0,
+			'suspended' => 0,
+		);
+		foreach ( $this->stores_by_blog as $store ) {
+			$tab = $this->status_tab( $store->status );
+			if ( $tab && isset( $counts[ $tab ] ) ) {
+				$counts[ $tab ]++;
+			}
+		}
+		return $counts;
+	}
+
+	/**
+	 * Human label for a store status, matching the filter tabs.
+	 *
+	 * @param string $status Raw store status.
+	 * @return string
+	 */
+	private function store_status_label( $status ) {
+		$tab = $this->status_tab( $status );
+		if ( $tab ) {
+			$labels = array(
+				'active'    => __( 'Active', 'ecommerce-saas-manager' ),
+				'draft'     => __( 'Draft', 'ecommerce-saas-manager' ),
+				'pending'   => __( 'Pending', 'ecommerce-saas-manager' ),
+				'suspended' => __( 'Suspended', 'ecommerce-saas-manager' ),
+			);
+			return $labels[ $tab ];
+		}
+		return $status ? ucwords( str_replace( '_', ' ', (string) $status ) ) : '—';
 	}
 
 	/**
@@ -381,7 +566,7 @@ class NetworkListColumns {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- network tables, one query per list screen.
 		$rows = $wpdb->get_results(
-			"SELECT s.id, s.blog_id, s.owner_id, s.name, s.plan_id, s.subscription_id,
+			"SELECT s.id, s.blog_id, s.owner_id, s.name, s.status, s.plan_id, s.subscription_id,
 				p.name AS plan_name,
 				sub.status AS subscription_status,
 				sp.name AS subscription_plan_name
