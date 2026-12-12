@@ -151,15 +151,13 @@ class GetStartedShortcode {
 				</aside>
 
 				<div class="esm-gs-card">
-					<div class="esm-gs-tabs" role="tablist">
-						<button type="button" class="esm-gs-tab is-active" data-gs-tab="register" role="tab" aria-selected="true"><?php esc_html_e( 'Create account', 'ecommerce-saas-manager' ); ?></button>
-						<button type="button" class="esm-gs-tab" data-gs-tab="login" role="tab" aria-selected="false"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></button>
-					</div>
 
 					<div class="esm-gs-alert" data-gs-alert role="alert" hidden></div>
 
 					<!-- Login -->
 					<form class="esm-gs-panel" data-gs-panel="login" novalidate hidden>
+						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Welcome back', 'ecommerce-saas-manager' ); ?></h3>
+						<p class="esm-gs-form-sub"><?php esc_html_e( 'Log in to manage your store.', 'ecommerce-saas-manager' ); ?></p>
 						<div class="esm-gs-field">
 							<label for="<?php echo esc_attr( $uid ); ?>-login-email"><?php esc_html_e( 'Email', 'ecommerce-saas-manager' ); ?></label>
 							<input type="email" id="<?php echo esc_attr( $uid ); ?>-login-email" name="login" autocomplete="email" required>
@@ -181,10 +179,16 @@ class GetStartedShortcode {
 						<p class="esm-gs-muted">
 							<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php esc_html_e( 'Forgot your password?', 'ecommerce-saas-manager' ); ?></a>
 						</p>
+						<p class="esm-gs-switch">
+							<?php esc_html_e( 'New to MyEcommercey?', 'ecommerce-saas-manager' ); ?>
+							<button type="button" class="esm-gs-switch-btn" data-gs-tab="register"><?php esc_html_e( 'Create account', 'ecommerce-saas-manager' ); ?></button>
+						</p>
 					</form>
 
 					<!-- Register wizard -->
 					<form class="esm-gs-panel" data-gs-panel="register" novalidate>
+						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Create your store', 'ecommerce-saas-manager' ); ?></h3>
+						<p class="esm-gs-form-sub"><?php esc_html_e( 'Free 7-day trial. No credit card needed.', 'ecommerce-saas-manager' ); ?></p>
 						<ol class="esm-gs-steps" data-gs-steps>
 							<li class="is-active" data-step-indicator="1"><span>1</span><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></li>
 							<li data-step-indicator="2"><span>2</span><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></li>
@@ -301,6 +305,10 @@ class GetStartedShortcode {
 							<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-gs-next><?php esc_html_e( 'Continue', 'ecommerce-saas-manager' ); ?></button>
 							<button type="submit" class="esm-gs-btn esm-gs-btn-primary" data-gs-create hidden><?php esc_html_e( 'Create my store', 'ecommerce-saas-manager' ); ?></button>
 						</div>
+						<p class="esm-gs-switch">
+							<?php esc_html_e( 'Already have an account?', 'ecommerce-saas-manager' ); ?>
+							<button type="button" class="esm-gs-switch-btn" data-gs-tab="login"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></button>
+						</p>
 					</form>
 
 					<!-- Progress / result -->

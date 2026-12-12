@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,11 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.6.1 =
+* Get Started: removed Create account / Log in tabs. Register page
+  shows directly; login via "Already have an account? Log in" link
+  (and #login). Form headings added.
 
 = 1.6.0 =
 * Get Started: owner registration/login/logout/me, subdomain-check

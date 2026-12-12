@@ -374,3 +374,10 @@
 	.esm-gs-review dl { grid-template-columns: 1fr; gap: 2px 0; }
 	.esm-gs-review dd { margin-bottom: 8px; }
 }
+
+/* No-tab layout: heading + switch link */
+.esm-gs-form-title { margin: 0 0 0.25rem; font-size: 1.45rem; color: #09285d; }
+.esm-gs-form-sub { margin: 0 0 1.1rem; color: #5a6b84; font-size: 0.95rem; }
+.esm-gs-switch { margin: 1rem 0 0; text-align: center; color: #5a6b84; font-size: 0.95rem; }
+.esm-gs-switch-btn { background: none; border: 0; padding: 0; color: #0866f5; font: inherit; font-weight: 600; cursor: pointer; }
+.esm-gs-switch-btn:hover { text-decoration: underline; }
