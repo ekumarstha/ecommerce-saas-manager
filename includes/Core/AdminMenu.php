@@ -48,7 +48,9 @@
  * Settings page (General | Email & SMTP | API) so
  * their submenu entries are hidden and their old
  * URLs redirect to the matching Settings tab
- * (v1.19.10), while
+ * (v1.19.10), and Support / Security submenu entries
+ * are hidden too (old URLs redirect to the SaaS
+ * Dashboard / Settings, v1.19.11), while
  * the other hidden pages stay
  * reachable by URL
  * for links elsewhere. Remaining submenu pages render designed real-data /
@@ -153,7 +155,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -298,7 +300,9 @@ class AdminMenu {
 	 * saas-notifications|saas-notification-templates land
 	 * on the Email Templates Notification tab, and
 	 * saas-backup|saas-reports land on the SaaS Dashboard,
-	 * and saas-email-smtp|saas-api land on their Settings tab.
+	 * and saas-email-smtp|saas-api land on their Settings tab,
+	 * and saas-support lands on the SaaS Dashboard and
+	 * saas-security lands on Settings.
 	 */
 	public function maybe_redirect_native_pages() {
 		if ( ! is_network_admin() || ! current_user_can( 'manage_network' ) ) {
@@ -318,6 +322,8 @@ class AdminMenu {
 			'saas-reports'   => 'admin.php?page=ecommerce-saas-manager',
 			'saas-email-smtp' => 'admin.php?page=saas-settings&tab=email-smtp',
 			'saas-api'       => 'admin.php?page=saas-settings&tab=api',
+			'saas-support'   => 'admin.php?page=ecommerce-saas-manager',
+			'saas-security'  => 'admin.php?page=saas-settings',
 		);
 		if ( isset( $native[ $page ] ) ) {
 			wp_safe_redirect( network_admin_url( $native[ $page ] ) );

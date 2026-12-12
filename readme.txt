@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.10
+Stable tag: 1.19.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.19.11 =
+* Support and Security submenu items and pages removed. Old saas-support URL redirects to the SaaS Dashboard, saas-security to Settings.
 
 = 1.19.10 =
 * Email & SMTP and API Settings moved under Settings as tabs (General | Email & SMTP | API); their submenu items removed and old saas-email-smtp/saas-api URLs redirect to the matching Settings tab. Same cards/table content, no forms changed.
