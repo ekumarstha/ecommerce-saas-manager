@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.2
+Stable tag: 1.18.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.3 =
+* Website Types admin redesigned like a store: modern navy hero with type/active counts and Add button, searchable/filterable card grid (search + status + template-category filters with live count), each card shows preview-image banner (or gradient icon banner), icon tile, name, slug chip, description, template category, sample dataset, order, status badge and Edit/Delete actions (delete confirms). Add Website Type and Edit open the form in a popup modal (close X/Cancel/backdrop/Esc, per-type nonce, direct type_id link auto-opens it; Add Website Type submenu entry hidden, its page by direct URL keeps the inline form); mobile shows compact single-column cards, near-full-screen popup and full-width 16px filter/form fields instead of the broken wide table.
 
 = 1.18.2 =
 * Customers submenu hidden too (page still reachable by direct URL admin.php?page=saas-customers); native Sites/Users menus stay. Native Sites list gains a Filter by owner dropdown (all store owners with website counts) so sites/customers are filtered by site user; Owner column and Users list Plan / Websites column link to the owner-filtered Sites list.

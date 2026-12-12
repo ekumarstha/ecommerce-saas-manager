@@ -12,7 +12,9 @@
  * (v1.5.0). Websites and Business Owners duplicate the native
  * Network Admin Sites/Users screens, and Customers is filtered
  * by site user on the native Sites list instead, so their
- * submenu entries are hidden (v1.18.1/v1.18.2) while their
+ * submenu entries are hidden (v1.18.1/v1.18.2), and Add
+ * Website Type is a popup on the Website Types page (v1.18.3)
+ * so its submenu entry is hidden too, while their
  * pages stay reachable by URL
  * for links elsewhere. Remaining submenu pages render a
  * placeholder until their phase is built.
@@ -114,7 +116,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add' );
 
 	/**
 	 * Plans admin page (Phase 2).
