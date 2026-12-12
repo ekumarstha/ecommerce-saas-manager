@@ -1,11 +1,11 @@
 <?php
 /**
  * Email Templates admin page (Network Admin > System Manager >
- * Settings > Email Templates tab), v1.19.7/v1.19.15.
+ * Email Templates), v1.19.7, back in the left menu as its own
+ * page v1.19.19 (not a Settings tab).
  *
- * No menu of its own: it lives under Settings, and
  * Notifications and Notification Templates are merged into
- * this tab as the Notification channel tab (Email |
+ * this page as the Notification channel tab (Email |
  * Notification tabs), so their submenu entries are hidden and
  * their old URLs redirect here. Templates are grouped
  * (Account, Subscriptions, Notification, Orders, Payments,
@@ -82,7 +82,7 @@ class EmailTemplatesAdminPage {
 	 */
 	public static function url( $args = array() ) {
 		return add_query_arg(
-			array_merge( array( 'page' => 'saas-settings', 'tab' => 'email-templates' ), $args ),
+			array_merge( array( 'page' => self::PAGE_SLUG ), $args ),
 			network_admin_url( 'admin.php' )
 		);
 	}
@@ -276,7 +276,7 @@ class EmailTemplatesAdminPage {
 	}
 
 	/**
-	 * Render standalone (fallback; menu URL redirects to Settings).
+	 * Render the Email Templates page (left menu).
 	 */
 	public function render() {
 		echo '<div class="wrap esm-design-page esm-email-templates" data-esm-noun="templates" data-esm-add-label="+ Template">';
@@ -286,8 +286,7 @@ class EmailTemplatesAdminPage {
 	}
 
 	/**
-	 * Render tabs + group filter + list + form popup section
-	 * inside the Settings Email Templates tab.
+	 * Render tabs + group filter + list + form popup section.
 	 */
 	public function render_embedded() {
 		if ( ! current_user_can( 'manage_network' ) ) {

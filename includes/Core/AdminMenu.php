@@ -53,13 +53,13 @@
  * Dashboard / Settings, v1.19.11), and System Status /
  * System Logs / Scheduled Jobs submenu entries are
  * hidden too (old URLs redirect to Settings / the SaaS
- * Dashboard, v1.19.12), and Authentication / Email
- * Templates are tabs on the Settings page (General |
- * Email & SMTP | API | Authentication | Email
- * Templates; template CRUD, Email|Notification tabs
- * and groups stay inside) so their submenu entries
- * are hidden and their old URLs redirect to the
- * matching Settings tab, and Coupons submenu entry
+ * Dashboard, v1.19.12), and Authentication is a tab
+ * on the Settings page (General | Email & SMTP | API |
+ * Authentication) so its submenu entry is hidden and
+ * its old URL redirects to the Settings tab, while
+ * Email Templates is back in the left menu as its own
+ * page (v1.19.19; the old Settings Email Templates tab
+ * URL redirects there), and Coupons submenu entry
  * is hidden too (old URL redirects to the SaaS
  * Dashboard, v1.19.15), and there is no Dashboard
  * submenu (the top System Manager menu opens the
@@ -175,7 +175,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-logs', 'saas-jobs', 'saas-authentication', 'saas-email-templates', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping', 'saas-webhooks' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-logs', 'saas-jobs', 'saas-authentication', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping', 'saas-webhooks' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -324,10 +324,10 @@ class AdminMenu {
 	 * and saas-support lands on the SaaS Dashboard and
 	 * saas-security lands on Settings, and saas-status
 	 * lands on Settings and saas-logs|saas-jobs land on
-	 * the SaaS Dashboard, and saas-authentication /
-	 * saas-email-templates land on their Settings tab
-	 * (an old Email Templates tab=notification|email
-	 * becomes channel=...), and saas-coupons lands on
+	 * the SaaS Dashboard, and saas-authentication lands
+	 * on its Settings tab, and the old Settings Email
+	 * Templates tab URL lands on the Email Templates
+	 * page (channel kept), and saas-coupons lands on
 	 * the SaaS Dashboard, and saas-onboarding-type-mapping /
 	 * saas-onboarding-woo-mapping land on their Wizard
 	 * Settings section, and saas-webhooks lands on the
@@ -338,15 +338,14 @@ class AdminMenu {
 			return;
 		}
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-		if ( 'saas-email-templates' === $page && ! empty( $_POST['esm_template_action'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in EmailTemplatesAdminPage::handle_actions().
-			return;
-		}
-		if ( 'saas-email-templates' === $page ) {
-			$channel = isset( $_GET['channel'] ) ? sanitize_key( wp_unslash( $_GET['channel'] ) ) : ( isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'email' );
+		// Email Templates is its own left-menu page again
+		// (v1.19.19): the old Settings tab URL lands there.
+		if ( 'saas-settings' === $page && empty( $_POST['esm_template_action'] ) && isset( $_GET['tab'] ) && 'email-templates' === sanitize_key( wp_unslash( $_GET['tab'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.NonceVerification.Recommended -- read-only redirect; template POST nonce verified in EmailTemplatesAdminPage::handle_actions().
+			$channel = isset( $_GET['channel'] ) ? sanitize_key( wp_unslash( $_GET['channel'] ) ) : 'email';
 			if ( ! in_array( $channel, array( 'email', 'notification' ), true ) ) {
 				$channel = 'email';
 			}
-			wp_safe_redirect( network_admin_url( 'admin.php?page=saas-settings&tab=email-templates&channel=' . $channel ) );
+			wp_safe_redirect( network_admin_url( 'admin.php?page=saas-email-templates&channel=' . $channel ) );
 			exit;
 		}
 		$native = array(
@@ -356,8 +355,8 @@ class AdminMenu {
 			'saas-addons'    => 'admin.php?page=saas-website-types',
 			'saas-domains'   => 'sites.php',
 			'saas-login-signup' => 'users.php',
-			'saas-notifications' => 'admin.php?page=saas-settings&tab=email-templates&channel=notification',
-			'saas-notification-templates' => 'admin.php?page=saas-settings&tab=email-templates&channel=notification',
+			'saas-notifications' => 'admin.php?page=saas-email-templates&channel=notification',
+			'saas-notification-templates' => 'admin.php?page=saas-email-templates&channel=notification',
 			'saas-backup'    => 'admin.php?page=ecommerce-saas-manager',
 			'saas-reports'   => 'admin.php?page=ecommerce-saas-manager',
 			'saas-email-smtp' => 'admin.php?page=saas-settings&tab=email-smtp',
@@ -429,7 +428,7 @@ class AdminMenu {
 		$slug  = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		$title = isset( $this->pages[ $slug ] ) ? $this->pages[ $slug ] : __( 'System Manager', 'ecommerce-saas-manager' );
 
-		PlatformAdminPages::render( $slug, $title, $this->email_templates_admin );
+		PlatformAdminPages::render( $slug, $title );
 	}
 
 	/**
