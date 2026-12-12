@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.14
+Stable tag: 1.19.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -206,10 +206,12 @@ site prefix, for example `wp_2_saas_customers`,
 = Where do I configure plans and subscriptions? =
 
 Plans, Subscriptions, Payments (including Stripe settings),
-Invoices and Coupons are managed in Network Admin > System
-Manager.
+Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.19.15 =
+* Authentication and Email Templates moved under Settings as tabs (General | Email & SMTP | API | Authentication | Email Templates); their submenu items removed and old saas-authentication/saas-email-templates URLs redirect to the matching Settings tab (old Email Templates tab=notification|email becomes channel=...). Template CRUD, Email|Notification tabs, groups, search/pagination and popups stay inside the Settings tab. Coupons submenu item and page removed (old saas-coupons URL redirects to the Dashboard; coupon backend service unchanged). Dashboard submenu removed — the top System Manager menu opens the Dashboard.
 
 = 1.19.14 =
 * Top Network Admin menu and Dashboard page title renamed from eCommerce SaaS Manager to System Manager; menu slug unchanged.

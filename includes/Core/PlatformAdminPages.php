@@ -30,32 +30,39 @@ class PlatformAdminPages {
 	 *
 	 * @param string $slug  Page slug.
 	 * @param string $title Page title.
+	 * @param object|null $email_templates_admin Email Templates page for its Settings tab.
 	 */
-	public static function render( $slug, $title ) {
-		// Settings page tabs (v1.19.10): General | Email & SMTP | API.
-		// The Email & SMTP and API Settings pages live here as tabs;
-		// their old menu URLs redirect to the matching tab.
+	public static function render( $slug, $title, $email_templates_admin = null ) {
+		// Settings page tabs: General | Email & SMTP | API |
+		// Authentication | Email Templates (v1.19.10/v1.19.15).
+		// Those pages live here as tabs; their old menu URLs
+		// redirect to the matching tab.
 		$settings_tab = '';
 		if ( 'saas-settings' === $slug ) {
 			$requested = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-			$settings_tab = in_array( $requested, array( 'general', 'email-smtp', 'api' ), true ) ? $requested : 'general';
+			$settings_tab = in_array( $requested, array( 'general', 'email-smtp', 'api', 'authentication', 'email-templates' ), true ) ? $requested : 'general';
 			if ( 'email-smtp' === $settings_tab ) {
 				$slug = 'saas-email-smtp';
 			} elseif ( 'api' === $settings_tab ) {
 				$slug = 'saas-api';
+			} elseif ( 'authentication' === $settings_tab ) {
+				$slug = 'saas-authentication';
 			}
 		}
 
 		$page = self::definition( $slug, $title );
 
-		echo '<div class="wrap esm-design-page" data-esm-noun="' . esc_attr( $page['noun'] ) . '">';
+		$wrap_noun = 'email-templates' === $settings_tab ? 'templates' : $page['noun'];
+		echo '<div class="wrap esm-design-page' . ( 'email-templates' === $settings_tab ? ' esm-email-templates' : '' ) . '" data-esm-noun="' . esc_attr( $wrap_noun ) . '"' . ( 'email-templates' === $settings_tab ? ' data-esm-add-label="+ Template"' : '' ) . '>';
 		echo '<h1>' . esc_html( $title ) . '</h1>';
 
 		if ( '' !== $settings_tab ) {
 			$tabs = array(
-				'general'    => 'General',
-				'email-smtp' => 'Email & SMTP',
-				'api'        => 'API',
+				'general'         => 'General',
+				'email-smtp'      => 'Email & SMTP',
+				'api'             => 'API',
+				'authentication'  => 'Authentication',
+				'email-templates' => 'Email Templates',
 			);
 			echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Settings tabs', 'ecommerce-saas-manager' ) . '">';
 			foreach ( $tabs as $tab_key => $tab_label ) {
@@ -68,6 +75,12 @@ class PlatformAdminPages {
 				);
 			}
 			echo '</nav>';
+		}
+
+		if ( 'email-templates' === $settings_tab && $email_templates_admin ) {
+			$email_templates_admin->render_embedded();
+			echo '</div>';
+			return;
 		}
 
 		if ( ! empty( $page['add'] ) ) {

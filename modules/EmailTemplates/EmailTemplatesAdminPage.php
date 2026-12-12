@@ -1,10 +1,11 @@
 <?php
 /**
- * Email Templates admin page (Network Admin > eCommerce SaaS
- * Manager > Email Templates), v1.19.7.
+ * Email Templates admin page (Network Admin > System Manager >
+ * Settings > Email Templates tab), v1.19.7/v1.19.15.
  *
- * One menu only: Notifications and Notification Templates are
- * merged into this page as the Notification tab (Email |
+ * No menu of its own: it lives under Settings, and
+ * Notifications and Notification Templates are merged into
+ * this tab as the Notification channel tab (Email |
  * Notification tabs), so their submenu entries are hidden and
  * their old URLs redirect here. Templates are grouped
  * (Account, Subscriptions, Notification, Orders, Payments,
@@ -81,7 +82,7 @@ class EmailTemplatesAdminPage {
 	 */
 	public static function url( $args = array() ) {
 		return add_query_arg(
-			array_merge( array( 'page' => self::PAGE_SLUG ), $args ),
+			array_merge( array( 'page' => 'saas-settings', 'tab' => 'email-templates' ), $args ),
 			network_admin_url( 'admin.php' )
 		);
 	}
@@ -147,7 +148,9 @@ class EmailTemplatesAdminPage {
 	 * Handle save/delete POST actions on admin_init.
 	 */
 	public function handle_actions() {
-		if ( ! isset( $_REQUEST['page'] ) || self::PAGE_SLUG !== sanitize_key( wp_unslash( $_REQUEST['page'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only.
+		$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only.
+		$settings_tab = isset( $_REQUEST['tab'] ) ? sanitize_key( wp_unslash( $_REQUEST['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only.
+		if ( self::PAGE_SLUG !== $page && ! ( 'saas-settings' === $page && 'email-templates' === $settings_tab ) ) {
 			return;
 		}
 		if ( empty( $_POST['esm_template_action'] ) ) {
@@ -174,7 +177,7 @@ class EmailTemplatesAdminPage {
 			}
 			update_site_option( self::OPTION, $remaining );
 			$this->redirect_with_notice(
-				self::url( array( 'tab' => $channel ) ),
+				self::url( array( 'channel' => $channel ) ),
 				count( $remaining ) === count( $templates ),
 				count( $remaining ) === count( $templates )
 					? __( 'Template not found.', 'ecommerce-saas-manager' )
@@ -192,7 +195,7 @@ class EmailTemplatesAdminPage {
 			$name    = isset( $input['name'] ) ? sanitize_text_field( $input['name'] ) : '';
 			if ( '' === $name ) {
 				$this->redirect_with_notice(
-					self::url( array( 'tab' => $channel ) ),
+					self::url( array( 'channel' => $channel ) ),
 					true,
 					__( 'Template name is required.', 'ecommerce-saas-manager' )
 				);
@@ -230,7 +233,7 @@ class EmailTemplatesAdminPage {
 			}
 			update_site_option( self::OPTION, array_values( $templates ) );
 			$this->redirect_with_notice(
-				self::url( array( 'tab' => $channel, 'group' => $group ) ),
+				self::url( array( 'channel' => $channel, 'group' => $group ) ),
 				false,
 				$template_id > 0
 					? __( 'Template updated.', 'ecommerce-saas-manager' )
@@ -273,14 +276,25 @@ class EmailTemplatesAdminPage {
 	}
 
 	/**
-	 * Render tabs + group filter + list + form popup section.
+	 * Render standalone (fallback; menu URL redirects to Settings).
 	 */
 	public function render() {
+		echo '<div class="wrap esm-design-page esm-email-templates" data-esm-noun="templates" data-esm-add-label="+ Template">';
+		echo '<h1>' . esc_html__( 'Email Templates', 'ecommerce-saas-manager' ) . '</h1>';
+		$this->render_embedded();
+		echo '</div>';
+	}
+
+	/**
+	 * Render tabs + group filter + list + form popup section
+	 * inside the Settings Email Templates tab.
+	 */
+	public function render_embedded() {
 		if ( ! current_user_can( 'manage_network' ) ) {
 			wp_die( esc_html__( 'You do not have permission to manage templates.', 'ecommerce-saas-manager' ) );
 		}
 
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'email'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		$tab = isset( $_GET['channel'] ) ? sanitize_key( wp_unslash( $_GET['channel'] ) ) : ( isset( $_GET['tab'] ) && isset( self::channels()[ sanitize_key( wp_unslash( $_GET['tab'] ) ) ] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'email' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
 		if ( ! isset( self::channels()[ $tab ] ) ) {
 			$tab = 'email';
 		}
@@ -308,8 +322,6 @@ class EmailTemplatesAdminPage {
 			}
 		);
 
-		echo '<div class="wrap esm-design-page esm-email-templates" data-esm-noun="templates" data-esm-add-label="+ Template">';
-		echo '<h1>' . esc_html__( 'Email Templates', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 
 		// Email | Notification tabs.
@@ -317,7 +329,7 @@ class EmailTemplatesAdminPage {
 		foreach ( self::channels() as $channel => $label ) {
 			printf(
 				'<li><a href="%s"%s>%s <span class="count">(%d)</span></a></li>',
-				esc_url( self::url( array( 'tab' => $channel ) ) ),
+				esc_url( self::url( array( 'channel' => $channel ) ) ),
 				$channel === $tab ? ' class="current"' : '',
 				esc_html( $label ),
 				(int) $counts[ $channel ]
@@ -329,14 +341,14 @@ class EmailTemplatesAdminPage {
 		echo '<ul class="esm-design-filters">';
 		printf(
 			'<li><a href="%s"%s>%s</a></li>',
-			esc_url( self::url( array( 'tab' => $tab ) ) ),
+			esc_url( self::url( array( 'channel' => $tab ) ) ),
 			'' === $group_filter ? ' class="current"' : '',
 			esc_html__( 'All groups', 'ecommerce-saas-manager' )
 		);
 		foreach ( self::groups() as $group => $label ) {
 			printf(
 				'<li><a href="%s"%s>%s</a></li>',
-				esc_url( self::url( array( 'tab' => $tab, 'group' => $group ) ) ),
+				esc_url( self::url( array( 'channel' => $tab, 'group' => $group ) ) ),
 				$group === $group_filter ? ' class="current"' : '',
 				esc_html( $label )
 			);
@@ -357,7 +369,7 @@ class EmailTemplatesAdminPage {
 			echo '<tr>';
 			printf(
 				'<td><strong><a href="%s">%s</a></strong><br><code>%s</code></td>',
-				esc_url( self::url( array( 'tab' => $tab, 'template_id' => (int) $template['id'] ) ) ),
+				esc_url( self::url( array( 'channel' => $tab, 'template_id' => (int) $template['id'] ) ) ),
 				esc_html( $template['name'] ),
 				esc_html( $template['key'] )
 			);
@@ -366,13 +378,13 @@ class EmailTemplatesAdminPage {
 			echo '<td><span class="esm-design-badge ' . ( ! empty( $template['is_active'] ) ? 'is-on' : 'is-off' ) . '">'
 				. esc_html( ! empty( $template['is_active'] ) ? __( 'Active', 'ecommerce-saas-manager' ) : __( 'Inactive', 'ecommerce-saas-manager' ) )
 				. '</span></td>';
-			echo '<td><form method="post" action="' . esc_url( self::url( array( 'tab' => $tab ) ) ) . '" class="esm-inline-form">';
+			echo '<td><form method="post" action="' . esc_url( self::url( array( 'channel' => $tab ) ) ) . '" class="esm-inline-form">';
 			wp_nonce_field( 'esm_template_delete_' . (int) $template['id'] );
 			echo '<input type="hidden" name="esm_template_action" value="delete">';
 			echo '<input type="hidden" name="template_id" value="' . esc_attr( (int) $template['id'] ) . '">';
 			printf(
 				'<a class="button button-primary button-small" href="%s">%s</a> ',
-				esc_url( self::url( array( 'tab' => $tab, 'template_id' => (int) $template['id'] ) ) ),
+				esc_url( self::url( array( 'channel' => $tab, 'template_id' => (int) $template['id'] ) ) ),
 				esc_html__( 'Edit', 'ecommerce-saas-manager' )
 			);
 			printf(
@@ -391,7 +403,6 @@ class EmailTemplatesAdminPage {
 		echo '</tbody></table>';
 
 		$this->render_form( $editing, $tab );
-		echo '</div>';
 	}
 
 	/**
@@ -410,10 +421,10 @@ class EmailTemplatesAdminPage {
 			? esc_html__( 'Edit Template', 'ecommerce-saas-manager' )
 			: esc_html__( 'Create Template', 'ecommerce-saas-manager' ) ) . '</h2>';
 		if ( $template ) {
-			echo '<p><a href="' . esc_url( self::url( array( 'tab' => $tab ) ) ) . '">'
+			echo '<p><a href="' . esc_url( self::url( array( 'channel' => $tab ) ) ) . '">'
 				. esc_html__( 'Create a new template instead', 'ecommerce-saas-manager' ) . '</a></p>';
 		}
-		echo '<form method="post" action="' . esc_url( self::url( array( 'tab' => $tab ) ) ) . '">';
+		echo '<form method="post" action="' . esc_url( self::url( array( 'channel' => $tab ) ) ) . '">';
 		wp_nonce_field( 'esm_template_save_' . $template_id );
 		echo '<input type="hidden" name="esm_template_action" value="save">';
 		echo '<input type="hidden" name="template_id" value="' . esc_attr( $template_id ) . '">';
