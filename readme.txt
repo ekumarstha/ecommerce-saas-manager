@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.16.2
+Stable tag: 1.16.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.16.3 =
+* Defensive: pattern_template_css() wrapped in try/catch (\Throwable) returning unmodified template CSS on any error, so pattern CSS generation can never fatal a store page. Requires blocks 1.2.3 (critical product-grid parse-error fix).
 
 = 1.16.2 =
 * StyleWear frontend deep fix: pattern enforcement CSS is regenerated from the current palette on every request (stored stale enforcement block stripped), so existing stores pick up palette/rule changes automatically — hero Shop Now yellow + Everyone accent on frontend, not only editor. Owner dashboard Settings sub-menu is horizontal scrollable tabs on mobile (desktop left menu unchanged). Requires blocks 1.2.2.

@@ -555,6 +555,22 @@ final class Plugin {
 	 * @return string CSS with fresh pattern enforcement appended.
 	 */
 	public function pattern_template_css( $css ) {
+		try {
+			return $this->pattern_template_css_inner( $css );
+		} catch ( \Throwable $e ) {
+			// Never let pattern CSS generation fatal a store page:
+			// fall back to the unmodified template CSS.
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Degrade, never break storefront.
+			error_log( 'SaaS pattern_template_css failed: ' . $e->getMessage() );
+			return is_string( $css ) ? $css : '';
+		}
+	}
+
+	/**
+	 * @param string $css Template CSS from the storefront theme.
+	 * @return string CSS with fresh pattern enforcement appended.
+	 */
+	private function pattern_template_css_inner( $css ) {
 		$css = is_string( $css ) ? $css : '';
 		if ( is_main_site() ) {
 			return $css;
