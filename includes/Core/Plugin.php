@@ -23,6 +23,7 @@ use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
 use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
 use EcommerceSaasManager\Modules\Email\BillingNotifier;
+use EcommerceSaasManager\Modules\Email\EmailWrapper;
 use EcommerceSaasManager\Modules\Email\SmtpService;
 use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
@@ -507,6 +508,9 @@ final class Plugin {
 		// the SMTP settings, replacing the WP Mail SMTP plugin.
 		$this->smtp_service     = new SmtpService( $this->security, $this->logger );
 		$this->smtp_service->register();
+		// General branded wrapper (logo header/body/footer) on
+		// every outgoing email that is not already templated.
+		EmailWrapper::register();
 		$this->billing_notifier = new BillingNotifier(
 			$subscription_repository,
 			$plan_repository,

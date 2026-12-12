@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.22
+Stable tag: 1.20.23
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,10 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.23 =
+* Email Templates Add/Edit now open their own clean page instead of a popup: left info card (channel/group/key/status/placeholders), right form, with a live email preview. Saving returns to the template page.
+* General branded email wrapper for all outgoing email: platform logo header, subject heading, body, button and footer (dashboard/support links). Template emails, SMTP test and WordPress core/store plain-text emails all use it; WooCommerce order emails keep their store template.
 
 = 1.20.22 =
 * Settings > Authentication: clicking a method now opens its own clean settings page (Google form/setup steps, Email + password info, Apple/OTP coming-soon) with a back link to the methods list, instead of expanding a form under the list. Saving Google settings returns to that method page.

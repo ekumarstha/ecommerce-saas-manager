@@ -10,9 +10,11 @@
  * their old URLs redirect here. Templates are grouped
  * (Account, Subscriptions, Notification, Orders, Payments,
  * Support, General) with a group badge + group filter in the
- * list, a + Template button top right opening the form popup,
- * search + pagination and Edit/Delete popups via the shared
- * admin design layout (admin.js).
+ * list, search + pagination via the shared admin design
+ * layout (admin.js). Add/Edit open their own clean page
+ * (v1.20.23, no popup): left info card, right form, with a
+ * live preview of the general branded email wrapper
+ * (platform logo header, body, footer).
  *
  * Templates are stored for real in a network option (seeded
  * once with the planned set) with nonce + manage_network
@@ -26,6 +28,8 @@
 
 namespace EcommerceSaasManager\Modules\EmailTemplates;
 
+use EcommerceSaasManager\Modules\Email\BillingNotifier;
+use EcommerceSaasManager\Modules\Email\EmailWrapper;
 use EcommerceSaasManager\Modules\Payments\BillingAdminTrait;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -225,7 +229,9 @@ class EmailTemplatesAdminPage {
 			$name    = isset( $input['name'] ) ? sanitize_text_field( $input['name'] ) : '';
 			if ( '' === $name ) {
 				$this->redirect_with_notice(
-					self::url( array( 'channel' => $channel ) ),
+					$template_id > 0
+						? self::url( array( 'channel' => $channel, 'template_id' => $template_id ) )
+						: self::url( array( 'channel' => $channel, 'action' => 'add' ) ),
 					true,
 					__( 'Template name is required.', 'ecommerce-saas-manager' )
 				);
@@ -263,7 +269,7 @@ class EmailTemplatesAdminPage {
 			}
 			update_site_option( self::OPTION, array_values( $templates ) );
 			$this->redirect_with_notice(
-				self::url( array( 'channel' => $channel, 'group' => $group ) ),
+				self::url( array( 'channel' => $channel, 'template_id' => (int) $row['id'] ) ),
 				false,
 				$template_id > 0
 					? __( 'Template updated.', 'ecommerce-saas-manager' )
@@ -309,14 +315,44 @@ class EmailTemplatesAdminPage {
 	 * Render the Email Templates page (left menu).
 	 */
 	public function render() {
-		echo '<div class="wrap esm-design-page esm-email-templates" data-esm-noun="templates" data-esm-add-label="+ Template">';
+		if ( ! current_user_can( 'manage_network' ) ) {
+			wp_die( esc_html__( 'You do not have permission to manage templates.', 'ecommerce-saas-manager' ) );
+		}
+		$tab = isset( $_GET['channel'] ) ? sanitize_key( wp_unslash( $_GET['channel'] ) ) : 'email'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		if ( ! isset( self::channels()[ $tab ] ) ) {
+			$tab = 'email';
+		}
+		$action      = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		$template_id = isset( $_GET['template_id'] ) ? absint( $_GET['template_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		$editing     = null;
+		if ( $template_id > 0 ) {
+			foreach ( $this->templates() as $template ) {
+				if ( (int) $template['id'] === $template_id ) {
+					$editing = $template;
+					$tab     = $template['channel'];
+					break;
+				}
+			}
+		}
+
+		if ( 'add' === $action || $editing ) {
+			echo '<div class="wrap esm-design-page esm-email-templates esm-template-edit-page">';
+			echo '<h1>' . esc_html( $editing
+				? __( 'Edit Template', 'ecommerce-saas-manager' )
+				: __( 'Add Template', 'ecommerce-saas-manager' ) ) . '</h1>';
+			$this->render_form_page( $editing, $tab );
+			echo '</div>';
+			return;
+		}
+
+		echo '<div class="wrap esm-design-page esm-email-templates" data-esm-noun="templates">';
 		echo '<h1>' . esc_html__( 'Email Templates', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_embedded();
 		echo '</div>';
 	}
 
 	/**
-	 * Render tabs + group filter + list + form popup section.
+	 * Render channel/group filter dropdowns + list.
 	 */
 	public function render_embedded() {
 		if ( ! current_user_can( 'manage_network' ) ) {
@@ -331,16 +367,11 @@ class EmailTemplatesAdminPage {
 		if ( '' !== $group_filter && ! isset( self::groups()[ $group_filter ] ) ) {
 			$group_filter = '';
 		}
-		$template_id = isset( $_GET['template_id'] ) ? absint( $_GET['template_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
-		$templates   = $this->templates();
-		$editing     = null;
-		$counts      = array( 'email' => 0, 'notification' => 0 );
+		$templates = $this->templates();
+		$counts    = array( 'email' => 0, 'notification' => 0 );
 		foreach ( $templates as $template ) {
 			if ( isset( $counts[ $template['channel'] ] ) ) {
 				$counts[ $template['channel'] ]++;
-			}
-			if ( $template_id > 0 && (int) $template['id'] === $template_id ) {
-				$editing = $template;
 			}
 		}
 		$rows = array_filter(
@@ -352,6 +383,13 @@ class EmailTemplatesAdminPage {
 		);
 
 		$this->render_notice();
+
+		// + Template opens its own Add page (no popup).
+		printf(
+			'<a data-esm-design-add-link href="%s">%s</a>',
+			esc_url( self::url( array( 'channel' => $tab, 'action' => 'add' ) ) ),
+			esc_html__( '+ Template', 'ecommerce-saas-manager' )
+		);
 
 		// Channel + group filter dropdowns (inline with search).
 		echo '<label class="esm-design-filter-select"><span class="screen-reader-text">' . esc_html__( 'Filter templates by channel', 'ecommerce-saas-manager' ) . '</span>';
@@ -397,7 +435,7 @@ class EmailTemplatesAdminPage {
 				? self::groups()[ $template['group'] ] : $template['group'];
 			echo '<tr>';
 			printf(
-				'<td><strong><a href="%s">%s</a></strong><br><code>%s</code></td>',
+				'<td><strong><a data-esm-no-popup href="%s">%s</a></strong><br><code>%s</code></td>',
 				esc_url( self::url( array( 'channel' => $tab, 'template_id' => (int) $template['id'] ) ) ),
 				esc_html( $template['name'] ),
 				esc_html( $template['key'] )
@@ -412,7 +450,7 @@ class EmailTemplatesAdminPage {
 			echo '<input type="hidden" name="esm_template_action" value="delete">';
 			echo '<input type="hidden" name="template_id" value="' . esc_attr( (int) $template['id'] ) . '">';
 			printf(
-				'<a class="button button-primary button-small" href="%s">%s</a> ',
+				'<a class="button button-primary button-small" data-esm-no-popup href="%s">%s</a> ',
 				esc_url( self::url( array( 'channel' => $tab, 'template_id' => (int) $template['id'] ) ) ),
 				esc_html__( 'Edit', 'ecommerce-saas-manager' )
 			);
@@ -431,12 +469,127 @@ class EmailTemplatesAdminPage {
 		}
 		echo '</tbody></table>';
 
-		$this->render_form( $editing, $tab );
 	}
 
 	/**
-	 * Create/edit template form (moved into the + Template popup
-	 * by the shared admin design script).
+	 * Add/Edit template own page (no popup): left info card,
+	 * right form + branded email preview. Stacks on mobile.
+	 *
+	 * @param array|null $template Template being edited.
+	 * @param string     $tab      Current channel tab.
+	 */
+	private function render_form_page( $template, $tab ) {
+		$this->render_notice();
+		printf(
+			'<p><a href="%s">&larr; %s</a></p>',
+			esc_url( self::url( array( 'channel' => $tab ) ) ),
+			esc_html__( 'Email Templates', 'ecommerce-saas-manager' )
+		);
+
+		$channel_label = $template && isset( self::channels()[ $template['channel'] ] )
+			? self::channels()[ $template['channel'] ] : self::channels()[ $tab ];
+		$group_label   = $template && isset( self::groups()[ $template['group'] ] )
+			? self::groups()[ $template['group'] ] : self::groups()['general'];
+
+		echo '<div class="esm-settings-split">';
+		echo '<aside class="esm-design-card esm-settings-info">';
+		printf( '<h2>%s', esc_html( $template ? $template['name'] : __( 'New template', 'ecommerce-saas-manager' ) ) );
+		if ( $template ) {
+			printf(
+				' <span class="esm-design-badge %s">%s</span>',
+				! empty( $template['is_active'] ) ? 'is-on' : 'is-off',
+				esc_html( ! empty( $template['is_active'] )
+					? __( 'Active', 'ecommerce-saas-manager' )
+					: __( 'Inactive', 'ecommerce-saas-manager' ) )
+			);
+		}
+		echo '</h2>';
+		echo '<p>' . esc_html__( 'Every email is sent inside the general branded wrapper: platform logo header, your subject and body, a button, and the footer. The preview shows exactly how it looks.', 'ecommerce-saas-manager' ) . '</p>';
+		echo '<dl>';
+		$rows = array(
+			__( 'Channel', 'ecommerce-saas-manager' ) => $channel_label,
+			__( 'Group', 'ecommerce-saas-manager' )   => $group_label,
+			__( 'Key', 'ecommerce-saas-manager' )     => $template ? $template['key'] : __( 'From name', 'ecommerce-saas-manager' ),
+			__( 'Updated', 'ecommerce-saas-manager' ) => $template && ! empty( $template['updated_at'] )
+				? $template['updated_at'] : __( 'Not saved yet', 'ecommerce-saas-manager' ),
+		);
+		foreach ( $rows as $label => $value ) {
+			echo '<dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $value ) . '</dd>';
+		}
+		echo '</dl>';
+		echo '<p class="esm-template-placeholders"><strong>' . esc_html__( 'Placeholders', 'ecommerce-saas-manager' ) . '</strong><br>';
+		foreach ( array( 'owner_name', 'site_name', 'store_name', 'store_url', 'plan_name', 'amount', 'currency', 'billing_cycle', 'trial_ends_at', 'expires_at', 'pay_url', 'dashboard_url', 'invoice_number', 'invoice_total', 'invoice_url' ) as $placeholder ) {
+			echo '<code>{{' . esc_html( $placeholder ) . '}}</code> ';
+		}
+		echo '</p>';
+		echo '</aside>';
+
+		echo '<div class="esm-settings-main">';
+		$this->render_form( $template, $tab );
+		echo '<section class="esm-design-form-card esm-template-preview">';
+		echo '<h2>' . esc_html__( 'Email preview', 'ecommerce-saas-manager' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'Sample values. Subject and body update as you type; save to refresh everything else.', 'ecommerce-saas-manager' ) . '</p>';
+		printf(
+			'<iframe id="esm-template-preview" title="%s" srcdoc="%s"></iframe>',
+			esc_attr__( 'Email preview', 'ecommerce-saas-manager' ),
+			esc_attr( $this->preview_html( $template, $tab ) )
+		);
+		echo '</section>';
+		echo '</div></div>';
+	}
+
+	/**
+	 * Preview HTML: current subject/body (built-in copy when
+	 * empty) with sample placeholder values, inside the same
+	 * general wrapper used for outgoing email.
+	 *
+	 * @param array|null $template Template being edited.
+	 * @param string     $tab      Current channel tab.
+	 * @return string
+	 */
+	private function preview_html( $template, $tab ) {
+		$defaults = BillingNotifier::default_copy();
+		$key      = $template ? (string) $template['key'] : '';
+		$fallback = isset( $defaults[ $key ] ) ? $defaults[ $key ]
+			: array( 'subject' => __( 'Your subject here', 'ecommerce-saas-manager' ), 'body' => __( "Hi {{owner_name}},\n\nYour email body here.", 'ecommerce-saas-manager' ) );
+		$subject  = $template && '' !== trim( (string) $template['subject'] ) ? (string) $template['subject'] : $fallback['subject'];
+		$body     = $template && '' !== trim( (string) $template['body'] ) ? (string) $template['body'] : $fallback['body'];
+
+		$site_name = EmailWrapper::site_name();
+		$samples   = array(
+			'owner_name'     => 'Alex',
+			'name'           => 'Alex',
+			'site_name'      => $site_name,
+			'store_name'     => __( 'My Store', 'ecommerce-saas-manager' ),
+			'store_url'      => network_home_url( '/' ),
+			'plan_name'      => 'Professional',
+			'amount'         => '79.99',
+			'currency'       => 'USD',
+			'billing_cycle'  => 'monthly',
+			'trial_ends_at'  => date_i18n( get_option( 'date_format', 'F j, Y' ), time() + ( 7 * DAY_IN_SECONDS ) ),
+			'expires_at'     => date_i18n( get_option( 'date_format', 'F j, Y' ), time() + ( 30 * DAY_IN_SECONDS ) ),
+			'pay_url'        => network_home_url( '/dashboard/?section=plans' ),
+			'dashboard_url'  => network_home_url( '/dashboard/' ),
+			'invoice_number' => 'INV-2026-000001',
+			'invoice_total'  => '79.99 USD',
+			'invoice_url'    => network_home_url( '/dashboard/?section=billing' ),
+		);
+		foreach ( $samples as $name => $value ) {
+			$subject = str_replace( '{{' . $name . '}}', $value, $subject );
+			$body    = str_replace( '{{' . $name . '}}', $value, $body );
+		}
+
+		return EmailWrapper::wrap(
+			$subject,
+			$body,
+			__( 'Open your dashboard', 'ecommerce-saas-manager' ),
+			network_home_url( '/dashboard/' ),
+			$site_name
+		);
+	}
+
+	/**
+	 * Create/edit template form (right column of its own page).
 	 *
 	 * @param array|null $template Template being edited.
 	 * @param string     $tab      Current channel tab.
@@ -446,13 +599,10 @@ class EmailTemplatesAdminPage {
 		$channel     = $template ? $template['channel'] : $tab;
 		$group       = $template ? $template['group'] : 'general';
 
+		echo '<section class="esm-design-form-card">';
 		echo '<h2>' . ( $template
 			? esc_html__( 'Edit Template', 'ecommerce-saas-manager' )
 			: esc_html__( 'Create Template', 'ecommerce-saas-manager' ) ) . '</h2>';
-		if ( $template ) {
-			echo '<p><a href="' . esc_url( self::url( array( 'channel' => $tab ) ) ) . '">'
-				. esc_html__( 'Create a new template instead', 'ecommerce-saas-manager' ) . '</a></p>';
-		}
 		echo '<form method="post" action="' . esc_url( self::url( array( 'channel' => $tab ) ) ) . '">';
 		wp_nonce_field( 'esm_template_save_' . $template_id );
 		echo '<input type="hidden" name="esm_template_action" value="save">';
@@ -497,9 +647,9 @@ class EmailTemplatesAdminPage {
 			. esc_attr( $template ? $template['subject'] : '' ) . '" class="large-text"></td></tr>';
 
 		echo '<tr><th scope="row"><label for="esm-template-body">' . esc_html__( 'Body', 'ecommerce-saas-manager' ) . '</label></th>';
-		echo '<td><textarea id="esm-template-body" name="template[body]" rows="8" class="large-text">'
+		echo '<td><textarea id="esm-template-body" name="template[body]" rows="10" class="large-text">'
 			. esc_textarea( $template ? $template['body'] : '' ) . '</textarea>'
-			. '<p class="description">' . esc_html__( 'Sent as branded HTML email. Empty body uses the built-in copy. Placeholders: {{owner_name}} {{site_name}} {{store_name}} {{store_url}} {{plan_name}} {{amount}} {{currency}} {{billing_cycle}} {{trial_ends_at}} {{expires_at}} {{pay_url}} {{dashboard_url}} {{invoice_number}} {{invoice_total}} {{invoice_url}}.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+			. '<p class="description">' . esc_html__( 'Sent inside the branded wrapper (logo header + footer). Empty body uses the built-in copy shown in the preview.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
 
 		echo '<tr><th scope="row">' . esc_html__( 'Active', 'ecommerce-saas-manager' ) . '</th>';
 		echo '<td><label><input name="template[is_active]" type="checkbox" value="1"'
@@ -507,7 +657,19 @@ class EmailTemplatesAdminPage {
 			. esc_html__( 'Template is active', 'ecommerce-saas-manager' ) . '</label></td></tr>';
 
 		echo '</tbody></table>';
-		submit_button( __( 'Save Template', 'ecommerce-saas-manager' ) );
-		echo '</form>';
+		echo '<p class="submit">';
+		printf(
+			'<button type="submit" class="button button-primary">%s</button> ',
+			esc_html( $template
+				? __( 'Save Template', 'ecommerce-saas-manager' )
+				: __( 'Create Template', 'ecommerce-saas-manager' ) )
+		);
+		printf(
+			'<a class="button" href="%s">%s</a>',
+			esc_url( self::url( array( 'channel' => $tab ) ) ),
+			esc_html__( 'Cancel', 'ecommerce-saas-manager' )
+		);
+		echo '</p></form></section>';
 	}
+
 }

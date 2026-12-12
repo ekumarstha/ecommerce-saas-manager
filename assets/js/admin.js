@@ -1105,7 +1105,7 @@
 		} );
 
 		/* Edit/detail links open in the popup (form fetched with nonce). */
-		wrap.querySelectorAll( 'table a[href*="action=edit"], table a[href*="coupon_id="], table a[href*="subscription_id="], table a[href*="invoice_id="], table a[href*="template_id="], table a[href*="view=detail"]' )
+		wrap.querySelectorAll( 'table a[href*="action=edit"]:not([data-esm-no-popup]), table a[href*="coupon_id="]:not([data-esm-no-popup]), table a[href*="subscription_id="]:not([data-esm-no-popup]), table a[href*="invoice_id="]:not([data-esm-no-popup]), table a[href*="template_id="]:not([data-esm-no-popup]), table a[href*="view=detail"]:not([data-esm-no-popup])' )
 			.forEach( function ( link ) {
 				link.addEventListener( 'click', function ( event ) {
 					event.preventDefault();
@@ -1150,7 +1150,33 @@
 			}
 		} );
 
-		/* Tables start at the first column (not scrolled sideways). */
+		/* Email template preview: subject/body update as you type. */
+	(function () {
+		var frame = document.getElementById( 'esm-template-preview' );
+		var subject = document.getElementById( 'esm-template-subject' );
+		var body = document.getElementById( 'esm-template-body' );
+		if ( ! frame || ! subject || ! body ) { return; }
+		function update() {
+			var doc = frame.contentDocument;
+			if ( ! doc ) { return; }
+			var heading = doc.querySelector( '[data-esm-preview-subject]' );
+			if ( heading && subject.value.trim() ) { heading.textContent = subject.value; }
+			var content = doc.querySelector( '[data-esm-preview-body]' );
+			if ( content && body.value.trim() ) {
+				content.innerHTML = '';
+				body.value.trim().split( /\n\s*\n/ ).forEach( function ( paragraph ) {
+					var p = doc.createElement( 'p' );
+					p.setAttribute( 'style', 'margin:0 0 16px;font-size:15px;line-height:1.65;color:#24304d;white-space:pre-line;' );
+					p.textContent = paragraph.trim();
+					content.appendChild( p );
+				} );
+			}
+		}
+		subject.addEventListener( 'input', update );
+		body.addEventListener( 'input', update );
+	})();
+
+	/* Tables start at the first column (not scrolled sideways). */
 		wrap.querySelectorAll( '.esm-design-table-wrap, .esm-types-table-wrap' ).forEach( function ( scroller ) { scroller.scrollLeft = 0; } );
 		window.requestAnimationFrame( function () {
 			wrap.querySelectorAll( '.esm-design-table-wrap, .esm-types-table-wrap' ).forEach( function ( scroller ) { scroller.scrollLeft = 0; } );

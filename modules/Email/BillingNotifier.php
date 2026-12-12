@@ -822,9 +822,8 @@ class BillingNotifier {
 	}
 
 	/**
-	 * Branded MyEcommercey HTML wrapper. Plain-text bodies are
-	 * escaped and paragraphed; bodies that already contain HTML
-	 * (admin-edited) are used as-is inside the layout.
+	 * Branded HTML email via the general EmailWrapper
+	 * (platform logo header, body, CTA, footer).
 	 *
 	 * @param string $subject Subject (heading).
 	 * @param string $body Body after placeholder replacement.
@@ -834,59 +833,8 @@ class BillingNotifier {
 	 * @return string HTML email.
 	 */
 	private function wrap_html( $subject, $body, $cta_label, $cta_url, $placeholders ) {
-		if ( preg_match( '/<\s*(p|div|table|br|a|strong|ul|ol|h[1-6])\b/i', $body ) ) {
-			$content = wp_kses_post( $body );
-		} else {
-			$paragraphs = preg_split( "/\n\s*\n/", trim( $body ) );
-			$content    = '';
-			foreach ( (array) $paragraphs as $paragraph ) {
-				$content .= '<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#24304d;">'
-					. nl2br( esc_html( trim( $paragraph ) ) ) . '</p>';
-			}
-			// Linkify bare URLs in plain-text copy.
-			$content = preg_replace(
-				'#(https?://[^\s<]+)#',
-				'<a href="$1" style="color:#0866f5;text-decoration:underline;">$1</a>',
-				$content
-			);
-		}
-
-		$site_name = isset( $placeholders['site_name'] ) ? $placeholders['site_name'] : 'MyEcommercey';
-		$button    = '';
-		if ( '' !== (string) $cta_label && '' !== (string) $cta_url ) {
-			$button = '<p style="margin:24px 0 8px;text-align:center;">'
-				. '<a href="' . esc_url( $cta_url ) . '" style="display:inline-block;background:#0866f5;color:#ffffff;'
-				. 'font-size:15px;font-weight:600;text-decoration:none;padding:13px 30px;border-radius:8px;">'
-				. esc_html( $cta_label ) . '</a></p>';
-		}
-
-		return '<!DOCTYPE html><html><head><meta charset="UTF-8">'
-			. '<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
-			. '<body style="margin:0;padding:0;background:#eef2f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">'
-			. '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f8;padding:28px 12px;">'
-			. '<tr><td align="center">'
-			. '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(16,35,68,.08);">'
-			. '<tr><td style="background:#09285d;padding:22px 32px;">'
-			. '<span style="font-size:22px;font-weight:700;color:#ffffff;">' . esc_html( $site_name ) . '</span>'
-			. '<span style="display:block;font-size:12px;color:#ffc61a;margin-top:2px;letter-spacing:.4px;">SMART ECOMMERCE WEBSITE BUILDER</span>'
-			. '</td></tr>'
-			. '<tr><td style="padding:28px 32px 8px;">'
-			. '<h1 style="margin:0 0 18px;font-size:20px;line-height:1.35;color:#102344;">' . esc_html( $subject ) . '</h1>'
-			. $content
-			. $button
-			. '</td></tr>'
-			. '<tr><td style="padding:18px 32px 26px;border-top:1px solid #e5ebf5;">'
-			. '<p style="margin:0;font-size:12px;line-height:1.6;color:#7a879e;">'
-			. esc_html(
-				sprintf(
-					/* translators: %s: site name. */
-					__( 'You received this email because you have an account at %s.', 'ecommerce-saas-manager' ),
-					$site_name
-				)
-			)
-			. ' <a href="' . esc_url( home_url( '/dashboard/' ) ) . '" style="color:#0866f5;">'
-			. esc_html__( 'Open your dashboard', 'ecommerce-saas-manager' ) . '</a></p>'
-			. '</td></tr>'
-			. '</table></td></tr></table></body></html>';
+		$site_name = isset( $placeholders['site_name'] ) ? (string) $placeholders['site_name'] : '';
+		return EmailWrapper::wrap( $subject, $body, $cta_label, $cta_url, $site_name );
 	}
+
 }
