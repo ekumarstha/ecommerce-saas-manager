@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,12 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.5.1 =
+* Fix: migration 006 explicitly alters saas_stores.blog_id to
+  nullable (dbDelta in 005 did not change existing column
+  nullability, so creating a website record failed). Store insert
+  failures now log the database error.
 
 = 1.5.0 =
 * Website provisioning engine — migration 005 (provisioning jobs/

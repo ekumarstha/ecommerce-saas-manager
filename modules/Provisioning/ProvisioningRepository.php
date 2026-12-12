@@ -54,7 +54,14 @@ class ProvisioningRepository {
 		global $wpdb;
 		$data['created_at'] = $this->now();
 		$data['updated_at'] = $this->now();
-		return false === $wpdb->insert( $this->table( 'stores' ), $data ) ? 0 : (int) $wpdb->insert_id;
+		$result             = $wpdb->insert( $this->table( 'stores' ), $data );
+		if ( false === $result ) {
+			// Surface the database error in the PHP log; the admin UI
+			// only shows a generic message.
+			error_log( '[ecommerce-saas-manager] insert_store failed: ' . $wpdb->last_error ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			return 0;
+		}
+		return (int) $wpdb->insert_id;
 	}
 
 	/**
