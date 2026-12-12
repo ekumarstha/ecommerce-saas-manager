@@ -521,19 +521,23 @@
 					setProgress(percent, label);
 
 					if (job.status === 'completed') {
-						setProgress(100, 'Your store is ready!');
-						$('[data-gs-progress-title]').textContent = '🎉 Your store is ready!';
+						setProgress(100, 'Your ecommerce website is ready!');
+						$('[data-gs-progress-title]').textContent = '🎉 Your ecommerce website is ready!';
 						var storeUrl = (store && store.url) || job.preview_url || '';
 						var dashboardUrl = job.dashboard_url || (store && store.dashboard_url) || '';
 						showResult(
-							'<p>Your store <span class="esm-gs-store-url">' + esc(storeUrl) + '</span> ' +
+							'<p>Your ecommerce website <span class="esm-gs-store-url">' + esc(storeUrl) + '</span> ' +
 							'is generated with your design and sample products. It is in preview mode — ' +
 							'add your real products, then publish when you are ready.</p>' +
+							(dashboardUrl ? '<p>Taking you to your store admin…</p>' : '') +
 							'<div class="esm-gs-result-actions">' +
-							(storeUrl ? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(storeUrl) + '">Preview my store</a>' : '') +
-							(dashboardUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(dashboardUrl) + '">Go to my dashboard</a>' : '') +
+							(dashboardUrl ? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(dashboardUrl) + '">Go to my store admin</a>' : '') +
+							(storeUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(storeUrl) + '">Preview my ecommerce website</a>' : '') +
 							'</div>'
 						);
+						if (dashboardUrl) {
+							setTimeout(function () { window.location.href = dashboardUrl; }, 2500);
+						}
 						return;
 					}
 					if (job.status === 'failed') {
@@ -601,7 +605,7 @@
 					showResult(
 						'<p>' + esc(data.message || 'Complete payment to activate your plan and generate your store.') + '</p>' +
 						'<div class="esm-gs-result-actions">' +
-						'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my dashboard</a></div>'
+						'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a></div>'
 					);
 					return;
 				}
@@ -611,7 +615,7 @@
 						'<p>Your account and trial are ready, but we could not start store generation. ' +
 						'Please log in and try creating your store again, or contact support.</p>' +
 						'<div class="esm-gs-result-actions">' +
-						'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my dashboard</a></div>'
+						'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a></div>'
 					);
 					return;
 				}
@@ -622,7 +626,7 @@
 				}
 				showProgress('Account created', 'Your account is ready.', 100);
 				showResult('<div class="esm-gs-result-actions">' +
-					'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my dashboard</a></div>');
+					'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a></div>');
 			}).catch(function (err) {
 				state.submitting = false;
 				createBtn.disabled = false;
@@ -659,7 +663,7 @@
 				}
 			}).then(function (data) {
 				if (data.rest_nonce) { nonce = data.rest_nonce; }
-				showAlert('Welcome back! Redirecting to your dashboard…', 'success');
+				showAlert('Welcome back! Redirecting to your store admin…', 'success');
 				window.location.href = data.redirect_url || data.dashboard_url || '/wp-admin/';
 			}).catch(function (err) {
 				state.submitting = false;
