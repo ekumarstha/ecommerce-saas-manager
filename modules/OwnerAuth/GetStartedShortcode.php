@@ -190,7 +190,7 @@ class GetStartedShortcode {
 						<ol class="esm-gs-steps" data-gs-steps>
 							<li class="is-active" data-step-indicator="1"><span>1</span><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></li>
 							<li data-step-indicator="2"><span>2</span><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="3"><span>3</span><?php esc_html_e( 'Shipping & Payment', 'ecommerce-saas-manager' ); ?></li>
+							<li data-step-indicator="3"><span>3</span><?php esc_html_e( 'Store Setup', 'ecommerce-saas-manager' ); ?></li>
 							<li data-step-indicator="4"><span>4</span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></li>
 							<li data-step-indicator="5"><span>5</span><?php esc_html_e( 'Create', 'ecommerce-saas-manager' ); ?></li>
 						</ol>
@@ -283,8 +283,43 @@ class GetStartedShortcode {
 							</div>
 						</fieldset>
 
-						<!-- Step 3: Shipping & Payment -->
+						<!-- Step 3: Store setup -->
 						<fieldset class="esm-gs-step" data-gs-step="3" hidden>
+							<p class="esm-gs-group-label"><?php esc_html_e( 'Your products', 'ecommerce-saas-manager' ); ?></p>
+							<label class="esm-gs-method">
+								<input type="radio" name="products_mode" value="sample" checked>
+								<span><strong><?php esc_html_e( 'Start with sample products', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'We add demo products for your category. Replace them with yours later.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<label class="esm-gs-method">
+								<input type="radio" name="products_mode" value="import">
+								<span><strong><?php esc_html_e( 'I will import my products', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Start empty and import your product list (CSV) from your store admin.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<label class="esm-gs-method">
+								<input type="radio" name="products_mode" value="create" data-gs-products-create>
+								<span><strong><?php esc_html_e( 'Create my first product now', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Add one product now, more anytime in your store admin.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<div class="esm-gs-subfield" data-gs-first-product hidden>
+								<div class="esm-gs-row">
+									<div class="esm-gs-field">
+										<label for="<?php echo esc_attr( $uid ); ?>-first-product"><?php esc_html_e( 'Product name', 'ecommerce-saas-manager' ); ?></label>
+										<input type="text" id="<?php echo esc_attr( $uid ); ?>-first-product" name="first_product_name" placeholder="<?php esc_attr_e( 'e.g. Chicken Burger', 'ecommerce-saas-manager' ); ?>">
+										<p class="esm-gs-error" data-error-for="first_product_name" hidden></p>
+									</div>
+									<div class="esm-gs-field">
+										<label for="<?php echo esc_attr( $uid ); ?>-first-price"><?php esc_html_e( 'Price', 'ecommerce-saas-manager' ); ?></label>
+										<input type="number" min="0" step="0.01" id="<?php echo esc_attr( $uid ); ?>-first-price" name="first_product_price" placeholder="9.99">
+									</div>
+								</div>
+							</div>
+							<div class="esm-gs-field">
+								<label for="<?php echo esc_attr( $uid ); ?>-categories"><?php esc_html_e( 'Your product categories (optional)', 'ecommerce-saas-manager' ); ?></label>
+								<input type="text" id="<?php echo esc_attr( $uid ); ?>-categories" name="product_categories" placeholder="<?php esc_attr_e( 'e.g. Pizza, Burgers, Drinks', 'ecommerce-saas-manager' ); ?>">
+								<p class="esm-gs-hint"><?php esc_html_e( 'Separate with commas. We create these categories in your store automatically.', 'ecommerce-saas-manager' ); ?></p>
+							</div>
+
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Shipping methods', 'ecommerce-saas-manager' ); ?></p>
 							<label class="esm-gs-method">
 								<input type="checkbox" name="shipping_methods" value="free_shipping" checked>

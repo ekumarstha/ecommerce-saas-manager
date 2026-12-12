@@ -65,6 +65,38 @@ trait ContentSetupTrait {
 		$ctx['category_ids'] = array();
 		$created    = 0;
 
+		// Owner-named categories from sign-up are created for them.
+		$owner_categories = $this->list_answer( $ctx, 'product_categories' );
+		$products_mode    = sanitize_key( (string) $this->answer( $ctx, 'products_mode', 'sample' ) );
+		foreach ( $owner_categories as $owner_name ) {
+			$name = sanitize_text_field( (string) $owner_name );
+			if ( '' === $name ) {
+				continue;
+			}
+			$slug = sanitize_title( $name );
+			$term = get_term_by( 'slug', $slug, 'product_cat' );
+			if ( ! $term ) {
+				$result = wp_insert_term( $name, 'product_cat', array( 'slug' => $slug ) );
+				if ( is_wp_error( $result ) ) {
+					continue;
+				}
+				$term_id = (int) $result['term_id'];
+				$created++;
+			} else {
+				$term_id = (int) $term->term_id;
+			}
+			$ctx['category_ids'][ $slug ] = $term_id;
+			if ( ! isset( $ctx['owner_category_id'] ) ) {
+				$ctx['owner_category_id'] = $term_id;
+			}
+		}
+
+		// Template dataset categories: with sample products, or as a
+		// starting structure when the owner named none.
+		if ( 'sample' !== $products_mode && $owner_categories ) {
+			return array( 'categories' => count( $ctx['category_ids'] ), 'created' => $created );
+		}
+
 		foreach ( $dataset['categories'] as $category ) {
 			if ( empty( $category['name'] ) ) {
 				continue;
@@ -98,6 +130,44 @@ trait ContentSetupTrait {
 	}
 
 	/**
+	 * Create the owner's first product from sign-up answers.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function create_first_product( &$ctx ) {
+		$name = sanitize_text_field( (string) $this->answer( $ctx, 'first_product_name', '' ) );
+		if ( '' === $name || ! class_exists( 'WC_Product_Simple' ) ) {
+			return array( 'skipped' => 'no first product given' );
+		}
+		$existing = get_posts(
+			array(
+				'post_type'      => 'product',
+				'post_status'    => array( 'publish', 'draft' ),
+				'title'          => $name,
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+			)
+		);
+		if ( $existing ) {
+			return array( 'imported' => 0, 'skipped_count' => 1, 'first_product_id' => (int) $existing[0] );
+		}
+		$product = new \WC_Product_Simple();
+		$product->set_name( $name );
+		$product->set_status( 'publish' );
+		$product->set_catalog_visibility( 'visible' );
+		$price = $this->answer( $ctx, 'first_product_price', '' );
+		if ( is_numeric( $price ) ) {
+			$product->set_regular_price( (string) max( 0, (float) $price ) );
+		}
+		if ( ! empty( $ctx['owner_category_id'] ) ) {
+			$product->set_category_ids( array( (int) $ctx['owner_category_id'] ) );
+		}
+		$product_id = $product->save();
+		return array( 'imported' => $product_id ? 1 : 0, 'first_product_id' => (int) $product_id );
+	}
+
+	/**
 	 * Step: import sample products via WooCommerce CRUD (section 39).
 	 *
 	 * Products are drafts (never purchasable) marked with sample meta,
@@ -107,6 +177,14 @@ trait ContentSetupTrait {
 	 * @return array Step context.
 	 */
 	private function step_import_sample_products( &$ctx ) {
+		$products_mode = sanitize_key( (string) $this->answer( $ctx, 'products_mode', 'sample' ) );
+		update_option( 'ecommerce_saas_manager_products_mode', $products_mode );
+		if ( 'create' === $products_mode ) {
+			return $this->create_first_product( $ctx );
+		}
+		if ( 'import' === $products_mode ) {
+			return array( 'skipped' => 'owner will import products' );
+		}
 		if ( ! $this->bool_answer( $ctx, 'generate_sample_content', true ) ) {
 			return array( 'skipped' => 'sample content disabled' );
 		}

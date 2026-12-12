@@ -526,6 +526,31 @@ class OwnerAuthService {
 		$tax_rate = max( 0, min( 100, $tax_rate ) );
 		$prices_include_tax = ! empty( $input['prices_include_tax'] );
 
+		// Products: sample / import later / create first product now,
+		// plus owner-named product categories to auto-create.
+		$products_mode = isset( $input['products_mode'] ) ? sanitize_key( (string) $input['products_mode'] ) : 'sample';
+		if ( ! in_array( $products_mode, array( 'sample', 'import', 'create' ), true ) ) {
+			$products_mode = 'sample';
+		}
+		$product_categories = array();
+		$raw_categories     = isset( $input['product_categories'] ) ? $input['product_categories'] : array();
+		if ( is_string( $raw_categories ) ) {
+			$raw_categories = explode( ',', $raw_categories );
+		}
+		if ( is_array( $raw_categories ) ) {
+			foreach ( $raw_categories as $cat_name ) {
+				$cat_name = sanitize_text_field( (string) $cat_name );
+				if ( '' !== $cat_name && ! in_array( $cat_name, $product_categories, true ) ) {
+					$product_categories[] = $cat_name;
+				}
+				if ( count( $product_categories ) >= 20 ) {
+					break;
+				}
+			}
+		}
+		$first_product_name  = isset( $input['first_product_name'] ) ? sanitize_text_field( (string) $input['first_product_name'] ) : '';
+		$first_product_price = isset( $input['first_product_price'] ) ? $this->money_string( $input['first_product_price'] ) : '0';
+
 		$fields = array();
 		if ( '' === $name ) {
 			$fields['name'] = __( 'Please enter your name.', 'ecommerce-saas-manager' );
@@ -747,7 +772,11 @@ class OwnerAuthService {
 						? array( array( 'country' => $country, 'state' => '', 'rate' => $tax_rate, 'name' => 'Tax' ) )
 						: array(),
 					'prices_include_tax'      => $prices_include_tax,
-					'generate_sample_content' => true,
+					'products_mode'           => $products_mode,
+					'product_categories'      => $product_categories,
+					'first_product_name'      => $first_product_name,
+					'first_product_price'     => $first_product_price,
+					'generate_sample_content' => 'sample' === $products_mode,
 				),
 			)
 		);

@@ -443,6 +443,9 @@
 				}
 			}
 			if (step === 3) {
+				if (radioValue('products_mode') === 'create' && !value('first_product_name')) {
+					fail('first_product_name', 'Please enter your first product name.');
+				}
 				if (!checkedValues('shipping_methods').length) { fail('shipping_methods', 'Please choose at least one shipping method.'); }
 				if (!checkedValues('payment_methods').length) { fail('payment_methods', 'Please choose at least one payment method.'); }
 			}
@@ -488,6 +491,11 @@
 				$('[data-gs-flat-cost-wrap]').hidden = !flatRateToggle.checked;
 			});
 		}
+		$$('input[name="products_mode"]').forEach(function (radio) {
+			radio.addEventListener('change', function () {
+				$('[data-gs-first-product]').hidden = radioValue('products_mode') !== 'create';
+			});
+		});
 		$$('input[name="selling_locations"]').forEach(function (radio) {
 			radio.addEventListener('change', function () {
 				$('[data-gs-selling-countries]').hidden = radioValue('selling_locations') !== 'countries';
@@ -519,6 +527,10 @@
 				['Design', templateLabel],
 				['Store address', subdomainInput.value.trim() + suffix],
 				['Location', [value('city'), value('country')].filter(Boolean).join(', ')],
+				['Products', radioValue('products_mode') === 'import' ? 'I will import my products'
+					: radioValue('products_mode') === 'create' ? ('Create first product: ' + value('first_product_name'))
+					: 'Sample products'],
+				['Categories', value('product_categories') || 'Auto for my category'],
 				['Shipping', methodNames('shipping_methods')],
 				['Payment', methodNames('payment_methods')],
 				['Sell to', radioValue('selling_locations') === 'worldwide' ? 'Worldwide'
@@ -642,6 +654,10 @@
 					flat_rate_cost: value('flat_rate_cost'),
 					free_shipping_minimum: value('free_shipping_minimum'),
 					payment_methods: checkedValues('payment_methods'),
+					products_mode: radioValue('products_mode') || 'sample',
+					product_categories: value('product_categories').split(',').map(function (c) { return c.trim(); }).filter(Boolean),
+					first_product_name: value('first_product_name'),
+					first_product_price: value('first_product_price'),
 					selling_locations: radioValue('selling_locations') || 'country',
 					selling_countries: checkedValues('selling_countries'),
 					tax_mode: radioValue('tax_mode') || 'later',
