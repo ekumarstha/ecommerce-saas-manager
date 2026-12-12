@@ -1272,7 +1272,7 @@ class OwnerAuthService {
 	 * (session ID stripped) so refreshes never re-verify.
 	 */
 	public function maybe_handle_checkout_success() {
-		if ( empty( $_GET['session_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- session verified via Stripe API below.
+		if ( empty( $_GET['rt'] ) && empty( $_GET['session_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- verified via Stripe API below.
 			return;
 		}
 		$checkout = isset( $_GET['checkout'] ) ? sanitize_key( wp_unslash( $_GET['checkout'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flag.
@@ -1283,7 +1283,8 @@ class OwnerAuthService {
 		if ( ! $this->stripe_configured() ) {
 			return;
 		}
-		$session_id = sanitize_text_field( wp_unslash( $_GET['session_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- verified via Stripe API.
+		$return_token = isset( $_GET['rt'] ) ? sanitize_key( wp_unslash( $_GET['rt'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- mapped server-side.
+		$session_id   = isset( $_GET['session_id'] ) ? sanitize_text_field( wp_unslash( $_GET['session_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- legacy, verified via Stripe API.
 		// Logged-in owners may only record their own checkout;
 		// anonymous email pay-link returns and super admins are
 		// verified purely by the Stripe API + session metadata.
@@ -1291,7 +1292,9 @@ class OwnerAuthService {
 		if ( is_user_logged_in() && ! is_super_admin() ) {
 			$expected_owner = get_current_user_id();
 		}
-		$result  = $this->stripe_service->verify_checkout_session( $session_id, $expected_owner );
+		$result  = '' !== $return_token
+			? $this->stripe_service->verify_return_token( $return_token, $expected_owner )
+			: $this->stripe_service->verify_checkout_session( $session_id, $expected_owner );
 		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : 'websites'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- redirect target section only.
 		if ( is_wp_error( $result ) ) {
 			if ( $this->logger ) {

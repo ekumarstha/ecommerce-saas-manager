@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.24
+Stable tag: 1.20.25
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,10 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.25 =
+* Stripe success return uses short random token (no cs_test_/cs_live_ session ID in URL, LiteSpeed WAF-safe), mapped server-side and verified via Stripe API.
+* Reconcile pending Stripe subscriptions hourly cron + throttled dashboard/network-admin load: paid checkout sessions/invoices by customer/metadata applied idempotently, pending store created.
 
 = 1.20.24 =
 * Stripe recording fix: Checkout success return now carries session_id and the server verifies the session via the Stripe API, then records the pending renewal plan change, subscription activation, invoice and payment, and queues pending-onboarding store creation — no longer dependent on the webhook secret being set. Idempotent with the webhook in either order.

@@ -616,6 +616,12 @@ final class Plugin {
 		if ( is_main_site() && ! wp_next_scheduled( 'ecommerce_saas_manager_daily_billing' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ecommerce_saas_manager_daily_billing' );
 		}
+		add_action( 'ecommerce_saas_manager_stripe_reconcile', array( $this, 'run_stripe_reconcile' ) );
+		if ( is_main_site() && ! wp_next_scheduled( 'ecommerce_saas_manager_stripe_reconcile' ) ) {
+			wp_schedule_event( time() + 5 * MINUTE_IN_SECONDS, 'hourly', 'ecommerce_saas_manager_stripe_reconcile' );
+		}
+		add_action( 'template_redirect', array( $this, 'maybe_reconcile_on_dashboard' ), 8 );
+		add_action( 'admin_init', array( $this, 'maybe_reconcile_on_admin' ), 25 );
 	}
 
 	/**
@@ -1055,6 +1061,33 @@ final class Plugin {
 	 * Daily billing cron: process due subscription transitions and
 	 * overdue invoices. Data is always preserved (spec section 13).
 	 */
+	public function run_stripe_reconcile() {
+		if ( $this->stripe_service ) {
+			$this->stripe_service->reconcile_pending_subscriptions( 0, 50 );
+		}
+	}
+
+	/** Throttled reconcile when owner opens dashboard. */
+	public function maybe_reconcile_on_dashboard() {
+		if ( ! is_main_site() || ! is_user_logged_in() || is_super_admin() || ! $this->stripe_service ) { return; }
+		$path = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path only.
+		if ( false === strpos( $path, '/dashboard' ) ) { return; }
+		$key = 'esm_stripe_reconcile_owner_' . get_current_user_id();
+		if ( get_site_transient( $key ) ) { return; }
+		set_site_transient( $key, 1, 5 * MINUTE_IN_SECONDS );
+		$this->stripe_service->reconcile_pending_subscriptions( get_current_user_id(), 20 );
+	}
+
+	/** Throttled reconcile on SaaS network-admin pages. */
+	public function maybe_reconcile_on_admin() {
+		if ( ! is_network_admin() || ! current_user_can( 'manage_network' ) || ! $this->stripe_service ) { return; }
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only.
+		if ( 0 !== strpos( $page, 'saas-' ) && 0 !== strpos( $page, 'ecommerce-saas' ) ) { return; }
+		if ( get_site_transient( 'esm_stripe_reconcile_admin' ) ) { return; }
+		set_site_transient( 'esm_stripe_reconcile_admin', 1, 5 * MINUTE_IN_SECONDS );
+		$this->stripe_service->reconcile_pending_subscriptions( 0, 50 );
+	}
+
 	public function run_daily_billing() {
 		if ( $this->subscription_service ) {
 			$this->subscription_service->process_due_transitions();

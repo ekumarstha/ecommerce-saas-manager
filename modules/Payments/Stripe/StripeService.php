@@ -319,12 +319,25 @@ class StripeService {
 		$settings    = $this->settings->get_settings();
 		$success_url = ! empty( $args['success_url'] ) ? esc_url_raw( $args['success_url'] )
 			: ( ! empty( $settings['checkout_success_url'] ) ? $settings['checkout_success_url'] : home_url( '/?esm_checkout=success' ) );
-		// Stripe substitutes the real session ID on return; the
-		// success handler re-verifies it server-side via the API,
-		// so recording works even before/without a webhook secret.
-		if ( false === strpos( $success_url, 'session_id=' ) ) {
-			$success_url .= ( false === strpos( $success_url, '?' ) ? '?' : '&' ) . 'session_id={CHECKOUT_SESSION_ID}';
-		}
+		// Never put the Stripe session ID (cs_test_.../cs_live_...)
+		// in the return URL: LiteSpeed WAF blocks it with 403.
+		// Use a short random return token mapped server-side to
+		// this subscription/session; handler verifies via API.
+		$success_url = remove_query_arg( 'session_id', $success_url );
+		$return_token = strtolower( wp_generate_password( 16, false, false ) );
+		$success_url = add_query_arg( 'rt', $return_token, $success_url );
+		set_site_transient(
+			'esm_srt_' . hash( 'sha256', $return_token ),
+			array(
+				'subscription_id' => (int) $subscription->id,
+				'owner_id'        => (int) $subscription->owner_id,
+				'plan_id'         => (int) $checkout_plan_id,
+				'billing_cycle'   => $checkout_cycle,
+				'session_id'      => '',
+				'created'         => time(),
+			),
+			DAY_IN_SECONDS
+		);
 		$cancel_url  = ! empty( $args['cancel_url'] ) ? esc_url_raw( $args['cancel_url'] )
 			: ( ! empty( $settings['checkout_cancel_url'] ) ? $settings['checkout_cancel_url'] : home_url( '/?esm_checkout=cancelled' ) );
 
@@ -354,6 +367,7 @@ class StripeService {
 			'plan_id'               => (string) $checkout_plan_id,
 			'billing_cycle'         => $checkout_cycle,
 			'renewal'               => ! empty( $args['plan_id'] ) ? '1' : '0',
+			'return_token'          => $return_token,
 		);
 
 		$params = array(
@@ -406,6 +420,11 @@ class StripeService {
 				'provider_price_id'    => $price_id,
 			)
 		);
+		$return_map = get_site_transient( 'esm_srt_' . hash( 'sha256', $return_token ) );
+		if ( is_array( $return_map ) ) {
+			$return_map['session_id'] = isset( $session['id'] ) ? $session['id'] : '';
+			set_site_transient( 'esm_srt_' . hash( 'sha256', $return_token ), $return_map, DAY_IN_SECONDS );
+		}
 
 		return array(
 			'checkout_url' => isset( $session['url'] ) ? $session['url'] : '',
@@ -984,6 +1003,11 @@ class StripeService {
 			return new \WP_Error( 'esm_checkout_owner_mismatch', __( 'This checkout belongs to another account.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
 		}
 
+		$applied = $this->applied_checkout_sessions( $local );
+		if ( in_array( $session_id, $applied, true ) ) {
+			return array( 'subscription' => $local, 'invoice' => null, 'payment_status' => $payment_status, 'already_applied' => true );
+		}
+
 		// Normalize expanded objects back to IDs for the sync
 		// handlers, keeping the full objects for the steps below.
 		$stripe_subscription = isset( $session['subscription'] ) && is_array( $session['subscription'] ) ? $session['subscription'] : null;
@@ -1036,12 +1060,144 @@ class StripeService {
 			}
 		}
 
+		$this->mark_checkout_session_applied( (int) $local->id, $session_id );
 		$final = $this->subscriptions->repository()->get( (int) $local->id );
 		return array(
 			'subscription'   => $final ? $final : $updated,
 			'invoice'        => $invoice_row,
 			'payment_status' => $payment_status,
 		);
+	}
+
+
+	/** Applied checkout session IDs stored on subscription. */
+	private function applied_checkout_sessions( $local ) {
+		$metadata = json_decode( (string) $local->metadata_json, true );
+		return is_array( $metadata ) && ! empty( $metadata['stripe_applied_checkout_sessions'] ) && is_array( $metadata['stripe_applied_checkout_sessions'] )
+			? array_values( array_map( 'strval', $metadata['stripe_applied_checkout_sessions'] ) ) : array();
+	}
+
+	private function mark_checkout_session_applied( $subscription_id, $session_id ) {
+		$local = $this->subscriptions->repository()->get( (int) $subscription_id );
+		if ( ! $local ) { return; }
+		$metadata = json_decode( (string) $local->metadata_json, true );
+		if ( ! is_array( $metadata ) ) { $metadata = array(); }
+		$applied = isset( $metadata['stripe_applied_checkout_sessions'] ) && is_array( $metadata['stripe_applied_checkout_sessions'] ) ? $metadata['stripe_applied_checkout_sessions'] : array();
+		if ( ! in_array( $session_id, $applied, true ) ) { $applied[] = $session_id; }
+		$metadata['stripe_applied_checkout_sessions'] = array_slice( array_values( $applied ), -20 );
+		$this->subscriptions->repository()->update( (int) $subscription_id, array( 'metadata_json' => wp_json_encode( $metadata ) ) );
+	}
+
+	/**
+	 * Resolve short return token (no cs_... in URL) and verify.
+	 */
+	public function verify_return_token( $token, $expected_owner_id = 0 ) {
+		$token = sanitize_key( (string) $token );
+		if ( strlen( $token ) < 12 ) {
+			return new \WP_Error( 'esm_return_token_invalid', __( 'Invalid checkout return.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+		$map = get_site_transient( 'esm_srt_' . hash( 'sha256', $token ) );
+		if ( ! is_array( $map ) || empty( $map['subscription_id'] ) ) {
+			// Token expired/lost: reconciliation on dashboard load
+			// will still find the paid session by customer/metadata.
+			return new \WP_Error( 'esm_return_token_expired', __( 'Checkout return expired; payment will be reconciled automatically.', 'ecommerce-saas-manager' ), array( 'status' => 410 ) );
+		}
+		if ( $expected_owner_id > 0 && (int) $map['owner_id'] !== (int) $expected_owner_id ) {
+			return new \WP_Error( 'esm_checkout_owner_mismatch', __( 'This checkout belongs to another account.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+		if ( ! empty( $map['session_id'] ) ) {
+			$result = $this->verify_checkout_session( $map['session_id'], $expected_owner_id );
+			if ( ! is_wp_error( $result ) ) {
+				delete_site_transient( 'esm_srt_' . hash( 'sha256', $token ) );
+			}
+			return $result;
+		}
+		$local = $this->subscriptions->repository()->get( absint( $map['subscription_id'] ) );
+		if ( $local && $this->reconcile_subscription( $local ) ) {
+			delete_site_transient( 'esm_srt_' . hash( 'sha256', $token ) );
+			return array( 'subscription' => $this->subscriptions->repository()->get( (int) $local->id ), 'invoice' => null, 'payment_status' => 'paid' );
+		}
+		return new \WP_Error( 'esm_checkout_not_paid', __( 'Stripe has not confirmed this payment yet.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+	}
+
+	/**
+	 * Reconcile pending Stripe subscriptions (paid checkout whose
+	 * return/webhook never landed). Idempotent.
+	 *
+	 * @param int $owner_id Limit to owner (0 = all).
+	 * @param int $limit Max candidates.
+	 * @return int Number reconciled.
+	 */
+	public function reconcile_pending_subscriptions( $owner_id = 0, $limit = 20 ) {
+		if ( ! $this->settings->is_configured() ) { return 0; }
+		$lock_key = 'esm_stripe_reconcile_lock_' . absint( $owner_id );
+		if ( get_site_transient( $lock_key ) ) { return 0; }
+		set_site_transient( $lock_key, 1, MINUTE_IN_SECONDS );
+		$done = 0;
+		try {
+			$candidates = $this->subscriptions->repository()->list_stripe_reconcile_candidates( absint( $owner_id ), max( 1, min( 50, absint( $limit ) ) ) );
+			foreach ( $candidates as $candidate ) {
+				if ( $this->reconcile_subscription( $candidate ) ) { $done++; }
+			}
+		} finally {
+			delete_site_transient( $lock_key );
+		}
+		return $done;
+	}
+
+	/** Reconcile one subscription via checkout sessions/invoices. */
+	public function reconcile_subscription( $local ) {
+		if ( ! $local || ! $this->settings->is_configured() ) { return false; }
+		$metadata = json_decode( (string) $local->metadata_json, true );
+		if ( ! is_array( $metadata ) ) { $metadata = array(); }
+		$pending_renewal = isset( $metadata['pending_renewal'] ) && is_array( $metadata['pending_renewal'] ) ? $metadata['pending_renewal'] : null;
+		$pending_onboarding = ! empty( $metadata['pending_onboarding'] );
+		$customer_id = ! empty( $local->provider_customer_id ) ? $local->provider_customer_id : get_user_meta( (int) $local->owner_id, 'esm_stripe_customer_id', true );
+		$applied = $this->applied_checkout_sessions( $local );
+
+		if ( is_string( $customer_id ) && '' !== $customer_id ) {
+			$sessions = $this->client->get( 'checkout/sessions', array( 'customer' => $customer_id, 'limit' => 50 ) );
+			if ( ! is_wp_error( $sessions ) && ! empty( $sessions['data'] ) && is_array( $sessions['data'] ) ) {
+				foreach ( $sessions['data'] as $session ) {
+					if ( empty( $session['id'] ) || in_array( $session['id'], $applied, true ) ) { continue; }
+					if ( 'complete' !== ( isset( $session['status'] ) ? $session['status'] : '' ) ) { continue; }
+					if ( ! in_array( isset( $session['payment_status'] ) ? $session['payment_status'] : '', array( 'paid', 'no_payment_required' ), true ) ) { continue; }
+					$meta = isset( $session['metadata'] ) && is_array( $session['metadata'] ) ? $session['metadata'] : array();
+					$match_id = isset( $meta['local_subscription_id'] ) ? absint( $meta['local_subscription_id'] ) : absint( isset( $session['client_reference_id'] ) ? $session['client_reference_id'] : 0 );
+					if ( $match_id !== (int) $local->id ) { continue; }
+					if ( $pending_renewal ) {
+						if ( empty( $meta['plan_id'] ) || absint( $meta['plan_id'] ) !== absint( $pending_renewal['plan_id'] ) ) { continue; }
+						if ( ! empty( $pending_renewal['billing_cycle'] ) && isset( $meta['billing_cycle'] ) && sanitize_key( $meta['billing_cycle'] ) !== sanitize_key( $pending_renewal['billing_cycle'] ) ) { continue; }
+					}
+					$result = $this->verify_checkout_session( $session['id'], 0 );
+					if ( ! is_wp_error( $result ) ) { return true; }
+				}
+			}
+			// Invoice fallback (e.g. session pruned / invoice paid).
+			$invoices = $this->client->get( 'invoices', array( 'customer' => $customer_id, 'status' => 'paid', 'limit' => 50 ) );
+			if ( ! is_wp_error( $invoices ) && ! empty( $invoices['data'] ) && is_array( $invoices['data'] ) ) {
+				foreach ( $invoices['data'] as $invoice ) {
+					$meta = isset( $invoice['metadata'] ) && is_array( $invoice['metadata'] ) ? $invoice['metadata'] : array();
+					$match = ( isset( $meta['local_subscription_id'] ) && absint( $meta['local_subscription_id'] ) === (int) $local->id )
+						|| ( ! empty( $local->provider_subscription_id ) && isset( $invoice['subscription'] ) && $invoice['subscription'] === $local->provider_subscription_id );
+					if ( ! $match ) { continue; }
+					$existing = $this->invoices->repository()->get_by_provider_id( 'stripe', $invoice['id'] );
+					if ( $existing && 'paid' === $existing->status && ! $pending_renewal && ! $pending_onboarding && 'pending' !== $local->status ) { continue; }
+					if ( $this->sync_invoice_object( $invoice, true ) ) { return true; }
+				}
+			}
+		}
+		// Already entitled but store never queued (return blocked
+		// after activation): fire provisioning hook once; payload
+		// is consumed + client_request_id dedupes.
+		$fresh = $this->subscriptions->repository()->get( (int) $local->id );
+		if ( $fresh && $pending_onboarding && in_array( $fresh->status, array( 'active', 'trialing' ), true ) ) {
+			do_action( 'ecommerce_saas_manager_subscription_status_changed', $fresh, $fresh->status, $fresh->status );
+			$after = $this->subscriptions->repository()->get( (int) $local->id );
+			$after_meta = $after ? json_decode( (string) $after->metadata_json, true ) : null;
+			return is_array( $after_meta ) && empty( $after_meta['pending_onboarding'] );
+		}
+		return false;
 	}
 
 	/**

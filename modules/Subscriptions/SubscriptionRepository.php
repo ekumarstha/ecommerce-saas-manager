@@ -161,6 +161,22 @@ class SubscriptionRepository {
 	}
 
 	/**
+	 * Stripe subscriptions needing payment reconciliation:
+	 * pending/past-due, or carrying pending renewal/onboarding.
+	 */
+	public function list_stripe_reconcile_candidates( $owner_id = 0, $limit = 20 ) {
+		global $wpdb;
+		$where = array( "(status IN ('pending','past_due') OR metadata_json LIKE %s OR metadata_json LIKE %s)" );
+		$params = array( '%pending_renewal%', '%pending_onboarding%' );
+		if ( $owner_id > 0 ) { $where[] = 'owner_id = %d'; $params[] = absint( $owner_id ); }
+		$params[] = max( 1, min( 50, absint( $limit ) ) );
+		$sql = "SELECT * FROM {$this->table( 'subscriptions' )} WHERE " . implode( ' AND ', $where ) . ' ORDER BY updated_at DESC, id DESC LIMIT %d';
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above.
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params ) );
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
 	 * Count subscriptions by status.
 	 *
 	 * @return array<string,int>
