@@ -384,3 +384,36 @@ body.esm-type-modal-open{overflow:hidden}
 .esm-group-fields{grid-template-columns:1fr}
 .esm-group-row{flex-wrap:wrap}
 }
+
+/* Onboarding General | Conditional tabs + rule popup (v1.18.19). */
+.esm-onboarding-tabs{display:flex;gap:8px;margin:0 0 14px;padding:6px;background:#fff;border:1px solid #e2e8f2;border-radius:14px;width:fit-content;max-width:100%}
+.esm-onboarding-tab{padding:8px 22px;border-radius:10px;color:#102e63;font-size:14px;font-weight:700;text-decoration:none;line-height:1.4}
+.esm-onboarding-tab:hover{background:#eef3fc;color:#102e63}
+.esm-onboarding-tab.is-active{background:#102e63;color:#fff}
+.esm-conditional-desc{margin:0 0 12px}
+#esm-rule-modal-backdrop{align-items:center;background:rgba(9,25,52,.62);backdrop-filter:blur(3px)}
+.esm-rule-modal{max-width:680px;padding:0;border:0;border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+.esm-rule-form{display:flex;flex-direction:column;min-height:0}
+.esm-rule-fields{grid-template-columns:1fr 1fr}
+.esm-rule-fields select{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid #cbd5e4;border-radius:11px;background:#fff;color:#102344;font-size:16px;box-shadow:none}
+.esm-rule-fields select:focus{border-color:#0866f5;box-shadow:0 0 0 3px rgba(8,102,245,.16);outline:none}
+@media(max-width:782px){
+.esm-onboarding-tabs{width:100%}
+.esm-onboarding-tab{flex:1;text-align:center;padding:9px 10px}
+.wrap.esm-onboarding table.esm-rules-table{display:table!important;width:820px!important;min-width:820px!important;table-layout:fixed!important;border-collapse:collapse!important}
+.wrap.esm-onboarding table.esm-rules-table thead{display:table-header-group!important}
+.wrap.esm-onboarding table.esm-rules-table tbody{display:table-row-group!important}
+.wrap.esm-onboarding table.esm-rules-table tr{display:table-row!important}
+.wrap.esm-onboarding table.esm-rules-table th,.wrap.esm-onboarding table.esm-rules-table td{display:table-cell!important;float:none!important;position:static!important;vertical-align:middle!important;padding:7px 8px!important;font-size:13px!important;line-height:1.35!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.wrap.esm-onboarding table.esm-rules-table th:nth-child(1),.wrap.esm-onboarding table.esm-rules-table td:nth-child(1){width:240px!important}
+.wrap.esm-onboarding table.esm-rules-table th:nth-child(2),.wrap.esm-onboarding table.esm-rules-table td:nth-child(2){width:130px!important}
+.wrap.esm-onboarding table.esm-rules-table th:nth-child(3),.wrap.esm-onboarding table.esm-rules-table td:nth-child(3){width:240px!important}
+.wrap.esm-onboarding table.esm-rules-table th:nth-child(4),.wrap.esm-onboarding table.esm-rules-table td:nth-child(4){width:70px!important}
+.wrap.esm-onboarding table.esm-rules-table th:nth-child(5),.wrap.esm-onboarding table.esm-rules-table td:nth-child(5){width:140px!important}
+.wrap.esm-onboarding table.esm-rules-table td:before{content:none!important;display:none!important}
+#esm-rule-modal-backdrop{padding:0;align-items:stretch}
+.esm-rule-modal{width:100%;max-width:none;height:100dvh;max-height:100dvh;border-radius:0}
+.esm-rule-form{flex:1;min-height:0}
+.esm-rule-form .esm-group-modal-body{flex:1}
+.esm-rule-fields{grid-template-columns:1fr}
+}

@@ -238,6 +238,31 @@ class OnboardingRepository {
 	}
 
 	/**
+	 * One rule by ID.
+	 *
+	 * @param int $id Rule ID.
+	 * @return object|null
+	 */
+	public function get_rule( $id ) {
+		global $wpdb;
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$this->table( 'onboarding_rules' )} WHERE id = %d", absint( $id ) ) );
+		return $row ? $row : null;
+	}
+
+	/**
+	 * Update one rule.
+	 *
+	 * @param int   $id Rule ID.
+	 * @param array $data Column data.
+	 * @return bool
+	 */
+	public function update_rule( $id, $data ) {
+		global $wpdb;
+		$data['updated_at'] = $this->now();
+		return false !== $wpdb->update( $this->table( 'onboarding_rules' ), $data, array( 'id' => absint( $id ) ) );
+	}
+
+	/**
 	 * Delete one rule.
 	 *
 	 * @param int $id Rule ID.

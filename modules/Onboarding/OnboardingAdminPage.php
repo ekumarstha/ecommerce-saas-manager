@@ -116,12 +116,14 @@ class OnboardingAdminPage {
 		} elseif ( 'delete_question' === $action ) {
 			$result  = $this->service->delete_question( $id );
 			$message = __( 'Question deleted.', 'ecommerce-saas-manager' );
-		} elseif ( 'add_rule' === $action ) {
-			$result  = $this->service->add_rule( $this->posted( 'rule' ) );
-			$message = __( 'Conditional rule added.', 'ecommerce-saas-manager' );
+		} elseif ( 'add_rule' === $action || 'save_rule' === $action ) {
+			$result   = $this->service->save_rule( $this->posted( 'rule' ), 'save_rule' === $action ? $id : 0 );
+			$message  = __( 'Conditional rule saved.', 'ecommerce-saas-manager' );
+			$redirect = self::url( self::PAGE_SLUG, array( 'tab' => 'conditional' ) );
 		} elseif ( 'delete_rule' === $action ) {
-			$result  = $this->service->delete_rule( $id );
-			$message = __( 'Conditional rule deleted.', 'ecommerce-saas-manager' );
+			$result   = $this->service->delete_rule( $id );
+			$message  = __( 'Conditional rule deleted.', 'ecommerce-saas-manager' );
+			$redirect = self::url( self::PAGE_SLUG, array( 'tab' => 'conditional' ) );
 		} elseif ( 'save_group' === $action ) {
 			$group    = $this->posted( 'group' );
 			$result   = $this->service->save_question_group(
@@ -179,7 +181,7 @@ class OnboardingAdminPage {
 				$this->render_groups();
 				break;
 			case self::RULES_SLUG:
-				$this->render_rules();
+				$this->render_questions( false, 'conditional' );
 				break;
 			case self::TYPE_MAP_SLUG:
 				$this->render_mapping( 'type' );
@@ -210,7 +212,11 @@ class OnboardingAdminPage {
 	 *
 	 * @param bool $add_only Add page (inline form, direct URL only).
 	 */
-	private function render_questions( $add_only ) {
+	private function render_questions( $add_only, $tab = '' ) {
+		if ( '' === $tab ) {
+			$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
+		$tab = 'conditional' === $tab ? 'conditional' : 'general';
 		$questions   = $this->service->repository()->list_questions();
 		$edit_id     = isset( $_GET['question_id'] ) ? absint( $_GET['question_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$editing     = $edit_id ? $this->service->repository()->get_question( $edit_id ) : null;
@@ -223,12 +229,25 @@ class OnboardingAdminPage {
 		if ( ! $add_only ) {
 			echo '<div class="esm-hero-actions">';
 			echo '<a class="button button-small esm-group-add" href="#esm-group-form" data-esm-group-add title="' . esc_attr__( 'Add / manage question groups', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add / manage question groups', 'ecommerce-saas-manager' ) . '">' . esc_html__( '+ Group', 'ecommerce-saas-manager' ) . '</a>';
-			echo '<a class="button button-primary button-small esm-types-add" href="#esm-question-form" data-esm-question-add title="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'esm_onboarding_save_question_0' ) ) . '">' . esc_html__( '+ Qn', 'ecommerce-saas-manager' ) . '</a>';
+			if ( 'conditional' === $tab ) {
+				echo '<a class="button button-primary button-small esm-types-add" href="#esm-rule-form" data-esm-rule-add title="' . esc_attr__( 'Add Conditional Rule', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add Conditional Rule', 'ecommerce-saas-manager' ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'esm_onboarding_save_rule_0' ) ) . '">' . esc_html__( '+ Rule', 'ecommerce-saas-manager' ) . '</a>';
+			} else {
+				echo '<a class="button button-primary button-small esm-types-add" href="#esm-question-form" data-esm-question-add title="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'esm_onboarding_save_question_0' ) ) . '">' . esc_html__( '+ Qn', 'ecommerce-saas-manager' ) . '</a>';
+			}
 			echo '</div>';
 		}
 		echo '</div>';
 
 		if ( ! $add_only ) {
+			echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Onboarding questions tabs', 'ecommerce-saas-manager' ) . '">';
+			echo '<a class="esm-onboarding-tab' . ( 'general' === $tab ? ' is-active' : '' ) . '" href="' . esc_url( self::url( self::PAGE_SLUG ) ) . '"' . ( 'general' === $tab ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'General', 'ecommerce-saas-manager' ) . '</a>';
+			echo '<a class="esm-onboarding-tab' . ( 'conditional' === $tab ? ' is-active' : '' ) . '" href="' . esc_url( self::url( self::PAGE_SLUG, array( 'tab' => 'conditional' ) ) ) . '"' . ( 'conditional' === $tab ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'Conditional', 'ecommerce-saas-manager' ) . '</a>';
+			echo '</nav>';
+			if ( 'conditional' === $tab ) {
+				$this->render_conditional( $questions );
+				$this->render_group_popup( $groups, $questions );
+				return;
+			}
 			echo '<div class="esm-types-toolbar" role="search">';
 			echo '<label class="esm-types-search"><span class="screen-reader-text">' . esc_html__( 'Search onboarding questions', 'ecommerce-saas-manager' ) . '</span><input type="search" id="esm-questions-search" placeholder="' . esc_attr__( 'Search question, field, type or group…', 'ecommerce-saas-manager' ) . '" autocomplete="off"></label>';
 			echo '<label><span class="screen-reader-text">' . esc_html__( 'Filter by question group', 'ecommerce-saas-manager' ) . '</span><select id="esm-questions-group"><option value="">' . esc_html__( 'All groups', 'ecommerce-saas-manager' ) . '</option>';
@@ -384,6 +403,107 @@ class OnboardingAdminPage {
 			echo '</div>';
 			$this->render_group_popup( $groups, $questions );
 		}
+	}
+
+	/**
+	 * Conditional tab: rules table + add/edit popup.
+	 *
+	 * Same style as the General question list: Question | Rule |
+	 * Condition | Logic | Actions, search + rule filter +
+	 * pagination, Add/Edit popup, Delete confirm modal.
+	 *
+	 * @param array $questions Question rows (popup select).
+	 */
+	private function render_conditional( $questions ) {
+		$rules     = $this->service->repository()->list_rules();
+		$options   = array();
+		foreach ( $questions as $question ) {
+			$options[ (int) $question->id ] = $question->title . ' (' . $question->field_name . ')';
+		}
+		$operators = array();
+		foreach ( OnboardingCatalog::operators() as $operator ) {
+			$operators[ $operator ] = $operator;
+		}
+
+		echo '<p class="description esm-conditional-desc">' . esc_html__( 'Show/hide rules evaluated against earlier answers, e.g. show the flat-rate cost only when shipping_methods contains flat_rate.', 'ecommerce-saas-manager' ) . '</p>';
+		echo '<div class="esm-types-toolbar" role="search">';
+		echo '<label class="esm-types-search"><span class="screen-reader-text">' . esc_html__( 'Search conditional rules', 'ecommerce-saas-manager' ) . '</span><input type="search" id="esm-rules-search" placeholder="' . esc_attr__( 'Search question, field or value…', 'ecommerce-saas-manager' ) . '" autocomplete="off"></label>';
+		echo '<label><span class="screen-reader-text">' . esc_html__( 'Filter by rule type', 'ecommerce-saas-manager' ) . '</span><select id="esm-rules-type"><option value="">' . esc_html__( 'All rules', 'ecommerce-saas-manager' ) . '</option><option value="show">' . esc_html__( 'Show when', 'ecommerce-saas-manager' ) . '</option><option value="hide">' . esc_html__( 'Hide when', 'ecommerce-saas-manager' ) . '</option></select></label>';
+		echo '<span class="esm-types-count" id="esm-rules-count" aria-live="polite"></span>';
+		echo '</div>';
+
+		if ( empty( $rules ) ) {
+			echo '<div class="esm-types-empty"><strong>' . esc_html__( 'No conditional rules yet.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Add your first rule with the + Rule button above.', 'ecommerce-saas-manager' ) . '</span></div>';
+		} else {
+			echo '<div class="esm-types-table-wrap"><table class="widefat striped esm-types-table esm-rules-table" id="esm-rules-table">';
+			echo '<thead><tr>';
+			foreach ( array( 'Question', 'Rule', 'Condition', 'Logic', 'Actions' ) as $heading ) {
+				echo '<th scope="col">' . esc_html( $heading ) . '</th>';
+			}
+			echo '</tr></thead><tbody>';
+			foreach ( $rules as $rule ) {
+				$title     = $rule->question_title ? $rule->question_title : '#' . (int) $rule->question_id;
+				$condition = $rule->source_field . ' ' . $rule->operator . ( '' !== (string) $rule->comparison_value ? ' ' . $rule->comparison_value : '' );
+				$search    = strtolower( implode( ' ', array( $title, $rule->question_field, $rule->rule_type, $rule->source_field, $rule->operator, $rule->comparison_value, $rule->logic ) ) );
+				$edit_data = array(
+					'id'               => (int) $rule->id,
+					'nonce'            => wp_create_nonce( 'esm_onboarding_save_rule_' . (int) $rule->id ),
+					'question_id'      => (string) (int) $rule->question_id,
+					'rule_type'        => (string) $rule->rule_type,
+					'source_field'     => (string) $rule->source_field,
+					'operator'         => (string) $rule->operator,
+					'comparison_value' => (string) $rule->comparison_value,
+					'logic'            => (string) $rule->logic,
+				);
+				echo '<tr class="esm-type-row esm-rule-row" data-search="' . esc_attr( $search ) . '" data-rule-type="' . esc_attr( $rule->rule_type ) . '">';
+				echo '<td class="esm-type-name esm-question-name"><strong><a href="#esm-rule-form" data-esm-rule-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html( $title ) . '</a></strong></td>';
+				echo '<td><span class="esm-group-badge">' . esc_html( 'hide' === $rule->rule_type ? __( 'Hide when', 'ecommerce-saas-manager' ) : __( 'Show when', 'ecommerce-saas-manager' ) ) . '</span></td>';
+				echo '<td><code>' . esc_html( $condition ) . '</code></td>';
+				echo '<td>' . esc_html( strtoupper( $rule->logic ) ) . '</td>';
+				echo '<td><div class="esm-type-actions"><a class="button button-primary button-small" href="#esm-rule-form" data-esm-rule-edit="' . esc_attr( wp_json_encode( $edit_data ) ) . '">' . esc_html__( 'Edit', 'ecommerce-saas-manager' ) . '</a>';
+				echo $this->delete_form( 'delete_rule', (int) $rule->id, $title, 'data-esm-rule-delete' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+				echo '</div></td></tr>';
+			}
+			echo '</tbody></table></div>';
+			echo '<div class="esm-types-empty" id="esm-rules-no-results" hidden><strong>' . esc_html__( 'No matching rules.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Try a different search or filter.', 'ecommerce-saas-manager' ) . '</span></div>';
+			echo '<nav class="esm-types-pagination" id="esm-rules-pagination" aria-label="' . esc_attr__( 'Conditional rules pages', 'ecommerce-saas-manager' ) . '" hidden></nav>';
+			echo '<div class="esm-type-delete-backdrop" id="esm-rule-delete-backdrop" hidden>';
+			echo '<section class="esm-type-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="esm-rule-delete-title" aria-describedby="esm-rule-delete-text">';
+			echo '<div class="esm-type-delete-icon" aria-hidden="true">!</div>';
+			echo '<h2 id="esm-rule-delete-title">' . esc_html__( 'Delete conditional rule?', 'ecommerce-saas-manager' ) . '</h2>';
+			echo '<p id="esm-rule-delete-text"></p>';
+			echo '<div class="esm-type-delete-actions"><button type="button" class="button" data-esm-rule-delete-cancel>' . esc_html__( 'Cancel', 'ecommerce-saas-manager' ) . '</button><button type="button" class="button esm-type-delete-confirm" data-esm-rule-delete-confirm>' . esc_html__( 'Delete', 'ecommerce-saas-manager' ) . '</button></div>';
+			echo '</section></div>';
+		}
+
+		echo '<div class="esm-type-modal-backdrop" id="esm-rule-modal-backdrop" hidden>';
+		echo '<section class="esm-type-form-card esm-type-modal esm-rule-modal" id="esm-rule-form" role="dialog" aria-modal="true" aria-labelledby="esm-rule-form-title" hidden>';
+		echo '<div class="esm-type-form-head esm-question-form-head"><span class="esm-question-form-icon" aria-hidden="true">&#8646;</span><div class="esm-question-form-heading"><h2 id="esm-rule-form-title">' . esc_html__( 'Add Conditional Rule', 'ecommerce-saas-manager' ) . '</h2><p>' . esc_html__( 'Show or hide a question based on an earlier answer.', 'ecommerce-saas-manager' ) . '</p></div>';
+		echo '<button type="button" class="esm-type-modal-close" data-esm-rule-close aria-label="' . esc_attr__( 'Close', 'ecommerce-saas-manager' ) . '">&times;</button></div>';
+		echo '<form class="esm-rule-form" method="post" action="' . esc_url( self::url( self::PAGE_SLUG, array( 'tab' => 'conditional' ) ) ) . '">';
+		wp_nonce_field( 'esm_onboarding_save_rule_0' );
+		echo '<input type="hidden" name="esm_onboarding_action" value="save_rule">';
+		echo '<input type="hidden" name="record_id" value="0">';
+		echo '<div class="esm-group-modal-body"><div class="esm-group-form esm-rule-fields-card"><div class="esm-group-fields esm-rule-fields">';
+		echo '<label><span>' . esc_html__( 'Question', 'ecommerce-saas-manager' ) . ' *</span><select name="rule[question_id]" required>';
+		foreach ( $options as $value => $label ) {
+			echo '<option value="' . esc_attr( $value ) . '">' . esc_html( $label ) . '</option>';
+		}
+		echo '</select></label>';
+		echo '<label><span>' . esc_html__( 'Rule', 'ecommerce-saas-manager' ) . '</span><select name="rule[rule_type]"><option value="show">' . esc_html__( 'Show when', 'ecommerce-saas-manager' ) . '</option><option value="hide">' . esc_html__( 'Hide when', 'ecommerce-saas-manager' ) . '</option></select></label>';
+		echo '<label><span>' . esc_html__( 'Source field', 'ecommerce-saas-manager' ) . ' *</span><input type="text" name="rule[source_field]" required placeholder="' . esc_attr__( 'e.g. shipping_methods', 'ecommerce-saas-manager' ) . '"></label>';
+		echo '<label><span>' . esc_html__( 'Operator', 'ecommerce-saas-manager' ) . '</span><select name="rule[operator]">';
+		foreach ( $operators as $value => $label ) {
+			echo '<option value="' . esc_attr( $value ) . '">' . esc_html( $label ) . '</option>';
+		}
+		echo '</select></label>';
+		echo '<label><span>' . esc_html__( 'Comparison value', 'ecommerce-saas-manager' ) . '</span><input type="text" name="rule[comparison_value]"></label>';
+		echo '<label><span>' . esc_html__( 'Logic', 'ecommerce-saas-manager' ) . '</span><select name="rule[logic]"><option value="and">AND</option><option value="or">OR</option></select></label>';
+		echo '</div></div></div>';
+		echo '<div class="esm-type-form-actions esm-question-form-actions">';
+		echo '<button type="button" class="button esm-question-cancel" data-esm-rule-close>' . esc_html__( 'Cancel', 'ecommerce-saas-manager' ) . '</button>';
+		submit_button( __( 'Add Rule', 'ecommerce-saas-manager' ), 'primary esm-question-save', 'submit', false );
+		echo '</div></form></section></div>';
 	}
 
 	/**
@@ -617,14 +737,14 @@ class OnboardingAdminPage {
 	 * @param string $modal_name Record name for the in-page delete modal.
 	 * @return string HTML.
 	 */
-	private function delete_form( $action, $id, $modal_name = '' ) {
+	private function delete_form( $action, $id, $modal_name = '', $modal_attr = 'data-esm-question-delete' ) {
 		ob_start();
 		echo '<form method="post" class="esm-inline-form">';
 		wp_nonce_field( 'esm_onboarding_' . $action . '_' . $id );
 		echo '<input type="hidden" name="esm_onboarding_action" value="' . esc_attr( $action ) . '">';
 		echo '<input type="hidden" name="record_id" value="' . esc_attr( $id ) . '">';
 		if ( '' !== $modal_name ) {
-			echo '<button type="submit" class="button button-secondary button-small" data-esm-question-delete data-name="' . esc_attr( $modal_name ) . '">' . esc_html__( 'Delete', 'ecommerce-saas-manager' ) . '</button>';
+			echo '<button type="submit" class="button button-secondary button-small" ' . esc_attr( $modal_attr ) . ' data-name="' . esc_attr( $modal_name ) . '">' . esc_html__( 'Delete', 'ecommerce-saas-manager' ) . '</button>';
 		} else {
 			submit_button( __( 'Delete', 'ecommerce-saas-manager' ), 'secondary small', 'submit', false );
 		}

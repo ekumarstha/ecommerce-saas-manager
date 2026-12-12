@@ -21,7 +21,10 @@
  * Questions page (v1.18.15) so its submenu entry is hidden
  * as well, and Question Groups is managed from the + Group
  * popup on that page (v1.18.18) so its submenu entry is
- * hidden too, while their pages stay reachable by URL
+ * hidden too, and Conditional Questions is a tab on the
+ * Onboarding Questions page (v1.18.19) so its submenu
+ * entry is hidden as well, while their pages stay
+ * reachable by URL
  * for links elsewhere. Remaining submenu pages render a
  * placeholder until their phase is built.
  *
@@ -122,7 +125,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules' );
 
 	/**
 	 * Plans admin page (Phase 2).

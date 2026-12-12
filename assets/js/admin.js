@@ -476,3 +476,189 @@
 		if ( 'Escape' === event.key && ! backdrop.hidden ) { close(); }
 	} );
 })();
+
+/* Conditional tab rules table search/filter + pagination (12/page). */
+(function () {
+	'use strict';
+	var table = document.getElementById( 'esm-rules-table' );
+	if ( ! table ) { return; }
+	var search = document.getElementById( 'esm-rules-search' );
+	var type = document.getElementById( 'esm-rules-type' );
+	var count = document.getElementById( 'esm-rules-count' );
+	var empty = document.getElementById( 'esm-rules-no-results' );
+	var pagination = document.getElementById( 'esm-rules-pagination' );
+	var rows = Array.prototype.slice.call( table.querySelectorAll( '.esm-rule-row' ) );
+	var perPage = 12;
+	var page = 1;
+	function filtered() {
+		var q = search ? search.value.trim().toLowerCase() : '';
+		var t = type ? type.value : '';
+		return rows.filter( function ( row ) {
+			return ( ! q || ( row.getAttribute( 'data-search' ) || '' ).indexOf( q ) !== -1 )
+				&& ( ! t || row.getAttribute( 'data-rule-type' ) === t );
+		} );
+	}
+	function pageButton( label, target, options ) {
+		var button = document.createElement( 'button' );
+		button.type = 'button';
+		button.className = 'esm-types-page-button' + ( options && options.current ? ' is-current' : '' );
+		button.textContent = label;
+		if ( options && options.label ) { button.setAttribute( 'aria-label', options.label ); }
+		if ( options && options.current ) { button.setAttribute( 'aria-current', 'page' ); }
+		if ( options && options.disabled ) { button.disabled = true; }
+		button.addEventListener( 'click', function () {
+			page = target;
+			apply();
+			table.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+		} );
+		return button;
+	}
+	function renderPagination( totalPages ) {
+		if ( ! pagination ) { return; }
+		pagination.innerHTML = '';
+		pagination.hidden = totalPages <= 1;
+		if ( totalPages <= 1 ) { return; }
+		pagination.appendChild( pageButton( '‹ Prev', page - 1, { disabled: page <= 1, label: 'Previous page' } ) );
+		var pages = [];
+		for ( var i = 1; i <= totalPages; i++ ) {
+			if ( 1 === i || totalPages === i || Math.abs( i - page ) <= 1 ) { pages.push( i ); }
+		}
+		var previous = 0;
+		pages.forEach( function ( number ) {
+			if ( previous && number - previous > 1 ) {
+				var ellipsis = document.createElement( 'span' );
+				ellipsis.className = 'esm-types-page-ellipsis';
+				ellipsis.textContent = '…';
+				ellipsis.setAttribute( 'aria-hidden', 'true' );
+				pagination.appendChild( ellipsis );
+			}
+			pagination.appendChild( pageButton( String( number ), number, { current: number === page, label: 'Page ' + number } ) );
+			previous = number;
+		} );
+		pagination.appendChild( pageButton( 'Next ›', page + 1, { disabled: page >= totalPages, label: 'Next page' } ) );
+	}
+	function apply() {
+		var matches = filtered();
+		var totalPages = Math.max( 1, Math.ceil( matches.length / perPage ) );
+		if ( page > totalPages ) { page = totalPages; }
+		if ( page < 1 ) { page = 1; }
+		var start = ( page - 1 ) * perPage;
+		var visible = matches.slice( start, start + perPage );
+		rows.forEach( function ( row ) { row.hidden = visible.indexOf( row ) === -1; } );
+		if ( count ) {
+			count.textContent = matches.length
+				? 'Showing ' + ( start + 1 ) + '–' + ( start + visible.length ) + ' of ' + matches.length + ' rules'
+				: '0 of ' + rows.length + ' rules';
+		}
+		if ( empty ) { empty.hidden = matches.length !== 0; }
+		renderPagination( totalPages );
+	}
+	[ search, type ].forEach( function ( el ) {
+		if ( el ) {
+			el.addEventListener( 'input', function () { page = 1; apply(); } );
+			el.addEventListener( 'change', function () { page = 1; apply(); } );
+		}
+	} );
+	apply();
+})();
+
+/* Conditional tab Add/Edit popup + Delete modal (v1.18.19). */
+(function () {
+	'use strict';
+	var backdrop = document.getElementById( 'esm-rule-modal-backdrop' );
+	var modal = document.getElementById( 'esm-rule-form' );
+	var deleteBackdrop = document.getElementById( 'esm-rule-delete-backdrop' );
+	if ( ! backdrop || ! modal ) { return; }
+	var form = modal.querySelector( 'form' );
+	var title = document.getElementById( 'esm-rule-form-title' );
+	var submit = form ? form.querySelector( 'input[type="submit"]' ) : null;
+	var lastFocus = null;
+	var pendingForm = null;
+	var fields = [ 'question_id', 'rule_type', 'source_field', 'operator', 'comparison_value', 'logic' ];
+	function field( name ) { return form ? form.querySelector( '[name="rule[' + name + ']"]' ) : null; }
+	function fill( data ) {
+		if ( ! form ) { return; }
+		var record = form.querySelector( '[name="record_id"]' );
+		var nonce = form.querySelector( '[name="_wpnonce"]' );
+		if ( record ) { record.value = data.id || 0; }
+		if ( nonce && data.nonce ) { nonce.value = data.nonce; }
+		fields.forEach( function ( name ) {
+			var el = field( name );
+			if ( el && data[ name ] !== undefined && data[ name ] !== null ) { el.value = data[ name ]; }
+		} );
+		if ( title ) { title.textContent = data.id ? 'Edit Conditional Rule' : 'Add Conditional Rule'; }
+		if ( submit ) { submit.value = data.id ? 'Save Rule' : 'Add Rule'; }
+	}
+	function open( trigger ) {
+		lastFocus = trigger || document.activeElement;
+		backdrop.hidden = false;
+		modal.hidden = false;
+		document.body.classList.add( 'esm-type-modal-open' );
+		var first = field( 'question_id' );
+		if ( first ) { first.focus(); }
+	}
+	function close() {
+		backdrop.hidden = true;
+		modal.hidden = true;
+		document.body.classList.remove( 'esm-type-modal-open' );
+		if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+	}
+	function closeDelete() {
+		if ( deleteBackdrop ) { deleteBackdrop.hidden = true; }
+		pendingForm = null;
+		document.body.classList.remove( 'esm-type-modal-open' );
+		if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+	}
+	document.addEventListener( 'click', function ( event ) {
+		var add = event.target.closest( '[data-esm-rule-add]' );
+		if ( add ) {
+			event.preventDefault();
+			fill( { id: 0, nonce: add.getAttribute( 'data-nonce' ) || '', rule_type: 'show', source_field: '', comparison_value: '', logic: 'and' } );
+			open( add );
+			return;
+		}
+		var edit = event.target.closest( '[data-esm-rule-edit]' );
+		if ( edit ) {
+			event.preventDefault();
+			try { fill( JSON.parse( edit.getAttribute( 'data-esm-rule-edit' ) ) ); } catch ( e ) { return; }
+			open( edit );
+			return;
+		}
+		var del = event.target.closest( '[data-esm-rule-delete]' );
+		if ( del && deleteBackdrop ) {
+			event.preventDefault();
+			pendingForm = del.closest( 'form' );
+			lastFocus = del;
+			var text = document.getElementById( 'esm-rule-delete-text' );
+			if ( text ) { text.textContent = 'Delete conditional rule for “' + ( del.getAttribute( 'data-name' ) || '' ) + '”? This cannot be undone.'; }
+			deleteBackdrop.hidden = false;
+			document.body.classList.add( 'esm-type-modal-open' );
+			var cancel = deleteBackdrop.querySelector( '[data-esm-rule-delete-cancel]' );
+			if ( cancel ) { cancel.focus(); }
+			return;
+		}
+		if ( event.target.closest( '[data-esm-rule-delete-cancel]' ) || event.target === deleteBackdrop ) {
+			closeDelete();
+			return;
+		}
+		if ( event.target.closest( '[data-esm-rule-close]' ) || event.target === backdrop ) {
+			close();
+		}
+	} );
+	if ( deleteBackdrop ) {
+		var confirmButton = deleteBackdrop.querySelector( '[data-esm-rule-delete-confirm]' );
+		if ( confirmButton ) {
+			confirmButton.addEventListener( 'click', function () {
+				if ( ! pendingForm ) { closeDelete(); return; }
+				var pending = pendingForm;
+				pendingForm = null;
+				if ( pending.requestSubmit ) { pending.requestSubmit(); } else { pending.submit(); }
+			} );
+		}
+	}
+	document.addEventListener( 'keydown', function ( event ) {
+		if ( 'Escape' !== event.key ) { return; }
+		if ( deleteBackdrop && ! deleteBackdrop.hidden ) { closeDelete(); }
+		else if ( ! backdrop.hidden ) { close(); }
+	} );
+})();

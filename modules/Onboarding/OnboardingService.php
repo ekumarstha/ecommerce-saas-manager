@@ -164,6 +164,17 @@ class OnboardingService {
 	 * @return int|\WP_Error
 	 */
 	public function add_rule( $input ) {
+		return $this->save_rule( $input, 0 );
+	}
+
+	/**
+	 * Add or edit one conditional rule.
+	 *
+	 * @param array $input Raw input.
+	 * @param int   $id Existing rule ID (0 = add).
+	 * @return int|\WP_Error
+	 */
+	public function save_rule( $input, $id = 0 ) {
 		if ( ! $this->current_user_can_manage() ) {
 			return $this->forbidden();
 		}
@@ -177,19 +188,27 @@ class OnboardingService {
 			return new \WP_Error( 'esm_rule_invalid', __( 'The rule needs a source field.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
 		}
 		$rule = $rules[0];
-		$id   = $this->repository->insert_rule(
-			array(
-				'question_id'      => $question_id,
-				'rule_type'        => $rule['rule_type'],
-				'source_field'     => $rule['source_field'],
-				'operator'         => $rule['operator'],
-				'comparison_value' => $rule['comparison_value'],
-				'logic'            => $rule['logic'],
-				'display_order'    => 0,
-				'status'           => 'active',
-			)
+		$data = array(
+			'question_id'      => $question_id,
+			'rule_type'        => $rule['rule_type'],
+			'source_field'     => $rule['source_field'],
+			'operator'         => $rule['operator'],
+			'comparison_value' => $rule['comparison_value'],
+			'logic'            => $rule['logic'],
+			'status'           => 'active',
 		);
-		return $id ? $id : new \WP_Error( 'esm_rule_save_failed', __( 'The rule could not be saved.', 'ecommerce-saas-manager' ) );
+		$id = absint( $id );
+		if ( $id ) {
+			if ( ! $this->repository->get_rule( $id ) ) {
+				return new \WP_Error( 'esm_rule_not_found', __( 'Conditional rule not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+			}
+			return $this->repository->update_rule( $id, $data )
+				? $id
+				: new \WP_Error( 'esm_rule_save_failed', __( 'The rule could not be saved.', 'ecommerce-saas-manager' ) );
+		}
+		$data['display_order'] = 0;
+		$new_id = $this->repository->insert_rule( $data );
+		return $new_id ? $new_id : new \WP_Error( 'esm_rule_save_failed', __( 'The rule could not be saved.', 'ecommerce-saas-manager' ) );
 	}
 
 	/**
