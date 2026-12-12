@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.12.0
+Stable tag: 1.13.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,29 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.13.0 =
+* Owner dashboard rebuilt as a complete separate app layout,
+  visible only when logged in (no marketing theme header/footer):
+  own top bar (site name, owner avatar/name, Log out), left
+  sidebar menu with owner profile (Dashboard, My Websites,
+  My Profile, Domains, Subscription, Usage, Settings, Log out)
+  and a right content area switched by ?section= (server-rendered,
+  bookmarkable). The dashboard page (slug "dashboard", filterable
+  via esm_owner_dashboard_slug) renders standalone via
+  template_redirect;
+  the shortcode still renders the same shell inline elsewhere.
+  Logged-out visitors see only a login prompt card.
+* New sections: Dashboard overview (welcome, website/plan/usage
+  summaries, quick actions), My Profile (display-name edit and
+  password change with nonce + current-password check + the
+  registration strength rule), Domains (store address, custom
+  domain status; connect-domain is a clearly labelled coming-soon
+  placeholder — verification/SSL is a later phase), Settings
+  (account facts and links only, no fake toggles). My Websites,
+  Subscription and Usage keep the v1.11.0 content and strict
+  owner scoping. Sidebar collapses behind a menu button on mobile.
+* Includes all v1.12.0 color-pattern changes (same branch).
 
 = 1.12.0 =
 * Color pattern choice in onboarding: Get Started Step 2 (beside
