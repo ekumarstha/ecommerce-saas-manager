@@ -340,12 +340,16 @@ class AdminMenu {
 	}
 
 	/**
-	 * Enqueue admin CSS/JS on our own network admin pages only.
+	 * Enqueue admin CSS/JS on our own network admin pages, plus
+	 * the admin CSS (only) on the inbuilt Network Themes/Plugins
+	 * list pages so their description text can be hidden while
+	 * name, version and actions stay visible.
 	 *
 	 * @param string $hook_suffix Current admin page hook suffix.
 	 */
 	public function enqueue_assets( $hook_suffix ) {
-		if ( false === strpos( $hook_suffix, 'ecommerce-saas-manager' ) && false === strpos( $hook_suffix, 'saas-' ) ) {
+		$native_list = is_network_admin() && in_array( $hook_suffix, array( 'themes.php', 'plugins.php' ), true );
+		if ( ! $native_list && false === strpos( $hook_suffix, 'ecommerce-saas-manager' ) && false === strpos( $hook_suffix, 'saas-' ) ) {
 			return;
 		}
 
@@ -355,6 +359,10 @@ class AdminMenu {
 			array(),
 			ECOMMERCE_SAAS_MANAGER_VERSION
 		);
+
+		if ( $native_list ) {
+			return;
+		}
 
 		wp_enqueue_script(
 			'ecommerce-saas-manager-admin',

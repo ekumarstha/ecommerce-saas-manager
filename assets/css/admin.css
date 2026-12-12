@@ -566,3 +566,7 @@ table.esm-design-table td:before{content:none!important;display:none!important}
 .wrap.esm-invoices table.esm-design-table th:nth-child(1),.wrap.esm-invoices table.esm-design-table td:nth-child(1){width:152px!important;overflow:visible!important;text-overflow:clip!important;white-space:nowrap!important;font-weight:700}
 .wrap.esm-invoices table.esm-design-table th:nth-child(2),.wrap.esm-invoices table.esm-design-table td:nth-child(2){width:190px!important;overflow:hidden!important;text-overflow:ellipsis!important}
 }
+
+/* v1.19.13: hide description text on inbuilt Network Themes/Plugins lists; name, version, author and actions stay. */
+body.themes-php .wp-list-table .theme-description,
+body.plugins-php .wp-list-table .plugin-description{display:none!important}

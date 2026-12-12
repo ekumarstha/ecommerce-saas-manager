@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.12
+Stable tag: 1.19.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.19.13 =
+* Description text hidden on the inbuilt Network Themes and Plugins list pages (scoped admin CSS); theme/plugin name, version, author and actions stay visible.
 
 = 1.19.12 =
 * System Status, System Logs and Scheduled Jobs submenu items and pages removed. Old saas-status URL redirects to Settings, saas-logs/saas-jobs to the SaaS Dashboard; Dashboard quick action now opens Settings.
