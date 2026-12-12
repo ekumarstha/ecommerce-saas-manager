@@ -17,16 +17,12 @@
       "url": "/new-arrivals/"
     },
     {
-      "title": "Offers",
-      "url": "/offers/"
+      "title": "Best Sellers",
+      "url": "/shop/"
     },
     {
-      "title": "About",
-      "url": "/about/"
-    },
-    {
-      "title": "Contact",
-      "url": "/contact/"
+      "title": "Sale",
+      "url": "/shop/"
     }
   ],
   "footer": [
@@ -81,16 +77,12 @@
       "url": "/new-arrivals/"
     },
     {
-      "title": "Offers",
-      "url": "/offers/"
+      "title": "Best Sellers",
+      "url": "/shop/"
     },
     {
-      "title": "About",
-      "url": "/about/"
-    },
-    {
-      "title": "Contact",
-      "url": "/contact/"
+      "title": "Sale",
+      "url": "/shop/"
     }
   ]
 }

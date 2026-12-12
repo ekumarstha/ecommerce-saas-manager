@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.15.11
+Stable tag: 1.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.16.0 =
+* Default template redesign (StyleWear): bundled general-modern template v1.3.0 + registry v1.4.0 synced from saas-templates — navy/yellow default palette, block-composed header (search pill, account/wishlist/cart), menu with Sale link, hero/trust/categories/New Arrivals/Featured/sale banner/blog/FAQ/contact/newsletter homepage, dark footer. Requires saas-ecommerce-blocks 1.2.0 + saas-storefront 1.2.0. Owner color patterns still override the palette.
 
 = 1.15.11 =
 * Owner dashboard mobile menu: hamburger now slides the sidebar in from the left as an overlay drawer (backdrop, close button, Esc/backdrop/link click to close, body scroll lock) instead of dropping down and pushing content. Desktop unchanged.
