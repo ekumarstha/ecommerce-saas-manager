@@ -1089,6 +1089,19 @@
 				enhanceTable( table, 0 === index ? noun : 'items' );
 			} );
 
+		/* Filter select dropdown sits inline with the search
+		   (same toolbar row), replacing the tab row. */
+		var filterSelect = wrap.querySelector( ':scope > .esm-design-filter-select' );
+		var toolbar = wrap.querySelector( ':scope > .esm-design-toolbar' );
+		if ( filterSelect && toolbar ) {
+			toolbar.insertBefore( filterSelect, toolbar.firstChild );
+		}
+		if ( filterSelect ) {
+			filterSelect.querySelector( 'select' ).addEventListener( 'change', function () {
+				if ( this.value ) { window.location.href = this.value; }
+			} );
+		}
+
 		/* Server search box duplicates the toolbar search. */
 		wrap.querySelectorAll( ':scope > form .search-box' ).forEach( function ( node ) {
 			var form = node.closest( 'form' );

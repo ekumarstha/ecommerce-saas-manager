@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.19
+Stable tag: 1.20.20
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.20 =
+* Network Admin Subscriptions: status filter tab row replaced with a select dropdown (All/Active/Trial/Pending/Past Due/Suspended/Cancelled/Expired with counts, plus Manual and Renewals 30 days) sitting inline with the search box in the same toolbar row; choosing a filter reloads the list filtered. Mobile keeps dropdown + search on one row with the count below.
 
 = 1.20.19 =
 * Owner dashboard Settings: Email (SMTP) tab/page removed (old ?sub=smtp links fall back to Profile). Settings now: Profile, Account & Security, Notifications. Platform Email & SMTP in Network Admin System Manager Settings is unchanged.
