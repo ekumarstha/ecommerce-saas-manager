@@ -309,7 +309,9 @@ class StripeService {
 			return $customer_id;
 		}
 
-		$price_id = $this->ensure_price( $subscription->plan_id, $subscription->billing_cycle );
+		$checkout_plan_id = ! empty( $args['plan_id'] ) ? absint( $args['plan_id'] ) : (int) $subscription->plan_id;
+		$checkout_cycle   = ! empty( $args['billing_cycle'] ) ? sanitize_key( $args['billing_cycle'] ) : $subscription->billing_cycle;
+		$price_id = $this->ensure_price( $checkout_plan_id, $checkout_cycle );
 		if ( is_wp_error( $price_id ) ) {
 			return $price_id;
 		}
@@ -329,7 +331,7 @@ class StripeService {
 
 		// Setup fee is charged once: first checkout only, never on
 		// trial-expiry / renewal Pay now checkouts.
-		if ( (float) $subscription->setup_fee > 0 && empty( $subscription->last_payment_at ) && 'pending' === $subscription->status ) {
+		if ( empty( $args['plan_id'] ) && (float) $subscription->setup_fee > 0 && empty( $subscription->last_payment_at ) && 'pending' === $subscription->status ) {
 			$line_items[] = array(
 				'price_data' => array(
 					'currency'     => strtolower( $subscription->currency ),
@@ -343,8 +345,9 @@ class StripeService {
 		$metadata = array(
 			'local_subscription_id' => (string) $subscription->id,
 			'owner_id'              => (string) $subscription->owner_id,
-			'plan_id'               => (string) $subscription->plan_id,
-			'billing_cycle'         => $subscription->billing_cycle,
+			'plan_id'               => (string) $checkout_plan_id,
+			'billing_cycle'         => $checkout_cycle,
+			'renewal'               => ! empty( $args['plan_id'] ) ? '1' : '0',
 		);
 
 		$params = array(
@@ -359,7 +362,7 @@ class StripeService {
 			'allow_promotion_codes' => false,
 		);
 
-		$trial_days = $this->subscription_trial_days( $subscription );
+		$trial_days = isset( $args['trial_days'] ) ? max( 0, (int) $args['trial_days'] ) : $this->subscription_trial_days( $subscription );
 		if ( $trial_days > 0 ) {
 			$params['subscription_data']['trial_period_days'] = $trial_days;
 			$card_required = $this->trial_card_required( $subscription );
@@ -831,6 +834,7 @@ class StripeService {
 		}
 
 		if ( $paid ) {
+			$local     = $this->apply_pending_renewal( $local );
 			$activated = $this->subscriptions->activate(
 				$local->id,
 				array(
@@ -877,6 +881,41 @@ class StripeService {
 		return $this->invoices->repository()->get( $invoice_id );
 	}
 
+
+	/**
+	 * Apply a dashboard Renew selection after Stripe confirms
+	 * payment: update plan/cycle/amount on the subscription
+	 * record (invoice + payment records are synced by the
+	 * invoice webhook). No-op without a pending renewal.
+	 *
+	 * @param object $local Local subscription row.
+	 * @return object Updated row.
+	 */
+	private function apply_pending_renewal( $local ) {
+		$metadata = json_decode( (string) $local->metadata_json, true );
+		if ( ! is_array( $metadata ) || empty( $metadata['pending_renewal']['plan_id'] ) ) {
+			return $local;
+		}
+		$pending = $metadata['pending_renewal'];
+		unset( $metadata['pending_renewal'] );
+		$metadata['trial_days'] = isset( $pending['trial_days'] ) ? (int) $pending['trial_days'] : 0;
+		$this->subscriptions->repository()->update(
+			(int) $local->id,
+			array(
+				'plan_id'         => absint( $pending['plan_id'] ),
+				'billing_cycle'   => sanitize_key( $pending['billing_cycle'] ),
+				'amount'          => isset( $pending['amount'] ) ? (float) $pending['amount'] : $local->amount,
+				'subtotal_amount' => isset( $pending['subtotal'] ) ? (float) $pending['subtotal'] : $local->subtotal_amount,
+				'tax_amount'      => isset( $pending['tax_amount'] ) ? (float) $pending['tax_amount'] : $local->tax_amount,
+				'currency'        => isset( $pending['currency'] ) ? sanitize_text_field( $pending['currency'] ) : $local->currency,
+				'provider'        => 'stripe',
+				'metadata_json'   => wp_json_encode( $metadata ),
+			)
+		);
+		$updated = $this->subscriptions->repository()->get( (int) $local->id );
+		return $updated ? $updated : $local;
+	}
+
 	/**
 	 * Sync a checkout.session.completed object.
 	 *
@@ -903,6 +942,7 @@ class StripeService {
 
 		$payment_status = isset( $object['payment_status'] ) ? $object['payment_status'] : '';
 		if ( in_array( $payment_status, array( 'paid', 'no_payment_required' ), true ) ) {
+			$local   = $this->apply_pending_renewal( $local );
 			$updated = $this->subscriptions->activate(
 				$local->id,
 				$fields,

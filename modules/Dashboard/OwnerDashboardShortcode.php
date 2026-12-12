@@ -69,6 +69,18 @@ class OwnerDashboardShortcode {
 	/** @var GetStartedShortcode|null */
 	private $get_started;
 
+	/** @var object|null Stripe settings (renew checkout). */
+	private $stripe_settings;
+
+	/** @var object|null Stripe service (renew checkout). */
+	private $stripe_service;
+
+	/** Wire Stripe for Renew plan checkout. */
+	public function set_stripe( $settings, $service ) {
+		$this->stripe_settings = $settings;
+		$this->stripe_service  = $service;
+	}
+
 	/**
 	 * Constructor.
 	 *
@@ -591,6 +603,10 @@ class OwnerDashboardShortcode {
 						}
 					} elseif ( 'failed' === $checkout_return ) {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not start Stripe Checkout. Please try Pay now again, or contact support if it keeps failing.', 'ecommerce-saas-manager' ) . '</div>';
+					} elseif ( 'renew_unavailable' === $checkout_return ) {
+						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'Online payment is not available yet, so we could not start Stripe Checkout. Your current plan is unchanged.', 'ecommerce-saas-manager' ) . '</div>';
+					} elseif ( 'renew_failed' === $checkout_return ) {
+						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not start Stripe Checkout for that plan. Your current plan is unchanged — please try again.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'cancelled' === $checkout_return ) {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'Checkout was cancelled — no payment was taken. Your plan is saved below; pay when you are ready, or add a website with a free trial.', 'ecommerce-saas-manager' ) . '</div>';
 					}
@@ -614,6 +630,7 @@ class OwnerDashboardShortcode {
 							$this->render_overview( $data );
 					}
 					?>
+				<?php $this->render_renew_plans_popup( $data ); ?>
 				</main>
 			</div>
 		</div>
@@ -824,15 +841,12 @@ class OwnerDashboardShortcode {
 										<?php if ( ! empty( $store['dashboard_url'] ) ) : ?>
 											<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( $store['dashboard_url'] ); ?>"><?php esc_html_e( 'Go to Dashboard', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
-										<?php
-										$sub = ! empty( $store['subscription'] ) ? $store['subscription'] : null;
-										if ( $sub && ! empty( $sub['needs_payment'] ) ) :
-											$renew_url = wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] );
-										else :
-											$renew_url = $this->section_url( 'subscriptions' );
-										endif;
-										?>
-										<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $renew_url ); ?>"><?php esc_html_e( 'Renew', 'ecommerce-saas-manager' ); ?></a>
+										<?php $sub = ! empty( $store['subscription'] ) ? $store['subscription'] : null; ?>
+										<?php if ( $sub ) : ?>
+											<button type="button" class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" data-esm-renew-open data-subscription-id="<?php echo esc_attr( (int) $sub['id'] ); ?>" data-plan-id="<?php echo esc_attr( (int) $sub['plan_id'] ); ?>" data-cycle="<?php echo esc_attr( $sub['billing_cycle'] ); ?>" data-store-name="<?php echo esc_attr( $store['name'] ); ?>"><?php esc_html_e( 'Renew', 'ecommerce-saas-manager' ); ?></button>
+										<?php else : ?>
+											<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Renew', 'ecommerce-saas-manager' ); ?></a>
+										<?php endif; ?>
 										<?php if ( ! in_array( $store['status'], array( 'preview', 'draft' ), true ) ) : ?>
 											<form method="post" class="esm-dash-delete-form" data-esm-delete-website data-store-name="<?php echo esc_attr( $store['name'] ); ?>">
 												<input type="hidden" name="esm_dashboard_action" value="delete_website">
@@ -906,6 +920,71 @@ class OwnerDashboardShortcode {
 		}
 	}
 
+
+	/**
+	 * Renew Plans popup: monthly/yearly toggle, current plan
+	 * marked, select a plan then confirm "Pay by Stripe".
+	 * Selection is re-validated server-side in maybe_handle_post().
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_renew_plans_popup( $data ) {
+		$plans = $this->plans->get_plans( true, true );
+		if ( ! $plans ) {
+			return;
+		}
+		$stripe_ready = $this->stripe_settings && method_exists( $this->stripe_settings, 'is_configured' ) && $this->stripe_settings->is_configured();
+		?>
+		<div class="esm-renew-overlay" data-esm-renew-overlay hidden>
+			<div class="esm-renew-modal" role="dialog" aria-modal="true" aria-labelledby="esm-renew-title">
+				<button type="button" class="esm-renew-close" data-esm-renew-close aria-label="<?php esc_attr_e( 'Close', 'ecommerce-saas-manager' ); ?>">✕</button>
+				<h3 id="esm-renew-title"><?php esc_html_e( 'Plans', 'ecommerce-saas-manager' ); ?></h3>
+				<p class="esm-dash-muted"><span data-esm-renew-store></span> — <?php esc_html_e( 'select a plan, then pay securely by Stripe to renew.', 'ecommerce-saas-manager' ); ?></p>
+				<div class="esm-renew-toggle" role="tablist" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
+					<button type="button" class="is-active" data-esm-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
+					<button type="button" data-esm-cycle="yearly"><?php esc_html_e( 'Yearly', 'ecommerce-saas-manager' ); ?></button>
+				</div>
+				<form method="post" data-esm-renew-form>
+					<input type="hidden" name="esm_dashboard_action" value="renew_plan">
+					<input type="hidden" name="subscription_id" value="" data-esm-renew-subscription>
+					<input type="hidden" name="billing_cycle" value="monthly" data-esm-renew-cycle>
+					<?php wp_nonce_field( 'esm_renew_plan' ); ?>
+					<div class="esm-renew-grid">
+					<?php foreach ( $plans as $plan ) : ?>
+						<?php $prices = $this->plans->get_prices( (int) $plan->id ); ?>
+						<label class="esm-renew-card" data-esm-plan-card data-plan-id="<?php echo esc_attr( (int) $plan->id ); ?>">
+							<input type="radio" name="plan_id" value="<?php echo esc_attr( (int) $plan->id ); ?>" data-esm-plan-radio>
+							<span class="esm-renew-current" data-esm-current-badge hidden><?php esc_html_e( 'Current plan', 'ecommerce-saas-manager' ); ?></span>
+							<strong><?php echo esc_html( $plan->name ); ?></strong>
+							<?php foreach ( array( 'monthly', 'yearly' ) as $cycle ) : ?>
+								<?php if ( isset( $prices[ $cycle ] ) && ! empty( $prices[ $cycle ]->is_active ) ) : ?>
+									<?php $row = $prices[ $cycle ]; $amount = null !== $row->promo_price ? (float) $row->promo_price : (float) $row->price; ?>
+									<span class="esm-renew-price" data-esm-price="<?php echo esc_attr( $cycle ); ?>" data-amount="<?php echo esc_attr( $amount ); ?>" data-currency="<?php echo esc_attr( $row->currency ); ?>"<?php echo 'monthly' === $cycle ? '' : ' hidden'; ?>>
+										<?php echo esc_html( $this->money( $amount, $row->currency ) ); ?><small>/<?php echo esc_html( 'monthly' === $cycle ? __( 'month', 'ecommerce-saas-manager' ) : __( 'year', 'ecommerce-saas-manager' ) ); ?></small>
+										<?php if ( ! empty( $row->trial_enabled ) && (int) $row->trial_days > 0 ) : ?>
+											<small class="esm-renew-trial"><?php echo esc_html( sprintf( __( '%d-day free trial for new plans', 'ecommerce-saas-manager' ), (int) $row->trial_days ) ); ?></small>
+										<?php endif; ?>
+									</span>
+								<?php endif; ?>
+							<?php endforeach; ?>
+							<?php if ( ! empty( $plan->short_description ) ) : ?><small class="esm-dash-muted"><?php echo esc_html( $plan->short_description ); ?></small><?php endif; ?>
+						</label>
+					<?php endforeach; ?>
+					</div>
+					<p class="esm-renew-summary" data-esm-renew-summary></p>
+					<?php if ( ! $stripe_ready ) : ?>
+						<p class="alert alert-warning"><?php esc_html_e( 'Online payment is not available yet. Your current plan stays unchanged.', 'ecommerce-saas-manager' ); ?></p>
+					<?php endif; ?>
+					<div class="esm-renew-actions">
+						<button type="button" class="btn btn-outline-secondary esm-dash-btn-ghost" data-esm-renew-close><?php esc_html_e( 'Cancel', 'ecommerce-saas-manager' ); ?></button>
+						<button type="submit" class="btn btn-primary esm-dash-btn-primary" data-esm-renew-pay<?php echo $stripe_ready ? '' : ' disabled'; ?>><?php esc_html_e( 'Pay by Stripe', 'ecommerce-saas-manager' ); ?></button>
+					</div>
+				</form>
+			</div>
+		</div>
+		<?php
+	}
+
 	/**
 	 * Subscriptions table.
 	 *
@@ -963,9 +1042,7 @@ class OwnerDashboardShortcode {
 										<?php if ( ! empty( $sub['needs_payment'] ) ) : ?>
 											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
-										<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>">
-											<?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?>
-										</a>
+										<button type="button" class="btn btn-primary btn-sm esm-dash-btn-primary" data-esm-renew-open data-subscription-id="<?php echo esc_attr( (int) $sub['id'] ); ?>" data-plan-id="<?php echo esc_attr( (int) $sub['plan_id'] ); ?>" data-cycle="<?php echo esc_attr( $sub['billing_cycle'] ); ?>" data-store-name="<?php echo esc_attr( $store ? $store['name'] : $sub['plan_name'] ); ?>"><?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?></button>
 									</td>
 								</tr>
 							<?php endforeach; ?>
@@ -1430,6 +1507,68 @@ class OwnerDashboardShortcode {
 			return;
 		}
 		$action = sanitize_key( wp_unslash( $_POST['esm_dashboard_action'] ) );
+
+		if ( 'renew_plan' === $action ) {
+			check_admin_referer( 'esm_renew_plan' );
+			$subscription_id = isset( $_POST['subscription_id'] ) ? absint( wp_unslash( $_POST['subscription_id'] ) ) : 0; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint sanitizes.
+			$plan_id         = isset( $_POST['plan_id'] ) ? absint( wp_unslash( $_POST['plan_id'] ) ) : 0; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint sanitizes.
+			$cycle           = isset( $_POST['billing_cycle'] ) ? sanitize_key( wp_unslash( $_POST['billing_cycle'] ) ) : 'monthly';
+			$fallback        = $this->section_url( 'subscriptions', array( 'checkout' => 'renew_failed' ) );
+			$subscription    = $subscription_id ? $this->subscriptions_repository->get( $subscription_id ) : null;
+			if ( ! in_array( $cycle, array( 'monthly', 'yearly' ), true )
+				|| ! $subscription || (int) $subscription->owner_id !== get_current_user_id() ) {
+				wp_safe_redirect( $fallback );
+				exit;
+			}
+			if ( ! $this->stripe_service || ! $this->stripe_settings || ! $this->stripe_settings->is_configured() ) {
+				wp_safe_redirect( $this->section_url( 'subscriptions', array( 'checkout' => 'renew_unavailable' ) ) );
+				exit;
+			}
+			$priced = $this->subscriptions->price_selection( $plan_id, $cycle );
+			if ( is_wp_error( $priced ) || 'active' !== $priced['plan']->status || empty( $priced['plan']->is_public ) ) {
+				wp_safe_redirect( $fallback );
+				exit;
+			}
+			$row        = $priced['price_row'];
+			$taxable    = max( 0.0, $priced['subtotal'] );
+			$tax        = $priced['tax_inclusive'] ? round( $taxable - ( $taxable / ( 1 + $priced['tax_rate'] / 100 ) ), 2 ) : round( $taxable * $priced['tax_rate'] / 100, 2 );
+			$amount     = $priced['tax_inclusive'] ? $taxable : round( $taxable + $tax, 2 );
+			// Trial only when this subscription never had one;
+			// renewals of trialing/active/expired plans pay now.
+			$trial_days = empty( $subscription->trial_started_at ) && ! empty( $row->trial_enabled ) ? (int) $row->trial_days : 0;
+			$metadata   = json_decode( (string) $subscription->metadata_json, true );
+			$metadata   = is_array( $metadata ) ? $metadata : array();
+			// Pending renewal: current plan/record stays untouched
+			// until Stripe webhook confirms payment (then plan,
+			// subscription, invoice + payment records update).
+			$metadata['pending_renewal'] = array(
+				'plan_id'       => $plan_id,
+				'billing_cycle' => $cycle,
+				'amount'        => $amount,
+				'subtotal'      => $priced['subtotal'],
+				'tax_amount'    => $tax,
+				'currency'      => $priced['currency'],
+				'trial_days'    => $trial_days,
+				'requested_at'  => current_time( 'mysql' ),
+			);
+			$this->subscriptions_repository->update( $subscription_id, array( 'metadata_json' => wp_json_encode( $metadata ) ) );
+			$checkout = $this->stripe_service->create_checkout_session(
+				$this->subscriptions_repository->get( $subscription_id ),
+				array(
+					'plan_id'       => $plan_id,
+					'billing_cycle' => $cycle,
+					'trial_days'    => $trial_days,
+					'success_url'   => home_url( '/dashboard/?section=websites&checkout=success' ),
+					'cancel_url'    => home_url( '/dashboard/?section=subscriptions&checkout=cancelled' ),
+				)
+			);
+			if ( is_wp_error( $checkout ) || empty( $checkout['checkout_url'] ) ) {
+				wp_safe_redirect( $fallback );
+				exit;
+			}
+			wp_redirect( $checkout['checkout_url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Stripe Checkout URL from API.
+			exit;
+		}
 		if ( 'delete_website' === $action ) {
 			$store_id = isset( $_POST['store_id'] ) ? absint( wp_unslash( $_POST['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.
 			check_admin_referer( 'esm_delete_website_' . $store_id );

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.13
+Stable tag: 1.20.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.14 =
+* Dashboard Renew opens a Plans popup (Monthly/Yearly toggle, current plan marked and preselected). Select a plan and confirm Pay by Stripe: selection is saved as a pending renewal and Stripe Checkout opens for the chosen plan/cycle (trial only if the subscription never had one); current plan stays unchanged on cancel. On Stripe webhook payment confirmation the pending plan/cycle/amount is applied to the subscription record and invoice + payment records sync as usual.
 
 = 1.20.13 =
 * Footer Help links add Refund Policy, Terms and Conditions and Privacy Policy in all 15 bundled template packages (library v1.5.4) and the fallback footer; existing stores get the three links inserted into their footer template part by a one-time upgrade. Contact page duplicate info card removed: the same upgrade strips duplicate contact-info/business-hours blocks from the contact page content, keeping one info + hours left and the form right.

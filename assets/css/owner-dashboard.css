@@ -436,3 +436,24 @@ body.esm-dash-no-scroll { overflow: hidden; }
 	.esm-dash-main, .esm-dash-content { min-width: 0; overflow-x: hidden; }
 	.esm-dash img { max-width: 100%; }
 }
+
+/* Renew Plans popup (v1.20.14) */
+.esm-renew-overlay{position:fixed;inset:0;z-index:1060;background:rgba(11,16,48,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.esm-renew-overlay[hidden]{display:none}
+.esm-renew-modal{position:relative;background:#fff;border-radius:18px;max-width:880px;width:100%;max-height:92dvh;overflow:auto;padding:26px;box-shadow:0 24px 60px rgba(11,16,48,.35)}
+.esm-renew-close{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:1px solid #e5e7eb;background:#fff;cursor:pointer}
+.esm-renew-toggle{display:inline-flex;background:#eef0f7;border-radius:999px;padding:4px;margin:8px 0 16px}
+.esm-renew-toggle button{border:0;background:transparent;padding:7px 20px;border-radius:999px;font-weight:600;cursor:pointer;color:#475569}
+.esm-renew-toggle button.is-active{background:#0866f5;color:#fff}
+.esm-renew-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.esm-renew-card{position:relative;border:2px solid #e5e7eb;border-radius:14px;padding:16px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.esm-renew-card input{position:absolute;opacity:0}
+.esm-renew-card.is-selected{border-color:#0866f5;background:#eff6ff}
+.esm-renew-card.is-current{border-color:#16a34a}
+.esm-renew-current{align-self:flex-start;background:#dcfce7;color:#166534;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.esm-renew-price{font-size:24px;font-weight:800;color:#0b1030}
+.esm-renew-price small{font-size:12px;font-weight:600;color:#64748b;display:block}
+.esm-renew-price .esm-renew-trial{color:#166534}
+.esm-renew-summary{margin:16px 0 0;font-weight:600}
+.esm-renew-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
+@media(max-width:767.98px){.esm-renew-modal{padding:20px 16px}.esm-renew-grid{grid-template-columns:1fr 1fr}.esm-renew-actions .btn{flex:1 1 auto}}

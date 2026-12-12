@@ -532,6 +532,7 @@ final class Plugin {
 			$this->security,
 			$this->get_started
 		);
+		$this->owner_dashboard->set_stripe( $this->stripe_settings, $this->stripe_service );
 		$this->owner_dashboard->register();
 
 		// Store admin dashboard (v1.15.2): owners entering their
