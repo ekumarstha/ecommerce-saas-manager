@@ -55,4 +55,13 @@
 		});
 	}
 
+
+	Array.prototype.forEach.call(document.querySelectorAll('[data-esm-delete-website]'), function (form) {
+		form.addEventListener('submit', function (event) {
+			var name = form.getAttribute('data-store-name') || 'this website';
+			var message = 'Delete "' + name + '" from live view?\n\nIt will be kept as Draft — not permanently deleted.';
+			if (!window.confirm(message)) { event.preventDefault(); }
+		});
+	});
+
 })();

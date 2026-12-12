@@ -364,7 +364,8 @@ class OwnerDashboardShortcode {
 				: in_array( $store['status'], array( 'suspended', 'archived' ), true );
 			if ( $store['is_expired'] ) {
 				$expired_count++;
-			} else {
+			} elseif ( in_array( $store['status'], array( 'published', 'active', 'trial' ), true ) ) {
+				// Draft (preview) websites are not counted Active.
 				$active_count++;
 			}
 			$stores[] = $store;
@@ -773,6 +774,12 @@ class OwnerDashboardShortcode {
 			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['add_website_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
 		);
 		$this->render_stat_cards( $data );
+		$notice = isset( $_GET['esm_notice'] ) ? sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only notice code.
+		if ( 'website_draft' === $notice ) {
+			echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Website deleted from live view and kept as Draft. It is not permanently deleted.', 'ecommerce-saas-manager' ) . '</div>';
+		} elseif ( 'website_delete_failed' === $notice ) {
+			echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not move that website to Draft. Please try again.', 'ecommerce-saas-manager' ) . '</div>';
+		}
 		?>
 		<div class="card esm-dash-card">
 			<?php if ( ! $data['stores'] ) : ?>
@@ -813,10 +820,28 @@ class OwnerDashboardShortcode {
 									<td><?php echo $this->plan_badge( $store['plan_name'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
 									<td><?php echo esc_html( $this->format_date( $store['expires_on'] ) ? $this->format_date( $store['expires_on'] ) : '—' ); ?></td>
 									<td class="text-end">
+										<div class="esm-dash-site-actions">
 										<?php if ( ! empty( $store['dashboard_url'] ) ) : ?>
-											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $store['dashboard_url'] ); ?>"><?php esc_html_e( 'Go to Dashboard', 'ecommerce-saas-manager' ); ?></a>
-											<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-edit-btn" href="<?php echo esc_url( $store['dashboard_url'] ); ?>" aria-label="<?php esc_attr_e( 'Edit website', 'ecommerce-saas-manager' ); ?>" title="<?php esc_attr_e( 'Edit website', 'ecommerce-saas-manager' ); ?>">✎</a>
+											<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( $store['dashboard_url'] ); ?>"><?php esc_html_e( 'Go to Dashboard', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
+										<?php
+										$sub = ! empty( $store['subscription'] ) ? $store['subscription'] : null;
+										if ( $sub && ! empty( $sub['needs_payment'] ) ) :
+											$renew_url = wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] );
+										else :
+											$renew_url = $this->section_url( 'subscriptions' );
+										endif;
+										?>
+										<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $renew_url ); ?>"><?php esc_html_e( 'Renew', 'ecommerce-saas-manager' ); ?></a>
+										<?php if ( ! in_array( $store['status'], array( 'preview', 'draft' ), true ) ) : ?>
+											<form method="post" class="esm-dash-delete-form" data-esm-delete-website data-store-name="<?php echo esc_attr( $store['name'] ); ?>">
+												<input type="hidden" name="esm_dashboard_action" value="delete_website">
+												<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
+												<?php wp_nonce_field( 'esm_delete_website_' . (int) $store['id'] ); ?>
+												<button type="submit" class="btn btn-outline-danger btn-sm esm-dash-btn-small esm-dash-btn-delete"><?php esc_html_e( 'Delete', 'ecommerce-saas-manager' ); ?></button>
+											</form>
+										<?php endif; ?>
+										</div>
 									</td>
 								</tr>
 							<?php endforeach; ?>
@@ -1405,6 +1430,22 @@ class OwnerDashboardShortcode {
 			return;
 		}
 		$action = sanitize_key( wp_unslash( $_POST['esm_dashboard_action'] ) );
+		if ( 'delete_website' === $action ) {
+			$store_id = isset( $_POST['store_id'] ) ? absint( wp_unslash( $_POST['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.
+			check_admin_referer( 'esm_delete_website_' . $store_id );
+			// Delete = unpublish only: site is kept as Draft
+			// (preview status, coming-soon + noindex), never
+			// permanently deleted. Ownership is enforced inside
+			// unpublish_store() via get_store_for_current_user().
+			$result = $store_id ? $this->provisioning->unpublish_store( $store_id ) : null;
+			wp_safe_redirect(
+				$this->section_url(
+					'websites',
+					array( 'esm_notice' => ( $result && ! is_wp_error( $result ) ) ? 'website_draft' : 'website_delete_failed' )
+				)
+			);
+			exit;
+		}
 		if ( ! in_array( $action, array( 'profile', 'password', 'notifications', 'smtp' ), true ) ) {
 			return;
 		}
@@ -1526,7 +1567,8 @@ class OwnerDashboardShortcode {
 		$labels = array(
 			'published'    => __( 'Live', 'ecommerce-saas-manager' ),
 			'active'       => __( 'Live', 'ecommerce-saas-manager' ),
-			'preview'      => __( 'Preview', 'ecommerce-saas-manager' ),
+			'preview'      => __( 'Draft', 'ecommerce-saas-manager' ),
+			'draft'        => __( 'Draft', 'ecommerce-saas-manager' ),
 			'provisioning' => __( 'Building…', 'ecommerce-saas-manager' ),
 			'suspended'    => __( 'Suspended', 'ecommerce-saas-manager' ),
 			'archived'     => __( 'Archived', 'ecommerce-saas-manager' ),

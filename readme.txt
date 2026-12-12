@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.11
+Stable tag: 1.20.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.12 =
+* Owner dashboard My Websites actions: Go to Dashboard is small/compact, the edit icon is removed, and each website gets Renew and Delete buttons. Renew goes straight to the Stripe pay/renew flow when payment is due (otherwise to Subscriptions). Delete asks for confirmation, then unpublishes the website and keeps it as Draft (status badge shows Draft, Active count drops) — never permanently deleted. Draft websites no longer show Delete.
 
 = 1.20.11 =
 * Standard default policy pages auto-generated on onboarding: Shipping Policy, Return Policy, Refund Policy, Terms and Conditions, and Privacy Policy are published with real standard content personalized with the store name, contact email, city, and country from onboarding — plain Gutenberg heading/paragraph/list blocks the owner can edit. Existing stores get a one-time upgrade on first visit: missing policy pages are created, old one-line placeholder pages are replaced and published, owner-written policy content is never overwritten. WordPress privacy page and WooCommerce terms page options point at the generated pages. Contact page always includes a real contact form (info/hours left, form right): bundled contact patterns that only had a newsletter block gained the form, provisioning guarantees it, and existing stores without any form get it added before the newsletter block in the same one-time upgrade.
