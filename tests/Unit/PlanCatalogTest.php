@@ -1,0 +1,98 @@
+<?php
+/**
+ * Unit tests for the plan catalog seed data (spec sections 11-12).
+ * Pure data checks; no WordPress required.
+ *
+ * @package EcommerceSaasManager\Tests
+ */
+
+use EcommerceSaasManager\Modules\Plans\PlanCatalog;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Plan catalog tests.
+ */
+class PlanCatalogTest extends TestCase {
+
+	/**
+	 * Default plans match spec section 12 prices and trials.
+	 */
+	public function test_default_plan_prices_and_trials() {
+		$plans = array();
+		foreach ( PlanCatalog::default_plans() as $plan ) {
+			$plans[ $plan['slug'] ] = $plan;
+		}
+
+		$this->assertSame( array( 'starter', 'business', 'professional', 'enterprise' ), array_keys( $plans ) );
+
+		$this->assertSame( 19.99, $plans['starter']['prices']['monthly']['price'] );
+		$this->assertSame( 199.99, $plans['starter']['prices']['yearly']['price'] );
+		$this->assertSame( 39.99, $plans['business']['prices']['monthly']['price'] );
+		$this->assertSame( 399.99, $plans['business']['prices']['yearly']['price'] );
+		$this->assertSame( 79.99, $plans['professional']['prices']['monthly']['price'] );
+		$this->assertSame( 799.99, $plans['professional']['prices']['yearly']['price'] );
+		$this->assertSame( 149.99, $plans['enterprise']['prices']['monthly']['price'] );
+		$this->assertSame( 1499.99, $plans['enterprise']['prices']['yearly']['price'] );
+
+		foreach ( array( 'starter', 'business', 'professional' ) as $slug ) {
+			$this->assertSame( 1, $plans[ $slug ]['prices']['monthly']['trial_enabled'] );
+			$this->assertSame( 7, $plans[ $slug ]['prices']['monthly']['trial_days'] );
+		}
+		// No trial is specified for Enterprise in spec section 12.
+		$this->assertSame( 0, $plans['enterprise']['prices']['monthly']['trial_enabled'] );
+	}
+
+	/**
+	 * Default plan limits match spec section 12.
+	 */
+	public function test_default_plan_limits() {
+		$plans = array();
+		foreach ( PlanCatalog::default_plans() as $plan ) {
+			$plans[ $plan['slug'] ] = $plan;
+		}
+
+		$this->assertSame( 1, $plans['starter']['limits']['websites'] );
+		$this->assertSame( 100, $plans['starter']['limits']['products'] );
+		$this->assertSame( 1024, $plans['starter']['limits']['storage_mb'] );
+		$this->assertSame( 0, $plans['starter']['limits']['employees'] );
+		$this->assertSame( 0, $plans['starter']['limits']['custom_domains'] );
+		$this->assertNull( $plans['starter']['limits']['customers'] );
+		$this->assertNull( $plans['starter']['limits']['monthly_orders'] );
+
+		$this->assertSame( 1000, $plans['business']['limits']['products'] );
+		$this->assertSame( 5120, $plans['business']['limits']['storage_mb'] );
+		$this->assertSame( 5, $plans['business']['limits']['employees'] );
+
+		$this->assertSame( 3, $plans['professional']['limits']['websites'] );
+		$this->assertSame( 10000, $plans['professional']['limits']['products'] );
+		$this->assertSame( 20480, $plans['professional']['limits']['storage_mb'] );
+		$this->assertSame( 15, $plans['professional']['limits']['employees'] );
+
+		$this->assertSame( 10, $plans['enterprise']['limits']['websites'] );
+		$this->assertNull( $plans['enterprise']['limits']['products'] );
+		$this->assertSame( 102400, $plans['enterprise']['limits']['storage_mb'] );
+		$this->assertSame( 50, $plans['enterprise']['limits']['employees'] );
+	}
+
+	/**
+	 * Feature keys are unique and default-plan features are catalog keys.
+	 */
+	public function test_feature_catalog_integrity() {
+		$keys = PlanCatalog::feature_keys();
+		$this->assertSame( $keys, array_values( array_unique( $keys ) ) );
+
+		foreach ( PlanCatalog::default_plans() as $plan ) {
+			foreach ( $plan['features'] as $feature_key ) {
+				$this->assertContains( $feature_key, $keys );
+			}
+		}
+
+		$starter = PlanCatalog::default_plans()[0];
+		$this->assertNotContains( 'custom_domain', $starter['features'] );
+		$this->assertNotContains( 'premium_plugins', $starter['features'] );
+		$this->assertNotContains( 'custom_api_access', $starter['features'] );
+
+		$enterprise = PlanCatalog::default_plans()[3];
+		$this->assertSame( $keys, $enterprise['features'] );
+	}
+}

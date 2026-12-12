@@ -28,6 +28,12 @@ global $wpdb;
 $tables = array(
 	'saas_plans',
 	'saas_plan_versions',
+	'saas_plan_prices',
+	'saas_features',
+	'saas_plan_features',
+	'saas_plan_limits',
+	'saas_plan_themes',
+	'saas_plan_plugins',
 	'saas_stores',
 	'saas_subscriptions',
 	'saas_payments',
@@ -43,6 +49,7 @@ foreach ( $tables as $table ) {
 $options = array(
 	'ecommerce_saas_manager_db_version',
 	'ecommerce_saas_manager_settings',
+	'ecommerce_saas_manager_plans_seeded',
 	'ecommerce_saas_manager_encryption_key',
 	'ecommerce_saas_manager_delete_data_on_uninstall',
 );

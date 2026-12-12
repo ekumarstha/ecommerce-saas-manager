@@ -7,12 +7,12 @@ the main site is the store front; each business owner gets an independent store
 (`store1.myecommercey.com`, or a custom domain) with its own products,
 customers, orders, payment gateways and settings.
 
-## Status: Phase 1 — Core Architecture (v1.0.0)
+## Status: Phase 2 — Plan Management (v1.1.0)
 
-Phase 1 provides the foundation only. No plans UI, billing, provisioning,
-themes, customers, auth providers, SMTP, notifications, domains or APIs yet —
-their module directories exist as stubs and their admin menu entries render
-placeholders.
+Phase 1 provided the foundation; Phase 2 adds plan management. No billing,
+provisioning, themes, customers, auth providers, SMTP, notifications or
+domains yet — their module directories exist as stubs and their admin menu
+entries render placeholders.
 
 What Phase 1 includes:
 
@@ -42,6 +42,22 @@ What Phase 1 includes:
   counts from the tables (zeros on a fresh install).
 - **REST** (`includes/REST/RestController.php`) — `saas/v1/status` endpoint
   (network admins only).
+
+What Phase 2 adds:
+
+- **Plan tables** (`database/migrations/002-plans.php`) — `saas_plan_prices`,
+  `saas_features`, `saas_plan_features`, `saas_plan_limits`,
+  `saas_plan_themes`, `saas_plan_plugins`; `saas_plans` / `saas_plan_versions`
+  extended (short description, icon, color, badge; version snapshot).
+- **Plans module** (`modules/Plans/`) — catalog (features, limits, billing
+  cycles, default plans), repository (prepared SQL), service (validation,
+  CRUD, versioning, idempotent seeding of Starter/Business/Professional/
+  Enterprise), and the Plans admin page (list + create/edit form).
+- **Entitlement engine** (`modules/Features/FeatureLimitEngine.php`) —
+  centralized server-side feature/limit checks from the plan tables or the
+  subscribed plan-version snapshot, with an upgrade/add-on signal.
+- **REST plans** — public `GET /wp-json/saas/v1/plans` and
+  `GET /wp-json/saas/v1/plans/{id}` (public active plans only).
 - **Uninstall** (`uninstall.php`) — deletes nothing unless the network option
   `ecommerce_saas_manager_delete_data_on_uninstall` is explicitly set to `yes`.
 
@@ -64,7 +80,8 @@ What Phase 1 includes:
 
 ## Development
 
-- Namespace: `EcommerceSaasManager\`, PSR-4 mapped to `includes/`.
+- Namespace: `EcommerceSaasManager\`, PSR-4 mapped to `includes/`;
+  `EcommerceSaasManager\Modules\` mapped to `modules/`.
 - New database changes go in `database/migrations/` as `NNN-name.php` files
   returning `['version' => 'x.y.z', 'description' => '…', 'up' => callable]`.
   Never edit an applied migration; add a new one. See
@@ -77,8 +94,8 @@ What Phase 1 includes:
 
 ## Roadmap (spec phases)
 
-1. ✅ Core Architecture (this release)
-2. Plan Management — dynamic plans, features, limits, plan themes/plugins
+1. ✅ Core Architecture
+2. ✅ Plan Management (this release) — dynamic plans, features, limits, plan themes/plugins
 3. Subscription & Payment — Stripe Billing, lifecycle, invoices, coupons
 4. Website Provisioning — auto site creation, WooCommerce init, templates
 5. Themes & Plugins — catalog, plan-based availability, activation

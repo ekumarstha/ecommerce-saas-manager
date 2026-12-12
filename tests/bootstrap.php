@@ -22,7 +22,11 @@ spl_autoload_register(
 			return;
 		}
 		$relative = str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) );
-		$file     = dirname( __DIR__ ) . '/includes/' . $relative . '.php';
+		if ( 0 === strpos( $relative, 'Modules/' ) ) {
+			$file = dirname( __DIR__ ) . '/modules/' . substr( $relative, strlen( 'Modules/' ) ) . '.php';
+		} else {
+			$file = dirname( __DIR__ ) . '/includes/' . $relative . '.php';
+		}
 		if ( file_exists( $file ) ) {
 			require_once $file;
 		}
@@ -32,4 +36,11 @@ spl_autoload_register(
 // Minimal ABSPATH stub so class files can load outside WordPress.
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', dirname( __DIR__ ) . '/' );
+}
+
+// Minimal translation stub so catalog definitions load outside WordPress.
+if ( ! function_exists( '__' ) ) {
+	function __( $text, $domain = 'default' ) { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid
+		return $text;
+	}
 }

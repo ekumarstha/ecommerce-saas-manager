@@ -4,13 +4,15 @@
  *
  * Full submenu structure per spec section 06. The Dashboard renders
  * real statistics from the network tables (zeros are fine on a fresh
- * install). All other submenu pages render a short placeholder until
- * their phase is built.
+ * install) and Plans is a real management page (Phase 2). Remaining
+ * submenu pages render a short placeholder until their phase is built.
  *
  * @package EcommerceSaasManager\Core
  */
 
 namespace EcommerceSaasManager\Core;
+
+use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -70,12 +72,21 @@ class AdminMenu {
 	);
 
 	/**
+	 * Plans admin page (Phase 2).
+	 *
+	 * @var PlansAdminPage|null
+	 */
+	private $plans_admin;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Plugin $plugin Plugin instance.
+	 * @param Plugin             $plugin      Plugin instance.
+	 * @param PlansAdminPage|null $plans_admin Plans admin page.
 	 */
-	public function __construct( Plugin $plugin ) {
-		$this->plugin = $plugin;
+	public function __construct( Plugin $plugin, $plans_admin = null ) {
+		$this->plugin      = $plugin;
+		$this->plans_admin = $plans_admin;
 	}
 
 	/**
@@ -102,13 +113,18 @@ class AdminMenu {
 		);
 
 		foreach ( $this->pages as $slug => $title ) {
+			$callback = array( $this, 'render_placeholder_page' );
+			if ( PlansAdminPage::PAGE_SLUG === $slug && $this->plans_admin ) {
+				$callback = array( $this->plans_admin, 'render' );
+			}
+
 			add_submenu_page(
 				self::PARENT_SLUG,
 				$title,
 				$title,
 				'manage_network',
 				$slug,
-				array( $this, 'render_placeholder_page' )
+				$callback
 			);
 		}
 	}

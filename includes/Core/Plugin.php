@@ -8,6 +8,10 @@
 namespace EcommerceSaasManager\Core;
 
 use EcommerceSaasManager\Database\Migrator;
+use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
+use EcommerceSaasManager\Modules\Plans\PlanRepository;
+use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
+use EcommerceSaasManager\Modules\Plans\PlanService;
 use EcommerceSaasManager\Installer\Installer;
 use EcommerceSaasManager\Permissions\Capabilities;
 use EcommerceSaasManager\REST\RestController;
@@ -80,6 +84,27 @@ final class Plugin {
 	private $rest;
 
 	/**
+	 * Plan service (Phase 2).
+	 *
+	 * @var PlanService
+	 */
+	private $plan_service;
+
+	/**
+	 * Plans admin page (Phase 2).
+	 *
+	 * @var PlansAdminPage
+	 */
+	private $plans_admin;
+
+	/**
+	 * Feature/limit entitlement engine (Phase 2).
+	 *
+	 * @var FeatureLimitEngine
+	 */
+	private $entitlements;
+
+	/**
 	 * Private constructor enforces the singleton.
 	 */
 	private function __construct() {
@@ -128,13 +153,21 @@ final class Plugin {
 		$this->tenant       = new TenantContext();
 		$this->capabilities = new Capabilities();
 		$this->security     = new Security();
-		$this->admin_menu   = new AdminMenu( $this );
-		$this->rest         = new RestController( $this );
+
+		$plan_repository    = new PlanRepository();
+		$this->plan_service = new PlanService( $plan_repository, $this->capabilities, $this->logger );
+		$this->plans_admin  = new PlansAdminPage( $this->plan_service );
+		$this->entitlements = new FeatureLimitEngine( $plan_repository );
+
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin );
+		$this->rest       = new RestController( $this );
 
 		add_action( 'network_admin_menu', array( $this->admin_menu, 'register' ) );
 		add_action( 'admin_enqueue_scripts', array( $this->admin_menu, 'enqueue_assets' ) );
 		add_action( 'rest_api_init', array( $this->rest, 'register_routes' ) );
 		add_action( 'admin_init', array( $this, 'maybe_run_migrations' ) );
+		// After migrations/seeding (priority 10), before any output.
+		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
 	}
 
 	/**
@@ -146,6 +179,9 @@ final class Plugin {
 			return;
 		}
 		$this->migrator->run();
+
+		// Seed the feature catalog + default plans once (idempotent).
+		$this->plan_service->seed_defaults();
 	}
 
 	/**
@@ -191,5 +227,23 @@ final class Plugin {
 	 */
 	public function security() {
 		return $this->security;
+	}
+
+	/**
+	 * Get the plan service (Phase 2).
+	 *
+	 * @return PlanService
+	 */
+	public function plans() {
+		return $this->plan_service;
+	}
+
+	/**
+	 * Get the feature/limit entitlement engine (Phase 2).
+	 *
+	 * @return FeatureLimitEngine
+	 */
+	public function entitlements() {
+		return $this->entitlements;
 	}
 }

@@ -11,7 +11,9 @@ Module / phase map:
 - Websites, Provisioning — Phase 4.
 - BusinessOwners — Phase 1 (ownership checks live in
   `includes/Permissions/Capabilities.php`); full management UI in Phase 9.
-- Plans, Features, Limits — Phase 2.
+- Plans, Features — Phase 2 (implemented: plan CRUD/versioning/seeding,
+  feature/limit entitlement engine). Limits checks live in the Features
+  engine; the Limits directory remains a stub.
 - Subscriptions, Payments (Stripe, PayPal, Square, Manual), Invoices,
   Coupons — Phase 3.
 - Themes, Plugins — Phase 5.

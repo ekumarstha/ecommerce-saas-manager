@@ -12,7 +12,11 @@
 
 namespace EcommerceSaasManager\Installer;
 
+use EcommerceSaasManager\Core\Logger;
 use EcommerceSaasManager\Database\Migrator;
+use EcommerceSaasManager\Modules\Plans\PlanRepository;
+use EcommerceSaasManager\Modules\Plans\PlanService;
+use EcommerceSaasManager\Permissions\Capabilities;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -52,6 +56,11 @@ class Installer {
 		}
 
 		self::seed_default_settings();
+
+		// Seed the feature catalog + default plans once (Phase 2,
+		// idempotent; also runs after migrations on admin_init).
+		$plan_service = new PlanService( new PlanRepository(), new Capabilities(), new Logger() );
+		$plan_service->seed_defaults();
 	}
 
 	/**

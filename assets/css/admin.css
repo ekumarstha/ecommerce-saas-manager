@@ -29,3 +29,45 @@
 	font-size: 13px;
 	color: #50575e;
 }
+
+/* Plans (Phase 2). */
+.esm-plan-badge {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 1px 8px;
+	border-radius: 10px;
+	background: #2271b1;
+	color: #fff;
+	font-size: 11px;
+	font-weight: 600;
+	vertical-align: middle;
+}
+
+.esm-inline-form {
+	display: inline-block;
+	margin-left: 4px;
+}
+
+.esm-price-cycle {
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+	margin: 16px 0;
+	padding: 8px 18px 18px;
+}
+
+.esm-price-cycle legend {
+	padding: 0 6px;
+	font-size: 14px;
+}
+
+.esm-feature-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 8px 20px;
+	margin: 12px 0 20px;
+}
+
+.esm-feature-toggle {
+	display: block;
+}

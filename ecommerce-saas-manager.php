@@ -3,7 +3,7 @@
  * Plugin Name: eCommerce SaaS Manager
  * Plugin URI: https://myecommercey.com/
  * Description: Network-activated SaaS manager for the MyEcommercey WordPress Multisite + WooCommerce platform. Central plans, subscriptions, websites, tenants, payments, domains and platform administration.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: MyEcommercey
  * Author URI: https://myecommercey.com/
  * Text Domain: ecommerce-saas-manager
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.0.0' );
+define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.1.0' );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_FILE', __FILE__ );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -43,7 +43,11 @@ if ( file_exists( $esm_autoload ) ) {
 				return;
 			}
 			$relative = str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) );
-			$file     = ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR . 'includes/' . $relative . '.php';
+			if ( 0 === strpos( $relative, 'Modules/' ) ) {
+				$file = ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR . 'modules/' . substr( $relative, strlen( 'Modules/' ) ) . '.php';
+			} else {
+				$file = ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR . 'includes/' . $relative . '.php';
+			}
 			if ( file_exists( $file ) ) {
 				require_once $file;
 			}

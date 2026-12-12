@@ -1,0 +1,255 @@
+<?php
+/**
+ * Create / Edit plan form template.
+ *
+ * Variables in scope: $aggregate (plan aggregate or null for new),
+ * $feature_catalog, $limit_catalog, $billing_cycles, $notice.
+ *
+ * @package EcommerceSaasManager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$plan    = $aggregate ? $aggregate['plan'] : null;
+$plan_id = $plan ? (int) $plan->id : 0;
+$prices  = $aggregate ? $aggregate['prices'] : array();
+$limits  = $aggregate ? $aggregate['limits'] : array();
+$enabled = $aggregate ? $aggregate['features'] : array();
+
+/**
+ * Current value of a plan field, or a default for a new plan.
+ *
+ * @param string $field   Plan column.
+ * @param mixed  $default Default when creating.
+ * @return mixed
+ */
+$esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
+	if ( $plan && isset( $plan->$field ) && null !== $plan->$field ) {
+		return $plan->$field;
+	}
+	return $default;
+};
+?>
+<div class="wrap esm-plan-form">
+	<h1>
+		<?php
+		echo $plan_id
+			? esc_html__( 'Edit Plan', 'ecommerce-saas-manager' )
+			: esc_html__( 'Create Plan', 'ecommerce-saas-manager' );
+		?>
+	</h1>
+
+	<?php if ( $notice && '' !== $notice['message'] ) : ?>
+		<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
+			<p><?php echo esc_html( $notice['message'] ); ?></p>
+		</div>
+	<?php endif; ?>
+
+	<form method="post" action="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>">
+		<?php wp_nonce_field( 'esm_save_plan' ); ?>
+		<input type="hidden" name="esm_plan_action" value="save">
+		<input type="hidden" name="plan_id" value="<?php echo esc_attr( $plan_id ); ?>">
+
+		<h2><?php esc_html_e( 'General settings', 'ecommerce-saas-manager' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="esm-plan-name"><?php esc_html_e( 'Plan name', 'ecommerce-saas-manager' ); ?></label></th>
+				<td><input name="plan[name]" id="esm-plan-name" type="text" class="regular-text" required
+					value="<?php echo esc_attr( $esm_plan_value( 'name' ) ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-slug"><?php esc_html_e( 'Slug', 'ecommerce-saas-manager' ); ?></label></th>
+				<td>
+					<input name="plan[slug]" id="esm-plan-slug" type="text" class="regular-text"
+						value="<?php echo esc_attr( $esm_plan_value( 'slug' ) ); ?>">
+					<p class="description"><?php esc_html_e( 'Leave empty to generate from the name. Must be unique.', 'ecommerce-saas-manager' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-short"><?php esc_html_e( 'Short description', 'ecommerce-saas-manager' ); ?></label></th>
+				<td><input name="plan[short_description]" id="esm-plan-short" type="text" class="large-text"
+					value="<?php echo esc_attr( $esm_plan_value( 'short_description' ) ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-description"><?php esc_html_e( 'Full description', 'ecommerce-saas-manager' ); ?></label></th>
+				<td><textarea name="plan[description]" id="esm-plan-description" class="large-text" rows="4"><?php echo esc_textarea( $esm_plan_value( 'description' ) ); ?></textarea></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-icon"><?php esc_html_e( 'Icon', 'ecommerce-saas-manager' ); ?></label></th>
+				<td>
+					<input name="plan[icon]" id="esm-plan-icon" type="text" class="regular-text"
+						value="<?php echo esc_attr( $esm_plan_value( 'icon' ) ); ?>">
+					<p class="description"><?php esc_html_e( 'Dashicon class or emoji shown with the plan.', 'ecommerce-saas-manager' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-color"><?php esc_html_e( 'Color', 'ecommerce-saas-manager' ); ?></label></th>
+				<td><input name="plan[color]" id="esm-plan-color" type="text" class="regular-text" placeholder="#0866f5"
+					value="<?php echo esc_attr( $esm_plan_value( 'color' ) ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-badge"><?php esc_html_e( 'Badge', 'ecommerce-saas-manager' ); ?></label></th>
+				<td><input name="plan[badge]" id="esm-plan-badge" type="text" class="regular-text"
+					value="<?php echo esc_attr( $esm_plan_value( 'badge' ) ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-status"><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></label></th>
+				<td>
+					<select name="plan[status]" id="esm-plan-status">
+						<option value="active" <?php selected( $esm_plan_value( 'status', 'active' ), 'active' ); ?>><?php esc_html_e( 'Active', 'ecommerce-saas-manager' ); ?></option>
+						<option value="inactive" <?php selected( $esm_plan_value( 'status', 'active' ), 'inactive' ); ?>><?php esc_html_e( 'Inactive', 'ecommerce-saas-manager' ); ?></option>
+					</select>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-order"><?php esc_html_e( 'Display order', 'ecommerce-saas-manager' ); ?></label></th>
+				<td><input name="plan[display_order]" id="esm-plan-order" type="number" class="small-text"
+					value="<?php echo esc_attr( $esm_plan_value( 'display_order', 0 ) ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Visibility', 'ecommerce-saas-manager' ); ?></th>
+				<td>
+					<label><input name="plan[is_public]" type="checkbox" value="1" <?php checked( (int) $esm_plan_value( 'is_public', 1 ), 1 ); ?>>
+						<?php esc_html_e( 'Public plan (shown on pricing pages and the API)', 'ecommerce-saas-manager' ); ?></label><br>
+					<label><input name="plan[is_featured]" type="checkbox" value="1" <?php checked( (int) $esm_plan_value( 'is_featured', 0 ), 1 ); ?>>
+						<?php esc_html_e( 'Featured plan', 'ecommerce-saas-manager' ); ?></label><br>
+					<label><input name="plan[is_recommended]" type="checkbox" value="1" <?php checked( (int) $esm_plan_value( 'is_recommended', 0 ), 1 ); ?>>
+						<?php esc_html_e( 'Recommended plan', 'ecommerce-saas-manager' ); ?></label>
+				</td>
+			</tr>
+		</table>
+
+		<h2><?php esc_html_e( 'Pricing', 'ecommerce-saas-manager' ); ?></h2>
+		<p class="description"><?php esc_html_e( 'Enable each billing cycle this plan offers. Prices are in the plan currency; tax and trial settings apply per cycle.', 'ecommerce-saas-manager' ); ?></p>
+
+		<?php foreach ( $billing_cycles as $cycle => $cycle_label ) : ?>
+			<?php $row = isset( $prices[ $cycle ] ) ? $prices[ $cycle ] : null; ?>
+			<fieldset class="esm-price-cycle">
+				<legend>
+					<label>
+						<input name="prices[<?php echo esc_attr( $cycle ); ?>][enabled]" type="checkbox" value="1" <?php checked( null !== $row ); ?>>
+						<strong><?php echo esc_html( $cycle_label ); ?></strong>
+					</label>
+				</legend>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Price', 'ecommerce-saas-manager' ); ?></th>
+						<td>
+							<input name="prices[<?php echo esc_attr( $cycle ); ?>][price]" type="number" step="0.01" min="0" class="regular-text"
+								value="<?php echo esc_attr( $row ? $row->price : '' ); ?>">
+							<input name="prices[<?php echo esc_attr( $cycle ); ?>][currency]" type="text" class="small-text" maxlength="3"
+								value="<?php echo esc_attr( $row ? $row->currency : 'USD' ); ?>"
+								aria-label="<?php esc_attr_e( 'Currency code', 'ecommerce-saas-manager' ); ?>">
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Promotional price', 'ecommerce-saas-manager' ); ?></th>
+						<td><input name="prices[<?php echo esc_attr( $cycle ); ?>][promo_price]" type="number" step="0.01" min="0" class="regular-text"
+							value="<?php echo esc_attr( $row && null !== $row->promo_price ? $row->promo_price : '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Setup fee', 'ecommerce-saas-manager' ); ?></th>
+						<td><input name="prices[<?php echo esc_attr( $cycle ); ?>][setup_fee]" type="number" step="0.01" min="0" class="regular-text"
+							value="<?php echo esc_attr( $row ? $row->setup_fee : '0' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Discount %', 'ecommerce-saas-manager' ); ?></th>
+						<td><input name="prices[<?php echo esc_attr( $cycle ); ?>][discount_percent]" type="number" step="0.01" min="0" max="100" class="small-text"
+							value="<?php echo esc_attr( $row && null !== $row->discount_percent ? $row->discount_percent : '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Tax', 'ecommerce-saas-manager' ); ?></th>
+						<td>
+							<input name="prices[<?php echo esc_attr( $cycle ); ?>][tax_rate]" type="number" step="0.01" min="0" max="100" class="small-text"
+								value="<?php echo esc_attr( $row ? $row->tax_rate : '0' ); ?>"
+								aria-label="<?php esc_attr_e( 'Tax rate percent', 'ecommerce-saas-manager' ); ?>"> %
+							<input type="hidden" name="prices[<?php echo esc_attr( $cycle ); ?>][tax_inclusive]" value="0">
+							<label><input name="prices[<?php echo esc_attr( $cycle ); ?>][tax_inclusive]" type="checkbox" value="1" <?php checked( $row && 1 === (int) $row->tax_inclusive ); ?>>
+								<?php esc_html_e( 'Price includes tax', 'ecommerce-saas-manager' ); ?></label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Free trial', 'ecommerce-saas-manager' ); ?></th>
+						<td>
+							<input type="hidden" name="prices[<?php echo esc_attr( $cycle ); ?>][trial_enabled]" value="0">
+							<label><input name="prices[<?php echo esc_attr( $cycle ); ?>][trial_enabled]" type="checkbox" value="1" <?php checked( $row && 1 === (int) $row->trial_enabled ); ?>>
+								<?php esc_html_e( 'Trial enabled', 'ecommerce-saas-manager' ); ?></label>
+							<input name="prices[<?php echo esc_attr( $cycle ); ?>][trial_days]" type="number" min="0" max="365" class="small-text"
+								value="<?php echo esc_attr( $row ? $row->trial_days : '0' ); ?>"
+								aria-label="<?php esc_attr_e( 'Trial days', 'ecommerce-saas-manager' ); ?>">
+							<?php esc_html_e( 'days', 'ecommerce-saas-manager' ); ?>
+							<input type="hidden" name="prices[<?php echo esc_attr( $cycle ); ?>][trial_card_required]" value="0">
+							<label><input name="prices[<?php echo esc_attr( $cycle ); ?>][trial_card_required]" type="checkbox" value="1" <?php checked( $row && 1 === (int) $row->trial_card_required ); ?>>
+								<?php esc_html_e( 'Credit card required for trial', 'ecommerce-saas-manager' ); ?></label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Renewal', 'ecommerce-saas-manager' ); ?></th>
+						<td>
+							<input type="hidden" name="prices[<?php echo esc_attr( $cycle ); ?>][auto_renew]" value="0">
+							<label><input name="prices[<?php echo esc_attr( $cycle ); ?>][auto_renew]" type="checkbox" value="1" <?php checked( ! $row || 1 === (int) $row->auto_renew ); ?>>
+								<?php esc_html_e( 'Automatic renewal', 'ecommerce-saas-manager' ); ?></label>
+						</td>
+					</tr>
+				</table>
+			</fieldset>
+		<?php endforeach; ?>
+
+		<h2><?php esc_html_e( 'Resource limits', 'ecommerce-saas-manager' ); ?></h2>
+		<p class="description"><?php esc_html_e( 'Every limit is a number or unlimited. Storage and file size are in MB (1024 MB = 1 GB).', 'ecommerce-saas-manager' ); ?></p>
+		<table class="form-table" role="presentation">
+			<?php foreach ( $limit_catalog as $key => $definition ) : ?>
+				<?php $limit = isset( $limits[ $key ] ) ? $limits[ $key ] : array( 'value' => null, 'unlimited' => true ); ?>
+				<tr>
+					<th scope="row"><label for="esm-limit-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $definition['label'] ); ?></label></th>
+					<td>
+						<input name="limits[<?php echo esc_attr( $key ); ?>]" id="esm-limit-<?php echo esc_attr( $key ); ?>"
+							type="number" min="0" class="regular-text"
+							value="<?php echo esc_attr( $limit['unlimited'] ? '' : $limit['value'] ); ?>">
+						<label><input name="limits_unlimited[<?php echo esc_attr( $key ); ?>]" type="checkbox" value="1" <?php checked( ! empty( $limit['unlimited'] ) ); ?>>
+							<?php esc_html_e( 'Unlimited', 'ecommerce-saas-manager' ); ?></label>
+						<span class="description"><?php echo esc_html( $definition['unit'] ); ?></span>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+		</table>
+
+		<h2><?php esc_html_e( 'Features', 'ecommerce-saas-manager' ); ?></h2>
+		<div class="esm-feature-grid">
+			<?php foreach ( $feature_catalog as $feature ) : ?>
+				<label class="esm-feature-toggle">
+					<input name="features[]" type="checkbox" value="<?php echo esc_attr( $feature->feature_key ); ?>"
+						<?php checked( in_array( $feature->feature_key, $enabled, true ) ); ?>>
+					<?php echo esc_html( $feature->name ); ?>
+					<span class="description">(<?php echo esc_html( $feature->category ); ?>)</span>
+				</label>
+			<?php endforeach; ?>
+		</div>
+		<?php if ( empty( $feature_catalog ) ) : ?>
+			<p class="description"><?php esc_html_e( 'The feature catalog is seeded automatically; reload this page if it is empty.', 'ecommerce-saas-manager' ); ?></p>
+		<?php endif; ?>
+
+		<h2><?php esc_html_e( 'Plan themes &amp; plugins', 'ecommerce-saas-manager' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="esm-plan-themes"><?php esc_html_e( 'Allowed theme slugs', 'ecommerce-saas-manager' ); ?></label></th>
+				<td>
+					<textarea name="themes_text" id="esm-plan-themes" class="large-text" rows="3"><?php echo esc_textarea( $aggregate ? implode( "\n", $aggregate['themes'] ) : '' ); ?></textarea>
+					<p class="description"><?php esc_html_e( 'One slug per line. Empty means no explicit theme list for this plan.', 'ecommerce-saas-manager' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="esm-plan-plugins"><?php esc_html_e( 'Allowed plugin slugs', 'ecommerce-saas-manager' ); ?></label></th>
+				<td>
+					<textarea name="plugins_text" id="esm-plan-plugins" class="large-text" rows="3"><?php echo esc_textarea( $aggregate ? implode( "\n", $aggregate['plugins'] ) : '' ); ?></textarea>
+					<p class="description"><?php esc_html_e( 'One slug per line. Empty means no explicit plugin list for this plan.', 'ecommerce-saas-manager' ); ?></p>
+				</td>
+			</tr>
+		</table>
+
+		<?php submit_button( $plan_id ? __( 'Update Plan', 'ecommerce-saas-manager' ) : __( 'Create Plan', 'ecommerce-saas-manager' ) ); ?>
+		<p><a href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>"><?php esc_html_e( '← Back to all plans', 'ecommerce-saas-manager' ); ?></a></p>
+	</form>
+</div>
