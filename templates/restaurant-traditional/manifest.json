@@ -1,7 +1,7 @@
 {
   "id": "restaurant-traditional",
   "name": "Traditional Restaurant",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "website_type": "restaurant",
   "categories": [
     "indian",
@@ -39,7 +39,9 @@
     "saas/newsletter",
     "saas/product-grid",
     "saas/social-links",
-    "saas/testimonials"
+    "saas/testimonials",
+    "saas/account-icon",
+    "saas/cart-icon"
   ],
   "supported_api_version": "v1",
   "status": "active",

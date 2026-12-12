@@ -1,7 +1,7 @@
 {
   "id": "fashion-luxury",
   "name": "Luxury Fashion",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "website_type": "fashion",
   "categories": [
     "clothing",
@@ -42,7 +42,9 @@
     "saas/product-grid",
     "saas/promo-banner",
     "saas/social-links",
-    "saas/testimonials"
+    "saas/testimonials",
+    "saas/account-icon",
+    "saas/cart-icon"
   ],
   "supported_api_version": "v1",
   "status": "active",

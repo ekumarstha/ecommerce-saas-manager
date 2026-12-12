@@ -6,11 +6,11 @@
     },
     {
       "title": "Menu",
-      "url": "/menu/"
+      "url": "/shop/"
     },
     {
       "title": "Order Online",
-      "url": "/order-online/"
+      "url": "/shop/"
     },
     {
       "title": "About",
@@ -18,7 +18,7 @@
     },
     {
       "title": "Catering",
-      "url": "/catering/"
+      "url": "/contact/"
     },
     {
       "title": "Contact",
@@ -28,11 +28,11 @@
   "footer": [
     {
       "title": "About Us",
-      "url": "/about-us/"
+      "url": "/about/"
     },
     {
       "title": "Contact Us",
-      "url": "/contact-us/"
+      "url": "/contact/"
     },
     {
       "title": "FAQ",
@@ -66,11 +66,11 @@
     },
     {
       "title": "Menu",
-      "url": "/menu/"
+      "url": "/shop/"
     },
     {
       "title": "Order Online",
-      "url": "/order-online/"
+      "url": "/shop/"
     },
     {
       "title": "About",
@@ -78,7 +78,7 @@
     },
     {
       "title": "Catering",
-      "url": "/catering/"
+      "url": "/contact/"
     },
     {
       "title": "Contact",

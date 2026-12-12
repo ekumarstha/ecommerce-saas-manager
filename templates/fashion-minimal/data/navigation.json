@@ -6,19 +6,19 @@
     },
     {
       "title": "Men",
-      "url": "/men/"
+      "url": "/product-category/men/"
     },
     {
       "title": "Women",
-      "url": "/women/"
+      "url": "/product-category/women/"
     },
     {
       "title": "New Arrivals",
-      "url": "/new-arrivals/"
+      "url": "/shop/?orderby=date"
     },
     {
       "title": "Sale",
-      "url": "/sale/"
+      "url": "/shop/"
     },
     {
       "title": "Contact",
@@ -28,11 +28,11 @@
   "footer": [
     {
       "title": "About Us",
-      "url": "/about-us/"
+      "url": "/about/"
     },
     {
       "title": "Contact Us",
-      "url": "/contact-us/"
+      "url": "/contact/"
     },
     {
       "title": "FAQ",
@@ -66,19 +66,19 @@
     },
     {
       "title": "Men",
-      "url": "/men/"
+      "url": "/product-category/men/"
     },
     {
       "title": "Women",
-      "url": "/women/"
+      "url": "/product-category/women/"
     },
     {
       "title": "New Arrivals",
-      "url": "/new-arrivals/"
+      "url": "/shop/?orderby=date"
     },
     {
       "title": "Sale",
-      "url": "/sale/"
+      "url": "/shop/"
     },
     {
       "title": "Contact",

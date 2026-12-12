@@ -10,11 +10,11 @@
     },
     {
       "title": "Categories",
-      "url": "/categories/"
+      "url": "/product-categories/"
     },
     {
       "title": "New Arrivals",
-      "url": "/new-arrivals/"
+      "url": "/shop/?orderby=date"
     },
     {
       "title": "Best Sellers",
@@ -29,11 +29,11 @@
   "footer": [
     {
       "title": "About Us",
-      "url": "/about-us/"
+      "url": "/about/"
     },
     {
       "title": "Contact Us",
-      "url": "/contact-us/"
+      "url": "/contact/"
     },
     {
       "title": "FAQ",
@@ -71,11 +71,11 @@
     },
     {
       "title": "Categories",
-      "url": "/categories/"
+      "url": "/product-categories/"
     },
     {
       "title": "New Arrivals",
-      "url": "/new-arrivals/"
+      "url": "/shop/?orderby=date"
     },
     {
       "title": "Best Sellers",

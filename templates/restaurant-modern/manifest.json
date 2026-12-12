@@ -1,7 +1,7 @@
 {
   "id": "restaurant-modern",
   "name": "Modern Restaurant",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "website_type": "restaurant",
   "categories": [
     "indian",
@@ -37,7 +37,9 @@
     "saas/announcement-bar",
     "saas/newsletter",
     "saas/business-hours",
-    "saas/contact-info"
+    "saas/contact-info",
+    "saas/account-icon",
+    "saas/cart-icon"
   ],
   "supported_api_version": "v1",
   "status": "active",

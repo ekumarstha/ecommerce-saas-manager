@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.9
+Stable tag: 1.20.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.10 =
+* Bundled templates library v1.5.3: generated navigation URLs point at real destinations (Men/Women product-category archives, New Arrivals shop by date, Sale/Offers/Menu/Order Online shop, Categories/About/Contact generated pages) instead of 404 paths, and generic package headers include account + cart icons grouped right before search. All 15 packages patch-bumped.
 
 = 1.20.9 =
 * Owner dashboard Add Website onboarding card no longer overlaps the sidebar: the embedded wizard cancels the public Get Started 1280px breakout (width/left/transform) and stays inside the dashboard content column; all dashboard sections are guarded against breakout overflow.

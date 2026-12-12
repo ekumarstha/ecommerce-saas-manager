@@ -10,11 +10,11 @@
     },
     {
       "title": "Categories",
-      "url": "/categories/"
+      "url": "/product-categories/"
     },
     {
       "title": "Weekly Deals",
-      "url": "/offers/"
+      "url": "/shop/"
     },
     {
       "title": "About",
@@ -28,11 +28,11 @@
   "footer": [
     {
       "title": "About Us",
-      "url": "/about-us/"
+      "url": "/about/"
     },
     {
       "title": "Contact Us",
-      "url": "/contact-us/"
+      "url": "/contact/"
     },
     {
       "title": "FAQ",
@@ -70,11 +70,11 @@
     },
     {
       "title": "Categories",
-      "url": "/categories/"
+      "url": "/product-categories/"
     },
     {
       "title": "Weekly Deals",
-      "url": "/offers/"
+      "url": "/shop/"
     },
     {
       "title": "About",
