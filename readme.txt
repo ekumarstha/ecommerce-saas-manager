@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.12
+Stable tag: 1.20.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.13 =
+* Footer Help links add Refund Policy, Terms and Conditions and Privacy Policy in all 15 bundled template packages (library v1.5.4) and the fallback footer; existing stores get the three links inserted into their footer template part by a one-time upgrade. Contact page duplicate info card removed: the same upgrade strips duplicate contact-info/business-hours blocks from the contact page content, keeping one info + hours left and the form right.
 
 = 1.20.12 =
 * Owner dashboard My Websites actions: Go to Dashboard is small/compact, the edit icon is removed, and each website gets Renew and Delete buttons. Renew goes straight to the Stripe pay/renew flow when payment is due (otherwise to Subscriptions). Delete asks for confirmation, then unpublishes the website and keeps it as Draft (status badge shows Draft, Active count drops) — never permanently deleted. Draft websites no longer show Delete.

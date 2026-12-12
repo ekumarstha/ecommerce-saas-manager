@@ -365,9 +365,28 @@ class PolicyPages {
 	 */
 	public static function maybe_upgrade_existing_store() {
 		try {
-			if ( is_main_site() || get_option( 'ecommerce_saas_manager_policy_pages_v1' ) ) {
+			if ( is_main_site() ) {
 				return;
 			}
+			if ( ! get_option( 'ecommerce_saas_manager_policy_pages_v1' ) ) {
+				self::upgrade_policy_pages_v1();
+			}
+			if ( ! get_option( 'ecommerce_saas_manager_footer_contact_v2' ) ) {
+				self::maybe_add_footer_policy_links();
+				self::maybe_dedupe_contact_info();
+				update_option( 'ecommerce_saas_manager_footer_contact_v2', 1 );
+			}
+		} catch ( \Throwable $e ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Degrade, never break storefront.
+			error_log( 'SaaS policy pages upgrade failed: ' . $e->getMessage() );
+		}
+	}
+
+	/**
+	 * v1 body: standard policy pages + contact form guarantee.
+	 */
+	private static function upgrade_policy_pages_v1() {
+		try {
 			$business = get_option( 'ecommerce_saas_manager_business_info', array() );
 			$business = is_array( $business ) ? $business : array();
 			// Only provisioned stores: business info recorded, or a
@@ -466,5 +485,85 @@ class PolicyPages {
 			)
 		);
 		update_post_meta( (int) $page->ID, '_saas_contact_form_default', 'v1' );
+	}
+
+	/**
+	 * Existing stores (v1.20.13): footer Help links gain Refund
+	 * Policy, Terms and Conditions and Privacy Policy. Inserts
+	 * after the Return Policy link in the stored footer template
+	 * part (paragraph <br> style and list-item style alike);
+	 * footers already carrying the links are untouched.
+	 */
+	private static function maybe_add_footer_policy_links() {
+		$parts = get_posts(
+			array(
+				'post_type'      => 'wp_template_part',
+				'post_status'    => 'publish',
+				'name'           => 'footer',
+				'posts_per_page' => 5,
+			)
+		);
+		foreach ( $parts as $part ) {
+			$content = (string) $part->post_content;
+			if ( false !== strpos( $content, '/refund-policy/' ) || false === strpos( $content, '/return-policy/' ) ) {
+				continue;
+			}
+			$para = '<a href="/return-policy/">Return Policy</a><br>';
+			if ( false !== strpos( $content, $para ) ) {
+				$content = str_replace(
+					$para,
+					$para . '<a href="/refund-policy/">Refund Policy</a><br><a href="/terms-and-conditions/">Terms and Conditions</a><br><a href="/privacy-policy/">Privacy Policy</a><br>',
+					$content
+				);
+			} elseif ( preg_match( '#<li><a href="/return-policy/">[^<]*</a></li>\s*<!-- /wp:list-item -->#', $content, $m ) ) {
+				$add = "\n\n<!-- wp:list-item -->\n<li><a href=\"/refund-policy/\">Refund Policy</a></li>\n<!-- /wp:list-item -->"
+					. "\n\n<!-- wp:list-item -->\n<li><a href=\"/terms-and-conditions/\">Terms</a></li>\n<!-- /wp:list-item -->"
+					. "\n\n<!-- wp:list-item -->\n<li><a href=\"/privacy-policy/\">Privacy Policy</a></li>\n<!-- /wp:list-item -->";
+				$content = str_replace( $m[0], $m[0] . $add, $content );
+			} else {
+				continue;
+			}
+			wp_update_post(
+				array(
+					'ID'           => (int) $part->ID,
+					'post_content' => wp_slash( $content ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Existing stores (v1.20.13): contact page duplicate info
+	 * card removed — keep the first contact-info and first
+	 * business-hours block (left column), strip later duplicates;
+	 * the form stays right. Single-info pages are untouched.
+	 */
+	private static function maybe_dedupe_contact_info() {
+		$page = get_page_by_path( 'contact', OBJECT, 'page' );
+		if ( ! $page ) {
+			return;
+		}
+		$content = (string) $page->post_content;
+		$updated = $content;
+		foreach ( array( 'contact-info', 'business-hours' ) as $block ) {
+			$seen    = 0;
+			$updated = preg_replace_callback(
+				'#<!-- wp:saas/' . $block . '(?:\s+\{[^}]*\})?\s*/-->\s*#',
+				function ( $m ) use ( &$seen ) {
+					$seen++;
+					return 1 === $seen ? $m[0] : '';
+				},
+				$updated
+			);
+		}
+		if ( $updated !== $content ) {
+			wp_update_post(
+				array(
+					'ID'           => (int) $page->ID,
+					'post_content' => wp_slash( $updated ),
+				)
+			);
+			update_post_meta( (int) $page->ID, '_saas_contact_dedupe', 'v2' );
+		}
 	}
 }
