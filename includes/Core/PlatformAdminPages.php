@@ -333,7 +333,7 @@ class PlatformAdminPages {
 		echo '<input class="small-text" type="text" id="esm-stripe-currency" name="stripe[currency]" maxlength="3" value="' . esc_attr( $settings['currency'] ) . '"></td></tr>';
 		echo '<tr><th scope="row"><label for="esm-stripe-webhook-url">' . esc_html__( 'Webhook URL', 'ecommerce-saas-manager' ) . '</label></th><td>';
 		echo '<input class="regular-text" type="text" id="esm-stripe-webhook-url" readonly onclick="this.select()" value="' . esc_attr( $settings['webhook_endpoint'] ) . '">';
-		echo '<p class="description">' . esc_html__( 'Add this endpoint in Stripe Dashboard (test mode and live mode separately), then paste each signing secret in its section below.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+		echo '<p class="description">' . esc_html__( 'Add this endpoint in Stripe Dashboard (test mode and live mode separately), then paste each signing secret in its section below. The alias ?saas_stripe_webhook=1 on the home URL reaches the same handler. Checkout payments are also verified on the success return, so recording works even before the webhook secret is set.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
 		echo '</tbody></table></section>';
 
 		foreach ( array( 'test' => __( 'Test keys', 'ecommerce-saas-manager' ), 'live' => __( 'Live keys', 'ecommerce-saas-manager' ) ) as $key_mode => $section_title ) {

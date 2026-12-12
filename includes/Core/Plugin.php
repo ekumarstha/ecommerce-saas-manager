@@ -494,6 +494,12 @@ final class Plugin {
 		// webhook (or manual activation) entitles the subscription.
 		add_action( 'ecommerce_saas_manager_subscription_status_changed', array( $this->owner_auth, 'maybe_provision_pending_onboarding' ), 10, 3 );
 		add_action( 'template_redirect', array( $this->owner_auth, 'maybe_handle_pay_now' ) );
+		add_action( 'template_redirect', array( $this->owner_auth, 'maybe_handle_checkout_success' ), 9 );
+		// Webhook alias: ?saas_stripe_webhook=1 (and legacy
+		// ?esm_stripe_webhook=1) reach the same signature-
+		// verified handler as POST /wp-json/saas/v1/webhooks/stripe,
+		// so either URL configured in Stripe works.
+		add_action( 'init', array( $this->stripe_webhook, 'maybe_handle_query_webhook' ), 1 );
 
 		// Google (Gmail) sign-in (v1.20.0): owners on Get Started,
 		// per-store customers on My Account. One network OAuth

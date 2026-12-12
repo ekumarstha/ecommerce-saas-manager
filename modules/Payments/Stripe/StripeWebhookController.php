@@ -2,7 +2,9 @@
 /**
  * Stripe webhook endpoint (spec section 28).
  *
- * POST /wp-json/saas/v1/webhooks/stripe
+ * POST /wp-json/saas/v1/webhooks/stripe (canonical), with
+ * ?saas_stripe_webhook=1 / ?esm_stripe_webhook=1 as aliases to
+ * the same handler so either URL configured in Stripe works.
  *
  * Signatures are always verified (HMAC SHA-256 with timestamp
  * tolerance) before anything is processed. Events are recorded in
@@ -122,9 +124,37 @@ class StripeWebhookController {
 	 * @return WP_REST_Response
 	 */
 	public function handle( $request ) {
-		$payload = $request->get_body();
-		$header  = $request->get_header( 'stripe_signature' );
-		$secret  = $this->settings->get_webhook_secret();
+		return $this->handle_payload( $request->get_body(), (string) $request->get_header( 'stripe_signature' ) );
+	}
+
+	/**
+	 * Query-string webhook alias (?saas_stripe_webhook=1 or the
+	 * legacy ?esm_stripe_webhook=1). Same signature verification
+	 * and processing as the REST route; hooked to init.
+	 */
+	public function maybe_handle_query_webhook() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Stripe signature verified in handler.
+		if ( empty( $_GET['saas_stripe_webhook'] ) && empty( $_GET['esm_stripe_webhook'] ) ) {
+			return;
+		}
+		$payload = file_get_contents( 'php://input' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- raw webhook body.
+		$header  = isset( $_SERVER['HTTP_STRIPE_SIGNATURE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_STRIPE_SIGNATURE'] ) ) : '';
+		$response = $this->handle_payload( false === $payload ? '' : $payload, $header );
+		status_header( $response->get_status() );
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON webhook acknowledgement.
+		echo wp_json_encode( $response->get_data() );
+		exit;
+	}
+
+	/**
+	 * Verify + process one raw webhook delivery.
+	 *
+	 * @param string $payload Raw request body.
+	 * @param string $header Stripe-Signature header value.
+	 * @return WP_REST_Response
+	 */
+	private function handle_payload( $payload, $header ) {
+		$secret = $this->settings->get_webhook_secret();
 
 		if ( '' === $secret ) {
 			return new \WP_REST_Response(

@@ -1260,6 +1260,56 @@ class OwnerAuthService {
 		exit;
 	}
 
+	/**
+	 * Stripe Checkout success return: verify the session
+	 * server-side and record plan/invoice/payment/store right
+	 * away, instead of waiting for a webhook (which needs a
+	 * configured signing secret + endpoint in Stripe). The
+	 * webhook still runs later and is idempotent with this.
+	 *
+	 * Hooked to template_redirect. Only acts when a session_id
+	 * is present, then redirects to the clean dashboard URL
+	 * (session ID stripped) so refreshes never re-verify.
+	 */
+	public function maybe_handle_checkout_success() {
+		if ( empty( $_GET['session_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- session verified via Stripe API below.
+			return;
+		}
+		$checkout = isset( $_GET['checkout'] ) ? sanitize_key( wp_unslash( $_GET['checkout'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flag.
+		$esm      = isset( $_GET['esm_checkout'] ) ? sanitize_key( wp_unslash( $_GET['esm_checkout'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flag.
+		if ( 'success' !== $checkout && 'success' !== $esm ) {
+			return;
+		}
+		if ( ! $this->stripe_configured() ) {
+			return;
+		}
+		$session_id = sanitize_text_field( wp_unslash( $_GET['session_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- verified via Stripe API.
+		// Logged-in owners may only record their own checkout;
+		// anonymous email pay-link returns and super admins are
+		// verified purely by the Stripe API + session metadata.
+		$expected_owner = 0;
+		if ( is_user_logged_in() && ! is_super_admin() ) {
+			$expected_owner = get_current_user_id();
+		}
+		$result  = $this->stripe_service->verify_checkout_session( $session_id, $expected_owner );
+		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : 'websites'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- redirect target section only.
+		if ( is_wp_error( $result ) ) {
+			if ( $this->logger ) {
+				$this->logger->warning(
+					'owner.checkout_verify_failed',
+					'Stripe Checkout success return could not be verified yet.',
+					array( 'code' => $result->get_error_code() )
+				);
+			}
+			// Not confirmed yet (or not theirs): keep the
+			// confirming notice; webhook/refresh can still land it.
+			wp_safe_redirect( home_url( '/dashboard/?section=' . $section . '&checkout=success' ) );
+			exit;
+		}
+		wp_safe_redirect( home_url( '/dashboard/?section=' . $section . '&checkout=success&checkout_verified=1' ) );
+		exit;
+	}
+
 	// -----------------------------------------------------------------
 	// Google (Gmail) sign-in.
 	// -----------------------------------------------------------------

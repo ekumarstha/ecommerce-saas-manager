@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.23
+Stable tag: 1.20.24
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,10 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.24 =
+* Stripe recording fix: Checkout success return now carries session_id and the server verifies the session via the Stripe API, then records the pending renewal plan change, subscription activation, invoice and payment, and queues pending-onboarding store creation — no longer dependent on the webhook secret being set. Idempotent with the webhook in either order.
+* Webhook URL audit: canonical endpoint is POST /wp-json/saas/v1/webhooks/stripe (as shown in Settings); ?saas_stripe_webhook=1 and legacy ?esm_stripe_webhook=1 now alias to the same signature-verified handler.
 
 = 1.20.23 =
 * Email Templates Add/Edit now open their own clean page instead of a popup: left info card (channel/group/key/status/placeholders), right form, with a live email preview. Saving returns to the template page.

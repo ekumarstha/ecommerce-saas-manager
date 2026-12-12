@@ -319,6 +319,12 @@ class StripeService {
 		$settings    = $this->settings->get_settings();
 		$success_url = ! empty( $args['success_url'] ) ? esc_url_raw( $args['success_url'] )
 			: ( ! empty( $settings['checkout_success_url'] ) ? $settings['checkout_success_url'] : home_url( '/?esm_checkout=success' ) );
+		// Stripe substitutes the real session ID on return; the
+		// success handler re-verifies it server-side via the API,
+		// so recording works even before/without a webhook secret.
+		if ( false === strpos( $success_url, 'session_id=' ) ) {
+			$success_url .= ( false === strpos( $success_url, '?' ) ? '?' : '&' ) . 'session_id={CHECKOUT_SESSION_ID}';
+		}
 		$cancel_url  = ! empty( $args['cancel_url'] ) ? esc_url_raw( $args['cancel_url'] )
 			: ( ! empty( $settings['checkout_cancel_url'] ) ? $settings['checkout_cancel_url'] : home_url( '/?esm_checkout=cancelled' ) );
 
@@ -914,6 +920,128 @@ class StripeService {
 		);
 		$updated = $this->subscriptions->repository()->get( (int) $local->id );
 		return $updated ? $updated : $local;
+	}
+
+	/**
+	 * Verify a Checkout Session on the success return and record
+	 * everything the webhook would: pending renewal plan change,
+	 * subscription activation (fires status-changed, which queues
+	 * pending-onboarding store creation), Stripe subscription
+	 * period dates, and the invoice + payment records.
+	 *
+	 * Server-side API verification is the proof of payment — the
+	 * browser-supplied session ID alone is never trusted. Fully
+	 * idempotent with the webhook: invoice/payment rows are keyed
+	 * by Stripe IDs and the pending renewal/onboarding payloads
+	 * are consumed once, so success-return + webhook (in either
+	 * order, or a refreshed return URL) never double-records.
+	 *
+	 * @param string $session_id Stripe Checkout Session ID (cs_...).
+	 * @param int    $expected_owner_id Owner who must own the
+	 *               subscription (0 = any; super-admin/anonymous
+	 *               email pay-link returns).
+	 * @return array|WP_Error {subscription, invoice, payment_status}
+	 */
+	public function verify_checkout_session( $session_id, $expected_owner_id = 0 ) {
+		$session_id = sanitize_text_field( (string) $session_id );
+		if ( 0 !== strpos( $session_id, 'cs_' ) ) {
+			return new \WP_Error( 'esm_checkout_session_invalid', __( 'Invalid checkout session.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+		if ( ! $this->settings->is_configured() ) {
+			return new \WP_Error( 'esm_stripe_not_configured', __( 'Stripe is not configured yet.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+
+		$session = $this->client->get(
+			'checkout/sessions/' . rawurlencode( $session_id ),
+			array( 'expand' => array( 'subscription', 'invoice' ) )
+		);
+		if ( is_wp_error( $session ) ) {
+			return $session;
+		}
+
+		$status         = isset( $session['status'] ) ? $session['status'] : '';
+		$payment_status = isset( $session['payment_status'] ) ? $session['payment_status'] : '';
+		if ( 'complete' !== $status || ! in_array( $payment_status, array( 'paid', 'no_payment_required' ), true ) ) {
+			return new \WP_Error(
+				'esm_checkout_not_paid',
+				__( 'Stripe has not confirmed this payment yet.', 'ecommerce-saas-manager' ),
+				array( 'status' => 409, 'payment_status' => $payment_status )
+			);
+		}
+
+		$local = null;
+		if ( isset( $session['metadata']['local_subscription_id'] ) ) {
+			$local = $this->subscriptions->repository()->get( absint( $session['metadata']['local_subscription_id'] ) );
+		}
+		if ( ! $local ) {
+			$this->log_unmatched( 'checkout_session_verify', $session_id );
+			return new \WP_Error( 'esm_checkout_unmatched', __( 'This checkout does not belong to a local subscription.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( $expected_owner_id > 0 && (int) $local->owner_id !== (int) $expected_owner_id ) {
+			return new \WP_Error( 'esm_checkout_owner_mismatch', __( 'This checkout belongs to another account.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+		if ( isset( $session['metadata']['owner_id'] ) && (int) $session['metadata']['owner_id'] !== (int) $local->owner_id ) {
+			return new \WP_Error( 'esm_checkout_owner_mismatch', __( 'This checkout belongs to another account.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+
+		// Normalize expanded objects back to IDs for the sync
+		// handlers, keeping the full objects for the steps below.
+		$stripe_subscription = isset( $session['subscription'] ) && is_array( $session['subscription'] ) ? $session['subscription'] : null;
+		$stripe_invoice      = isset( $session['invoice'] ) && is_array( $session['invoice'] ) ? $session['invoice'] : null;
+		$session_for_sync    = $session;
+		if ( $stripe_subscription && ! empty( $stripe_subscription['id'] ) ) {
+			$session_for_sync['subscription'] = $stripe_subscription['id'];
+		}
+		if ( $stripe_invoice && ! empty( $stripe_invoice['id'] ) ) {
+			$session_for_sync['invoice'] = $stripe_invoice['id'];
+		}
+
+		// 1) Pending renewal + activation (+ store provisioning
+		//    via the status-changed hook).
+		$updated = $this->sync_checkout_session( $session_for_sync );
+		if ( ! $updated ) {
+			return new \WP_Error( 'esm_checkout_sync_failed', __( 'Payment confirmed, but recording it failed. Please refresh in a moment.', 'ecommerce-saas-manager' ), array( 'status' => 500 ) );
+		}
+
+		// 2) Stripe subscription state (trial/period dates, status).
+		if ( $stripe_subscription ) {
+			$synced = $this->sync_subscription_object( $stripe_subscription, $updated );
+			if ( $synced ) {
+				$updated = $synced;
+			}
+		} elseif ( ! empty( $session_for_sync['subscription'] ) ) {
+			$fresh = $this->retrieve_subscription( $session_for_sync['subscription'] );
+			if ( is_array( $fresh ) ) {
+				$synced = $this->sync_subscription_object( $fresh, $updated );
+				if ( $synced ) {
+					$updated = $synced;
+				}
+			}
+		}
+
+		// 3) Invoice + payment records. Prefer a fresh invoice
+		//    fetch (payment_intent/charge may lag the session).
+		$invoice_row = null;
+		$invoice_id  = $stripe_invoice && ! empty( $stripe_invoice['id'] )
+			? $stripe_invoice['id']
+			: ( isset( $session['invoice'] ) && is_string( $session['invoice'] ) ? $session['invoice'] : '' );
+		if ( '' !== $invoice_id ) {
+			$fresh_invoice = $this->retrieve_invoice( $invoice_id );
+			$invoice_obj   = is_array( $fresh_invoice ) ? $fresh_invoice : $stripe_invoice;
+			if ( is_array( $invoice_obj ) ) {
+				$invoice_paid = isset( $invoice_obj['status'] ) && 'paid' === $invoice_obj['status'];
+				if ( $invoice_paid ) {
+					$invoice_row = $this->sync_invoice_object( $invoice_obj, $invoice_paid );
+				}
+			}
+		}
+
+		$final = $this->subscriptions->repository()->get( (int) $local->id );
+		return array(
+			'subscription'   => $final ? $final : $updated,
+			'invoice'        => $invoice_row,
+			'payment_status' => $payment_status,
+		);
 	}
 
 	/**
