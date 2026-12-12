@@ -32,6 +32,10 @@
  * direct URL access is intentionally left working (settings
  * links from elsewhere may still be needed).
  *
+ * User directive (v1.15.9): "Remove home also in woocommerce"
+ * — hide the WooCommerce Home (wc-admin) submenu item from
+ * store owners too. Orders/Customers/Coupons/Extensions stay.
+ *
  * Live verify (v1.15.8): the Dashboard left-sidebar submenu
  * still showed a "My Sites" text link under Home for owners
  * (admin-bar icon already removed in v1.15.3, my-sites.php
@@ -95,15 +99,17 @@ class StoreDashboardWidgets {
 	}
 
 	/**
-	 * Hide WooCommerce Status and Settings submenu items from
-	 * store owners (non-super-admins on subsites). Menu only —
-	 * direct URL access still works. Super admins keep both.
+	 * Hide WooCommerce Home, Status and Settings submenu items
+	 * from store owners (non-super-admins on subsites). Menu
+	 * only — direct URL access still works. Super admins keep
+	 * all three.
 	 */
 	public function remove_woocommerce_status_settings_menu() {
 		if ( ! $this->applies() ) {
 			return;
 		}
 
+		remove_submenu_page( 'woocommerce', 'wc-admin' );
 		remove_submenu_page( 'woocommerce', 'wc-status' );
 		remove_submenu_page( 'woocommerce', 'wc-settings' );
 	}
