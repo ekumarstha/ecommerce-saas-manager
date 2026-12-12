@@ -524,3 +524,9 @@ table.esm-design-table td:before{content:none!important;display:none!important}
 .esm-design-delete-backdrop{padding:16px;align-items:center}
 .esm-design-delete-modal{height:auto;max-height:calc(100dvh - 32px);border-radius:16px}
 }
+
+/* v1.19.1: no intro text, compact hero header (title + buttons only) */
+.esm-types-hero p,.esm-design-hero p,.esm-conditional-desc{display:none!important}
+.esm-types-hero,.esm-design-hero{padding:14px 18px;min-height:0}
+.esm-types-hero h1,.esm-design-hero h1{margin:0}
+@media(max-width:782px){.esm-types-hero,.esm-design-hero{padding:12px 14px}.esm-types-hero h1,.esm-design-hero h1{font-size:20px}}

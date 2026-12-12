@@ -36,7 +36,6 @@ class PlatformAdminPages {
 
 		echo '<div class="wrap esm-design-page" data-esm-noun="' . esc_attr( $page['noun'] ) . '">';
 		echo '<h1>' . esc_html( $title ) . '</h1>';
-		echo '<p class="description">' . esc_html( $page['description'] ) . '</p>';
 
 		if ( ! empty( $page['add'] ) ) {
 			printf(

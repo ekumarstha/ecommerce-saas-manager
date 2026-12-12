@@ -162,7 +162,7 @@ class WebsiteTypesAdminPage {
 
 		echo '<div class="esm-types-hero">';
 		echo '<div><h1>' . esc_html__( 'Website Types', 'ecommerce-saas-manager' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Website types drive onboarding questions, templates, sample content and defaults for generated stores.', 'ecommerce-saas-manager' ) . '</p></div>';
+		echo '</div>';
 		if ( ! $add_only ) {
 			echo '<a class="button button-primary button-small esm-types-add" href="#esm-type-form" data-esm-type-add title="' . esc_attr__( 'Add Website Type', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add Website Type', 'ecommerce-saas-manager' ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'esm_builder_save_type_0' ) ) . '">' . esc_html__( '+ Type', 'ecommerce-saas-manager' ) . '</a>';
 		}

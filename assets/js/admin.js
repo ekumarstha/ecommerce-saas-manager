@@ -979,7 +979,7 @@
 		var actions = el( 'div', 'esm-design-hero-actions' );
 		wrap.insertBefore( hero, h1 );
 		main.appendChild( h1 );
-		if ( description ) { main.appendChild( description ); }
+		if ( description ) { description.remove(); } /* no intro text in hero (v1.19.1) */
 		hero.appendChild( main );
 		hero.appendChild( actions );
 		wrap.querySelectorAll( ':scope > hr.wp-header-end' ).forEach( function ( node ) { node.remove(); } );

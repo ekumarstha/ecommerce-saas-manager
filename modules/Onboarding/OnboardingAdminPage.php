@@ -225,7 +225,7 @@ class OnboardingAdminPage {
 
 		echo '<div class="esm-types-hero">';
 		echo '<div><h1>' . esc_html__( 'Onboarding Questions', 'ecommerce-saas-manager' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Dynamic wizard questions. Scope a question to a website type, add conditional show/hide rules, and map answers to WooCommerce/WordPress settings. Payment secrets are never collected.', 'ecommerce-saas-manager' ) . '</p></div>';
+		echo '</div>';
 		if ( ! $add_only ) {
 			echo '<div class="esm-hero-actions">';
 			echo '<a class="button button-small esm-group-add" href="#esm-group-form" data-esm-group-add title="' . esc_attr__( 'Add / manage question groups', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add / manage question groups', 'ecommerce-saas-manager' ) . '">' . esc_html__( '+ Group', 'ecommerce-saas-manager' ) . '</a>';
@@ -425,7 +425,6 @@ class OnboardingAdminPage {
 			$operators[ $operator ] = $operator;
 		}
 
-		echo '<p class="description esm-conditional-desc">' . esc_html__( 'Show/hide rules evaluated against earlier answers, e.g. show the flat-rate cost only when shipping_methods contains flat_rate.', 'ecommerce-saas-manager' ) . '</p>';
 		echo '<div class="esm-types-toolbar" role="search">';
 		echo '<label class="esm-types-search"><span class="screen-reader-text">' . esc_html__( 'Search conditional rules', 'ecommerce-saas-manager' ) . '</span><input type="search" id="esm-rules-search" placeholder="' . esc_attr__( 'Search question, field or value…', 'ecommerce-saas-manager' ) . '" autocomplete="off"></label>';
 		echo '<label><span class="screen-reader-text">' . esc_html__( 'Filter by rule type', 'ecommerce-saas-manager' ) . '</span><select id="esm-rules-type"><option value="">' . esc_html__( 'All rules', 'ecommerce-saas-manager' ) . '</option><option value="show">' . esc_html__( 'Show when', 'ecommerce-saas-manager' ) . '</option><option value="hide">' . esc_html__( 'Hide when', 'ecommerce-saas-manager' ) . '</option></select></label>';

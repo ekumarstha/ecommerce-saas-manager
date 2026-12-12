@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.0
+Stable tag: 1.19.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.19.1 =
+* Admin: intro/description text removed from all hero headers and the Conditional tab; compact header (title left, + buttons right only).
 
 = 1.19.0 =
 * Same admin design layout on all remaining SaaS Manager pages: navy hero/header, small + Add button top right opening the form in a popup, simple table with proper columns, search, pagination (12/page), Edit/detail popup, Delete confirm modal, mobile one row per item with sideways scroll. Applied to Dashboard, Plans (+ Plan / Edit popup), Subscriptions (+ Subscription popup, detail popup), Payments (+ Payment popup, Stripe Settings popup), Invoices (detail popup), Coupons (+ Coupon / Edit popup), Websites (+ Website popup, Manage popup), Customers, Website Type Mapping, WooCommerce Field Mapping, Default Answers and Wizard Settings (grouped setting cards).
