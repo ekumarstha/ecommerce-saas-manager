@@ -22,7 +22,8 @@
     },
     {
       "title": "Sale",
-      "url": "/shop/"
+      "url": "/shop/",
+      "className": "saas-menu-sale"
     }
   ],
   "footer": [
@@ -82,7 +83,8 @@
     },
     {
       "title": "Sale",
-      "url": "/shop/"
+      "url": "/shop/",
+      "className": "saas-menu-sale"
     }
   ]
 }

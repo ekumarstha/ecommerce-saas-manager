@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -10,7 +10,7 @@
         "general",
         "retail"
       ],
-      "version": "1.3.0",
+      "version": "1.3.1",
       "status": "active",
       "path": "templates/general-modern",
       "plan": {

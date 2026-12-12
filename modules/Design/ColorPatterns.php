@@ -50,11 +50,11 @@ class ColorPatterns {
 	public static function all() {
 		return array(
 			'ocean-blue'    => array(
-				'name'    => __( 'Ocean Blue', 'ecommerce-saas-manager' ),
+				'name'    => __( 'Navy & Yellow', 'ecommerce-saas-manager' ),
 				'palette' => array(
-					'primary'    => '#0866f5',
-					'secondary'  => '#09285d',
-					'accent'     => '#ef233c',
+					'primary'    => '#102e63',
+					'secondary'  => '#0a1e46',
+					'accent'     => '#ffc61a',
 					'background' => '#ffffff',
 					'surface'    => '#f2f7ff',
 					'text'       => '#102344',
@@ -339,7 +339,15 @@ class ColorPatterns {
 		}
 		if ( ! empty( $clean['accent'] ) ) {
 			$rules[] = $scope . ' .saas-product-card__badge{background-color:' . $clean['accent'] . '!important;color:#fff!important}';
+			// StyleWear hero CTA + script accent use the accent color
+			// (yellow in the default navy/yellow pattern), not primary.
+			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__button{background-color:' . $clean['accent'] . '!important;color:' . ( ! empty( $clean['secondary'] ) ? $clean['secondary'] : '#0a1e46' ) . '!important}';
+			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__button:hover,' . $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__button:focus{background-color:' . $clean['accent'] . '!important;color:' . ( ! empty( $clean['secondary'] ) ? $clean['secondary'] : '#0a1e46' ) . '!important;filter:brightness(1.06)}';
+			$rules[] = $scope . ' .saas-hero-banner__accent{color:' . $clean['accent'] . '!important}';
+			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__accent::after{background:' . $clean['accent'] . '!important}';
 		}
+		// Semantic sale red wins over the navigation color rule above.
+		$rules[] = $scope . ' .wp-block-navigation .saas-menu-sale a,' . $scope . ' .wp-block-navigation a.saas-menu-sale{color:#d92d20!important;font-weight:700}';
 		if ( ! empty( $clean['surface'] ) ) {
 			$rules[] = $scope . ' .saas-section-alt{background-color:' . $clean['surface'] . '!important}';
 		}

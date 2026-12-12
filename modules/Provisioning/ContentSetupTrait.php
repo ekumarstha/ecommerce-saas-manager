@@ -541,16 +541,21 @@ trait ContentSetupTrait {
 	 * @param string $url Link URL.
 	 * @return string
 	 */
-	private function navigation_link_block( $title, $url ) {
-		$attrs = wp_json_encode(
-			array(
-				'label' => $title,
-				'url'   => $url,
-				'kind'  => 'custom',
-				'type'  => 'custom',
-			)
+	private function navigation_link_block( $title, $url, $class_name = '' ) {
+		$data = array(
+			'label' => $title,
+			'url'   => $url,
+			'kind'  => 'custom',
+			'type'  => 'custom',
 		);
-		return '<!-- wp:navigation-link ' . $attrs . ' /-->';
+		// Sale links are styled red by the storefront/enforcement CSS.
+		if ( '' === $class_name && 'sale' === strtolower( trim( (string) $title ) ) ) {
+			$class_name = 'saas-menu-sale';
+		}
+		if ( '' !== $class_name ) {
+			$data['className'] = sanitize_html_class( $class_name );
+		}
+		return '<!-- wp:navigation-link ' . wp_json_encode( $data ) . ' /-->';
 	}
 
 	/**
@@ -583,7 +588,8 @@ trait ContentSetupTrait {
 			}
 			$blocks[] = $this->navigation_link_block(
 				sanitize_text_field( (string) $item['title'] ),
-				isset( $item['url'] ) ? esc_url_raw( (string) $item['url'] ) : '/'
+				isset( $item['url'] ) ? esc_url_raw( (string) $item['url'] ) : '/',
+				isset( $item['className'] ) ? sanitize_text_field( (string) $item['className'] ) : ''
 			);
 		}
 
