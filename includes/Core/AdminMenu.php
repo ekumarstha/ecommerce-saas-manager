@@ -23,7 +23,9 @@
  * popup on that page (v1.18.18) so its submenu entry is
  * hidden too, and Conditional Questions is a tab on the
  * Onboarding Questions page (v1.18.19) so its submenu
- * entry is hidden as well, while their pages stay
+ * entry is hidden as well, and Default Answers is a
+ * section on the Wizard Settings page (v1.19.2) so its
+ * submenu entry is hidden too, while their pages stay
  * reachable by URL
  * for links elsewhere. Remaining submenu pages render designed real-data /
  * grouped-card pages via PlatformAdminPages (v1.19.0) until
@@ -126,7 +128,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults' );
 
 	/**
 	 * Plans admin page (Phase 2).

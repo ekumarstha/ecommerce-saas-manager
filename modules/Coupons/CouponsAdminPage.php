@@ -120,7 +120,6 @@ class CouponsAdminPage {
 		echo '<div class="wrap esm-coupons" data-esm-noun="coupons" data-esm-add-label="+ Coupon">';
 		echo '<h1>' . esc_html__( 'Coupons', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
-		echo '<p class="description">' . esc_html__( 'Platform subscription coupons for business owners. These are separate from WooCommerce store coupons.', 'ecommerce-saas-manager' ) . '</p>';
 
 		echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
 		foreach ( array( 'Code', 'Name', 'Discount', 'Duration', 'Used', 'Max Uses', 'Starts', 'Expires', 'Active', 'Actions' ) as $heading ) {

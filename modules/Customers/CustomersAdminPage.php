@@ -145,7 +145,6 @@ class CustomersAdminPage {
 		echo '<div class="wrap esm-customers" data-esm-noun="websites">';
 		echo '<h1>' . esc_html__( 'Customers', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
-		echo '<p class="description">' . esc_html__( 'Each store has its own independent customer database. The same email can be a customer of many stores with different passwords and orders.', 'ecommerce-saas-manager' ) . '</p>';
 
 		$this->render_sites_table( $selected_blog_id );
 

@@ -325,13 +325,12 @@ class PlatformAdminPages {
 					$rows[] = array( $setting->setting_key, $setting->autoload, $setting->updated_at ? $setting->updated_at : '—' );
 				}
 				return array(
-					'description' => 'Saved platform settings (values are never shown here — keys only, so secrets stay hidden). Edit settings on their own pages: Payments (Stripe), Wizard Settings, Default Answers.',
+					'description' => 'Saved platform settings (values are never shown here — keys only, so secrets stay hidden). Edit settings on their own pages: Payments (Stripe), Wizard Settings (including Default Answers).',
 					'noun'        => 'settings',
 					'table'       => array( array( 'Setting', 'Autoload', 'Updated' ), $rows ),
 					'cards'       => array(
 						array( 'Payments & Stripe', 'Stripe keys, mode and billing behavior.', array(), array( 'Open Payments', network_admin_url( 'admin.php?page=saas-payments' ) ) ),
-						array( 'Wizard Settings', 'Onboarding wizard steps, resume and session expiry.', array(), array( 'Open Wizard Settings', network_admin_url( 'admin.php?page=saas-onboarding-settings' ) ) ),
-						array( 'Default Answers', 'Default onboarding answers applied in the wizard.', array(), array( 'Open Default Answers', network_admin_url( 'admin.php?page=saas-onboarding-defaults' ) ) ),
+						array( 'Wizard Settings', 'Onboarding wizard steps, resume, session expiry and default answers.', array(), array( 'Open Wizard Settings', network_admin_url( 'admin.php?page=saas-onboarding-settings' ) ) ),
 					),
 				);
 

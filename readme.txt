@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.1
+Stable tag: 1.19.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,10 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.19.2 =
+* Default Answers submenu removed; its form is now a section on the Wizard Settings page (prefills wizard fields), same action/nonce, old URL opens Wizard Settings.
+* Page intro paragraphs removed at source on Plans, Dashboard, Payments, Coupons, Customers and Conditional Questions; admin design script now also skips title-action/header-rule when removing intros, so none can remain below the header.
 
 = 1.19.1 =
 * Admin: intro/description text removed from all hero headers and the Conditional tab; compact header (title left, + buttons right only).

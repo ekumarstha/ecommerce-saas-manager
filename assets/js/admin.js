@@ -970,7 +970,9 @@
 		var titleAction = h1.querySelector( '.page-title-action' ) || wrap.querySelector( ':scope > .page-title-action' );
 		var description = null;
 		var sibling = h1.nextElementSibling;
-		while ( sibling && sibling.classList.contains( 'notice' ) ) { sibling = sibling.nextElementSibling; }
+		/* Skip notices, the title action and the header rule: the
+		   intro paragraph can sit after any of them (Plans page). */
+		while ( sibling && ( sibling.classList.contains( 'notice' ) || sibling.classList.contains( 'page-title-action' ) || 'HR' === sibling.tagName ) ) { sibling = sibling.nextElementSibling; }
 		if ( sibling && 'P' === sibling.tagName && sibling.classList.contains( 'description' ) ) {
 			description = sibling;
 		}

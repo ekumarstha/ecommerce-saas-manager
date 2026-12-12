@@ -142,7 +142,8 @@ class OnboardingAdminPage {
 			$result  = is_array( $decoded )
 				? $this->service->save_default_answers( $decoded )
 				: new \WP_Error( 'esm_defaults_invalid', __( 'Default answers must be a JSON object of field_name => value.', 'ecommerce-saas-manager' ) );
-			$message = __( 'Default answers saved.', 'ecommerce-saas-manager' );
+			$message  = __( 'Default answers saved.', 'ecommerce-saas-manager' );
+			$redirect = self::url( self::SETTINGS_SLUG );
 		} elseif ( 'save_settings' === $action ) {
 			$result  = $this->service->save_wizard_settings( $this->posted( 'settings' ) );
 			$message = __( 'Wizard settings saved.', 'ecommerce-saas-manager' );
@@ -190,7 +191,9 @@ class OnboardingAdminPage {
 				$this->render_mapping( 'woocommerce' );
 				break;
 			case self::DEFAULTS_SLUG:
-				$this->render_defaults();
+				// Default Answers moved into Wizard Settings (v1.19.2);
+				// the old URL lands on that page's Default Answers section.
+				$this->render_settings();
 				break;
 			case self::SETTINGS_SLUG:
 				$this->render_settings();
@@ -608,7 +611,6 @@ class OnboardingAdminPage {
 		}
 
 		echo '<h1>' . esc_html__( 'Conditional Questions', 'ecommerce-saas-manager' ) . '</h1>';
-		echo '<p class="description">' . esc_html__( 'Show/hide rules evaluated against earlier answers, e.g. show the flat-rate cost only when shipping_methods contains flat_rate.', 'ecommerce-saas-manager' ) . '</p>';
 		echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
 		foreach ( array( 'Question', 'Rule', 'Source Field', 'Operator', 'Value', 'Logic', 'Actions' ) as $heading ) {
 			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
@@ -682,12 +684,16 @@ class OnboardingAdminPage {
 	}
 
 	/**
-	 * Default answers form.
+	 * Default answers form, as a section on the Wizard Settings page.
+	 *
+	 * Prefills wizard fields (field_name => value) when the wizard
+	 * loads questions, so owners see sensible starting values instead
+	 * of blank fields. Same action/nonce as the old standalone page.
 	 */
-	private function render_defaults() {
-		echo '<h1>' . esc_html__( 'Default Answers', 'ecommerce-saas-manager' ) . '</h1>';
-		echo '<p class="description">' . esc_html__( 'JSON object of field_name => default value, applied when the wizard loads questions. Secrets are refused.', 'ecommerce-saas-manager' ) . '</p>';
-		echo '<form method="post" action="' . esc_url( self::url( self::DEFAULTS_SLUG ) ) . '">';
+	private function render_defaults_section() {
+		echo '<h2 id="esm-default-answers">' . esc_html__( 'Default Answers', 'ecommerce-saas-manager' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'Prefill wizard fields: JSON object of field_name => default value, applied when the wizard loads questions. Secrets are refused.', 'ecommerce-saas-manager' ) . '</p>';
+		echo '<form method="post" action="' . esc_url( self::url( self::SETTINGS_SLUG ) ) . '">';
 		wp_nonce_field( 'esm_onboarding_save_defaults_0' );
 		echo '<input type="hidden" name="esm_onboarding_action" value="save_defaults">';
 		echo '<input type="hidden" name="record_id" value="0">';
@@ -726,6 +732,7 @@ class OnboardingAdminPage {
 		echo '</tbody></table>';
 		submit_button( __( 'Save Wizard Settings', 'ecommerce-saas-manager' ) );
 		echo '</form>';
+		$this->render_defaults_section();
 	}
 
 	/**

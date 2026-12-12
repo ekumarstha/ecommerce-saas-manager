@@ -149,7 +149,6 @@ class PaymentsAdminPage {
 		echo '<div class="wrap esm-payments" data-esm-noun="payments" data-esm-add-label="+ Payment">';
 		echo '<h1>' . esc_html__( 'Payments', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
-		echo '<p class="description">' . esc_html__( 'Platform subscription payments only (owners paying the platform). Store checkout payments belong to each store and never appear here.', 'ecommerce-saas-manager' ) . '</p>';
 
 		echo '<ul class="subsubsub">';
 		$filters = array(

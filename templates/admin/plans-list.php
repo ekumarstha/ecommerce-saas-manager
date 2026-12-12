@@ -66,10 +66,6 @@ $esm_format_storage = function ( $limit ) use ( $esm_format_limit ) {
 		</div>
 	<?php endif; ?>
 
-	<p class="description">
-		<?php esc_html_e( 'Subscription plans for business owners. Editing a plan records a new plan version, so existing subscriptions keep their historical terms.', 'ecommerce-saas-manager' ); ?>
-	</p>
-
 	<table class="wp-list-table widefat fixed striped">
 		<thead>
 			<tr>
