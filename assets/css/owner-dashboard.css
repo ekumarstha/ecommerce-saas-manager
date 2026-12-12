@@ -254,7 +254,12 @@ body.esm-dash-body .esm-dash-app { margin-top: 0 !important; padding-top: 0 !imp
 }
 .esm-dash-user-dropdown a:hover, .esm-dash-dropdown-logout:hover { background: #e8f1fe; }
 
-.esm-dash-content { padding: 26px; width: 100%; max-width: 1180px; margin: 0 auto; }
+.esm-dash-content { padding: 26px; width: 100%; max-width: 1180px; margin: 0 auto; box-sizing: border-box; min-width: 0; }
+/* Every section stays inside the content column (sidebar is a
+   248px flex sibling; main takes the rest): no child may break
+   out over the sidebar with viewport widths or transforms. */
+.esm-dash-content > * { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.esm-dash-content .esm-gs-embedded { width: 100%; max-width: 100%; left: auto; transform: none; margin: 0; }
 .esm-dash-page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
 .esm-dash-page-head h2 { font-size: 27px; }
 .esm-dash-stats { margin-bottom: 14px; }

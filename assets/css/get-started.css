@@ -442,7 +442,14 @@
 
 /* Embedded in owner dashboard (Add Website section): sidebar/topbar
    stay, wizard fills the content area, compact on mobile. */
-.esm-gs-embedded { max-width: none; padding: 0; margin: 0; }
+.esm-gs-embedded {
+	/* Cancel the public-page 1280px breakout (width/left/transform
+	   on .esm-gs): inside the dashboard the card must stay within
+	   the content column beside the sidebar, never overlap it. */
+	width: 100%; max-width: 100%; min-width: 0;
+	left: auto; transform: none;
+	padding: 0; margin: 0;
+}
 .esm-gs-embedded .esm-gs-grid { grid-template-columns: 1fr; border-radius: 16px; box-shadow: 0 8px 30px rgba(9, 40, 93, 0.08); }
 .esm-gs-embedded .esm-gs-card { padding: 24px 26px 28px; }
 .esm-gs-plan-context {
