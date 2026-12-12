@@ -16,6 +16,7 @@ use EcommerceSaasManager\Modules\Customers\CustomerRestController;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
 use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
+use EcommerceSaasManager\Modules\Design\ColorPatterns;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -461,6 +462,12 @@ final class Plugin {
 		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin );
 		$this->rest       = new RestController( $this );
 
+		// Color pattern enforcement for already-provisioned stores:
+		// appends preset-variable + search/footer rules to the
+		// storefront template CSS when the store chose a pattern
+		// but its provisioning predates those rules (v1.14.1).
+		add_filter( 'saas_storefront_template_css', array( $this, 'pattern_template_css' ) );
+
 		add_action( 'network_admin_menu', array( $this->admin_menu, 'register' ) );
 		add_action( 'admin_enqueue_scripts', array( $this->admin_menu, 'enqueue_assets' ) );
 		add_action( 'rest_api_init', array( $this->rest, 'register_routes' ) );
@@ -486,6 +493,59 @@ final class Plugin {
 		if ( is_main_site() && ! wp_next_scheduled( 'ecommerce_saas_manager_daily_billing' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ecommerce_saas_manager_daily_billing' );
 		}
+	}
+
+	/**
+	 * Append color-pattern enforcement CSS to a store's template CSS.
+	 *
+	 * Stores provisioned from v1.14.1 already carry this CSS in the
+	 * saas_storefront_template_css option (marker comment below), so
+	 * this is a no-op for them. Older pattern stores (for example
+	 * the Royal Purple test store whose header search button stayed
+	 * platform blue) get the same rules appended at runtime, so
+	 * they are fixed by updating the plugin — no re-provisioning.
+	 *
+	 * The store's pattern slug is read from the per-site option
+	 * written at provisioning; for older stores it is backfilled
+	 * once from the store record's onboarding answers and cached in
+	 * that option ('none' when the store chose no pattern, so the
+	 * lookup never repeats). Main site and pattern-less stores are
+	 * returned unchanged.
+	 *
+	 * @param string $css Template CSS from the storefront theme.
+	 * @return string CSS with pattern enforcement appended when needed.
+	 */
+	public function pattern_template_css( $css ) {
+		$css = is_string( $css ) ? $css : '';
+		if ( is_main_site() || false !== strpos( $css, '/* Color pattern vars:' ) ) {
+			return $css;
+		}
+
+		$pattern = sanitize_key( (string) get_option( 'ecommerce_saas_manager_color_pattern', '' ) );
+		if ( '' === $pattern ) {
+			$pattern = 'none';
+			$store   = ( new ProvisioningRepository() )->get_store_by_blog_id( get_current_blog_id() );
+			if ( $store && ! empty( $store->metadata_json ) ) {
+				$metadata = json_decode( (string) $store->metadata_json, true );
+				$answer   = isset( $metadata['answers']['color_pattern'] ) ? sanitize_key( (string) $metadata['answers']['color_pattern'] ) : '';
+				if ( ColorPatterns::exists( $answer ) ) {
+					$pattern = $answer;
+				}
+			}
+			update_option( 'ecommerce_saas_manager_color_pattern', $pattern );
+		}
+		if ( ! ColorPatterns::exists( $pattern ) ) {
+			return $css;
+		}
+
+		$template_id = sanitize_html_class( (string) get_option( 'saas_storefront_template_id', '' ) );
+		$scope       = '' !== $template_id ? 'body.saas-template-' . $template_id : 'body';
+		$enforcement = ColorPatterns::enforcement_css( ColorPatterns::palette_hex( $pattern ), $scope );
+		if ( '' === $enforcement ) {
+			return $css;
+		}
+
+		return trim( $css . "\n/* Color pattern vars: " . $pattern . " */\n" . $enforcement );
 	}
 
 	/**

@@ -237,4 +237,113 @@ class ColorPatterns {
 		}
 		return $entries;
 	}
+
+	/**
+	 * Validated hex map (palette slug => hex) for a pattern.
+	 *
+	 * @param string $slug Pattern slug.
+	 * @return array Empty when the slug is unknown.
+	 */
+	public static function palette_hex( $slug ) {
+		$hex = array();
+		foreach ( self::palette_entries( $slug ) as $entry ) {
+			$hex[ $entry['slug'] ] = $entry['color'];
+		}
+		return $hex;
+	}
+
+	/**
+	 * Pattern enforcement CSS for a store.
+	 *
+	 * Why this exists (live bugs 2026-12-11): palette presets are
+	 * written to the store's Global Styles, but on generated stores
+	 * the --wp--preset--color--* variables still resolve to the
+	 * theme.json defaults (primary #0866f5 / secondary #09285d), so
+	 * every preset-dependent element rendered platform blue/navy on
+	 * a Royal Purple store while explicit-hex rules (hero, top bar,
+	 * .saas-button) correctly turned violet. The header search
+	 * button (core wp:search, no inline style, styled only via the
+	 * preset var / Global Styles button element) and the footer
+	 * template part (background via the secondary preset var) were
+	 * the visible leftovers.
+	 *
+	 * The fix is layered: redefine the preset variables themselves
+	 * on the store body scope with the pattern hex values (so every
+	 * preset consumer — theme tokens, Bootstrap mapping, utility
+	 * classes, Global Styles button element — follows the pattern),
+	 * plus explicit rules for the search button and footer part so
+	 * they win even against later/higher-specificity core rules.
+	 *
+	 * Printed by the storefront theme after its custom.css, either
+	 * from the saas_storefront_template_css option written at
+	 * provisioning or appended at runtime for stores provisioned
+	 * before this CSS existed (see Plugin::pattern_template_css()).
+	 *
+	 * @param array  $hex   Palette slug => validated hex color.
+	 * @param string $scope CSS scope, e.g. body.saas-template-general-modern.
+	 * @return string CSS rules, or '' when no usable colors.
+	 */
+	public static function enforcement_css( $hex, $scope ) {
+		$clean = array();
+		foreach ( self::palette_slugs() as $palette_slug ) {
+			if ( ! empty( $hex[ $palette_slug ] ) ) {
+				$color = sanitize_hex_color( (string) $hex[ $palette_slug ] );
+				if ( $color ) {
+					$clean[ $palette_slug ] = $color;
+				}
+			}
+		}
+		if ( ! $clean ) {
+			return '';
+		}
+		$scope = trim( (string) $scope );
+		if ( '' === $scope ) {
+			$scope = 'body';
+		}
+
+		$rules = array();
+
+		// Redefine the preset variables on the store scope. Custom
+		// properties with !important beat the :root values from
+		// Global Styles regardless of stylesheet order, and every
+		// descendant consuming var(--wp--preset--color--*) inherits
+		// the pattern value.
+		$vars = array();
+		foreach ( $clean as $palette_slug => $color ) {
+			$vars[] = '--wp--preset--color--' . $palette_slug . ':' . $color . '!important';
+		}
+		$rules[] = $scope . '{' . implode( ';', $vars ) . '}';
+
+		if ( ! empty( $clean['secondary'] ) ) {
+			$rules[] = $scope . ' .saas-announcement-bar{background-color:' . $clean['secondary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' .saas-site-footer{background-color:' . $clean['secondary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' footer.wp-block-template-part{background-color:' . $clean['secondary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' .saas-site-footer a,' . $scope . ' footer.wp-block-template-part a{color:#fff!important}';
+			$rules[] = $scope . ' .saas-announcement-bar a{color:#fff!important}';
+		}
+		if ( ! empty( $clean['primary'] ) && ! empty( $clean['secondary'] ) ) {
+			$rules[] = $scope . ' .saas-hero-banner:not([style*="background-image"]){background:linear-gradient(135deg,' . $clean['primary'] . ' 0%,' . $clean['secondary'] . ' 100%)!important;color:#fff!important}';
+			$rules[] = $scope . ' .saas-hero-banner[style*="background-image"]{background-color:' . $clean['primary'] . '!important}';
+		}
+		if ( ! empty( $clean['primary'] ) ) {
+			$rules[] = $scope . ' .saas-button{background-color:' . $clean['primary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' .wp-block-button__link{background-color:' . $clean['primary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' .wp-block-search__button{background-color:' . $clean['primary'] . '!important;border-color:' . $clean['primary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' a{color:' . $clean['primary'] . '}';
+		}
+		if ( ! empty( $clean['secondary'] ) ) {
+			$rules[] = $scope . ' .saas-button:hover,' . $scope . ' .saas-button:focus{background-color:' . $clean['secondary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' .wp-block-search__button:hover,' . $scope . ' .wp-block-search__button:focus{background-color:' . $clean['secondary'] . '!important;border-color:' . $clean['secondary'] . '!important;color:#fff!important}';
+			$rules[] = $scope . ' .wp-block-site-title a,' . $scope . ' .wp-block-navigation a{color:' . $clean['secondary'] . '!important}';
+			$rules[] = $scope . ' h1,' . $scope . ' h2,' . $scope . ' h3{color:' . $clean['secondary'] . '}';
+		}
+		if ( ! empty( $clean['accent'] ) ) {
+			$rules[] = $scope . ' .saas-product-card__badge{background-color:' . $clean['accent'] . '!important;color:#fff!important}';
+		}
+		if ( ! empty( $clean['surface'] ) ) {
+			$rules[] = $scope . ' .saas-section-alt{background-color:' . $clean['surface'] . '!important}';
+		}
+
+		return implode( "\n", $rules );
+	}
 }

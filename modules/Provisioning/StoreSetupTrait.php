@@ -1116,49 +1116,32 @@ trait StoreSetupTrait {
 				$template_css = substr( str_ireplace( '</style', '', $css ), 0, 102400 );
 			}
 		}
-		// Pattern enforcement CSS: hero/announcement blocks render
-		// inline default navy backgrounds and .saas-button is
-		// hardcoded blue in the blocks plugin, so palette presets
-		// alone never recolored the visible brand elements (live
-		// bug 2026-12-11: Royal Purple store rendered blue). Print
-		// explicit pattern colors (after branding overrides, so
-		// precedence above holds) scoped to this template body
-		// class; theme prints this after its custom.css.
+		// Pattern enforcement CSS: palette presets alone never
+		// recolored the visible brand elements on generated stores
+		// (live bugs 2026-12-11: Royal Purple store rendered blue;
+		// header search button and footer stayed platform
+		// blue/navy because preset variables resolved to theme.json
+		// defaults). ColorPatterns::enforcement_css() redefines the
+		// preset variables with explicit pattern hex values (after
+		// branding overrides, so precedence above holds) plus
+		// explicit search-button/footer rules, scoped to this
+		// template body class; theme prints it after its custom.css.
+		// The pattern slug is also stored per-site so the runtime
+		// filter (Plugin::pattern_template_css) can append the same
+		// CSS for stores provisioned before it existed.
+		if ( '' !== $color_pattern ) {
+			update_option( 'ecommerce_saas_manager_color_pattern', $color_pattern );
+		} else {
+			delete_option( 'ecommerce_saas_manager_color_pattern' );
+		}
 		if ( '' !== $color_pattern && $palette ) {
 			$hex = array();
 			foreach ( $palette as $entry ) {
 				$hex[ $entry['slug'] ] = $entry['color'];
 			}
-			$scope = 'body.saas-template-' . $template_slug;
-			$css_rules = array();
-			if ( ! empty( $hex['secondary'] ) ) {
-				$css_rules[] = $scope . ' .saas-announcement-bar{background-color:' . $hex['secondary'] . '!important;color:#fff!important}';
-				$css_rules[] = $scope . ' .saas-site-footer{background-color:' . $hex['secondary'] . '!important;color:#fff!important}';
-				$css_rules[] = $scope . ' .saas-site-footer a{color:#fff!important}';
-				$css_rules[] = $scope . ' .saas-announcement-bar a{color:#fff!important}';
-			}
-			if ( ! empty( $hex['primary'] ) && ! empty( $hex['secondary'] ) ) {
-				$css_rules[] = $scope . ' .saas-hero-banner:not([style*="background-image"]){background:linear-gradient(135deg,' . $hex['primary'] . ' 0%,' . $hex['secondary'] . ' 100%)!important;color:#fff!important}';
-				$css_rules[] = $scope . ' .saas-hero-banner[style*="background-image"]{background-color:' . $hex['primary'] . '!important}';
-			}
-			if ( ! empty( $hex['primary'] ) ) {
-				$css_rules[] = $scope . ' .saas-button{background-color:' . $hex['primary'] . '!important;color:#fff!important}';
-				$css_rules[] = $scope . ' .wp-block-button__link{background-color:' . $hex['primary'] . '!important;color:#fff!important}';
-				$css_rules[] = $scope . ' a{color:' . $hex['primary'] . '}';
-			}
-			if ( ! empty( $hex['secondary'] ) ) {
-				$css_rules[] = $scope . ' .saas-button:hover,' . $scope . ' .saas-button:focus{background-color:' . $hex['secondary'] . '!important;color:#fff!important}';
-				$css_rules[] = $scope . ' .wp-block-site-title a,' . $scope . ' .wp-block-navigation a{color:' . $hex['secondary'] . '!important}';
-				$css_rules[] = $scope . ' h1,' . $scope . ' h2,' . $scope . ' h3{color:' . $hex['secondary'] . '}';
-			}
-			if ( ! empty( $hex['accent'] ) ) {
-				$css_rules[] = $scope . ' .saas-product-card__badge{background-color:' . $hex['accent'] . '!important;color:#fff!important}';
-			}
-			if ( ! empty( $hex['surface'] ) ) {
-				$css_rules[] = $scope . ' .saas-section-alt{background-color:' . $hex['surface'] . '!important}';
-			}
-			if ( $css_rules ) {
-				$template_css = trim( $template_css . "\n/* Color pattern: " . $color_pattern . " */\n" . implode( "\n", $css_rules ) );
+			$enforcement = ColorPatterns::enforcement_css( $hex, 'body.saas-template-' . $template_slug );
+			if ( '' !== $enforcement ) {
+				$template_css = trim( $template_css . "\n/* Color pattern vars: " . $color_pattern . " */\n" . $enforcement );
 				$template_css = substr( $template_css, 0, 102400 );
 			}
 		}

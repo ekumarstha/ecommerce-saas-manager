@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.14.0
+Stable tag: 1.14.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,24 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.14.1 =
+* Fix: header search button and footer stayed platform blue/navy
+  on color-pattern stores (Royal Purple store verified live).
+  Preset variables on generated stores resolve to theme.json
+  defaults, so preset-dependent elements ignored the pattern
+  while explicit-hex enforcement rules (hero, top bar, buttons)
+  worked. Enforcement CSS now also redefines the
+  --wp--preset--color--* variables on the store body scope with
+  pattern hex values and adds explicit search-button and footer
+  template-part rules (ColorPatterns::enforcement_css, shared by
+  provisioning and runtime).
+* Existing pattern stores are fixed by updating the plugin, no
+  re-provisioning: a saas_storefront_template_css filter appends
+  the enforcement CSS when the store chose a pattern but its
+  provisioning predates it (pattern slug backfilled once from
+  the store record and cached per-site). Pattern-less stores and
+  the main site are unchanged.
 
 = 1.14.0 =
 * Template library complete (saas-templates v1.3.0): 15 templates.
