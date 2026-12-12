@@ -69,13 +69,39 @@ trait ContentSetupTrait {
 		if ( '' === $url || 0 !== strpos( $url, 'http' ) ) {
 			return 0;
 		}
-		if ( ! function_exists( 'media_sideload_image' ) ) {
+		if ( ! function_exists( 'media_handle_sideload' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/media.php';
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 			require_once ABSPATH . 'wp-admin/includes/image.php';
 		}
-		$attachment_id = media_sideload_image( $url, 0, sanitize_text_field( (string) $title ), 'id' );
-		return is_wp_error( $attachment_id ) ? 0 : (int) $attachment_id;
+		// Unsplash demo URLs have NO file extension
+		// (images.unsplash.com/photo-123?w=800), so
+		// media_sideload_image() rejected every one as an invalid
+		// file type — sample products/categories/blog posts got no
+		// images. Download the bytes and sideload with a .jpg name.
+		$response = wp_remote_get( $url, array( 'timeout' => 20 ) );
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return 0;
+		}
+		$body = wp_remote_retrieve_body( $response );
+		if ( '' === $body ) {
+			return 0;
+		}
+		$tmp = wp_tempnam( 'saas-demo' );
+		if ( ! $tmp || false === file_put_contents( $tmp, $body ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Temp file for sideload.
+			return 0;
+		}
+		$name          = sanitize_title( (string) $title );
+		$file_array    = array(
+			'name'     => ( '' !== $name ? $name : 'demo-image' ) . '.jpg',
+			'tmp_name' => $tmp,
+		);
+		$attachment_id = media_handle_sideload( $file_array, 0, sanitize_text_field( (string) $title ) );
+		if ( is_wp_error( $attachment_id ) ) {
+			@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Temp cleanup.
+			return 0;
+		}
+		return (int) $attachment_id;
 	}
 
 	/**
@@ -107,6 +133,10 @@ trait ContentSetupTrait {
 				$image_id = $this->sideload_demo_image( $item[3], $item[1] );
 				if ( $image_id ) {
 					set_post_thumbnail( (int) $post_id, $image_id );
+				} else {
+					// Remote fallback: blocks plugin renders this URL
+					// as the card thumbnail when no featured image.
+					update_post_meta( (int) $post_id, '_saas_demo_image_url', esc_url_raw( $item[3] ) );
 				}
 			}
 		}
@@ -305,7 +335,9 @@ trait ContentSetupTrait {
 	/**
 	 * Step: import sample products via WooCommerce CRUD (section 39).
 	 *
-	 * Products are drafts (never purchasable) marked with sample meta,
+	 * Products are PUBLISHED + visible (demo store must look alive
+	 * logged-out: grids, shop archive, categories) and marked with
+	 * sample meta so remove-samples still works,
 	 * matched by SKU on re-runs, and capped by the plan product limit.
 	 *
 	 * @param array $ctx Provisioning context (by reference).
@@ -362,14 +394,20 @@ trait ContentSetupTrait {
 
 			$product->set_name( sanitize_text_field( (string) $item['name'] ) );
 			$product->set_sku( $sku );
-			// Draft until the owner reviews prices/stock (section 39).
-			$product->set_status( 'draft' );
-			$product->set_catalog_visibility( 'hidden' );
+			// Published demo products: homepage grids, shop archive
+			// and category counts must be alive for logged-out
+			// visitors. Still _saas_sample_product marked below, so
+			// the owner can remove all samples in one action.
+			$product->set_status( 'publish' );
+			$product->set_catalog_visibility( 'visible' );
 			if ( isset( $item['regular_price'] ) && is_numeric( $item['regular_price'] ) ) {
 				$product->set_regular_price( (string) max( 0, (float) $item['regular_price'] ) );
 			}
 			if ( isset( $item['sale_price'] ) && is_numeric( $item['sale_price'] ) ) {
 				$product->set_sale_price( (string) max( 0, (float) $item['sale_price'] ) );
+			} elseif ( isset( $item['regular_price'] ) && is_numeric( $item['regular_price'] ) && (float) $item['regular_price'] > 0 && 0 === ( $imported % 3 ) ) {
+				// Every 3rd sample on sale so -x% badges show in demo.
+				$product->set_sale_price( (string) round( (float) $item['regular_price'] * 0.8, 2 ) );
 			}
 			if ( ! empty( $item['description'] ) ) {
 				$product->set_description( sanitize_textarea_field( (string) $item['description'] ) );
@@ -415,6 +453,8 @@ trait ContentSetupTrait {
 				$image_id = $this->sideload_demo_image( $item['image'], $item['name'] );
 				if ( $image_id ) {
 					set_post_thumbnail( $product_id, $image_id );
+				} else {
+					update_post_meta( $product_id, '_saas_demo_image_url', esc_url_raw( (string) $item['image'] ) );
 				}
 			}
 			update_post_meta( $product_id, '_saas_sample_product', 'yes' );

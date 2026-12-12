@@ -492,6 +492,11 @@ final class Plugin {
 		add_action( 'rest_api_init', array( $this->provisioning_rest, 'register_routes' ) );
 		add_action( 'rest_api_init', array( $this->owner_rest, 'register_routes' ) );
 		add_action( 'admin_init', array( $this, 'maybe_run_migrations' ) );
+		// One-time per-store upgrade: publish sample demo products
+		// provisioned as drafts before v1.17.1 so existing stores
+		// (styletest/demotest) come alive logged-out on first visit
+		// after update, no admin visit needed.
+		add_action( 'init', array( $this, 'maybe_publish_sample_products' ), 20 );
 		// After migrations/seeding (priority 10), before any output.
 		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
 		foreach ( $this->billing_admin_pages as $billing_page ) {
@@ -627,6 +632,79 @@ final class Plugin {
 		}
 
 		return trim( $css . "\n/* Color pattern vars: " . $pattern . " */\n" . $enforcement );
+	}
+
+	/**
+	 * One-time upgrade (v1.17.1): sample products used to be
+	 * provisioned draft+hidden, so homepage product/category
+	 * sections and the shop archive were empty for logged-out
+	 * visitors. Publish sample-marked products once per store
+	 * (guarded by option flag; only _saas_sample_product meta,
+	 * owner products untouched; remove-samples still works).
+	 * Also records remote demo thumbnails for sample blog posts
+	 * whose image sideload failed (extension-less Unsplash URLs).
+	 */
+	public function maybe_publish_sample_products() {
+		try {
+			if ( is_main_site() || get_option( 'ecommerce_saas_manager_sample_publish_v1' ) ) {
+				return;
+			}
+			// Set the flag first: never loop on a partial failure.
+			update_option( 'ecommerce_saas_manager_sample_publish_v1', 1 );
+			$ids = get_posts(
+				array(
+					'post_type'      => 'product',
+					'post_status'    => array( 'draft', 'private', 'pending' ),
+					'posts_per_page' => 200,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One-time upgrade, sample meta only.
+						array(
+							'key'   => '_saas_sample_product',
+							'value' => 'yes',
+						),
+					),
+				)
+			);
+			$index = 0;
+			foreach ( (array) $ids as $product_id ) {
+				if ( function_exists( 'wc_get_product' ) ) {
+					$product = wc_get_product( $product_id );
+					if ( $product ) {
+						$product->set_status( 'publish' );
+						$product->set_catalog_visibility( 'visible' );
+						if ( ! $product->get_sale_price() && (float) $product->get_regular_price() > 0 && 0 === ( $index % 3 ) ) {
+							$product->set_sale_price( (string) round( (float) $product->get_regular_price() * 0.8, 2 ) );
+						}
+						$product->save();
+					}
+				} else {
+					wp_update_post(
+						array(
+							'ID'          => (int) $product_id,
+							'post_status' => 'publish',
+						)
+					);
+				}
+				$index++;
+			}
+			// Sample blog posts without a featured image: record the
+			// remote demo thumbnail the blocks plugin renders.
+			$blog_demo = array(
+				'new-season-styles-you-will-love' => 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=800&q=80&auto=format&fit=crop',
+				'how-to-choose-the-perfect-gift'  => 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&q=80&auto=format&fit=crop',
+				'behind-the-store-quality-first'  => 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=800&q=80&auto=format&fit=crop',
+			);
+			foreach ( $blog_demo as $slug => $url ) {
+				$post = get_page_by_path( $slug, OBJECT, 'post' );
+				if ( $post && ! has_post_thumbnail( $post->ID ) && ! get_post_meta( $post->ID, '_saas_demo_image_url', true ) ) {
+					update_post_meta( $post->ID, '_saas_demo_image_url', esc_url_raw( $url ) );
+				}
+			}
+		} catch ( \Throwable $e ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Degrade, never break storefront.
+			error_log( 'SaaS sample publish upgrade failed: ' . $e->getMessage() );
+		}
 	}
 
 	/**

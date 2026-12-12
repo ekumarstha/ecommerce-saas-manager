@@ -449,7 +449,7 @@ class WebsitesAdminPage {
 		$this->text_row( 'business_city', __( 'City', 'ecommerce-saas-manager' ) );
 
 		echo '<tr><th scope="row">' . esc_html__( 'Sample content', 'ecommerce-saas-manager' ) . '</th><td>';
-		echo '<label><input type="checkbox" name="generate_sample_content" value="1" checked /> ' . esc_html__( 'Generate sample categories and draft sample products', 'ecommerce-saas-manager' ) . '</label>';
+		echo '<label><input type="checkbox" name="generate_sample_content" value="1" checked /> ' . esc_html__( 'Generate sample categories and published demo products', 'ecommerce-saas-manager' ) . '</label>';
 		echo '</td></tr>';
 		echo '<tr><th scope="row">' . esc_html__( 'Run now', 'ecommerce-saas-manager' ) . '</th><td>';
 		echo '<label><input type="checkbox" name="run_immediately" value="1" /> ' . esc_html__( 'Generate immediately instead of in the background', 'ecommerce-saas-manager' ) . '</label>';
