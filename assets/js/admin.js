@@ -1103,6 +1103,12 @@
 			}
 		} );
 
+		/* Tables start at the first column (not scrolled sideways). */
+		wrap.querySelectorAll( '.esm-design-table-wrap, .esm-types-table-wrap' ).forEach( function ( scroller ) { scroller.scrollLeft = 0; } );
+		window.requestAnimationFrame( function () {
+			wrap.querySelectorAll( '.esm-design-table-wrap, .esm-types-table-wrap' ).forEach( function ( scroller ) { scroller.scrollLeft = 0; } );
+		} );
+
 		/* Editing via direct URL auto-opens its popup. */
 		if ( /[?&](coupon_id|question_id)=\d+/.test( window.location.search ) && popupSections.length ) {
 			openModal( popupSections[0].title, popupSections[0].nodes, null );

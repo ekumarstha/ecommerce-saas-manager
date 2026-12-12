@@ -77,7 +77,7 @@ trait BillingAdminTrait {
 	}
 
 	/**
-	 * Owner label: "Name <email> (#id)".
+	 * Owner label: bold name, small truncated email below.
 	 *
 	 * @param int $owner_id User ID.
 	 * @return string Escaped label.
@@ -87,7 +87,7 @@ trait BillingAdminTrait {
 		if ( ! $user ) {
 			return esc_html( sprintf( '#%d', (int) $owner_id ) );
 		}
-		return esc_html( sprintf( '%s <%s> (#%d)', $user->display_name, $user->user_email, (int) $owner_id ) );
+		return '<span class="esm-owner-cell"><strong class="esm-owner-name">' . esc_html( $user->display_name ) . '</strong><span class="esm-owner-email" title="' . esc_attr( $user->user_email ) . '">' . esc_html( $user->user_email ) . '</span></span>';
 	}
 
 	/**

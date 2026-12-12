@@ -530,3 +530,39 @@ table.esm-design-table td:before{content:none!important;display:none!important}
 .esm-types-hero,.esm-design-hero{padding:14px 18px;min-height:0}
 .esm-types-hero h1,.esm-design-hero h1{margin:0}
 @media(max-width:782px){.esm-types-hero,.esm-design-hero{padding:12px 14px}.esm-types-hero h1,.esm-design-hero h1{font-size:20px}}
+
+/* v1.19.3: Subscriptions/Payments mobile fit. */
+.esm-owner-cell{display:block;min-width:0;max-width:210px}
+.esm-owner-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#102344}
+.esm-owner-email{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#646970;font-size:12px;line-height:1.35}
+@media(max-width:782px){
+/* All admin headers: title shrinks, + button always fits top right. */
+.esm-design-hero,.esm-types-hero{flex-wrap:nowrap!important;overflow:hidden}
+.esm-design-hero-main,.esm-types-hero>div:first-child{flex:1 1 auto!important;min-width:0!important;padding-right:0!important}
+.esm-design-hero h1,.esm-types-hero h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esm-design-hero-actions,.esm-hero-actions{position:static!important;flex:0 0 auto;margin-left:auto!important;flex-direction:row!important;align-items:center!important}
+.esm-design-add.button,.esm-types-add.button,.esm-group-add.button{flex:0 0 auto;max-width:104px;padding:0 10px!important;font-size:12px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrap.esm-onboarding .esm-types-hero{padding-right:14px}
+.wrap.esm-website-types .esm-types-hero{padding-right:14px}
+.esm-types-add.button{position:static!important}
+/* Status pills: one scrollable row. */
+.esm-design-filters{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none}
+.esm-design-filters::-webkit-scrollbar{display:none}
+.esm-design-filters li{flex:0 0 auto}
+/* Tables start at first column, scroll sideways to later columns. */
+.esm-design-table-wrap{direction:ltr;scroll-padding-left:0}
+.wrap.esm-subscriptions table.esm-design-table{width:1020px!important;min-width:1020px!important;table-layout:fixed!important}
+.wrap.esm-subscriptions table.esm-design-table th:nth-child(1),.wrap.esm-subscriptions table.esm-design-table td:nth-child(1){width:58px!important}
+.wrap.esm-subscriptions table.esm-design-table th:nth-child(2),.wrap.esm-subscriptions table.esm-design-table td:nth-child(2){width:190px!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.wrap.esm-subscriptions table.esm-design-table th:nth-child(3),.wrap.esm-subscriptions table.esm-design-table td:nth-child(3){width:120px!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.wrap.esm-subscriptions table.esm-design-table th:nth-child(8),.wrap.esm-subscriptions table.esm-design-table td:nth-child(8){width:118px!important}
+.wrap.esm-subscriptions table.esm-design-table th:nth-child(9),.wrap.esm-subscriptions table.esm-design-table td:nth-child(9){width:132px!important}
+.wrap.esm-payments table.esm-design-table{width:1080px!important;min-width:1080px!important;table-layout:fixed!important}
+.wrap.esm-payments table.esm-design-table th:nth-child(2),.wrap.esm-payments table.esm-design-table td:nth-child(2){width:190px!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.esm-owner-cell{max-width:172px}
+}
+@media(max-width:782px){
+.wrap.esm-invoices table.esm-design-table{width:1040px!important;min-width:1040px!important;table-layout:fixed!important}
+.wrap.esm-invoices table.esm-design-table th:nth-child(1),.wrap.esm-invoices table.esm-design-table td:nth-child(1){width:152px!important;overflow:visible!important;text-overflow:clip!important;white-space:nowrap!important;font-weight:700}
+.wrap.esm-invoices table.esm-design-table th:nth-child(2),.wrap.esm-invoices table.esm-design-table td:nth-child(2){width:190px!important;overflow:hidden!important;text-overflow:ellipsis!important}
+}

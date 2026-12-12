@@ -146,7 +146,7 @@ class PaymentsAdminPage {
 		}
 		$payments = $this->service->repository()->list_payments( $args );
 
-		echo '<div class="wrap esm-payments" data-esm-noun="payments" data-esm-add-label="+ Payment">';
+		echo '<div class="wrap esm-payments" data-esm-noun="payments" data-esm-add-label="+ Pay">';
 		echo '<h1>' . esc_html__( 'Payments', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 

@@ -219,7 +219,7 @@ class SubscriptionsAdminPage {
 			$plan_names[ (int) $plan->id ] = $plan->name;
 		}
 
-		echo '<div class="wrap esm-subscriptions" data-esm-noun="subscriptions" data-esm-add-label="+ Subscription">';
+		echo '<div class="wrap esm-subscriptions" data-esm-noun="subscriptions" data-esm-add-label="+ Sub">';
 		echo '<h1>' . esc_html__( 'Subscriptions', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 
