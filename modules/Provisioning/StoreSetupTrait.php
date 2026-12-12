@@ -526,12 +526,30 @@ trait StoreSetupTrait {
 		$zone = new \WC_Shipping_Zone();
 		$zone->set_zone_name( $name );
 		$zone->set_zone_order( 1 );
-		$locations = array(
-			array(
-				'code' => $country,
+		// Zone covers the selling countries chosen at sign-up.
+		$selling   = sanitize_key( (string) $this->answer( $ctx, 'selling_locations', 'country' ) );
+		$countries = array( $country );
+		if ( 'countries' === $selling ) {
+			$chosen = array();
+			foreach ( $this->list_answer( $ctx, 'selling_countries' ) as $code ) {
+				$code = strtoupper( (string) $code );
+				if ( preg_match( '/^[A-Z]{2}$/', $code ) ) {
+					$chosen[] = $code;
+				}
+			}
+			if ( $chosen ) {
+				$countries = $chosen;
+			}
+		} elseif ( 'worldwide' === $selling && function_exists( 'WC' ) && WC()->countries ) {
+			$countries = array_keys( WC()->countries->get_countries() );
+		}
+		$locations = array();
+		foreach ( $countries as $code ) {
+			$locations[] = array(
+				'code' => $code,
 				'type' => 'country',
-			),
-		);
+			);
+		}
 		$state = strtoupper( substr( preg_replace( '/[^A-Za-z]/', '', $business['business_state'] ), 0, 10 ) );
 		if ( $state ) {
 			$locations[] = array(

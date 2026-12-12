@@ -548,6 +548,25 @@ class OwnerAuthService {
 				}
 			}
 		}
+		$import_products = array();
+		if ( isset( $input['import_products'] ) && is_array( $input['import_products'] ) ) {
+			foreach ( $input['import_products'] as $item ) {
+				if ( ! is_array( $item ) || empty( $item['name'] ) ) {
+					continue;
+				}
+				$import_products[] = array(
+					'name'        => sanitize_text_field( (string) $item['name'] ),
+					'category'    => isset( $item['category'] ) ? sanitize_text_field( (string) $item['category'] ) : '',
+					'price'       => isset( $item['price'] ) ? $this->money_string( $item['price'] ) : '0',
+					'description' => isset( $item['description'] ) ? sanitize_textarea_field( (string) $item['description'] ) : '',
+					'sku'         => isset( $item['sku'] ) ? sanitize_text_field( (string) $item['sku'] ) : '',
+					'stock'       => isset( $item['stock'] ) && is_numeric( $item['stock'] ) ? max( 0, (int) $item['stock'] ) : null,
+				);
+				if ( count( $import_products ) >= 200 ) {
+					break;
+				}
+			}
+		}
 		$first_product_name  = isset( $input['first_product_name'] ) ? sanitize_text_field( (string) $input['first_product_name'] ) : '';
 		$first_product_price = isset( $input['first_product_price'] ) ? $this->money_string( $input['first_product_price'] ) : '0';
 
@@ -776,6 +795,7 @@ class OwnerAuthService {
 					'product_categories'      => $product_categories,
 					'first_product_name'      => $first_product_name,
 					'first_product_price'     => $first_product_price,
+					'import_products'         => $import_products,
 					'generate_sample_content' => 'sample' === $products_mode,
 				),
 			)

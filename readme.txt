@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,12 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.9.0 =
+* CSV product import in wizard: downloadable format, upload,
+  column mapping (Name/Category/Price required, Description/
+  SKU/Stock optional), preview; products + categories created
+  in WooCommerce during generation (max 200).
 
 = 1.8.0 =
 * Wizard asks products choice (sample / import later / create

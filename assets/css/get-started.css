@@ -395,3 +395,6 @@
 .esm-gs-method strong { display: block; color: var(--esm-navy); }
 .esm-gs-method small { color: #5b6b82; }
 .esm-gs-subfield { margin: -2px 0 12px 30px; }
+.esm-gs-csv-preview { font-size: 13px; color: #5b6b82; margin-top: 8px; }
+.esm-gs-csv-preview table { width: 100%; border-collapse: collapse; }
+.esm-gs-csv-preview th, .esm-gs-csv-preview td { border: 1px solid #d7e0ee; padding: 6px 8px; text-align: left; }

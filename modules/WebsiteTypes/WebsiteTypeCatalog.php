@@ -90,6 +90,22 @@ class WebsiteTypeCatalog {
 			'fashion'     => array( "Men's Clothing", "Women's Clothing", "Children's Clothing", 'Shoes', 'Handbags', 'Accessories', 'Traditional Clothing', 'Sportswear' ),
 			'grocery'     => array( 'General Grocery', 'Organic Grocery', 'International Grocery', 'Fresh Produce', 'Meat and Seafood', 'Dairy Products', 'Snacks and Beverages' ),
 			'electronics' => array( 'Mobile Phones', 'Computers', 'Accessories', 'Audio Products', 'Smart Home', 'Cameras', 'Gaming Products' ),
+			'general-ecommerce' => array( 'General Store', 'Retail Store', 'Online Shop', 'Department Store', 'Convenience Store' ),
+			'beauty' => array( 'Skincare', 'Makeup', 'Hair Care', 'Fragrances', 'Salon Supplies' ),
+			'jewelry' => array( 'Gold Jewelry', 'Silver Jewelry', 'Diamond Jewelry', 'Fashion Jewelry', 'Watches' ),
+			'furniture' => array( 'Living Room', 'Bedroom', 'Office Furniture', 'Outdoor Furniture', 'Home Decor' ),
+			'digital-products' => array( 'Ebooks', 'Courses', 'Software', 'Music', 'Templates', 'Graphics' ),
+			'wholesale' => array( 'Wholesale General', 'Food Wholesale', 'Clothing Wholesale', 'Electronics Wholesale' ),
+			'service-business' => array( 'Home Services', 'Cleaning', 'Repair Services', 'Consulting', 'Salon and Spa' ),
+			'bakery' => array( 'Bakery', 'Cake Shop', 'Pastry Shop', 'Coffee and Bakery' ),
+			'pet-supplies' => array( 'Dog Supplies', 'Cat Supplies', 'Pet Food', 'Aquarium', 'Bird Supplies' ),
+			'health-wellness' => array( 'Vitamins', 'Fitness', 'Organic Products', 'Medical Supplies', 'Personal Care' ),
+			'sports-fitness' => array( 'Gym Equipment', 'Sportswear', 'Outdoor Gear', 'Bicycles', 'Team Sports' ),
+			'gift' => array( 'Gift Shop', 'Flowers', 'Personalized Gifts', 'Party Supplies', 'Souvenirs' ),
+			'home-garden' => array( 'Garden Supplies', 'Tools', 'Kitchen', 'Home Decor', 'Plants' ),
+			'book' => array( 'Fiction', 'Non-Fiction', 'Children Books', 'Educational', 'Comics' ),
+			'auto-parts' => array( 'Car Parts', 'Motorcycle Parts', 'Tires', 'Accessories', 'Tools' ),
+			'custom-business' => array( 'Custom Business', 'Other Business' ),
 		);
 	}
 

@@ -293,9 +293,53 @@ class GetStartedShortcode {
 							</label>
 							<label class="esm-gs-method">
 								<input type="radio" name="products_mode" value="import">
-								<span><strong><?php esc_html_e( 'I will import my products', 'ecommerce-saas-manager' ); ?></strong>
-								<small><?php esc_html_e( 'Start empty and import your product list (CSV) from your store admin.', 'ecommerce-saas-manager' ); ?></small></span>
+								<span><strong><?php esc_html_e( 'Import my products (CSV)', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Upload your product list now, or import later from your store admin.', 'ecommerce-saas-manager' ); ?></small></span>
 							</label>
+							<div class="esm-gs-subfield" data-gs-import hidden>
+								<p class="esm-gs-muted">
+									<?php esc_html_e( 'Required columns: Name, Category, Price. Optional: Description, SKU, Stock.', 'ecommerce-saas-manager' ); ?>
+									<button type="button" class="esm-gs-switch-btn" data-gs-csv-template><?php esc_html_e( 'Download CSV format', 'ecommerce-saas-manager' ); ?></button>
+								</p>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-csv"><?php esc_html_e( 'Upload products CSV', 'ecommerce-saas-manager' ); ?></label>
+									<input type="file" id="<?php echo esc_attr( $uid ); ?>-csv" accept=".csv,text/csv" data-gs-csv-file>
+									<p class="esm-gs-hint" data-gs-csv-status aria-live="polite"></p>
+									<p class="esm-gs-error" data-error-for="import_products" hidden></p>
+								</div>
+								<div data-gs-csv-mapping hidden>
+									<p class="esm-gs-group-label"><?php esc_html_e( 'Match your columns', 'ecommerce-saas-manager' ); ?></p>
+									<div class="esm-gs-row">
+										<div class="esm-gs-field">
+											<label><?php esc_html_e( 'Name *', 'ecommerce-saas-manager' ); ?></label>
+											<select data-gs-map="name"></select>
+										</div>
+										<div class="esm-gs-field">
+											<label><?php esc_html_e( 'Category *', 'ecommerce-saas-manager' ); ?></label>
+											<select data-gs-map="category"></select>
+										</div>
+										<div class="esm-gs-field">
+											<label><?php esc_html_e( 'Price *', 'ecommerce-saas-manager' ); ?></label>
+											<select data-gs-map="price"></select>
+										</div>
+									</div>
+									<div class="esm-gs-row">
+										<div class="esm-gs-field">
+											<label><?php esc_html_e( 'Description', 'ecommerce-saas-manager' ); ?></label>
+											<select data-gs-map="description"></select>
+										</div>
+										<div class="esm-gs-field">
+											<label><?php esc_html_e( 'SKU', 'ecommerce-saas-manager' ); ?></label>
+											<select data-gs-map="sku"></select>
+										</div>
+										<div class="esm-gs-field">
+											<label><?php esc_html_e( 'Stock', 'ecommerce-saas-manager' ); ?></label>
+											<select data-gs-map="stock"></select>
+										</div>
+									</div>
+									<div class="esm-gs-csv-preview" data-gs-csv-preview></div>
+								</div>
+							</div>
 							<label class="esm-gs-method">
 								<input type="radio" name="products_mode" value="create" data-gs-products-create>
 								<span><strong><?php esc_html_e( 'Create my first product now', 'ecommerce-saas-manager' ); ?></strong>

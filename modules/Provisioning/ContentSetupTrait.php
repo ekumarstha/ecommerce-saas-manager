@@ -168,6 +168,77 @@ trait ContentSetupTrait {
 	}
 
 	/**
+	 * Import the owner's uploaded products from sign-up (CSV mapped
+	 * to name/category/price minimum). Categories auto-created.
+	 *
+	 * @param array $ctx Provisioning context (by reference).
+	 * @return array Step context.
+	 */
+	private function import_owner_products( &$ctx ) {
+		$items = isset( $ctx['answers']['import_products'] ) && is_array( $ctx['answers']['import_products'] )
+			? $ctx['answers']['import_products'] : array();
+		if ( ! $items || ! class_exists( 'WC_Product_Simple' ) ) {
+			return array( 'skipped' => 'owner will import products later' );
+		}
+		$limit    = $this->plan_limit_value( $ctx['store'], 'products' );
+		$imported = 0;
+		$skipped  = 0;
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) || empty( $item['name'] ) ) {
+				$skipped++;
+				continue;
+			}
+			if ( null !== $limit && $imported >= $limit ) {
+				$skipped++;
+				continue;
+			}
+			$name = sanitize_text_field( (string) $item['name'] );
+			$sku  = isset( $item['sku'] ) ? sanitize_text_field( (string) $item['sku'] ) : '';
+			if ( $sku && function_exists( 'wc_get_product_id_by_sku' ) && wc_get_product_id_by_sku( $sku ) ) {
+				$skipped++;
+				continue;
+			}
+			$product = new \WC_Product_Simple();
+			$product->set_name( $name );
+			if ( $sku ) {
+				$product->set_sku( $sku );
+			}
+			$product->set_status( 'publish' );
+			$product->set_catalog_visibility( 'visible' );
+			if ( isset( $item['price'] ) && is_numeric( $item['price'] ) ) {
+				$product->set_regular_price( (string) max( 0, (float) $item['price'] ) );
+			}
+			if ( ! empty( $item['description'] ) ) {
+				$product->set_description( sanitize_textarea_field( (string) $item['description'] ) );
+			}
+			if ( isset( $item['stock'] ) && is_numeric( $item['stock'] ) ) {
+				$product->set_manage_stock( true );
+				$product->set_stock_quantity( max( 0, (int) $item['stock'] ) );
+			}
+			$category_name = isset( $item['category'] ) ? sanitize_text_field( (string) $item['category'] ) : '';
+			if ( '' !== $category_name ) {
+				$slug = sanitize_title( $category_name );
+				$term = get_term_by( 'slug', $slug, 'product_cat' );
+				if ( ! $term ) {
+					$result  = wp_insert_term( $category_name, 'product_cat', array( 'slug' => $slug ) );
+					$term_id = is_wp_error( $result ) ? 0 : (int) $result['term_id'];
+				} else {
+					$term_id = (int) $term->term_id;
+				}
+				if ( $term_id ) {
+					$product->set_category_ids( array( $term_id ) );
+				}
+			}
+			if ( $product->save() ) {
+				$imported++;
+			} else {
+				$skipped++;
+			}
+		}
+		return array( 'imported' => $imported, 'skipped_count' => $skipped );
+	}
+
+	/**
 	 * Step: import sample products via WooCommerce CRUD (section 39).
 	 *
 	 * Products are drafts (never purchasable) marked with sample meta,
@@ -183,7 +254,7 @@ trait ContentSetupTrait {
 			return $this->create_first_product( $ctx );
 		}
 		if ( 'import' === $products_mode ) {
-			return array( 'skipped' => 'owner will import products' );
+			return $this->import_owner_products( $ctx );
 		}
 		if ( ! $this->bool_answer( $ctx, 'generate_sample_content', true ) ) {
 			return array( 'skipped' => 'sample content disabled' );

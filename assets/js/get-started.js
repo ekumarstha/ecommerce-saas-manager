@@ -75,6 +75,8 @@
 		var state = {
 			options: null,
 			step: 1,
+			csvRows: [],
+			csvHeaders: [],
 			cycle: 'monthly',
 			planSlug: '',
 			subdomainState: '', // '' | checking | ok | bad
@@ -446,6 +448,9 @@
 				if (radioValue('products_mode') === 'create' && !value('first_product_name')) {
 					fail('first_product_name', 'Please enter your first product name.');
 				}
+				if (radioValue('products_mode') === 'import' && state.csvRows.length && !mappedProducts()) {
+					fail('import_products', 'Please match Name, Category and Price columns.');
+				}
 				if (!checkedValues('shipping_methods').length) { fail('shipping_methods', 'Please choose at least one shipping method.'); }
 				if (!checkedValues('payment_methods').length) { fail('payment_methods', 'Please choose at least one payment method.'); }
 			}
@@ -494,8 +499,126 @@
 		$$('input[name="products_mode"]').forEach(function (radio) {
 			radio.addEventListener('change', function () {
 				$('[data-gs-first-product]').hidden = radioValue('products_mode') !== 'create';
+				$('[data-gs-import]').hidden = radioValue('products_mode') !== 'import';
 			});
 		});
+
+		// ---- CSV import: format download, upload, column mapping ----
+		var csvTemplateBtn = $('[data-gs-csv-template]');
+		if (csvTemplateBtn) {
+			csvTemplateBtn.addEventListener('click', function () {
+				var csv = 'Name,Category,Price,Description,SKU,Stock\n' +
+					'Chicken Burger,Burgers,9.99,Grilled chicken burger,BRG-001,50\n' +
+					'Veg Pizza,Pizza,12.99,Fresh veggie pizza,PZA-001,30\n';
+				var blob = new Blob([csv], { type: 'text/csv' });
+				var a = document.createElement('a');
+				a.href = URL.createObjectURL(blob);
+				a.download = 'myecommercey-products-format.csv';
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+			});
+		}
+		function parseCsv(text) {
+			var rows = [], row = [], cell = '', quoted = false;
+			for (var i = 0; i < text.length; i++) {
+				var ch = text[i];
+				if (quoted) {
+					if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+					else if (ch === '"') { quoted = false; }
+					else { cell += ch; }
+				} else if (ch === '"') { quoted = true; }
+				else if (ch === ',') { row.push(cell); cell = ''; }
+				else if (ch === '\n' || ch === '\r') {
+					if (ch === '\r' && text[i + 1] === '\n') { i++; }
+					row.push(cell); cell = '';
+					if (row.length > 1 || row[0].trim() !== '') { rows.push(row); }
+					row = [];
+				} else { cell += ch; }
+			}
+			row.push(cell);
+			if (row.length > 1 || row[0].trim() !== '') { rows.push(row); }
+			return rows;
+		}
+		function guessColumn(headers, names) {
+			for (var i = 0; i < headers.length; i++) {
+				if (names.indexOf(headers[i].trim().toLowerCase()) !== -1) { return i; }
+			}
+			return -1;
+		}
+		function mappedProducts() {
+			var map = {};
+			$$('[data-gs-map]').forEach(function (sel) {
+				map[sel.getAttribute('data-gs-map')] = sel.value === '' ? -1 : Number(sel.value);
+			});
+			if (map.name < 0 || map.category < 0 || map.price < 0) { return null; }
+			var products = [];
+			state.csvRows.forEach(function (row) {
+				var name = (row[map.name] || '').trim();
+				if (!name) { return; }
+				products.push({
+					name: name,
+					category: (row[map.category] || '').trim(),
+					price: (row[map.price] || '').replace(/[^0-9.]/g, ''),
+					description: map.description >= 0 ? (row[map.description] || '').trim() : '',
+					sku: map.sku >= 0 ? (row[map.sku] || '').trim() : '',
+					stock: map.stock >= 0 ? (row[map.stock] || '').replace(/[^0-9]/g, '') : ''
+				});
+			});
+			return products.slice(0, 200);
+		}
+		function renderCsvPreview() {
+			var products = mappedProducts();
+			var status = $('[data-gs-csv-status]');
+			var preview = $('[data-gs-csv-preview]');
+			if (!products) {
+				status.textContent = 'Please match Name, Category and Price columns.';
+				preview.innerHTML = '';
+				return;
+			}
+			status.textContent = products.length + ' products ready to import.';
+			preview.innerHTML = '<table><tr><th>Name</th><th>Category</th><th>Price</th></tr>' +
+				products.slice(0, 5).map(function (p) {
+					return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.category) + '</td><td>' + esc(p.price) + '</td></tr>';
+				}).join('') + '</table>';
+		}
+		var csvFile = $('[data-gs-csv-file]');
+		if (csvFile) {
+			csvFile.addEventListener('change', function () {
+				var file = csvFile.files && csvFile.files[0];
+				if (!file) { return; }
+				var reader = new FileReader();
+				reader.onload = function () {
+					var rows = parseCsv(String(reader.result || ''));
+					if (rows.length < 2) {
+						$('[data-gs-csv-status]').textContent = 'That CSV has no product rows. Download the format and try again.';
+						return;
+					}
+					state.csvHeaders = rows[0];
+					state.csvRows = rows.slice(1);
+					var guesses = {
+						name: guessColumn(state.csvHeaders, ['name', 'product name', 'product', 'title']),
+						category: guessColumn(state.csvHeaders, ['category', 'categories', 'product category']),
+						price: guessColumn(state.csvHeaders, ['price', 'regular price', 'amount', 'cost']),
+						description: guessColumn(state.csvHeaders, ['description', 'details']),
+						sku: guessColumn(state.csvHeaders, ['sku', 'code']),
+						stock: guessColumn(state.csvHeaders, ['stock', 'quantity', 'qty', 'inventory'])
+					};
+					$$('[data-gs-map]').forEach(function (sel) {
+						var key = sel.getAttribute('data-gs-map');
+						sel.innerHTML = '<option value="">— Not in my file —</option>' +
+							state.csvHeaders.map(function (h, i) {
+								return '<option value="' + i + '">' + esc(h) + '</option>';
+							}).join('');
+						if (guesses[key] >= 0) { sel.value = String(guesses[key]); }
+						sel.onchange = renderCsvPreview;
+					});
+					$('[data-gs-csv-mapping]').hidden = false;
+					renderCsvPreview();
+				};
+				reader.readAsText(file);
+			});
+		}
 		$$('input[name="selling_locations"]').forEach(function (radio) {
 			radio.addEventListener('change', function () {
 				$('[data-gs-selling-countries]').hidden = radioValue('selling_locations') !== 'countries';
@@ -527,7 +650,8 @@
 				['Design', templateLabel],
 				['Store address', subdomainInput.value.trim() + suffix],
 				['Location', [value('city'), value('country')].filter(Boolean).join(', ')],
-				['Products', radioValue('products_mode') === 'import' ? 'I will import my products'
+				['Products', radioValue('products_mode') === 'import'
+					? ((mappedProducts() || []).length ? ('Import ' + mappedProducts().length + ' products from CSV') : 'Import products later')
 					: radioValue('products_mode') === 'create' ? ('Create first product: ' + value('first_product_name'))
 					: 'Sample products'],
 				['Categories', value('product_categories') || 'Auto for my category'],
@@ -658,6 +782,7 @@
 					product_categories: value('product_categories').split(',').map(function (c) { return c.trim(); }).filter(Boolean),
 					first_product_name: value('first_product_name'),
 					first_product_price: value('first_product_price'),
+					import_products: radioValue('products_mode') === 'import' ? (mappedProducts() || []) : [],
 					selling_locations: radioValue('selling_locations') || 'country',
 					selling_countries: checkedValues('selling_countries'),
 					tax_mode: radioValue('tax_mode') || 'later',
