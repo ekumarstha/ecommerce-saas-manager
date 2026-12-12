@@ -6,7 +6,7 @@
  * (logo + MyEcommercey, Dashboard / My Websites / Subscriptions /
  * Billing & Invoices / Settings, owner card + Logout at the
  * bottom), top bar (notification bell with badge, avatar + name +
- * dropdown), right content area. Purple accent (#7c3aed).
+ * dropdown), right content area. Red primary actions (#ef233c) + blue accents (#0866f5), navy sidebar.
  *
  * Private: only logged-in owners; logged-out visitors see a login
  * prompt card and no data. All data is real and strictly scoped

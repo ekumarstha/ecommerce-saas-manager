@@ -1,20 +1,20 @@
 /* Owner dashboard — [saas_owner_dashboard] (v1.11.0).
    Bootstrap 5.3.3 (CDN) does layout/components; this small sheet,
    enqueued after it, only applies the MyEcommercey brand colours
-   (navy #09285d, primary #7c3aed) and dashboard refinements.
+   (navy #09285d, primary red #ef233c, blue accent #0866f5) and dashboard refinements.
    Everything is scoped under .esm-dash so nothing leaks site-wide. */
 .esm-dash {
-	--esm-blue: #7c3aed;
+	--esm-blue: #0866f5;
 	--esm-navy: #09285d;
 	--esm-ink: #102344;
 	--esm-muted: #5b6b84;
 	--esm-border: #d9e2f0;
 	--esm-bg: #f4f7fc;
-	--bs-primary: #7c3aed;
-	--bs-primary-rgb: 124, 58, 237;
+	--bs-primary: #ef233c;
+	--bs-primary-rgb: 239, 35, 60;
 	--bs-body-color: #102344;
-	--bs-link-color: #7c3aed;
-	--bs-link-hover-color: #6d28d9;
+	--bs-link-color: #0866f5;
+	--bs-link-hover-color: #0653c7;
 	color: var(--esm-ink);
 	max-width: 1120px;
 	padding-top: 24px;
@@ -46,23 +46,23 @@
 
 .esm-dash .btn { border-radius: 10px; font-weight: 700; padding: 10px 18px; }
 .esm-dash .btn-primary.esm-dash-btn-primary {
-	--bs-btn-bg: #7c3aed;
-	--bs-btn-border-color: #7c3aed;
-	--bs-btn-hover-bg: #6d28d9;
-	--bs-btn-hover-border-color: #6d28d9;
-	--bs-btn-active-bg: #6d28d9;
-	--bs-btn-active-border-color: #6d28d9;
+	--bs-btn-bg: #ef233c;
+	--bs-btn-border-color: #ef233c;
+	--bs-btn-hover-bg: #d90429;
+	--bs-btn-hover-border-color: #d90429;
+	--bs-btn-active-bg: #d90429;
+	--bs-btn-active-border-color: #d90429;
 	--bs-btn-color: #fff;
 	--bs-btn-hover-color: #fff;
 	--bs-btn-active-color: #fff;
-	background-color: #7c3aed;
-	border-color: #7c3aed;
+	background-color: #ef233c;
+	border-color: #ef233c;
 	color: #fff;
 }
 .esm-dash .btn-primary.esm-dash-btn-primary:hover,
 .esm-dash .btn-primary.esm-dash-btn-primary:focus {
-	background-color: #6d28d9;
-	border-color: #6d28d9;
+	background-color: #d90429;
+	border-color: #d90429;
 	color: #fff;
 }
 .esm-dash .btn-outline-secondary.esm-dash-btn-ghost {
@@ -180,9 +180,11 @@
 	.esm-dash-store .esm-dash-actions .btn { flex: 1 1 auto; }
 }
 
-/* v1.15.0 screenshot redesign: dark navy sidebar, purple accent,
+/* v1.15.0 screenshot redesign: dark navy sidebar, red + blue accents,
    top bar with bell + user menu, tables, settings sub-menu. */
-body.esm-dash-body { margin: 0; background: #f6f7fb; }
+html:has(> body.esm-dash-body) { margin-top: 0 !important; }
+body.esm-dash-body { margin: 0 !important; padding: 0 !important; background: #f6f7fb; }
+body.esm-dash-body .esm-dash-app { margin-top: 0 !important; padding-top: 0 !important; }
 .esm-dash-app { max-width: none; padding: 0; display: flex; align-items: stretch; }
 .esm-dash-standalone { min-height: 100vh; background: #f6f7fb; }
 .esm-dash-login-wrap { min-height: 70vh; display: flex; align-items: center; justify-content: center; padding: 24px; width: 100%; }
@@ -194,17 +196,17 @@ body.esm-dash-body { margin: 0; background: #f6f7fb; }
 	position: sticky; top: 0; height: 100vh; overflow-y: auto;
 }
 .esm-dash-brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 800; font-size: 17px; text-decoration: none; padding: 4px 8px 18px; }
-.esm-dash-brand:hover { color: #ddd6fe; }
+.esm-dash-brand:hover { color: #bfdbfe; }
 .esm-dash-logo { width: 30px; height: 30px; object-fit: contain; border-radius: 8px; background: #fff; }
-.esm-dash-logo-mark { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: #7c3aed; font-size: 16px; }
+.esm-dash-logo-mark { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: #ef233c; font-size: 16px; }
 .esm-dash-nav { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; }
 .esm-dash-nav-link {
 	display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
 	padding: 11px 12px; border-radius: 10px; border: 0; background: none;
 	color: #c7cbe6; font-weight: 600; text-decoration: none; cursor: pointer; font: inherit;
 }
-.esm-dash-nav-link:hover { background: rgba(124,58,237,.22); color: #fff; }
-.esm-dash-nav-link.is-active { background: #7c3aed; color: #fff; }
+.esm-dash-nav-link:hover { background: rgba(8,102,245,.25); color: #fff; }
+.esm-dash-nav-link.is-active { background: #0866f5; color: #fff; }
 .esm-dash-nav-icon { width: 18px; text-align: center; flex: none; }
 .esm-dash-side-user {
 	display: flex; align-items: center; gap: 10px;
@@ -219,7 +221,7 @@ body.esm-dash-body { margin: 0; background: #f6f7fb; }
 .esm-dash-avatar {
 	display: inline-flex; align-items: center; justify-content: center;
 	width: 36px; height: 36px; border-radius: 50%;
-	background: #7c3aed; color: #fff; font-weight: 800; flex: none; font-size: 14px;
+	background: #0866f5; color: #fff; font-weight: 800; flex: none; font-size: 14px;
 }
 .esm-dash-avatar-lg { width: 64px; height: 64px; font-size: 24px; }
 
@@ -250,7 +252,7 @@ body.esm-dash-body { margin: 0; background: #f6f7fb; }
 	display: block; width: 100%; text-align: left; padding: 9px 11px; border-radius: 8px;
 	color: var(--esm-ink); font-weight: 600; text-decoration: none; background: none; border: 0; cursor: pointer; font: inherit;
 }
-.esm-dash-user-dropdown a:hover, .esm-dash-dropdown-logout:hover { background: #f3efff; }
+.esm-dash-user-dropdown a:hover, .esm-dash-dropdown-logout:hover { background: #e8f1fe; }
 
 .esm-dash-content { padding: 26px; width: 100%; max-width: 1180px; margin: 0 auto; }
 .esm-dash-page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
@@ -262,7 +264,7 @@ body.esm-dash-body { margin: 0; background: #f6f7fb; }
 .esm-dash-stat-icon {
 	display: inline-flex; align-items: center; justify-content: center;
 	width: 46px; height: 46px; border-radius: 12px; font-size: 20px; font-weight: 800; flex: none;
-	background: #f3efff; color: #7c3aed;
+	background: #e8f1fe; color: #0866f5;
 }
 .esm-dash-stat-active { background: #e2f6e9; color: #16a34a; }
 .esm-dash-stat-expired { background: #fff3d6; color: #d97706; }
@@ -274,11 +276,11 @@ body.esm-dash-body { margin: 0; background: #f6f7fb; }
 .esm-dash-site-thumb {
 	display: inline-flex; align-items: center; justify-content: center;
 	width: 46px; height: 40px; border-radius: 9px; flex: none;
-	background: linear-gradient(135deg, #7c3aed, #312e81); color: #fff; font-weight: 800; font-size: 14px;
+	background: linear-gradient(135deg, #0866f5, #09285d); color: #fff; font-weight: 800; font-size: 14px;
 }
 .esm-dash-site-cell a { font-size: 13px; text-decoration: none; }
 .esm-dash-site-cell small { color: var(--esm-muted); }
-.esm-dash .badge.esm-dash-plan-badge { background: #f3efff; color: #6d28d9; border-radius: 7px; padding: 5px 9px; font-size: 12px; }
+.esm-dash .badge.esm-dash-plan-badge { background: #e8f1fe; color: #0653c7; border-radius: 7px; padding: 5px 9px; font-size: 12px; }
 .esm-dash .badge.esm-dash-badge-expired { background: #fde3e8; color: #be123c; }
 .esm-dash .badge.esm-dash-badge-trialing { background: #e2f6e9; color: #146c2e; }
 .esm-dash-edit-btn { margin-left: 6px; }
@@ -289,8 +291,8 @@ body.esm-dash-body { margin: 0; background: #f6f7fb; }
 	padding: 9px 16px; border-radius: 10px; font-weight: 700; text-decoration: none;
 	color: var(--esm-ink); background: #eef0f7;
 }
-.esm-dash-tab:hover { color: #6d28d9; }
-.esm-dash-tab.is-active { background: #7c3aed; color: #fff; }
+.esm-dash-tab:hover { color: #0653c7; }
+.esm-dash-tab.is-active { background: #0866f5; color: #fff; }
 .esm-dash-filter select { min-width: 180px; }
 
 .esm-dash-settings { display: flex; gap: 22px; align-items: flex-start; }
@@ -302,11 +304,11 @@ body.esm-dash-body { margin: 0; background: #f6f7fb; }
 	display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px;
 	color: var(--esm-ink); font-weight: 600; text-decoration: none;
 }
-.esm-dash-settings-link:hover { background: #f3efff; color: #6d28d9; }
-.esm-dash-settings-link.is-active { background: #ede9fe; color: #6d28d9; }
+.esm-dash-settings-link:hover { background: #e8f1fe; color: #0653c7; }
+.esm-dash-settings-link.is-active { background: #dbeafe; color: #0653c7; }
 .esm-dash-settings-panel { flex: 1 1 auto; min-width: 0; }
 .esm-dash-switch { padding-top: 8px; padding-bottom: 8px; }
-.esm-dash .form-check-input:checked { background-color: #7c3aed; border-color: #7c3aed; }
+.esm-dash .form-check-input:checked { background-color: #0866f5; border-color: #0866f5; }
 
 .esm-dash-close-btn { display: none; }
 .esm-dash-backdrop { display: none; }
@@ -360,7 +362,7 @@ body.esm-dash-no-scroll { overflow: hidden; }
 		flex: none; white-space: nowrap; border-radius: 999px;
 		padding: 8px 14px; background: #eef0f7;
 	}
-	.esm-dash-settings-link.is-active { background: #7c3aed; color: #fff; }
+	.esm-dash-settings-link.is-active { background: #0866f5; color: #fff; }
 	.esm-dash-settings-panel { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
