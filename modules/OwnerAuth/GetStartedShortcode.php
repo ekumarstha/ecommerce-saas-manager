@@ -137,7 +137,7 @@ class GetStartedShortcode {
 			<div class="esm-gs-grid">
 				<aside class="esm-gs-info">
 					<p class="esm-gs-brand"><?php echo esc_html( $site_name ); ?></p>
-					<h2 class="esm-gs-headline"><?php esc_html_e( 'Your online store, ready in minutes.', 'ecommerce-saas-manager' ); ?></h2>
+					<h2 class="esm-gs-headline"><?php esc_html_e( 'Your ecommerce website, ready in minutes.', 'ecommerce-saas-manager' ); ?></h2>
 					<p class="esm-gs-sub"><?php esc_html_e( 'Tell us about your business and we build your store for you — design, products, checkout and all.', 'ecommerce-saas-manager' ); ?></p>
 					<ul class="esm-gs-benefits">
 						<li><?php esc_html_e( 'Ready-made design for your business category', 'ecommerce-saas-manager' ); ?></li>
@@ -157,7 +157,7 @@ class GetStartedShortcode {
 					<!-- Login -->
 					<form class="esm-gs-panel" data-gs-panel="login" novalidate hidden>
 						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Welcome back', 'ecommerce-saas-manager' ); ?></h3>
-						<p class="esm-gs-form-sub"><?php esc_html_e( 'Log in to manage your store.', 'ecommerce-saas-manager' ); ?></p>
+						<p class="esm-gs-form-sub"><?php esc_html_e( 'Log in to manage your ecommerce website.', 'ecommerce-saas-manager' ); ?></p>
 						<div class="esm-gs-field">
 							<label for="<?php echo esc_attr( $uid ); ?>-login-email"><?php esc_html_e( 'Email', 'ecommerce-saas-manager' ); ?></label>
 							<input type="email" id="<?php echo esc_attr( $uid ); ?>-login-email" name="login" autocomplete="email" required>
@@ -185,7 +185,7 @@ class GetStartedShortcode {
 
 					<!-- Register wizard -->
 					<form class="esm-gs-panel" data-gs-panel="register" novalidate>
-						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Create your store', 'ecommerce-saas-manager' ); ?></h3>
+						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></h3>
 						<p class="esm-gs-form-sub"><?php esc_html_e( 'Free 7-day trial. No credit card needed.', 'ecommerce-saas-manager' ); ?></p>
 						<ol class="esm-gs-steps" data-gs-steps>
 							<li class="is-active" data-step-indicator="1"><span>1</span><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></li>
@@ -301,7 +301,7 @@ class GetStartedShortcode {
 						<div class="esm-gs-nav">
 							<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-gs-back hidden><?php esc_html_e( 'Back', 'ecommerce-saas-manager' ); ?></button>
 							<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-gs-next><?php esc_html_e( 'Continue', 'ecommerce-saas-manager' ); ?></button>
-							<button type="submit" class="esm-gs-btn esm-gs-btn-primary" data-gs-create hidden><?php esc_html_e( 'Create my store', 'ecommerce-saas-manager' ); ?></button>
+							<button type="submit" class="esm-gs-btn esm-gs-btn-primary" data-gs-create hidden><?php esc_html_e( 'Create my ecommerce website', 'ecommerce-saas-manager' ); ?></button>
 						</div>
 						<p class="esm-gs-switch">
 							<?php esc_html_e( 'Already have an account?', 'ecommerce-saas-manager' ); ?>
@@ -311,7 +311,7 @@ class GetStartedShortcode {
 
 					<!-- Progress / result -->
 					<div class="esm-gs-panel" data-gs-panel="progress" hidden>
-						<h3 data-gs-progress-title><?php esc_html_e( 'Building your store…', 'ecommerce-saas-manager' ); ?></h3>
+						<h3 data-gs-progress-title><?php esc_html_e( 'Building your ecommerce website…', 'ecommerce-saas-manager' ); ?></h3>
 						<div class="esm-gs-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-gs-progressbar>
 							<div class="esm-gs-progress-bar" data-gs-progress-fill></div>
 						</div>

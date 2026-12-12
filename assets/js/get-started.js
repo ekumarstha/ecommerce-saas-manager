@@ -517,7 +517,7 @@
 					var percent = job.progress_percent != null ? job.progress_percent : job.progress;
 					var label = job.current_step
 						? job.current_step + '… (' + percent + '%)'
-						: 'Building your store… (' + percent + '%)';
+						: 'Building your ecommerce website… (' + percent + '%)';
 					setProgress(percent, label);
 
 					if (job.status === 'completed') {
@@ -616,7 +616,7 @@
 					return;
 				}
 				if (data.job_id) {
-					showProgress('Building your store…', 'Starting…', 2);
+					showProgress('Building your ecommerce website…', 'Starting…', 2);
 					pollJob(data.job_id, data.store);
 					return;
 				}
@@ -626,7 +626,7 @@
 			}).catch(function (err) {
 				state.submitting = false;
 				createBtn.disabled = false;
-				createBtn.textContent = 'Create my store';
+				createBtn.textContent = 'Create my ecommerce website';
 				if (err.data && err.data.data && err.data.data.fields) {
 					applyServerFieldErrors(err.data.data.fields);
 				}
