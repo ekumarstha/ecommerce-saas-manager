@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.15
+Stable tag: 1.19.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.19.16 =
+* Website Type Mapping and WooCommerce Field Mapping submenu items removed; both are now buttons/tabs at the top of the Wizard Settings page (Wizard Settings | Website Type Mapping | WooCommerce Field Mapping) with the same mapping tables inside. Old saas-onboarding-type-mapping/saas-onboarding-woo-mapping URLs redirect to the matching Wizard Settings section.
 
 = 1.19.15 =
 * Authentication and Email Templates moved under Settings as tabs (General | Email & SMTP | API | Authentication | Email Templates); their submenu items removed and old saas-authentication/saas-email-templates URLs redirect to the matching Settings tab (old Email Templates tab=notification|email becomes channel=...). Template CRUD, Email|Notification tabs, groups, search/pagination and popups stay inside the Settings tab. Coupons submenu item and page removed (old saas-coupons URL redirects to the Dashboard; coupon backend service unchanged). Dashboard submenu removed — the top System Manager menu opens the Dashboard.

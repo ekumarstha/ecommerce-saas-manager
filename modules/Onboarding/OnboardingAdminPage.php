@@ -185,10 +185,12 @@ class OnboardingAdminPage {
 				$this->render_questions( false, 'conditional' );
 				break;
 			case self::TYPE_MAP_SLUG:
-				$this->render_mapping( 'type' );
+				// Mapping pages moved into Wizard Settings (v1.19.16);
+				// AdminMenu redirects the old URL to that section.
+				$this->render_settings( 'type-mapping' );
 				break;
 			case self::WOO_MAP_SLUG:
-				$this->render_mapping( 'woocommerce' );
+				$this->render_settings( 'woo-mapping' );
 				break;
 			case self::DEFAULTS_SLUG:
 				// Default Answers moved into Wizard Settings (v1.19.2);
@@ -654,14 +656,14 @@ class OnboardingAdminPage {
 	 *
 	 * @param string $kind type|woocommerce.
 	 */
-	private function render_mapping( $kind ) {
+	private function render_mapping( $kind, $embedded = false ) {
 		$questions  = $this->service->repository()->list_questions();
 		$type_names = array();
 		foreach ( $this->website_types->repository()->list_types() as $type ) {
 			$type_names[ (int) $type->id ] = $type->name;
 		}
 		$is_woo = 'woocommerce' === $kind;
-		echo '<h1>' . esc_html( $is_woo ? __( 'WooCommerce Field Mapping', 'ecommerce-saas-manager' ) : __( 'Website Type Mapping', 'ecommerce-saas-manager' ) ) . '</h1>';
+		echo $embedded ? '<h2>' . esc_html( $is_woo ? __( 'WooCommerce Field Mapping', 'ecommerce-saas-manager' ) : __( 'Website Type Mapping', 'ecommerce-saas-manager' ) ) . '</h2>' : '<h1>' . esc_html( $is_woo ? __( 'WooCommerce Field Mapping', 'ecommerce-saas-manager' ) : __( 'Website Type Mapping', 'ecommerce-saas-manager' ) ) . '</h1>';
 		echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
 		foreach ( array( 'Question', 'Field', $is_woo ? 'WooCommerce Option' : 'Website Type Scope', 'WordPress Mapping', 'Custom Mapping' ) as $heading ) {
 			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
@@ -705,9 +707,30 @@ class OnboardingAdminPage {
 	/**
 	 * Wizard settings form.
 	 */
-	private function render_settings() {
-		$settings = $this->service->get_wizard_settings();
+	private function render_settings( $section = '' ) {
+		if ( '' === $section ) {
+			$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		}
+		if ( ! in_array( $section, array( 'type-mapping', 'woo-mapping' ), true ) ) {
+			$section = '';
+		}
 		echo '<h1>' . esc_html__( 'Wizard Settings', 'ecommerce-saas-manager' ) . '</h1>';
+		// Mapping buttons at the top (v1.19.16): Website Type /
+		// WooCommerce Field Mapping live here, not in the menu.
+		echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Wizard settings sections', 'ecommerce-saas-manager' ) . '">';
+		echo '<a class="esm-onboarding-tab' . ( '' === $section ? ' is-active' : '' ) . '" href="' . esc_url( self::url( self::SETTINGS_SLUG ) ) . '"' . ( '' === $section ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'Wizard Settings', 'ecommerce-saas-manager' ) . '</a>';
+		echo '<a class="esm-onboarding-tab' . ( 'type-mapping' === $section ? ' is-active' : '' ) . '" href="' . esc_url( self::url( self::SETTINGS_SLUG, array( 'section' => 'type-mapping' ) ) ) . '"' . ( 'type-mapping' === $section ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'Website Type Mapping', 'ecommerce-saas-manager' ) . '</a>';
+		echo '<a class="esm-onboarding-tab' . ( 'woo-mapping' === $section ? ' is-active' : '' ) . '" href="' . esc_url( self::url( self::SETTINGS_SLUG, array( 'section' => 'woo-mapping' ) ) ) . '"' . ( 'woo-mapping' === $section ? ' aria-current="page"' : '' ) . '>' . esc_html__( 'WooCommerce Field Mapping', 'ecommerce-saas-manager' ) . '</a>';
+		echo '</nav>';
+		if ( 'type-mapping' === $section ) {
+			$this->render_mapping( 'type', true );
+			return;
+		}
+		if ( 'woo-mapping' === $section ) {
+			$this->render_mapping( 'woocommerce', true );
+			return;
+		}
+		$settings = $this->service->get_wizard_settings();
 		echo '<form method="post" action="' . esc_url( self::url( self::SETTINGS_SLUG ) ) . '">';
 		wp_nonce_field( 'esm_onboarding_save_settings_0' );
 		echo '<input type="hidden" name="esm_onboarding_action" value="save_settings">';

@@ -63,7 +63,11 @@
  * is hidden too (old URL redirects to the SaaS
  * Dashboard, v1.19.15), and there is no Dashboard
  * submenu (the top System Manager menu opens the
- * Dashboard), while
+ * Dashboard), and Website Type Mapping / WooCommerce
+ * Field Mapping are buttons/tabs on the Wizard Settings
+ * page so their submenu entries are hidden and their
+ * old URLs redirect to the matching Wizard Settings
+ * section (v1.19.16), while
  * the other hidden pages stay
  * reachable by URL
  * for links elsewhere. Remaining submenu pages render designed real-data /
@@ -168,7 +172,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-logs', 'saas-jobs', 'saas-authentication', 'saas-email-templates', 'saas-coupons' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-logs', 'saas-jobs', 'saas-authentication', 'saas-email-templates', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -315,7 +319,9 @@ class AdminMenu {
 	 * saas-email-templates land on their Settings tab
 	 * (an old Email Templates tab=notification|email
 	 * becomes channel=...), and saas-coupons lands on
-	 * the SaaS Dashboard.
+	 * the SaaS Dashboard, and saas-onboarding-type-mapping /
+	 * saas-onboarding-woo-mapping land on their Wizard
+	 * Settings section.
 	 */
 	public function maybe_redirect_native_pages() {
 		if ( ! is_network_admin() || ! current_user_can( 'manage_network' ) ) {
@@ -353,6 +359,8 @@ class AdminMenu {
 			'saas-jobs'      => 'admin.php?page=ecommerce-saas-manager',
 			'saas-authentication' => 'admin.php?page=saas-settings&tab=authentication',
 			'saas-coupons'   => 'admin.php?page=ecommerce-saas-manager',
+			'saas-onboarding-type-mapping' => 'admin.php?page=saas-onboarding-settings&section=type-mapping',
+			'saas-onboarding-woo-mapping' => 'admin.php?page=saas-onboarding-settings&section=woo-mapping',
 		);
 		if ( isset( $native[ $page ] ) ) {
 			wp_safe_redirect( network_admin_url( $native[ $page ] ) );
