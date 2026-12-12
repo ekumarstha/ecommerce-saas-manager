@@ -212,7 +212,7 @@ class OnboardingAdminPage {
 		echo '<div><h1>' . esc_html__( 'Onboarding Questions', 'ecommerce-saas-manager' ) . '</h1>';
 		echo '<p>' . esc_html__( 'Dynamic wizard questions. Scope a question to a website type, add conditional show/hide rules, and map answers to WooCommerce/WordPress settings. Payment secrets are never collected.', 'ecommerce-saas-manager' ) . '</p></div>';
 		if ( ! $add_only ) {
-			echo '<a class="button button-primary button-small esm-types-add" href="#esm-question-form" data-esm-question-add title="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'esm_onboarding_save_question_0' ) ) . '">' . esc_html__( '+ Question', 'ecommerce-saas-manager' ) . '</a>';
+			echo '<a class="button button-primary button-small esm-types-add" href="#esm-question-form" data-esm-question-add title="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" aria-label="' . esc_attr__( 'Add Question', 'ecommerce-saas-manager' ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'esm_onboarding_save_question_0' ) ) . '">' . esc_html__( '+ Qn', 'ecommerce-saas-manager' ) . '</a>';
 		}
 		echo '</div>';
 
@@ -228,7 +228,7 @@ class OnboardingAdminPage {
 			echo '</div>';
 
 			if ( empty( $questions ) ) {
-				echo '<div class="esm-types-empty"><strong>' . esc_html__( 'No questions yet.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Add your first question with the + Question button above.', 'ecommerce-saas-manager' ) . '</span></div>';
+				echo '<div class="esm-types-empty"><strong>' . esc_html__( 'No questions yet.', 'ecommerce-saas-manager' ) . '</strong><span>' . esc_html__( 'Add your first question with the + Qn button above.', 'ecommerce-saas-manager' ) . '</span></div>';
 			} else {
 				echo '<div class="esm-types-table-wrap"><table class="widefat striped esm-types-table esm-questions-table" id="esm-questions-table">';
 				echo '<thead><tr>';

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.15
+Stable tag: 1.18.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.16 =
+* Onboarding Questions Add button label is now "+ Qn" (top-right, opens Add/Edit question popup; Add Question submenu stays hidden).
 
 = 1.18.15 =
 * Onboarding Questions admin made nice like Website Types: simple table list (Question | Type | Group | Actions only, no field/order/status clutter columns; those stay editable in the popup), search, group filter, pagination (12/page), small "+ Question" button top-right, Add/Edit popup and Delete confirm modal. Mobile keeps one row per question with sideways scroll, each value in its related column. Add Question submenu removed (popup instead; page still reachable by direct URL).
