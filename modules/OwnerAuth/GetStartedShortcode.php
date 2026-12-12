@@ -176,12 +176,10 @@ class GetStartedShortcode {
 							<span><?php esc_html_e( 'Remember me', 'ecommerce-saas-manager' ); ?></span>
 						</label>
 						<button type="submit" class="esm-gs-btn esm-gs-btn-primary esm-gs-btn-block" data-gs-login-submit><?php esc_html_e( 'Log in to my store', 'ecommerce-saas-manager' ); ?></button>
-						<p class="esm-gs-muted">
-							<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php esc_html_e( 'Forgot your password?', 'ecommerce-saas-manager' ); ?></a>
-						</p>
 						<p class="esm-gs-switch">
-							<?php esc_html_e( 'New to MyEcommercey?', 'ecommerce-saas-manager' ); ?>
-							<button type="button" class="esm-gs-switch-btn" data-gs-tab="register"><?php esc_html_e( 'Create account', 'ecommerce-saas-manager' ); ?></button>
+							<button type="button" class="esm-gs-switch-btn" data-gs-tab="register"><?php esc_html_e( 'Sign up', 'ecommerce-saas-manager' ); ?></button>
+							<span aria-hidden="true">·</span>
+							<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php esc_html_e( 'Forgot password?', 'ecommerce-saas-manager' ); ?></a>
 						</p>
 					</form>
 
