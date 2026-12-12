@@ -378,7 +378,8 @@ class OwnerDashboardShortcode {
 		}
 		$alerts = $unpaid;
 		foreach ( $subscriptions_by_id as $sub ) {
-			if ( in_array( $sub['status'], array( 'past_due', 'suspended', 'expired' ), true ) ) {
+			if ( in_array( $sub['status'], array( 'past_due', 'suspended', 'expired' ), true )
+				|| ! empty( $sub['needs_payment'] ) ) {
 				$alerts++;
 			}
 		}
@@ -543,6 +544,39 @@ class OwnerDashboardShortcode {
 
 				<main class="esm-dash-content">
 					<?php
+					// Trial expired / payment due banner (v1.20.5):
+					// Pay button straight to Stripe Checkout.
+					foreach ( $data['subscriptions'] as $due_sub ) :
+						if ( empty( $due_sub['needs_payment'] ) || 'pending' === $due_sub['status'] ) {
+							continue;
+						}
+						?>
+						<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="alert">
+							<span>
+								<?php
+								echo esc_html(
+									! empty( $due_sub['trial_expired'] ) || 'past_due' === $due_sub['status']
+										? sprintf(
+											/* translators: 1: plan name, 2: amount, 3: currency. */
+											__( 'Your %1$s trial/plan payment is due — pay %2$s %3$s to keep your website live.', 'ecommerce-saas-manager' ),
+											$due_sub['plan_name'],
+											number_format_i18n( (float) $due_sub['amount'], 2 ),
+											$due_sub['currency']
+										)
+										: sprintf(
+											/* translators: 1: plan name, 2: amount, 3: currency. */
+											__( 'Your %1$s plan has expired — renew for %2$s %3$s to bring your website back live.', 'ecommerce-saas-manager' ),
+											$due_sub['plan_name'],
+											number_format_i18n( (float) $due_sub['amount'], 2 ),
+											$due_sub['currency']
+										)
+								);
+								?>
+							</span>
+							<a class="btn btn-primary btn-sm esm-dash-btn-primary ms-auto" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $due_sub['id'] ), 'esm_pay_subscription_' . (int) $due_sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
+						</div>
+						<?php
+					endforeach;
 					// Stripe Checkout return (v1.20.1): success waits for
 					// the webhook to confirm before status flips active;
 					// cancel keeps the pending plan for a retry.
@@ -899,9 +933,9 @@ class OwnerDashboardShortcode {
 									<td><?php echo esc_html( 'yearly' === $sub['billing_cycle'] ? __( 'Yearly', 'ecommerce-saas-manager' ) : __( 'Monthly', 'ecommerce-saas-manager' ) ); ?></td>
 									<td><?php echo esc_html( $this->format_date( $sub['current_period_start'] ? $sub['current_period_start'] : $sub['created_at'] ) ); ?></td>
 									<td><?php echo esc_html( $this->format_date( $expire ) ? $this->format_date( $expire ) : '—' ); ?></td>
-									<td><?php echo $this->badge( $sub['status'], $this->subscription_status_label( $sub['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
+									<td><?php echo $this->badge( ! empty( $sub['trial_expired'] ) ? 'expired' : $sub['status'], ! empty( $sub['trial_expired'] ) ? __( 'Trial expired', 'ecommerce-saas-manager' ) : $this->subscription_status_label( $sub['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
 									<td class="text-end">
-										<?php if ( in_array( $sub['status'], array( 'pending', 'past_due' ), true ) ) : ?>
+										<?php if ( ! empty( $sub['needs_payment'] ) ) : ?>
 											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
 										<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>">

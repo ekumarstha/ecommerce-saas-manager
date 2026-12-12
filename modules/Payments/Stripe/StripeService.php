@@ -327,7 +327,9 @@ class StripeService {
 			),
 		);
 
-		if ( (float) $subscription->setup_fee > 0 ) {
+		// Setup fee is charged once: first checkout only, never on
+		// trial-expiry / renewal Pay now checkouts.
+		if ( (float) $subscription->setup_fee > 0 && empty( $subscription->last_payment_at ) && 'pending' === $subscription->status ) {
 			$line_items[] = array(
 				'price_data' => array(
 					'currency'     => strtolower( $subscription->currency ),
@@ -723,6 +725,12 @@ class StripeService {
 		}
 
 		$invoice = $this->invoices->repository()->get_by_provider_id( 'stripe', $object['id'] );
+		if ( ! $invoice ) {
+			// Reuse the open local invoice (trial-expiry / renewal /
+			// first checkout) so one invoice record is marked paid
+			// instead of creating a duplicate Stripe invoice row.
+			$invoice = $this->invoices->repository()->get_open_for_subscription( (int) $local->id );
+		}
 		$status  = $paid ? 'paid' : 'unpaid';
 
 		$data = array(
@@ -804,6 +812,8 @@ class StripeService {
 			'paid_at'             => $paid ? current_time( 'mysql' ) : null,
 		);
 
+		$was_completed = $payment && 'completed' === $payment->status;
+		$was_failed    = $payment && 'failed' === $payment->status;
 		if ( $payment ) {
 			// Never downgrade a completed payment on a late failure event.
 			if ( 'completed' === $payment->status && ! $paid ) {
@@ -821,7 +831,7 @@ class StripeService {
 		}
 
 		if ( $paid ) {
-			$this->subscriptions->activate(
+			$activated = $this->subscriptions->activate(
 				$local->id,
 				array(
 					'provider_customer_id'     => isset( $object['customer'] ) ? sanitize_text_field( $object['customer'] ) : $local->provider_customer_id,
@@ -831,9 +841,29 @@ class StripeService {
 					'payment_received' => true,
 					'payment_id'       => $payment_id,
 					'invoice_id'       => $invoice_id,
+					'force_active'     => $amount_paid > 0,
 				)
 			);
-		} else {
+			if ( ! $was_completed && $amount_paid > 0 ) {
+				/**
+				 * Fires once when a Stripe invoice payment is
+				 * recorded (thank-you email + invoice details).
+				 *
+				 * @param object $subscription Updated subscription row.
+				 * @param int    $payment_id Local payment ID.
+				 * @param int    $invoice_id Local invoice ID.
+				 */
+				do_action(
+					'ecommerce_saas_manager_payment_received',
+					is_wp_error( $activated ) ? $local : $activated,
+					(int) $payment_id,
+					(int) $invoice_id
+				);
+			}
+		} elseif ( ! $was_failed && ! $was_completed ) {
+			// invoice.payment_failed + payment_intent.payment_failed
+			// both arrive for one failure; only the first marks
+			// past due / emails the owner.
 			$this->subscriptions->mark_past_due(
 				$local->id,
 				array(
@@ -876,7 +906,7 @@ class StripeService {
 			$updated = $this->subscriptions->activate(
 				$local->id,
 				$fields,
-				array( 'payment_received' => 'paid' === $payment_status )
+				array( 'payment_received' => 'paid' === $payment_status, 'force_active' => 'paid' === $payment_status )
 			);
 			return is_wp_error( $updated ) ? null : $updated;
 		}
@@ -949,7 +979,7 @@ class StripeService {
 				array(),
 				array( 'payment_received' => true, 'payment_id' => $payment_id )
 			);
-		} elseif ( $local && ! $succeeded ) {
+		} elseif ( $local && ! $succeeded && ! ( $payment && 'failed' === $payment->status ) ) {
 			$this->subscriptions->mark_past_due( $local->id, array( 'payment_id' => $payment_id, 'reason' => 'stripe_payment_intent_failed' ) );
 		}
 
@@ -1088,6 +1118,13 @@ class StripeService {
 	 * @return int
 	 */
 	private function subscription_trial_days( $subscription ) {
+		// A trial is granted once, at first checkout. Trial-expiry
+		// and renewal Pay now checkouts must charge immediately —
+		// never hand out a second free trial.
+		if ( 'pending' !== $subscription->status
+			|| ( ! empty( $subscription->trial_ends_at ) && strtotime( $subscription->trial_ends_at ) <= time() && ! empty( $subscription->trial_started_at ) ) ) {
+			return 0;
+		}
 		$metadata = ! empty( $subscription->metadata_json ) ? json_decode( $subscription->metadata_json, true ) : array();
 		if ( is_array( $metadata ) && isset( $metadata['trial_days'] ) ) {
 			return absint( $metadata['trial_days'] );

@@ -14,11 +14,12 @@
  * search + pagination and Edit/Delete popups via the shared
  * admin design layout (admin.js).
  *
- * No template backend existed yet, so templates are stored for
- * real in a network option (seeded once with the planned set)
- * with nonce + manage_network capability checks on every save /
- * delete. Sending still arrives with the SMTP/email phase; the
- * stored subject/body are what that phase will send.
+ * Templates are stored for real in a network option (seeded
+ * once with the planned set) with nonce + manage_network
+ * capability checks on every save / delete. Sending is live
+ * (v1.20.5): BillingNotifier sends these as branded HTML email
+ * for account/website/trial/payment events; an empty body uses
+ * the built-in copy, an inactive template is not sent.
  *
  * @package EcommerceSaasManager\Modules\EmailTemplates
  */
@@ -97,6 +98,32 @@ class EmailTemplatesAdminPage {
 		if ( ! is_array( $stored ) ) {
 			$stored = self::defaults();
 			update_site_option( self::OPTION, $stored );
+			update_site_option( self::OPTION . '_seeded_v2', 1 );
+		} elseif ( ! get_site_option( self::OPTION . '_seeded_v2' ) ) {
+			// One-time merge (v1.20.5): add the trial/plan expiry
+			// templates to installs seeded before they existed,
+			// without touching edited templates. Runs once, so a
+			// template deleted afterwards stays deleted.
+			$existing = array();
+			foreach ( $stored as $template ) {
+				if ( is_array( $template ) && isset( $template['channel'], $template['key'] ) ) {
+					$existing[ $template['channel'] . ':' . $template['key'] ] = true;
+				}
+			}
+			$max_id = 0;
+			foreach ( $stored as $template ) {
+				if ( is_array( $template ) && isset( $template['id'] ) ) {
+					$max_id = max( $max_id, (int) $template['id'] );
+				}
+			}
+			foreach ( self::defaults() as $template ) {
+				if ( ! isset( $existing[ $template['channel'] . ':' . $template['key'] ] ) ) {
+					$template['id'] = ++$max_id;
+					$stored[]       = $template;
+				}
+			}
+			update_site_option( self::OPTION, array_values( $stored ) );
+			update_site_option( self::OPTION . '_seeded_v2', 1 );
 		}
 		return array_values( array_filter( $stored, 'is_array' ) );
 	}
@@ -110,16 +137,19 @@ class EmailTemplatesAdminPage {
 	private static function defaults() {
 		$seed = array(
 			// channel, group, name, subject.
-			array( 'email', 'account', 'Welcome', 'Welcome to {{site_name}}' ),
+			array( 'email', 'account', 'Welcome', 'Welcome to {{site_name}} — your account is ready' ),
 			array( 'email', 'account', 'Verify email', 'Verify your email address' ),
 			array( 'email', 'account', 'Password reset', 'Reset your password' ),
-			array( 'email', 'subscriptions', 'Subscription trial started', 'Your trial has started' ),
-			array( 'email', 'subscriptions', 'Renewal reminder', 'Your subscription renews soon' ),
+			array( 'email', 'subscriptions', 'Subscription trial started', 'Your {{plan_name}} free trial has started' ),
+			array( 'email', 'subscriptions', 'Trial ending soon', 'Your trial ends on {{trial_ends_at}} — renew now' ),
+			array( 'email', 'subscriptions', 'Trial expired', 'Your trial has expired — renew to keep your website live' ),
+			array( 'email', 'subscriptions', 'Plan expired', 'Your {{plan_name}} plan has expired — renew now' ),
+			array( 'email', 'subscriptions', 'Renewal reminder', 'Your {{plan_name}} plan finishes on {{expires_at}} — renew now' ),
 			array( 'email', 'subscriptions', 'Subscription cancelled', 'Your subscription was cancelled' ),
-			array( 'email', 'payments', 'Payment received', 'Payment received' ),
+			array( 'email', 'payments', 'Payment received', 'Thank you for your payment — invoice {{invoice_number}}' ),
 			array( 'email', 'payments', 'Payment failed', 'Payment failed — action needed' ),
 			array( 'email', 'payments', 'Invoice issued', 'New invoice {{invoice_number}}' ),
-			array( 'email', 'notification', 'Store ready', 'Your store is ready' ),
+			array( 'email', 'notification', 'Store ready', 'Your website {{store_name}} is live' ),
 			array( 'notification', 'notification', 'Store ready', 'Your store is ready' ),
 			array( 'notification', 'orders', 'New order', 'New order received' ),
 			array( 'notification', 'orders', 'Order status updated', 'Order status updated' ),
@@ -469,7 +499,7 @@ class EmailTemplatesAdminPage {
 		echo '<tr><th scope="row"><label for="esm-template-body">' . esc_html__( 'Body', 'ecommerce-saas-manager' ) . '</label></th>';
 		echo '<td><textarea id="esm-template-body" name="template[body]" rows="8" class="large-text">'
 			. esc_textarea( $template ? $template['body'] : '' ) . '</textarea>'
-			. '<p class="description">' . esc_html__( 'Placeholders like {{site_name}}, {{owner_name}} and {{store_url}} are replaced when sending.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+			. '<p class="description">' . esc_html__( 'Sent as branded HTML email. Empty body uses the built-in copy. Placeholders: {{owner_name}} {{site_name}} {{store_name}} {{store_url}} {{plan_name}} {{amount}} {{currency}} {{billing_cycle}} {{trial_ends_at}} {{expires_at}} {{pay_url}} {{dashboard_url}} {{invoice_number}} {{invoice_total}} {{invoice_url}}.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
 
 		echo '<tr><th scope="row">' . esc_html__( 'Active', 'ecommerce-saas-manager' ) . '</th>';
 		echo '<td><label><input name="template[is_active]" type="checkbox" value="1"'

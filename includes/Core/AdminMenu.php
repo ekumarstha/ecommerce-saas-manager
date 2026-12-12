@@ -86,6 +86,7 @@ use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
 use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
+use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
 use EcommerceSaasManager\Modules\Provisioning\WebsitesAdminPage;
@@ -157,7 +158,7 @@ class AdminMenu {
 		'saas-support'               => 'Support',
 		'saas-security'              => 'Security',
 		'saas-backup'                => 'Backup & Restore',
-		'saas-logs'                  => 'System Logs',
+		'saas-logs'                  => 'Logs',
 		'saas-jobs'                  => 'Scheduled Jobs',
 		'saas-settings'              => 'Settings',
 		'saas-status'                => 'System Status',
@@ -175,7 +176,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-logs', 'saas-jobs', 'saas-authentication', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping', 'saas-webhooks' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-jobs', 'saas-authentication', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping', 'saas-webhooks' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -220,6 +221,13 @@ class AdminMenu {
 	private $email_templates_admin;
 
 	/**
+	 * Activity / email Logs admin page (v1.20.5).
+	 *
+	 * @var LogsAdminPage|null
+	 */
+	private $logs_admin;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin             $plugin      Plugin instance.
@@ -229,7 +237,7 @@ class AdminMenu {
 	 * @param CustomersAdminPage|null $customers_admin Customers admin page.
 	 * @param WebsitesAdminPage|null  $websites_admin Websites admin page.
 	 */
-	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null, $email_templates_admin = null ) {
+	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null, $email_templates_admin = null, $logs_admin = null ) {
 		$this->plugin              = $plugin;
 		$this->plans_admin         = $plans_admin;
 		$this->billing_admin_pages = $billing_admin_pages;
@@ -237,6 +245,7 @@ class AdminMenu {
 		$this->customers_admin     = $customers_admin;
 		$this->websites_admin      = $websites_admin;
 		$this->email_templates_admin = $email_templates_admin;
+		$this->logs_admin            = $logs_admin;
 	}
 
 	/**
@@ -287,6 +296,8 @@ class AdminMenu {
 				$callback = array( $this->billing_admin_pages[ $billing_slugs[ $slug ] ], 'render' );
 			} elseif ( EmailTemplatesAdminPage::PAGE_SLUG === $slug && $this->email_templates_admin ) {
 				$callback = array( $this->email_templates_admin, 'render' );
+			} elseif ( LogsAdminPage::PAGE_SLUG === $slug && $this->logs_admin ) {
+				$callback = array( $this->logs_admin, 'render' );
 			}
 
 			// Hidden pages get a null parent: no sidebar entry, but the
@@ -364,7 +375,6 @@ class AdminMenu {
 			'saas-support'   => 'admin.php?page=ecommerce-saas-manager',
 			'saas-security'  => 'admin.php?page=saas-settings',
 			'saas-status'    => 'admin.php?page=saas-settings',
-			'saas-logs'      => 'admin.php?page=ecommerce-saas-manager',
 			'saas-jobs'      => 'admin.php?page=ecommerce-saas-manager',
 			'saas-authentication' => 'admin.php?page=saas-settings&tab=authentication',
 			'saas-coupons'   => 'admin.php?page=ecommerce-saas-manager',

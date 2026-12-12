@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.4
+Stable tag: 1.20.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,12 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.5 =
+* Trial expiry pay flow: when the 7-day trial ends unpaid the subscription goes past due with an unpaid renewal invoice record, the owner dashboard shows a payment-due banner + Pay now button (also for suspended/expired and trial-expired-before-cron), and Pay opens Stripe Checkout. Checkout never grants a second trial or re-charges the setup fee on renewal; the webhook marks the same invoice paid, records the payment and reactivates the subscription. Email Pay links are signed (14 days, no login needed).
+* Branded HTML emails, editable in Email Templates (empty body = built-in copy, inactive = not sent, placeholders for name/site/plan/dates/links/invoice): account created (Google sign-up), website created, trial started, trial expiring soon (daily cron, 3 days), trial expired renew with Pay link, plan finishing renew reminder, plan expired, thank-you-for-payment with invoice details/link, invoice issued, payment failed. Duplicate sends prevented per subscription/invoice.
+* Sitewide SMTP settings in Settings > Email & SMTP: host, port, encryption (TLS/SSL/none), username, password (encrypted, never shown), from name/email, enable toggle and Send test email. When enabled, phpmailer_init sends all network email through this server — WP Mail SMTP plugin no longer needed (deactivate it after saving + testing here).
+* System Manager > Logs: activity + email log (sent/failed with to/subject/template/time/error, account/website/trial/payment activity), category filters, search, pagination, Resend button on failed emails, per-row delete, delete older than 30 days and clear all with confirmation. Logs auto-delete after 30 days on the daily cron.
 
 = 1.20.4 =
 * Get Started page is now Google sign-in only (anti-spam): left info panel, right card with only the big "Continue with Google" button — username/password login and register forms and sign-up/log-in/forgot-password links removed. After Google sign-in owners land on the dashboard, or Add Website onboarding when they have no store yet. If Google sign-in is disabled/unconfigured the page shows an honest unavailable notice with no password fallback.

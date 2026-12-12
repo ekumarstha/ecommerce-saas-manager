@@ -17,6 +17,7 @@
 namespace EcommerceSaasManager\Core;
 
 use EcommerceSaasManager\Modules\Authentication\Google\GoogleSettings;
+use EcommerceSaasManager\Modules\Email\SmtpService;
 use EcommerceSaasManager\Modules\Payments\Stripe\StripeSettings;
 use EcommerceSaasManager\Security\Security;
 
@@ -89,6 +90,11 @@ class PlatformAdminPages {
 		}
 		if ( 'saas-authentication' === $slug ) {
 			self::render_authentication();
+			echo '</div>';
+			return;
+		}
+		if ( 'saas-email-smtp' === $slug ) {
+			self::render_smtp_settings();
 			echo '</div>';
 			return;
 		}
@@ -273,6 +279,124 @@ class PlatformAdminPages {
 		echo '<p class="description">' . esc_html__( 'Leave blank to keep the saved value. Stored encrypted; never shown in full.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
 	}
 
+
+	/**
+	 * Settings > Email & SMTP tab (v1.20.5): sitewide SMTP form
+	 * (host/port/encryption/username/password/from) + test email.
+	 * When enabled, every wp_mail() on the network uses this
+	 * server, so the WP Mail SMTP plugin is not needed.
+	 */
+	private static function render_smtp_settings() {
+		$smtp     = new SmtpService( new Security() );
+		$settings = $smtp->get_settings();
+		$saved    = isset( $_GET['esm_smtp_saved'] ) ? sanitize_key( wp_unslash( $_GET['esm_smtp_saved'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+		if ( '1' === $saved ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'SMTP settings saved.', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'test_sent' === $saved ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Test email sent — check the inbox (and spam folder).', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'error' === $saved || 'test_failed' === $saved ) {
+			$message = get_site_transient( 'esm_smtp_error_' . get_current_user_id() );
+			delete_site_transient( 'esm_smtp_error_' . get_current_user_id() );
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $message ? $message : __( 'SMTP settings could not be saved. Please try again.', 'ecommerce-saas-manager' ) ) . '</p></div>';
+		}
+
+		$status = $smtp->is_configured()
+			? __( 'Active — all network email sends through this SMTP server', 'ecommerce-saas-manager' )
+			: ( ! empty( $settings['enabled'] )
+				? __( 'Enabled — add host (and password for the username) to activate', 'ecommerce-saas-manager' )
+				: __( 'Off — WordPress default mailer is used', 'ecommerce-saas-manager' ) );
+
+		self::render_table(
+			array( 'Setting', 'Value' ),
+			array(
+				array( __( 'SMTP status', 'ecommerce-saas-manager' ), $status ),
+				array( __( 'Host', 'ecommerce-saas-manager' ), '' !== $settings['host'] ? $settings['host'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'Port / encryption', 'ecommerce-saas-manager' ), $settings['port'] . ' / ' . strtoupper( $settings['encryption'] ) ),
+				array( __( 'Username', 'ecommerce-saas-manager' ), '' !== $settings['username'] ? $settings['username'] : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'Password', 'ecommerce-saas-manager' ), $smtp->has_password() ? __( 'Saved (encrypted)', 'ecommerce-saas-manager' ) : __( 'Not set', 'ecommerce-saas-manager' ) ),
+				array( __( 'From', 'ecommerce-saas-manager' ), trim( $settings['from_name'] . ' <' . $settings['from_email'] . '>' ) ),
+			),
+			'settings'
+		);
+
+		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=email-smtp' ) ) . '" autocomplete="off">';
+		wp_nonce_field( 'esm_smtp_settings' );
+		echo '<input type="hidden" name="esm_smtp_action" value="save">';
+		echo '<section class="esm-design-form-card">';
+		echo '<h2>' . esc_html__( 'SMTP Settings (sitewide)', 'ecommerce-saas-manager' ) . '</h2>';
+		echo '<p>' . esc_html__( 'One SMTP server for the whole network: account, website, trial, invoice and payment emails from the main site and every store. No separate SMTP plugin needed. Use your mail provider host, port (587 TLS / 465 SSL), username and password, and a From address on your domain (SPF/DKIM/DMARC set at your DNS).', 'ecommerce-saas-manager' ) . '</p>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+
+		echo '<tr><th scope="row">' . esc_html__( 'Enable SMTP', 'ecommerce-saas-manager' ) . '</th><td>';
+		echo '<label class="esm-switch"><input type="checkbox" name="smtp[enabled]" value="1"' . checked( ! empty( $settings['enabled'] ), true, false ) . '>';
+		echo '<span class="esm-switch-track" aria-hidden="true"><span class="esm-switch-knob"></span></span>';
+		echo '<span class="esm-switch-label">' . esc_html__( 'Send all email through this SMTP server', 'ecommerce-saas-manager' ) . '</span></label></td></tr>';
+
+		printf(
+			'<tr><th scope="row"><label for="esm-smtp-host">%s</label></th><td><input class="regular-text" type="text" id="esm-smtp-host" name="smtp[host]" autocomplete="off" spellcheck="false" placeholder="smtp.example.com" value="%s"></td></tr>',
+			esc_html__( 'SMTP host', 'ecommerce-saas-manager' ),
+			esc_attr( $settings['host'] )
+		);
+		printf(
+			'<tr><th scope="row"><label for="esm-smtp-port">%s</label></th><td><input class="small-text" type="number" id="esm-smtp-port" name="smtp[port]" min="1" max="65535" value="%s"> <span class="description">%s</span></td></tr>',
+			esc_html__( 'Port', 'ecommerce-saas-manager' ),
+			esc_attr( $settings['port'] ),
+			esc_html__( '587 for TLS, 465 for SSL, 25 for none.', 'ecommerce-saas-manager' )
+		);
+
+		echo '<tr><th scope="row"><label for="esm-smtp-encryption">' . esc_html__( 'Encryption', 'ecommerce-saas-manager' ) . '</label></th><td>';
+		echo '<select id="esm-smtp-encryption" name="smtp[encryption]">';
+		foreach ( array( 'tls' => 'TLS', 'ssl' => 'SSL', 'none' => __( 'None', 'ecommerce-saas-manager' ) ) as $value => $label ) {
+			printf( '<option value="%s"%s>%s</option>', esc_attr( $value ), selected( $settings['encryption'], $value, false ), esc_html( $label ) );
+		}
+		echo '</select></td></tr>';
+
+		printf(
+			'<tr><th scope="row"><label for="esm-smtp-username">%s</label></th><td><input class="regular-text" type="text" id="esm-smtp-username" name="smtp[username]" autocomplete="off" spellcheck="false" placeholder="you@yourdomain.com" value="%s"></td></tr>',
+			esc_html__( 'Username', 'ecommerce-saas-manager' ),
+			esc_attr( $settings['username'] )
+		);
+
+		echo '<tr><th scope="row"><label for="esm-smtp-password">' . esc_html__( 'Password', 'ecommerce-saas-manager' ) . '</label></th><td>';
+		echo '<input class="regular-text" type="password" id="esm-smtp-password" name="smtp[password]" value="" autocomplete="new-password" spellcheck="false" placeholder="'
+			. esc_attr( $smtp->has_password() ? __( 'Saved — leave blank to keep', 'ecommerce-saas-manager' ) : '' ) . '">';
+		if ( $smtp->has_password() ) {
+			echo ' <label><input type="checkbox" name="smtp[clear_password]" value="1"> ' . esc_html__( 'Remove saved password', 'ecommerce-saas-manager' ) . '</label>';
+		}
+		echo '<p class="description">' . esc_html__( 'Stored encrypted and never shown again.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+
+		printf(
+			'<tr><th scope="row"><label for="esm-smtp-from-name">%s</label></th><td><input class="regular-text" type="text" id="esm-smtp-from-name" name="smtp[from_name]" value="%s" placeholder="%s"></td></tr>',
+			esc_html__( 'From name', 'ecommerce-saas-manager' ),
+			esc_attr( $settings['from_name'] ),
+			esc_attr( get_site_option( 'site_name', 'MyEcommercey' ) )
+		);
+		printf(
+			'<tr><th scope="row"><label for="esm-smtp-from-email">%s</label></th><td><input class="regular-text" type="email" id="esm-smtp-from-email" name="smtp[from_email]" value="%s" placeholder="no-reply@yourdomain.com"></td></tr>',
+			esc_html__( 'From email', 'ecommerce-saas-manager' ),
+			esc_attr( $settings['from_email'] )
+		);
+
+		echo '</tbody></table>';
+		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save SMTP Settings', 'ecommerce-saas-manager' ) . '</button></p>';
+		echo '</section></form>';
+
+		// Test email.
+		$current_user = wp_get_current_user();
+		echo '<section class="esm-design-form-card">';
+		echo '<h2>' . esc_html__( 'Send test email', 'ecommerce-saas-manager' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Save the settings first, then send a test email to confirm delivery. The result is also recorded in System Manager > Logs.', 'ecommerce-saas-manager' ) . '</p>';
+		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=email-smtp' ) ) . '">';
+		wp_nonce_field( 'esm_smtp_test' );
+		echo '<input type="hidden" name="esm_smtp_action" value="test">';
+		printf(
+			'<input class="regular-text" type="email" name="esm_smtp_test_to" value="%s" placeholder="you@example.com"> ',
+			esc_attr( $current_user ? $current_user->user_email : '' )
+		);
+		echo '<button type="submit" class="button">' . esc_html__( 'Send test email', 'ecommerce-saas-manager' ) . '</button>';
+		echo '</form></section>';
+	}
+
 	/**
 	 * Settings > Authentication tab (v1.20.0): methods table with
 	 * live Google status, Google client settings form (secret
@@ -293,7 +417,7 @@ class PlatformAdminPages {
 		self::render_table(
 			array( 'Method', 'Who', 'Status' ),
 			array(
-				array( 'Email + password', 'Business owners', 'Active' ),
+				array( 'Google sign-in only', 'Business owners', 'Active' ),
 				array( 'Email + password', 'Store customers (per store)', 'Active' ),
 				array( 'Google sign-in', 'Owners / customers', $configured ? 'Active' : 'Pending' ),
 				array( 'Apple sign-in', 'Owners / customers', 'Pending' ),
@@ -622,8 +746,7 @@ class PlatformAdminPages {
 							'Owners sign up on Get Started and manage their websites from the dashboard.',
 							array(
 								'Get Started'     => home_url( '/get-started/' ),
-								'Login'           => home_url( '/get-started/#login' ),
-								'Owner dashboard' => home_url( '/dashboard/' ),
+																'Owner dashboard' => home_url( '/dashboard/' ),
 							),
 							array( 'Open Get Started', home_url( '/get-started/' ) ),
 						),
@@ -683,7 +806,7 @@ class PlatformAdminPages {
 					'table'       => array(
 						array( 'Method', 'Who', 'Status' ),
 						array(
-							array( 'Email + password', 'Business owners', 'Active' ),
+							array( 'Google sign-in only', 'Business owners', 'Active' ),
 							array( 'Email + password', 'Store customers (per store)', 'Active' ),
 							array( 'Google sign-in', 'Owners / customers', ( new GoogleSettings( new Security() ) )->is_configured() ? 'Active' : 'Pending' ),
 							array( 'Apple sign-in', 'Owners / customers', 'Pending' ),
@@ -693,20 +816,13 @@ class PlatformAdminPages {
 				);
 
 			case 'saas-email-smtp':
-				return array(
-					'description' => 'Transactional email sending for the platform.',
-					'noun'        => 'settings',
-					'cards'       => array(
-						array( 'Current mailer', 'WordPress default mailer. Configure an SMTP provider before production launch so owner/customer emails deliver reliably (SPF/DKIM/DMARC).', array( 'From name' => get_site_option( 'site_name', '' ), 'Admin email' => get_site_option( 'admin_email', '' ), 'SMTP' => 'Not configured yet' ) ),
-						array( 'Stripe email', 'Payment receipts are handled by Stripe when billing is connected.', array(), array( 'Open Payments', network_admin_url( 'admin.php?page=saas-payments' ) ) ),
-					),
-				);
+				return array( 'description' => 'Sitewide SMTP settings.', 'noun' => 'settings' );
 
 			case 'saas-api':
 				$rows = array(
 					array( 'GET /wp-json/saas/v1/plans', 'Public plans', 'Active' ),
-					array( 'POST /wp-json/saas/v1/owner/register', 'Owner sign-up + store creation', 'Active' ),
-					array( 'POST /wp-json/saas/v1/owner/login', 'Owner login', 'Active' ),
+					array( 'POST /wp-json/saas/v1/owner/register', 'Owner password sign-up (disabled, Google only)', 'Disabled' ),
+					array( 'POST /wp-json/saas/v1/owner/login', 'Owner password login (disabled, Google only)', 'Disabled' ),
 					array( 'POST /wp-json/saas/v1/owner/websites', 'Add website (logged in)', 'Active' ),
 					array( 'POST /wp-json/saas/v1/webhooks/stripe', 'Stripe webhook', 'Active' ),
 					array( 'API keys', 'Per-owner keys for Professional+', 'Pending' ),

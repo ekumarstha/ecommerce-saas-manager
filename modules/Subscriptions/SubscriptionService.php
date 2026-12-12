@@ -619,7 +619,7 @@ class SubscriptionService {
 			 *
 			 * @param object $updated Subscription row.
 			 */
-			do_action( 'ecommerce_saas_manager_subscription_payment_failed', $updated );
+			do_action( 'ecommerce_saas_manager_subscription_payment_failed', $updated, $context );
 		}
 
 		return $updated;
@@ -1041,6 +1041,10 @@ class SubscriptionService {
 					$this->transition( $subscription->id, self::STATUS_ACTIVE, 'subscription.trial_ended', array(), array(), true );
 					$changed++;
 				} elseif ( 'stripe' !== $subscription->provider ) {
+					// Trial expired unpaid: record the amount due as
+					// an unpaid invoice, then past_due so the owner
+					// dashboard shows Pay now (Stripe Checkout).
+					$this->create_renewal_invoice( $subscription, 'trial_expired' );
 					$this->mark_past_due( $subscription->id, array( 'reason' => 'trial_ended_without_payment' ) );
 					$changed++;
 				}
@@ -1073,6 +1077,7 @@ class SubscriptionService {
 					$this->record_history( $this->repository->get( $subscription->id ), 'subscription.renewed', self::STATUS_ACTIVE, self::STATUS_ACTIVE, array( 'provider' => 'free' ) );
 					$changed++;
 				} elseif ( 'stripe' !== $subscription->provider ) {
+					$this->create_renewal_invoice( $subscription, 'renewal_due' );
 					$this->mark_past_due( $subscription->id, array( 'reason' => 'renewal_payment_due' ) );
 					$changed++;
 				}
@@ -1126,6 +1131,102 @@ class SubscriptionService {
 		return $changed;
 	}
 
+
+	/**
+	 * Whether the owner must pay now: pending checkout, past due,
+	 * suspended/expired, or a trial whose end date has passed
+	 * (even before the daily cron flips it to past_due).
+	 *
+	 * @param object $subscription Subscription row.
+	 * @return bool
+	 */
+	public static function needs_payment( $subscription ) {
+		if ( ! $subscription ) {
+			return false;
+		}
+		if ( in_array( $subscription->status, array( self::STATUS_PENDING, self::STATUS_PAST_DUE, self::STATUS_SUSPENDED, self::STATUS_EXPIRED ), true ) ) {
+			return (float) $subscription->amount > 0;
+		}
+		return self::STATUS_TRIALING === $subscription->status
+			&& ! empty( $subscription->trial_ends_at )
+			&& strtotime( $subscription->trial_ends_at ) <= time()
+			&& (float) $subscription->amount > 0;
+	}
+
+	/**
+	 * Signed token for email Pay links (no login needed; the
+	 * payment still applies to this owner's subscription).
+	 *
+	 * @param object $subscription Subscription row.
+	 * @param int    $expires Expiry timestamp.
+	 * @return string
+	 */
+	public static function pay_link_token( $subscription, $expires ) {
+		return hash_hmac(
+			'sha256',
+			'esm_pay|' . (int) $subscription->id . '|' . (int) $subscription->owner_id . '|' . (int) $expires,
+			wp_salt()
+		);
+	}
+
+	/**
+	 * Verify a signed email Pay link token.
+	 *
+	 * @param object $subscription Subscription row.
+	 * @param int    $expires Expiry timestamp from the link.
+	 * @param string $token Token from the link.
+	 * @return bool
+	 */
+	public static function verify_pay_link_token( $subscription, $expires, $token ) {
+		if ( ! $subscription || (int) $expires < time() || '' === (string) $token ) {
+			return false;
+		}
+		return hash_equals( self::pay_link_token( $subscription, (int) $expires ), (string) $token );
+	}
+
+	/**
+	 * Create the unpaid renewal invoice when a trial/period ends
+	 * unpaid (skipped when an open invoice already exists, so
+	 * re-runs never duplicate). The Stripe webhook later marks
+	 * this same invoice paid with the payment record.
+	 *
+	 * @param object $subscription Subscription row.
+	 * @param string $reason trial_expired|renewal_due.
+	 */
+	private function create_renewal_invoice( $subscription, $reason ) {
+		if ( (float) $subscription->amount <= 0
+			|| $this->invoices->repository()->get_open_for_subscription( (int) $subscription->id ) ) {
+			return;
+		}
+		$plan = $this->plans->get_plan( (int) $subscription->plan_id );
+		$this->invoices->create_for_subscription(
+			$subscription,
+			array(
+				array(
+					'item_type'    => 'plan',
+					'reference_id' => (int) $subscription->plan_id,
+					'description'  => sprintf(
+						/* translators: 1: plan name, 2: billing cycle. */
+						__( '%1$s plan renewal (%2$s)', 'ecommerce-saas-manager' ),
+						$plan ? $plan->name : __( 'Subscription', 'ecommerce-saas-manager' ),
+						$subscription->billing_cycle
+					),
+					'amount'       => (float) $subscription->subtotal_amount > 0
+						? (float) $subscription->subtotal_amount : (float) $subscription->amount,
+				),
+			),
+			array(
+				'status'          => 'unpaid',
+				'discount_amount' => (float) $subscription->discount_amount,
+				'tax_amount'      => (float) $subscription->tax_amount,
+				'provider'        => 'stripe',
+				'notes'           => 'trial_expired' === $reason
+					? __( 'Free trial expired — renew to keep your website live.', 'ecommerce-saas-manager' )
+					: __( 'Plan renewal due.', 'ecommerce-saas-manager' ),
+			)
+		);
+	}
+
 	/**
 	 * REST representation of a subscription (owner-safe).
 	 *
@@ -1156,6 +1257,8 @@ class SubscriptionService {
 			'expires_at'            => isset( $subscription->expires_at ) ? $subscription->expires_at : null,
 			'grace_period_ends_at'  => isset( $subscription->grace_period_ends_at ) ? $subscription->grace_period_ends_at : null,
 			'cancelled_at'          => $subscription->cancelled_at,
+			'needs_payment'         => self::needs_payment( $subscription ),
+			'trial_expired'         => self::STATUS_TRIALING === $subscription->status && ! empty( $subscription->trial_ends_at ) && strtotime( $subscription->trial_ends_at ) <= time(),
 			'created_at'            => $subscription->created_at,
 		);
 	}

@@ -1218,15 +1218,27 @@ class OwnerAuthService {
 		if ( empty( $_GET['esm_pay_subscription'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce verified below.
 			return;
 		}
-		$subscription_id = absint( wp_unslash( $_GET['esm_pay_subscription'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce verified below.
-		if ( ! is_user_logged_in() || ! isset( $_GET['_wpnonce'] )
-			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'esm_pay_subscription_' . $subscription_id ) ) {
+		$subscription_id = absint( wp_unslash( $_GET['esm_pay_subscription'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce/token verified below.
+		$subscription    = $this->subscription_repository->get( $subscription_id );
+		// Two ways in: dashboard Pay now (logged-in owner + nonce)
+		// or the signed Pay link from trial/plan expiry emails
+		// (14-day token, payment still applies to the owner).
+		$nonce_ok = is_user_logged_in() && $subscription
+			&& (int) $subscription->owner_id === get_current_user_id()
+			&& isset( $_GET['_wpnonce'] )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'esm_pay_subscription_' . $subscription_id );
+		$token_ok = $subscription && isset( $_GET['esm_pay_token'], $_GET['esm_pay_expires'] )
+			&& SubscriptionService::verify_pay_link_token(
+				$subscription,
+				absint( wp_unslash( $_GET['esm_pay_expires'] ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint sanitizes.
+				sanitize_text_field( wp_unslash( $_GET['esm_pay_token'] ) )
+			);
+		if ( ! $nonce_ok && ! $token_ok ) {
 			return;
 		}
 		$fallback = home_url( '/dashboard/?section=subscriptions&checkout=failed' );
-		$subscription = $this->subscription_repository->get( $subscription_id );
-		if ( ! $subscription || (int) $subscription->owner_id !== get_current_user_id()
-			|| ! in_array( $subscription->status, array( 'pending', 'past_due' ), true )
+		if ( ! $subscription
+			|| ! SubscriptionService::needs_payment( $subscription )
 			|| ! $this->stripe_configured() ) {
 			wp_safe_redirect( $fallback );
 			exit;
@@ -1378,6 +1390,15 @@ class OwnerAuthService {
 
 		$payload['rest_nonce']   = $rest_nonce;
 		$payload['is_new']       = $is_new;
+		if ( $is_new ) {
+			/**
+			 * Fires when a new business owner account is created
+			 * (Google sign-up): account-created email.
+			 *
+			 * @param int $user_id Owner user ID.
+			 */
+			do_action( 'ecommerce_saas_manager_owner_registered', $user_id );
+		}
 		$payload['redirect_url'] = ! empty( $payload['stores'] )
 			? home_url( '/dashboard/' )
 			: home_url( '/dashboard/?section=add-website' );

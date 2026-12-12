@@ -22,7 +22,10 @@ use EcommerceSaasManager\Modules\Dashboard\NetworkListColumns;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
 use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
+use EcommerceSaasManager\Modules\Email\BillingNotifier;
+use EcommerceSaasManager\Modules\Email\SmtpService;
 use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
+use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -307,6 +310,20 @@ final class Plugin {
 	private $owner_dashboard;
 
 	/**
+	 * Sitewide SMTP + email notifications + logs (v1.20.5).
+	 *
+	 * @var SmtpService
+	 */
+	private $smtp_service;
+
+	/**
+	 * Email notifier (v1.20.5).
+	 *
+	 * @var BillingNotifier
+	 */
+	private $billing_notifier;
+
+	/**
 	 * Store wp-admin dashboard cleanup (v1.15.2).
 	 *
 	 * @var StoreDashboardWidgets
@@ -483,6 +500,23 @@ final class Plugin {
 		$this->google_auth = new GoogleAuthService( $google_settings, $this->security, $this->owner_auth, $this->customer_auth, $this->logger );
 		$this->google_auth->register();
 
+		// Sitewide SMTP (Settings > Email & SMTP) + branded HTML
+		// email notifications + activity/email Logs (v1.20.5).
+		// phpmailer_init makes every wp_mail() on the network use
+		// the SMTP settings, replacing the WP Mail SMTP plugin.
+		$this->smtp_service     = new SmtpService( $this->security, $this->logger );
+		$this->smtp_service->register();
+		$this->billing_notifier = new BillingNotifier(
+			$subscription_repository,
+			$plan_repository,
+			$invoice_repository,
+			new ProvisioningRepository(),
+			$this->logger
+		);
+		$this->billing_notifier->register();
+		$logs_admin = new LogsAdminPage( $this->billing_notifier );
+		add_action( 'admin_init', array( $logs_admin, 'handle_actions' ), 20 );
+
 		$this->get_started = new GetStartedShortcode( $this->owner_auth, $this->google_auth );
 		$this->get_started->register();
 
@@ -516,7 +550,7 @@ final class Plugin {
 		$network_list_columns->register();
 
 		$email_templates_admin = new EmailTemplatesAdminPage();
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin );
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin );
 		$this->rest       = new RestController( $this );
 
 		// Color pattern enforcement for already-provisioned stores:
@@ -1008,6 +1042,12 @@ final class Plugin {
 		if ( $this->subscription_service ) {
 			$this->subscription_service->process_due_transitions();
 		}
+		// Trial/plan finishing reminders + expiry catch-up emails,
+		// then auto-delete logs older than 30 days (v1.20.5).
+		if ( $this->billing_notifier ) {
+			$this->billing_notifier->run_daily_checks();
+		}
+		LogsAdminPage::prune_old_logs();
 	}
 
 	/**
