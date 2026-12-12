@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,8 +22,9 @@ customers, orders, payment gateways and settings. The Super Admin manages
 everything from one network-level dashboard.
 
 Phase 1 provides the core architecture, Phase 2 adds plan
-management, and Phase 3 (this release) adds subscriptions and
-payments:
+management, Phase 3 adds subscriptions and payments, and v1.3.0
+(this release) adds website types, business categories and the
+dynamic onboarding question engine:
 
 * Network-activated plugin bootstrap with a PSR-4 autoloader.
 * Versioned database migration system and the core network tables
@@ -80,6 +81,24 @@ Phase 3 adds:
   and owner-scoped REST endpoints for subscriptions, invoices and
   payments.
 
+v1.3.0 adds:
+
+* Builder tables (website types, business categories/subcategories,
+  onboarding questions/rules/sessions/answers, template registry,
+  plan templates/blocks) via migration 004.
+* The 20 default website types and seeded Restaurant/Fashion/
+  Grocery/Electronics business categories with determination
+  defaults, fully editable in Network Admin.
+* Dynamic onboarding question engine: 26 field types, question
+  groups, type/category scoping, conditional show/hide rules,
+  WooCommerce/WordPress/custom field mapping, default answers and
+  wizard settings, with a seeded default question set. Payment
+  secrets are never stored in answers.
+* Onboarding sessions with automatic progress saving, resume and
+  completion validation, plus the onboarding REST API
+  (website-types, categories, questions, templates, validate,
+  session create/update, complete).
+
 Automatic website provisioning, themes, plugins, customers,
 authentication, SMTP, notifications, domains and the remaining
 modules arrive in later phases. Stripe needs test/live keys and a
@@ -126,6 +145,13 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.3.0 =
+* Website types, business categories and dynamic onboarding
+  question engine — migration 004 builder tables, 20 seeded
+  website types, seeded categories, conditional questions,
+  onboarding sessions with saved progress, builder admin pages
+  and onboarding REST API. Plan template/block allowances.
 
 = 1.2.0 =
 * Phase 3: subscriptions and payments — migration 003 billing

@@ -15,7 +15,11 @@ namespace EcommerceSaasManager\Installer;
 use EcommerceSaasManager\Core\Logger;
 use EcommerceSaasManager\Database\Migrator;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
+use EcommerceSaasManager\Modules\Onboarding\OnboardingRepository;
+use EcommerceSaasManager\Modules\Onboarding\OnboardingService;
 use EcommerceSaasManager\Modules\Plans\PlanService;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeRepository;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeService;
 use EcommerceSaasManager\Permissions\Capabilities;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -61,6 +65,16 @@ class Installer {
 		// idempotent; also runs after migrations on admin_init).
 		$plan_service = new PlanService( new PlanRepository(), new Capabilities(), new Logger() );
 		$plan_service->seed_defaults();
+
+		// Seed website types/categories/templates + onboarding
+		// questions (v1.3.0, idempotent).
+		$capabilities          = new Capabilities();
+		$logger                = new Logger();
+		$website_type_repo     = new WebsiteTypeRepository();
+		$website_type_service  = new WebsiteTypeService( $website_type_repo, $capabilities, $logger );
+		$website_type_service->seed_defaults();
+		$onboarding_service = new OnboardingService( new OnboardingRepository(), $website_type_repo, $capabilities, $logger );
+		$onboarding_service->seed_defaults();
 	}
 
 	/**

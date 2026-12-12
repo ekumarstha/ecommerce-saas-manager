@@ -6,7 +6,8 @@
  * real statistics from the network tables (zeros are fine on a fresh
  * install), Plans is a real management page (Phase 2), and
  * Subscriptions/Payments/Invoices/Coupons are real billing pages
- * (Phase 3). Remaining submenu pages render a short placeholder
+ * (Phase 3), and Website Types / Onboarding Wizard are real
+ * builder pages (v1.3.0). Remaining submenu pages render a placeholder
  * until their phase is built.
  *
  * @package EcommerceSaasManager\Core
@@ -18,7 +19,9 @@ use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
 use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
+use EcommerceSaasManager\Modules\Onboarding\OnboardingAdminPage;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionsAdminPage;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypesAdminPage;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -49,6 +52,18 @@ class AdminMenu {
 	private $pages = array(
 		'saas-websites'              => 'Websites',
 		'saas-owners'                => 'Business Owners',
+		'saas-website-types'         => 'Website Types',
+		'saas-website-type-add'      => 'Add Website Type',
+		'saas-business-categories'   => 'Business Categories',
+		'saas-business-subcategories' => 'Business Subcategories',
+		'saas-onboarding-questions'  => 'Onboarding Questions',
+		'saas-onboarding-question-add' => 'Add Question',
+		'saas-onboarding-groups'     => 'Question Groups',
+		'saas-onboarding-rules'      => 'Conditional Questions',
+		'saas-onboarding-type-mapping' => 'Website Type Mapping',
+		'saas-onboarding-woo-mapping' => 'WooCommerce Field Mapping',
+		'saas-onboarding-defaults'   => 'Default Answers',
+		'saas-onboarding-settings'   => 'Wizard Settings',
 		'saas-plans'                 => 'Plans',
 		'saas-subscriptions'         => 'Subscriptions',
 		'saas-payments'              => 'Payments',
@@ -92,16 +107,25 @@ class AdminMenu {
 	private $billing_admin_pages;
 
 	/**
+	 * Builder admin pages by key (v1.3.0).
+	 *
+	 * @var object[]
+	 */
+	private $builder_admin_pages;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin             $plugin      Plugin instance.
 	 * @param PlansAdminPage|null $plans_admin Plans admin page.
 	 * @param object[]           $billing_admin_pages Billing pages by key.
+	 * @param object[]           $builder_admin_pages Builder pages by key.
 	 */
-	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array() ) {
+	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array() ) {
 		$this->plugin              = $plugin;
 		$this->plans_admin         = $plans_admin;
 		$this->billing_admin_pages = $billing_admin_pages;
+		$this->builder_admin_pages = $builder_admin_pages;
 	}
 
 	/**
@@ -134,9 +158,21 @@ class AdminMenu {
 			CouponsAdminPage::PAGE_SLUG       => 'coupons',
 		);
 
+		$builder_slugs = array(
+			WebsiteTypesAdminPage::PAGE_SLUG          => 'website_types',
+			WebsiteTypesAdminPage::ADD_PAGE_SLUG      => 'website_types',
+			WebsiteTypesAdminPage::CATEGORIES_SLUG    => 'website_types',
+			WebsiteTypesAdminPage::SUBCATEGORIES_SLUG => 'website_types',
+		);
+		foreach ( OnboardingAdminPage::slugs() as $onboarding_slug ) {
+			$builder_slugs[ $onboarding_slug ] = 'onboarding';
+		}
+
 		foreach ( $this->pages as $slug => $title ) {
 			$callback = array( $this, 'render_placeholder_page' );
-			if ( PlansAdminPage::PAGE_SLUG === $slug && $this->plans_admin ) {
+			if ( isset( $builder_slugs[ $slug ] ) && isset( $this->builder_admin_pages[ $builder_slugs[ $slug ] ] ) ) {
+				$callback = array( $this->builder_admin_pages[ $builder_slugs[ $slug ] ], 'render' );
+			} elseif ( PlansAdminPage::PAGE_SLUG === $slug && $this->plans_admin ) {
 				$callback = array( $this->plans_admin, 'render' );
 			} elseif ( isset( $billing_slugs[ $slug ] ) && isset( $this->billing_admin_pages[ $billing_slugs[ $slug ] ] ) ) {
 				$callback = array( $this->billing_admin_pages[ $billing_slugs[ $slug ] ], 'render' );

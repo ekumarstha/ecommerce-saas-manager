@@ -1,0 +1,169 @@
+<?php
+/**
+ * Seeded website types and business categories (spec sections 05-06).
+ *
+ * @package EcommerceSaasManager\Modules\WebsiteTypes
+ */
+
+namespace EcommerceSaasManager\Modules\WebsiteTypes;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Default website type/category definitions. Seeded once and then
+ * fully editable; admin edits are never overwritten.
+ */
+class WebsiteTypeCatalog {
+
+	/**
+	 * The 20 default website types.
+	 *
+	 * @return array[]
+	 */
+	public static function website_types() {
+		$rows = array(
+			array( 'General eCommerce Store', 'general-ecommerce', '🛍️', 'general', 'general-store' ),
+			array( 'Restaurant Website', 'restaurant', '🍽️', 'restaurant', 'indian-restaurant' ),
+			array( 'Grocery Store', 'grocery', '🛒', 'grocery', 'grocery-store' ),
+			array( 'Fashion Store', 'fashion', '👗', 'fashion', 'fashion-store' ),
+			array( 'Electronics Store', 'electronics', '💻', 'electronics', 'electronics-store' ),
+			array( 'Beauty Store', 'beauty', '💄', 'beauty', 'beauty-store' ),
+			array( 'Jewelry Store', 'jewelry', '💎', 'jewelry', 'jewelry-store' ),
+			array( 'Furniture Store', 'furniture', '🛋️', 'furniture', 'furniture-store' ),
+			array( 'Digital Product Store', 'digital-products', '⬇️', 'digital', 'digital-store' ),
+			array( 'Wholesale Store', 'wholesale', '📦', 'wholesale', 'wholesale-store' ),
+			array( 'Service Business', 'service-business', '🧰', 'service', 'service-business' ),
+			array( 'Bakery Store', 'bakery', '🥐', 'bakery', 'bakery-store' ),
+			array( 'Pet Supplies Store', 'pet-supplies', '🐾', 'pets', 'pet-store' ),
+			array( 'Health and Wellness Store', 'health-wellness', '🌿', 'wellness', 'wellness-store' ),
+			array( 'Sports and Fitness Store', 'sports-fitness', '🏋️', 'sports', 'sports-store' ),
+			array( 'Gift Store', 'gift', '🎁', 'gifts', 'gift-store' ),
+			array( 'Home and Garden Store', 'home-garden', '🏠', 'home-garden', 'home-garden-store' ),
+			array( 'Book Store', 'book', '📚', 'books', 'book-store' ),
+			array( 'Auto Parts Store', 'auto-parts', '🚗', 'automotive', 'auto-parts-store' ),
+			array( 'Custom Business Website', 'custom-business', '✨', 'custom', 'general-store' ),
+		);
+
+		$types = array();
+		foreach ( $rows as $index => $row ) {
+			$is_digital    = 'digital-products' === $row[1];
+			$is_restaurant = 'restaurant' === $row[1];
+			$types[]       = array(
+				'name'                      => $row[0],
+				'slug'                      => $row[1],
+				'description'               => sprintf(
+					/* translators: %s: website type name. */
+					__( 'Ready-made %s websites with category templates, sample content and guided store setup.', 'ecommerce-saas-manager' ),
+					$row[0]
+				),
+				'icon'                      => $row[2],
+				'preview_image'             => '',
+				'product_types'             => $is_digital
+					? array( 'virtual', 'downloadable', 'simple' )
+					: ( $is_restaurant ? array( 'food', 'simple', 'variable' ) : array( 'physical', 'simple', 'variable' ) ),
+				'shipping_methods'          => $is_digital
+					? array( 'none' )
+					: ( $is_restaurant ? array( 'local_pickup', 'local_delivery', 'flat_rate' ) : array( 'flat_rate', 'free_shipping', 'local_pickup' ) ),
+				'default_homepage_pattern'  => 'homepage-' . $row[3],
+				'default_template_category' => $row[3],
+				'default_sample_dataset'    => $row[4],
+				'required_plugins'          => array( 'woocommerce', 'ecommerce-saas-manager', 'saas-ecommerce-blocks' ),
+				'required_blocks'           => array( 'saas/hero-banner', 'saas/category-grid', 'saas/product-grid', 'saas/business-hours', 'saas/contact-info' ),
+				'allowed_plan_ids'          => array(),
+				'display_order'             => ( $index + 1 ) * 10,
+				'status'                    => 'active',
+			);
+		}
+		return $types;
+	}
+
+	/**
+	 * Seeded business categories by website type slug (spec section 06).
+	 *
+	 * @return array<string,string[]>
+	 */
+	public static function categories() {
+		return array(
+			'restaurant'  => array( 'Indian Restaurant', 'Nepali Restaurant', 'Chinese Restaurant', 'Pizza Restaurant', 'Mexican Restaurant', 'Thai Restaurant', 'American Restaurant', 'Cafe', 'Bakery', 'Food Truck', 'Fast Food' ),
+			'fashion'     => array( "Men's Clothing", "Women's Clothing", "Children's Clothing", 'Shoes', 'Handbags', 'Accessories', 'Traditional Clothing', 'Sportswear' ),
+			'grocery'     => array( 'General Grocery', 'Organic Grocery', 'International Grocery', 'Fresh Produce', 'Meat and Seafood', 'Dairy Products', 'Snacks and Beverages' ),
+			'electronics' => array( 'Mobile Phones', 'Computers', 'Accessories', 'Audio Products', 'Smart Home', 'Cameras', 'Gaming Products' ),
+		);
+	}
+
+	/**
+	 * Category determination defaults (spec section 06): choosing a
+	 * category pre-selects these; every value stays editable.
+	 *
+	 * @param string $type_slug Website type slug.
+	 * @param string $category_slug Category slug.
+	 * @return array
+	 */
+	public static function category_defaults( $type_slug, $category_slug ) {
+		$dataset = 'general-store';
+		if ( 'restaurant' === $type_slug ) {
+			$dataset = false !== strpos( $category_slug, 'pizza' ) ? 'pizza-restaurant' : 'indian-restaurant';
+		} elseif ( 'fashion' === $type_slug ) {
+			$dataset = 'fashion-store';
+		} elseif ( 'grocery' === $type_slug ) {
+			$dataset = 'grocery-store';
+		} elseif ( 'electronics' === $type_slug ) {
+			$dataset = 'electronics-store';
+		}
+
+		return array(
+			'template_category'    => $type_slug,
+			'sample_dataset'       => $dataset,
+			'homepage_sections'    => array( 'hero', 'categories', 'featured_products', 'promo', 'new_arrivals', 'reviews', 'newsletter' ),
+			'navigation'           => 'restaurant' === $type_slug
+				? array( 'Home', 'Menu', 'Order Online', 'About', 'Catering', 'Contact' )
+				: array( 'Home', 'Shop', 'Categories', 'New Arrivals', 'Offers', 'About', 'Contact' ),
+			'colors'               => array( 'primary' => '#0866f5', 'secondary' => '#09285d', 'accent' => '#ef233c' ),
+			'product_card_style'   => 'restaurant' === $type_slug ? 'restaurant' : 'modern',
+			'recommended_plugins'  => array( 'woocommerce', 'saas-ecommerce-blocks' ),
+			'recommended_payments' => array( 'stripe', 'paypal', 'cash_on_delivery' ),
+			'recommended_shipping' => 'restaurant' === $type_slug
+				? array( 'local_pickup', 'local_delivery' )
+				: array( 'flat_rate', 'free_shipping', 'local_pickup' ),
+		);
+	}
+
+	/**
+	 * Seeded template registry rows (the three built packages).
+	 *
+	 * @return array[]
+	 */
+	public static function templates() {
+		return array(
+			array(
+				'name'              => 'General Modern',
+				'slug'              => 'general-modern',
+				'description'       => __( 'Modern general eCommerce storefront.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'general-ecommerce',
+				'categories'        => array( 'general' ),
+				'is_premium'        => 0,
+				'display_order'     => 10,
+			),
+			array(
+				'name'              => 'Modern Restaurant',
+				'slug'              => 'restaurant-modern',
+				'description'       => __( 'Restaurant storefront with menu, pickup and delivery sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'restaurant',
+				'categories'        => array( 'indian', 'nepali', 'pizza', 'general' ),
+				'is_premium'        => 0,
+				'display_order'     => 20,
+			),
+			array(
+				'name'              => 'Fashion Modern',
+				'slug'              => 'fashion-modern',
+				'description'       => __( 'Premium fashion storefront with collections and sale sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'fashion',
+				'categories'        => array( 'fashion', 'clothing', 'boutique' ),
+				'is_premium'        => 1,
+				'display_order'     => 30,
+			),
+		);
+	}
+}

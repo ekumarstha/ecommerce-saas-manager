@@ -15,6 +15,9 @@ use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
 use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
+use EcommerceSaasManager\Modules\Onboarding\OnboardingAdminPage;
+use EcommerceSaasManager\Modules\Onboarding\OnboardingRepository;
+use EcommerceSaasManager\Modules\Onboarding\OnboardingService;
 use EcommerceSaasManager\Modules\Payments\PaymentRepository;
 use EcommerceSaasManager\Modules\Payments\PaymentService;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
@@ -28,6 +31,9 @@ use EcommerceSaasManager\Modules\Plans\PlanService;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionService;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionsAdminPage;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeRepository;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeService;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypesAdminPage;
 use EcommerceSaasManager\Installer\Installer;
 use EcommerceSaasManager\Permissions\Capabilities;
 use EcommerceSaasManager\REST\RestController;
@@ -177,6 +183,27 @@ final class Plugin {
 	private $billing_admin_pages = array();
 
 	/**
+	 * Website type service (v1.3.0).
+	 *
+	 * @var WebsiteTypeService
+	 */
+	private $website_type_service;
+
+	/**
+	 * Onboarding service (v1.3.0).
+	 *
+	 * @var OnboardingService
+	 */
+	private $onboarding_service;
+
+	/**
+	 * Builder admin pages by key (v1.3.0).
+	 *
+	 * @var object[]
+	 */
+	private $builder_admin_pages = array();
+
+	/**
 	 * Private constructor enforces the singleton.
 	 */
 	private function __construct() {
@@ -279,7 +306,16 @@ final class Plugin {
 			'coupons'       => new CouponsAdminPage( $this->coupon_service, $plan_repository ),
 		);
 
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages );
+		// Website types, categories and onboarding engine (v1.3.0).
+		$website_type_repository    = new WebsiteTypeRepository();
+		$this->website_type_service = new WebsiteTypeService( $website_type_repository, $this->capabilities, $this->logger );
+		$this->onboarding_service   = new OnboardingService( new OnboardingRepository(), $website_type_repository, $this->capabilities, $this->logger );
+		$this->builder_admin_pages  = array(
+			'website_types' => new WebsiteTypesAdminPage( $this->website_type_service ),
+			'onboarding'    => new OnboardingAdminPage( $this->onboarding_service, $this->website_type_service ),
+		);
+
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages );
 		$this->rest       = new RestController( $this );
 
 		add_action( 'network_admin_menu', array( $this->admin_menu, 'register' ) );
@@ -290,6 +326,9 @@ final class Plugin {
 		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
 		foreach ( $this->billing_admin_pages as $billing_page ) {
 			add_action( 'admin_init', array( $billing_page, 'handle_actions' ), 20 );
+		}
+		foreach ( $this->builder_admin_pages as $builder_page ) {
+			add_action( 'admin_init', array( $builder_page, 'handle_actions' ), 20 );
 		}
 
 		// Daily subscription lifecycle transitions (trial/period/grace
@@ -323,6 +362,11 @@ final class Plugin {
 
 		// Seed the feature catalog + default plans once (idempotent).
 		$this->plan_service->seed_defaults();
+
+		// Seed website types/categories/templates, then onboarding
+		// questions (order matters: questions scope to types).
+		$this->website_type_service->seed_defaults();
+		$this->onboarding_service->seed_defaults();
 	}
 
 	/**
@@ -440,6 +484,24 @@ final class Plugin {
 	 */
 	public function stripe() {
 		return $this->stripe_service;
+	}
+
+	/**
+	 * Get the website type service (v1.3.0).
+	 *
+	 * @return WebsiteTypeService
+	 */
+	public function website_types() {
+		return $this->website_type_service;
+	}
+
+	/**
+	 * Get the onboarding service (v1.3.0).
+	 *
+	 * @return OnboardingService
+	 */
+	public function onboarding() {
+		return $this->onboarding_service;
 	}
 
 	/**

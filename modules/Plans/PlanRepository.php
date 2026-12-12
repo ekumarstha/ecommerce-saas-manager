@@ -571,6 +571,48 @@ class PlanRepository {
 	}
 
 	/**
+	 * Allowed template slugs for a plan (v1.3.0; empty = unrestricted).
+	 *
+	 * @param int $plan_id Plan ID.
+	 * @return string[]
+	 */
+	public function get_plan_templates( $plan_id ) {
+		return $this->get_plan_slugs( 'plan_templates', 'template_slug', $plan_id );
+	}
+
+	/**
+	 * Allowed block names for a plan (v1.3.0; empty = unrestricted).
+	 *
+	 * @param int $plan_id Plan ID.
+	 * @return string[]
+	 */
+	public function get_plan_blocks( $plan_id ) {
+		return $this->get_plan_slugs( 'plan_blocks', 'block_name', $plan_id );
+	}
+
+	/**
+	 * Replace a plan's allowed template slugs.
+	 *
+	 * @param int      $plan_id Plan ID.
+	 * @param string[] $slugs Template slugs.
+	 * @return bool
+	 */
+	public function set_plan_templates( $plan_id, $slugs ) {
+		return $this->set_plan_slugs( 'plan_templates', 'template_slug', $plan_id, $slugs );
+	}
+
+	/**
+	 * Replace a plan's allowed block names.
+	 *
+	 * @param int      $plan_id Plan ID.
+	 * @param string[] $names Block names.
+	 * @return bool
+	 */
+	public function set_plan_blocks( $plan_id, $names ) {
+		return $this->set_plan_slugs( 'plan_blocks', 'block_name', $plan_id, $names );
+	}
+
+	/**
 	 * Shared slug-list reader for plan themes/plugins.
 	 *
 	 * @param string $suffix Table suffix (fixed internal value).

@@ -18,6 +18,9 @@ Module / phase map:
   later), Invoices, Coupons — Phase 3 (implemented: lifecycle,
   proration, Stripe Billing + signed webhooks, manual payments,
   invoices, coupons, billing admin UI, owner-scoped REST).
+- WebsiteTypes, Onboarding — v1.3.0 (implemented: 20 seeded website
+  types, business categories/subcategories, dynamic onboarding question
+  engine with conditional rules, sessions, builder admin UI, REST API).
 - Themes, Plugins — Phase 5.
 - Customers — Phase 6.
 - Authentication (Email, Google, Apple, OTP) — Phase 7.

@@ -86,3 +86,14 @@
 .esm-coupons form {
 	margin: 8px 0;
 }
+
+/* Website builder pages (v1.3.0). */
+.esm-website-types .subsubsub,
+.esm-onboarding .subsubsub {
+	margin: 8px 0;
+}
+
+.esm-website-types form,
+.esm-onboarding form {
+	margin: 8px 0;
+}

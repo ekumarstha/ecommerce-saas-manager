@@ -106,6 +106,8 @@ class PlanService {
 			'limits'   => $this->repository->get_plan_limits( $plan->id ),
 			'themes'   => $this->repository->get_plan_themes( $plan->id ),
 			'plugins'  => $this->repository->get_plan_plugins( $plan->id ),
+			'templates' => $this->repository->get_plan_templates( $plan->id ),
+			'blocks'   => $this->repository->get_plan_blocks( $plan->id ),
 		);
 	}
 
@@ -166,6 +168,8 @@ class PlanService {
 			'limits'            => $limits,
 			'themes'            => array_values( $aggregate['themes'] ),
 			'plugins'           => array_values( $aggregate['plugins'] ),
+			'templates'         => isset( $aggregate['templates'] ) ? array_values( $aggregate['templates'] ) : array(),
+			'blocks'            => isset( $aggregate['blocks'] ) ? array_values( $aggregate['blocks'] ) : array(),
 		);
 	}
 

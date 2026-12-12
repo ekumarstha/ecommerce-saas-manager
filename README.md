@@ -7,12 +7,13 @@ the main site is the store front; each business owner gets an independent store
 (`store1.myecommercey.com`, or a custom domain) with its own products,
 customers, orders, payment gateways and settings.
 
-## Status: Phase 3 — Subscription & Payment (v1.2.0)
+## Status: Website Types & Onboarding Engine (v1.3.0)
 
-Phase 1 provided the foundation, Phase 2 added plan management, and Phase 3
-adds subscriptions and payments. No provisioning, themes, customers, auth
-providers, SMTP, notifications or domains yet — their module directories
-exist as stubs and their admin menu entries render placeholders.
+Phase 1 provided the foundation, Phase 2 added plan management, Phase 3
+added subscriptions and payments, and v1.3.0 adds website types, business
+categories and the dynamic onboarding question engine (Smart Builder spec
+sections 03-08). No provisioning/site creation, wizard frontend, customers,
+auth providers, SMTP, notifications or domains yet.
 
 > **Stripe note:** the Stripe integration is code-complete but has not been
 > tested against Stripe yet — no Stripe test keys are available. Configure
@@ -112,6 +113,48 @@ What Phase 3 adds:
   `/upgrade`, `/downgrade`, `/cancel`, `/resume`, `GET /saas/v1/invoices`,
   `GET /saas/v1/payments`.
 
+What v1.3.0 adds:
+
+- **Builder tables** (`database/migrations/004-website-types-onboarding.php`)
+  — `saas_website_types`, `saas_business_categories`,
+  `saas_business_subcategories`, `saas_onboarding_questions`,
+  `saas_onboarding_rules`, `saas_onboarding_sessions`,
+  `saas_onboarding_answers`, `saas_templates` (registry),
+  `saas_plan_templates`, `saas_plan_blocks`.
+- **Website Types module** (`modules/WebsiteTypes/`) — the 20 default
+  website types and the seeded Restaurant/Fashion/Grocery/Electronics
+  business categories (with determination defaults: template category,
+  sample dataset, homepage sections, navigation, colors, card style,
+  recommended plugins/payments/shipping), CRUD admin pages, idempotent
+  seeding that never overwrites admin edits, and the template registry
+  (general-modern, restaurant-modern, fashion-modern).
+- **Onboarding module** (`modules/Onboarding/`) — dynamic question engine:
+  26 field types, question groups, type/category/subcategory scoping,
+  conditional show/hide rules (e.g. restaurant hours, digital-store
+  download limits with shipping hidden, flat-rate/free-shipping fields,
+  Stripe/PayPal/Square choices), WooCommerce/WordPress/custom field
+  mapping, default answers, wizard settings, and a seeded default
+  question set covering business information through domain selection.
+  Answers are validated server-side; payment secrets/passwords are never
+  accepted or stored. Sessions save progress automatically and can be
+  resumed; completion validates all required visible questions.
+- **Builder admin UI** — Website Types (All/Add/Business Categories/
+  Subcategories) and Onboarding Wizard (All Questions/Add Question/
+  Question Groups/Conditional Questions/Website Type Mapping/WooCommerce
+  Field Mapping/Default Answers/Wizard Settings) network submenus.
+- **REST onboarding API** — public `GET /saas/v1/website-types`,
+  `GET /saas/v1/website-types/{id}/categories`,
+  `GET /saas/v1/onboarding/questions` (conditional evaluation against
+  supplied answers), `GET /saas/v1/onboarding/templates`,
+  `POST /saas/v1/onboarding/validate`; authenticated owner-scoped
+  `POST /saas/v1/onboarding/session`,
+  `PUT /saas/v1/onboarding/session/{id}`,
+  `POST /saas/v1/onboarding/complete`.
+- **Plan templates/blocks** — plans can allow specific templates and
+  Gutenberg blocks (`saas_plan_templates` / `saas_plan_blocks`), exposed
+  in the plan aggregate + public plan REST; onboarding template listing
+  filters by plan allowances when recorded.
+
 ## Requirements
 
 - WordPress 6.0+ running as **Multisite** (subdomain install for
@@ -147,7 +190,8 @@ What Phase 3 adds:
 
 1. ✅ Core Architecture
 2. ✅ Plan Management — dynamic plans, features, limits, plan themes/plugins
-3. ✅ Subscription & Payment (this release) — Stripe Billing, lifecycle, invoices, coupons
+3. ✅ Subscription & Payment — Stripe Billing, lifecycle, invoices, coupons
+3.5. ✅ Website Types, Categories & Onboarding Engine (this release)
 4. Website Provisioning — auto site creation, WooCommerce init, templates
 5. Themes & Plugins — catalog, plan-based availability, activation
 6. Customer Management — per-site customer tables, auth, Woo bridge
