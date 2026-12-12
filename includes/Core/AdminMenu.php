@@ -14,8 +14,10 @@
  * by site user on the native Sites list instead, so their
  * submenu entries are hidden (v1.18.1/v1.18.2), and Add
  * Website Type is a popup on the Website Types page (v1.18.3)
- * so its submenu entry is hidden too, while their
- * pages stay reachable by URL
+ * so its submenu entry is hidden too. Business Categories /
+ * Subcategories duplicate the website type (the type is the
+ * category, v1.18.14), so their submenu entries are hidden
+ * too, while their pages stay reachable by URL
  * for links elsewhere. Remaining submenu pages render a
  * placeholder until their phase is built.
  *
@@ -116,7 +118,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories' );
 
 	/**
 	 * Plans admin page (Phase 2).

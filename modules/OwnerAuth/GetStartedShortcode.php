@@ -294,7 +294,6 @@ class GetStartedShortcode {
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-business" name="business_name" autocomplete="organization" required>
 								<p class="esm-gs-error" data-error-for="business_name" hidden></p>
 							</div>
-							<div class="esm-gs-row">
 								<div class="esm-gs-field">
 									<label for="<?php echo esc_attr( $uid ); ?>-type"><?php esc_html_e( 'Website type', 'ecommerce-saas-manager' ); ?></label>
 									<select id="<?php echo esc_attr( $uid ); ?>-type" name="website_type_id" data-gs-type required>
@@ -302,18 +301,10 @@ class GetStartedShortcode {
 									</select>
 									<p class="esm-gs-error" data-error-for="website_type" hidden></p>
 								</div>
-								<div class="esm-gs-field">
-									<label for="<?php echo esc_attr( $uid ); ?>-category"><?php esc_html_e( 'Business category', 'ecommerce-saas-manager' ); ?></label>
-									<select id="<?php echo esc_attr( $uid ); ?>-category" name="business_category_id" data-gs-category required>
-										<option value=""><?php esc_html_e( 'Choose type first', 'ecommerce-saas-manager' ); ?></option>
-									</select>
-									<p class="esm-gs-error" data-error-for="business_category" hidden></p>
-								</div>
-							</div>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-template"><?php esc_html_e( 'Design template', 'ecommerce-saas-manager' ); ?></label>
 								<select id="<?php echo esc_attr( $uid ); ?>-template" name="template_slug" data-gs-template>
-									<option value=""><?php esc_html_e( 'Auto — best design for my category', 'ecommerce-saas-manager' ); ?></option>
+									<option value=""><?php esc_html_e( 'Auto — best design for my website type', 'ecommerce-saas-manager' ); ?></option>
 								</select>
 								<p class="esm-gs-error" data-error-for="template_slug" hidden></p>
 							</div>

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.13
+Stable tag: 1.18.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.14 =
+* Business type and category are the same: Business Categories and Business Subcategories submenu items removed (pages still reachable by direct URL, data kept). Get Started and dashboard Add Website no longer ask for a separate business category; the stored category is auto-derived from the selected website type server-side. Explicit category input via REST still supported, existing stores untouched, template auto-apply unchanged.
 
 = 1.18.13 =
 * WordPress admin footer credit line ("Thank you for creating with WordPress" + version) removed for everyone in Network Admin, main site admin and store admin (super admin included); empty footer bar hidden.

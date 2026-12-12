@@ -308,42 +308,14 @@
 			var id = Number(value('website_type_id'));
 			return (state.options.website_types || []).filter(function (t) { return t.id === id; })[0] || null;
 		}
-		function currentCategory() {
-			var type = currentType();
-			var id = Number(value('business_category_id'));
-			if (!type) { return null; }
-			return (type.categories || []).filter(function (c) { return c.id === id; })[0] || null;
-		}
-
-		function renderCategories() {
-			var select = $('[data-gs-category]');
-			var type = currentType();
-			if (!type) {
-				select.innerHTML = '<option value="">Choose type first</option>';
-				return;
-			}
-			select.innerHTML = '<option value="">Select category</option>' +
-				(type.categories || []).map(function (c) {
-					return '<option value="' + c.id + '">' + esc((c.icon ? c.icon + ' ' : '') + c.name) + '</option>';
-				}).join('');
-			renderTemplates();
-		}
-
 		function renderTemplates() {
 			var select = $('[data-gs-template]');
 			var type = currentType();
-			var category = currentCategory();
 			var matching = (state.options.templates || []).filter(function (t) {
-				if (type && t.website_type_slug === type.slug) { return true; }
-				if (category) {
-					return (t.categories || []).some(function (key) {
-						return key === category.slug || category.slug.indexOf(key + '-') === 0;
-					});
-				}
-				return false;
+				return !!(type && t.website_type_slug === type.slug);
 			});
 			var current = select.value;
-			select.innerHTML = '<option value="">Auto — best design for my category</option>' +
+			select.innerHTML = '<option value="">Auto — best design for my website type</option>' +
 				matching.map(function (t) {
 					return '<option value="' + esc(t.slug) + '">' + esc(t.name) +
 						(t.is_premium ? ' (Premium)' : '') + '</option>';
@@ -383,7 +355,7 @@
 
 				renderMiniPlans();
 				renderPlans();
-				renderCategories();
+				renderTemplates();
 			}).catch(function () {
 				showAlert('We could not load the signup options. Please refresh the page and try again.');
 			});
@@ -391,10 +363,6 @@
 
 		$('[data-gs-type]').addEventListener('change', function () {
 			setFieldError('website_type', '');
-			renderCategories();
-		});
-		$('[data-gs-category]').addEventListener('change', function () {
-			setFieldError('business_category', '');
 			renderTemplates();
 		});
 		$$('[data-gs-cycle]').forEach(function (btn) {
@@ -491,10 +459,6 @@
 			if (step === 2) {
 				if (!value('business_name')) { fail('business_name', 'Please enter your business name.'); }
 				if (!value('website_type_id')) { fail('website_type', 'Please choose your website type.'); }
-				var type = currentType();
-				if (type && (type.categories || []).length && !value('business_category_id')) {
-					fail('business_category', 'Please choose a category.');
-				}
 				var label = subdomainInput.value.trim();
 				if (!label) { fail('subdomain', 'Please choose a website address.'); }
 				else if (state.subdomainState === 'bad') {
@@ -692,7 +656,6 @@
 		}
 		function renderReview() {
 			var type = currentType();
-			var category = currentCategory();
 			var plan = selectedPlan();
 			var price = plan ? planPrice(plan, state.cycle) : null;
 			var templateSelect = $('[data-gs-template]');
@@ -703,7 +666,7 @@
 				['Name', addMode && config.owner ? config.owner.name : value('name')],
 				['Email', addMode && config.owner ? config.owner.email : value('email')],
 				['Business', value('business_name')],
-				['Type', (type ? type.name : '') + (category ? ' — ' + category.name : '')],
+				['Type', type ? type.name : ''],
 				['Design', templateLabel],
 				['Color pattern', (function () {
 					var checked = $('input[name="color_pattern"]:checked');
@@ -715,7 +678,7 @@
 					? ((mappedProducts() || []).length ? ('Import ' + mappedProducts().length + ' products from CSV') : 'Import products later')
 					: radioValue('products_mode') === 'create' ? ('Create first product: ' + value('first_product_name'))
 					: 'Sample products'],
-				['Categories', value('product_categories') || 'Auto for my category'],
+				['Categories', value('product_categories') || 'Auto for my website type'],
 				['Shipping', methodNames('shipping_methods')],
 				['Payment', methodNames('payment_methods')],
 				['Sell to', radioValue('selling_locations') === 'worldwide' ? 'Worldwide'
@@ -829,7 +792,7 @@
 					password: addMode ? '' : field('password').value,
 					business_name: value('business_name'),
 					website_type_id: Number(value('website_type_id')) || 0,
-					business_category_id: Number(value('business_category_id')) || 0,
+					business_category_id: 0, // Type is the category; server derives it.
 					template_slug: value('template_slug'),
 					color_pattern: radioValue('color_pattern') || 'ocean-blue',
 					subdomain: subdomainInput.value.trim(),

@@ -750,6 +750,33 @@ class OwnerAuthService {
 				$fields['business_category'] = __( 'Please choose a category for your website type.', 'ecommerce-saas-manager' );
 				$category                    = null;
 			}
+		} elseif ( $type ) {
+			// The website type is the category (v1.18.14): onboarding no
+			// longer asks for a separate business category, so derive
+			// the stored category from the selected type. Prefer the
+			// category matching the type slug, else the first active
+			// category that does not trigger a special category
+			// template (pizza/Indian/Nepali), keeping template
+			// auto-apply type-driven exactly as before. Explicit
+			// category input above stays supported (REST compat).
+			$type_categories = $this->website_types->list_categories( (int) $type->id, true );
+			foreach ( $type_categories as $candidate ) {
+				if ( $candidate->slug === $type->slug ) {
+					$category = $candidate;
+					break;
+				}
+			}
+			if ( ! $category ) {
+				foreach ( $type_categories as $candidate ) {
+					if ( false === strpos( $candidate->slug, 'pizza' ) && false === strpos( $candidate->slug, 'indian' ) && false === strpos( $candidate->slug, 'nepali' ) ) {
+						$category = $candidate;
+						break;
+					}
+				}
+			}
+			if ( ! $category && $type_categories ) {
+				$category = $type_categories[0];
+			}
 		}
 
 		// Template optional: empty means category auto-apply.
