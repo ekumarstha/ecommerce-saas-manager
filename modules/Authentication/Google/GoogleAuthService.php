@@ -218,15 +218,15 @@ class GoogleAuthService {
 	public static function error_message( $code ) {
 		switch ( $code ) {
 			case 'cancelled':
-				return __( 'Google sign-in was cancelled. You can try again or use your email and password.', 'ecommerce-saas-manager' );
+				return __( 'Google sign-in was cancelled. Please try again.', 'ecommerce-saas-manager' );
 			case 'unverified':
-				return __( 'We could not verify your email with Google. Please use a Google account with a verified email, or sign in with your email and password.', 'ecommerce-saas-manager' );
+				return __( 'We could not verify your email with Google. Please use a Google account with a verified email.', 'ecommerce-saas-manager' );
 			case 'not_configured':
-				return __( 'Google sign-in is not available yet. Please use your email and password.', 'ecommerce-saas-manager' );
+				return __( 'Google sign-in is not available right now. Please try again later or contact support.', 'ecommerce-saas-manager' );
 			case 'rate_limited':
 				return __( 'Too many sign-in attempts. Please wait a few minutes and try again.', 'ecommerce-saas-manager' );
 			default:
-				return __( 'Google sign-in did not finish. Please try again or use your email and password.', 'ecommerce-saas-manager' );
+				return __( 'Google sign-in did not finish. Please try again.', 'ecommerce-saas-manager' );
 		}
 	}
 

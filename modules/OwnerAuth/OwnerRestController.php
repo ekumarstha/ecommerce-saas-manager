@@ -5,8 +5,8 @@
  * Namespace: /wp-json/saas/v1/
  *   GET  /owner/options          public form options (plans/types/templates)
  *   GET  /owner/subdomain-check  public availability check
- *   POST /owner/register         public registration (rate-limited)
- *   POST /owner/login            public login (rate-limited, generic errors)
+ *   POST /owner/register         DISABLED (403) — Google sign-in only
+ *   POST /owner/login            DISABLED (403) — Google sign-in only
  *   POST /owner/websites         authenticated add-website (dashboard)
  *   POST /owner/logout           authenticated
  *   GET  /owner/me               authenticated owner payload
@@ -157,14 +157,22 @@ class OwnerRestController {
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function register( $request ) {
-		$result = $this->service->register( $this->json_params( $request ) );
-		if ( is_wp_error( $result ) ) {
-			return $result;
-		}
-		$response = rest_ensure_response( $result );
-		$response->set_status( 201 );
-		return $response;
+	public function register( $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- disabled endpoint.
+		return $this->password_auth_disabled();
+	}
+
+	/**
+	 * Owner email/password auth is disabled (anti-spam): owners sign
+	 * in with Google only. Super-admin wp-login.php is untouched.
+	 *
+	 * @return \WP_Error
+	 */
+	private function password_auth_disabled() {
+		return new \WP_Error(
+			'owner_password_auth_disabled',
+			__( 'Email and password sign-in is disabled. Please continue with Google.', 'ecommerce-saas-manager' ),
+			array( 'status' => 403 )
+		);
 	}
 
 	/**
@@ -173,9 +181,8 @@ class OwnerRestController {
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function login( $request ) {
-		$result = $this->service->login( $this->json_params( $request ) );
-		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+	public function login( $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- disabled endpoint.
+		return $this->password_auth_disabled();
 	}
 
 	/**

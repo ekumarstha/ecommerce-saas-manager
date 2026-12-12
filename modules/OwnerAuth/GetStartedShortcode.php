@@ -2,15 +2,15 @@
 /**
  * [saas_get_started] shortcode: public Get Started page section.
  *
- * Left info panel + right form card. Login tab for existing owners;
- * Register tab is a 4-step onboarding wizard (Account, Website,
- * Plan, Create) that posts to /saas/v1/owner/register and polls the
- * provisioning job for progress. Assets load only when the shortcode
- * is present on the page.
+ * Public page: left info panel + right card with ONLY the big
+ * "Continue with Google" button (no username/password login or
+ * register form — anti-spam). After Google sign-in the owner lands
+ * on the dashboard, or Add Website onboarding when they have no
+ * store yet. The onboarding wizard below is used only embedded in
+ * the signed-in owner dashboard (Add Website).
  *
  * Page setup: create a page (e.g. /get-started/) containing
- * [saas_get_started]. Supports ?plan=<slug> preselection and the
- * #login hash to open the login tab.
+ * [saas_get_started].
  *
  * @package EcommerceSaasManager\Modules\OwnerAuth
  */
@@ -62,8 +62,7 @@ class GetStartedShortcode {
 		if ( $this->add_mode || ! $this->google_auth ) {
 			return '';
 		}
-		$button = $this->google_auth->button_html( 'owner' );
-		return '' === $button ? '' : $button . $this->google_auth->divider_html();
+		return $this->google_auth->button_html( 'owner' );
 	}
 
 	/**
@@ -140,6 +139,59 @@ class GetStartedShortcode {
 		);
 	}
 
+
+	/**
+	 * Public Get Started: left info + right ONLY Google sign-in.
+	 * No username/password form, no sign-up/log-in links (anti-spam).
+	 * When Google sign-in is disabled/unconfigured, show an honest
+	 * unavailable notice — never a password fallback.
+	 *
+	 * @param string $uid Unique element ID.
+	 * @return string HTML.
+	 */
+	private function render_public_google( $uid ) {
+		wp_enqueue_style( 'esm-get-started' );
+		$site_name = get_bloginfo( 'name' );
+		$button    = $this->google_auth ? $this->google_auth->button_html( 'owner' ) : '';
+		$error     = isset( $_GET['esm_google_error'] ) ? sanitize_key( wp_unslash( $_GET['esm_google_error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice code.
+
+		ob_start();
+		?>
+		<section class="esm-gs esm-gs-google-only" id="<?php echo esc_attr( $uid ); ?>">
+			<div class="esm-gs-grid">
+				<aside class="esm-gs-info">
+					<p class="esm-gs-brand"><?php echo esc_html( $site_name ); ?></p>
+					<h2 class="esm-gs-headline"><?php esc_html_e( 'Your ecommerce website, ready in minutes.', 'ecommerce-saas-manager' ); ?></h2>
+					<p class="esm-gs-sub"><?php esc_html_e( 'Sign in with Google and we build your store for you — design, products, checkout and all.', 'ecommerce-saas-manager' ); ?></p>
+					<ul class="esm-gs-benefits">
+						<li><?php esc_html_e( 'Ready-made design for your business category', 'ecommerce-saas-manager' ); ?></li>
+						<li><?php esc_html_e( 'Sample products included — just replace with yours', 'ecommerce-saas-manager' ); ?></li>
+						<li><?php esc_html_e( 'No coding, no plugins to install, no hosting to manage', 'ecommerce-saas-manager' ); ?></li>
+						<li><?php esc_html_e( '7-day free trial on Starter, Business and Professional', 'ecommerce-saas-manager' ); ?></li>
+						<li><?php esc_html_e( 'Edit everything yourself with the visual builder', 'ecommerce-saas-manager' ); ?></li>
+					</ul>
+					<p class="esm-gs-trust"><?php esc_html_e( 'No credit card needed to start your trial. Cancel anytime.', 'ecommerce-saas-manager' ); ?></p>
+				</aside>
+
+				<div class="esm-gs-card esm-gs-google-card">
+					<h3 class="esm-gs-form-title"><?php esc_html_e( 'Sign in to get started', 'ecommerce-saas-manager' ); ?></h3>
+					<p class="esm-gs-form-sub"><?php esc_html_e( 'New here or already have a store — one Google sign-in takes you straight in. No username or password to create.', 'ecommerce-saas-manager' ); ?></p>
+					<?php if ( '' !== $error ) : ?>
+						<div class="esm-gs-alert is-error" role="alert"><?php echo esc_html( GoogleAuthService::error_message( $error ) ); ?></div>
+					<?php endif; ?>
+					<?php if ( '' !== $button ) : ?>
+						<?php echo $button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
+						<p class="esm-gs-google-note"><?php esc_html_e( 'After sign-in you go to your dashboard. If you do not have a website yet, Add Website onboarding opens automatically.', 'ecommerce-saas-manager' ); ?></p>
+					<?php else : ?>
+						<div class="esm-gs-alert is-error" role="alert"><?php esc_html_e( 'Google sign-in is not available right now. Please try again later or contact support.', 'ecommerce-saas-manager' ); ?></div>
+					<?php endif; ?>
+				</div>
+			</div>
+		</section>
+		<?php
+		return ob_get_clean();
+	}
+
 	/**
 	 * Render the onboarding wizard embedded in the owner dashboard
 	 * (Add Website): Website -> Store Setup -> Plan -> Create, no
@@ -167,6 +219,10 @@ class GetStartedShortcode {
 	public function render( $atts = array() ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- shortcode signature.
 		self::$instances++;
 		$uid = 'esm-gs-' . self::$instances;
+
+		if ( ! $this->add_mode ) {
+			return $this->render_public_google( $uid );
+		}
 
 		wp_enqueue_style( 'esm-get-started' );
 		wp_enqueue_script( 'esm-get-started' );

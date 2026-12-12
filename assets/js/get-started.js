@@ -1,7 +1,8 @@
 /**
  * Get Started wizard — [saas_get_started].
- * Login + 5-step register (Account, Website, Shipping & Payment, Plan, Create)
+ * Dashboard Add Website wizard (Website, Store Setup, Plan, Create)
  * with live subdomain check and provisioning progress polling.
+ * The public Get Started page is Google sign-in only (no form).
  */
 (function () {
 	'use strict';
@@ -100,6 +101,7 @@
 
 		var alertBox = $('[data-gs-alert]');
 		var registerForm = $('[data-gs-panel="register"]');
+		if (!registerForm) { return; } // Public Google-only page: no wizard.
 		var loginForm = $('[data-gs-panel="login"]');
 		var progressPanel = $('[data-gs-panel="progress"]');
 

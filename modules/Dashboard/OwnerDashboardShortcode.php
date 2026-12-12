@@ -467,7 +467,7 @@ class OwnerDashboardShortcode {
 			<p class="esm-dash-muted"><?php esc_html_e( 'No websites yet. Your store address and custom domain will appear here.', 'ecommerce-saas-manager' ); ?></p>
 		<?php endif; ?>
 		<p class="esm-dash-actions d-flex flex-wrap gap-2">
-							<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( home_url( '/get-started/#login' ) ); ?>"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></a>
+							<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( home_url( '/get-started/' ) ); ?>"><?php esc_html_e( 'Continue with Google', 'ecommerce-saas-manager' ); ?></a>
 							<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( home_url( '/get-started/' ) ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
 						</p>
 					</div>
@@ -1131,7 +1131,7 @@ class OwnerDashboardShortcode {
 					case 'google':
 						$this->render_coming_soon(
 							__( 'Google Auth', 'ecommerce-saas-manager' ),
-							__( 'Sign in with Google is not connected yet. Use your email and password to log in.', 'ecommerce-saas-manager' )
+							__( 'You sign in with Google — no username or password. Use Continue with Google on the Get Started page.', 'ecommerce-saas-manager' )
 						);
 						break;
 					case 'app':

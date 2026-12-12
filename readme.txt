@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.3
+Stable tag: 1.20.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,10 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.4 =
+* Get Started page is now Google sign-in only (anti-spam): left info panel, right card with only the big "Continue with Google" button — username/password login and register forms and sign-up/log-in/forgot-password links removed. After Google sign-in owners land on the dashboard, or Add Website onboarding when they have no store yet. If Google sign-in is disabled/unconfigured the page shows an honest unavailable notice with no password fallback.
+* Public owner email/password REST endpoints POST /saas/v1/owner/register and /owner/login are disabled (403 owner_password_auth_disabled). Super-admin wp-login.php is untouched, and the signed-in dashboard Add Website onboarding is unchanged.
 
 = 1.20.3 =
 * Native Network Admin Sites status tabs (All | Active | Draft | Pending | Suspended) stay on one line on mobile and scroll horizontally, no wrap.
