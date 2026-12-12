@@ -106,7 +106,7 @@
 .esm-types-hero-stats{display:flex;gap:10px}
 .esm-types-hero-stats span{display:flex;flex-direction:column;align-items:center;min-width:76px;padding:10px 14px;border:1px solid rgba(255,255,255,.24);border-radius:12px;background:rgba(255,255,255,.1);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .esm-types-hero-stats strong{font-size:24px;line-height:1.1}
-.esm-types-add.button{background:#ffc61a!important;border-color:#ffc61a!important;color:#102e63!important;font-weight:700;border-radius:10px;padding:6px 16px}
+.esm-types-add.button{margin-left:auto;align-self:flex-start;background:#ffc61a!important;border-color:#ffc61a!important;color:#102e63!important;font-weight:700;border-radius:8px;padding:2px 12px;font-size:13px;line-height:2;min-height:30px}
 .esm-types-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #dcdcde;border-radius:14px;padding:12px;margin:0 0 16px}
 .esm-types-search{flex:1 1 280px}
 .esm-types-toolbar input[type=search],.esm-types-toolbar select{width:100%;min-height:40px;border-radius:10px;border-color:#c3c4c7}
@@ -132,7 +132,7 @@
 .esm-types-hero h1{font-size:24px}
 .esm-types-hero-stats{order:3;width:100%}
 .esm-types-hero-stats span{flex:1}
-.esm-types-add.button{width:100%;text-align:center;min-height:42px}
+.esm-types-add.button{width:auto;text-align:center;min-height:32px}
 .esm-types-toolbar{gap:8px;padding:10px}
 .esm-types-search,.esm-types-toolbar label:not(.esm-types-search){flex:1 1 100%}
 .esm-types-toolbar input[type=search],.esm-types-toolbar select{font-size:16px;min-height:44px}

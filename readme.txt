@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.6
+Stable tag: 1.18.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.7 =
+* Website Types table: Order number column removed (display order still editable in the Add/Edit popup); + Add Website Type is now a small button in the top-right corner of the page header instead of a big hero button. Search, filters, pagination and Edit/Delete popups unchanged.
 
 = 1.18.6 =
 * Website Types table list pagination set to 12 per page.
