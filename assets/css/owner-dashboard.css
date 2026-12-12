@@ -1,0 +1,142 @@
+/* Owner dashboard — [saas_owner_dashboard] (v1.11.0).
+   Bootstrap 5.3.3 (CDN) does layout/components; this small sheet,
+   enqueued after it, only applies the MyEcommercey brand colours
+   (navy #09285d, primary #0866f5) and dashboard refinements.
+   Everything is scoped under .esm-dash so nothing leaks site-wide. */
+.esm-dash {
+	--esm-blue: #0866f5;
+	--esm-navy: #09285d;
+	--esm-ink: #102344;
+	--esm-muted: #5b6b84;
+	--esm-border: #d9e2f0;
+	--esm-bg: #f4f7fc;
+	--bs-primary: #0866f5;
+	--bs-primary-rgb: 8, 102, 245;
+	--bs-body-color: #102344;
+	--bs-link-color: #0866f5;
+	--bs-link-hover-color: #0758d6;
+	color: var(--esm-ink);
+	max-width: 1120px;
+	padding-top: 24px;
+	padding-bottom: 24px;
+}
+.esm-dash h2 { color: var(--esm-navy); font-size: 30px; font-weight: 800; margin: 0 0 4px; }
+.esm-dash h3 { color: var(--esm-navy); font-size: 20px; font-weight: 700; margin: 0 0 16px; }
+.esm-dash-head { margin-bottom: 20px; }
+.esm-dash-muted { color: var(--esm-muted); margin: 0; line-height: 1.5; }
+.esm-dash-muted a { word-break: break-all; }
+
+.esm-dash .card.esm-dash-card {
+	border-color: var(--esm-border);
+	border-radius: 18px;
+	box-shadow: 0 10px 30px rgba(9, 40, 93, 0.08);
+	padding: 24px;
+	margin-bottom: 20px;
+}
+.esm-dash .esm-dash-grid .card.esm-dash-card { margin-bottom: 0; }
+.esm-dash .esm-dash-login { text-align: center; padding: 44px 24px; }
+.esm-dash .esm-dash-login p { color: var(--esm-muted); margin: 0 auto 20px; max-width: 460px; line-height: 1.55; }
+.esm-dash .esm-dash-login .esm-dash-actions { justify-content: center; margin: 0; }
+.esm-dash .esm-dash-account {
+	border-color: var(--esm-border);
+	border-radius: 14px;
+	padding: 12px 16px;
+}
+.esm-dash-account-name { font-weight: 700; color: var(--esm-navy); }
+
+.esm-dash .btn { border-radius: 10px; font-weight: 700; padding: 10px 18px; }
+.esm-dash .btn-primary.esm-dash-btn-primary {
+	--bs-btn-bg: #0866f5;
+	--bs-btn-border-color: #0866f5;
+	--bs-btn-hover-bg: #0758d6;
+	--bs-btn-hover-border-color: #0758d6;
+	--bs-btn-active-bg: #0758d6;
+	--bs-btn-active-border-color: #0758d6;
+}
+.esm-dash .btn-outline-secondary.esm-dash-btn-ghost {
+	--bs-btn-color: #09285d;
+	--bs-btn-border-color: #d9e2f0;
+	--bs-btn-hover-color: #09285d;
+	--bs-btn-hover-bg: #f4f7fc;
+	--bs-btn-hover-border-color: #d9e2f0;
+	--bs-btn-active-color: #09285d;
+	--bs-btn-active-bg: #e6eefc;
+	--bs-btn-active-border-color: #d9e2f0;
+	background: #fff;
+}
+
+.esm-dash-empty { padding: 24px 12px; margin-bottom: 0; }
+.esm-dash-empty p { color: var(--esm-muted); margin: 0 auto 18px; max-width: 520px; line-height: 1.55; }
+
+.esm-dash-stores { list-style: none; margin: 0; padding: 0; }
+.esm-dash-store {
+	border: 1px solid var(--esm-border);
+	border-radius: 14px;
+	background: var(--esm-bg);
+	padding: 18px;
+	margin-bottom: 14px;
+}
+.esm-dash-store:last-child { margin-bottom: 0; }
+.esm-dash-store-main { min-width: 240px; flex: 1 1 320px; }
+.esm-dash-store-name {
+	font-weight: 800;
+	font-size: 18px;
+	color: var(--esm-navy);
+	margin: 0 0 4px;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.esm-dash-store-meta { color: var(--esm-muted); margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+
+.esm-dash .badge.esm-dash-badge {
+	font-size: 12px;
+	background: #e6eefc;
+	color: var(--esm-navy);
+	border-radius: 999px;
+	padding: 5px 10px;
+}
+.esm-dash .badge.esm-dash-badge-published,
+.esm-dash .badge.esm-dash-badge-active { background: #e2f6e9; color: #146c2e; }
+.esm-dash .badge.esm-dash-badge-preview,
+.esm-dash .badge.esm-dash-badge-provisioning,
+.esm-dash .badge.esm-dash-badge-trialing,
+.esm-dash .badge.esm-dash-badge-pending { background: #fff3d6; color: #8a5a00; }
+.esm-dash .badge.esm-dash-badge-suspended,
+.esm-dash .badge.esm-dash-badge-past_due,
+.esm-dash .badge.esm-dash-badge-failed { background: #fde3e8; color: #a1122c; }
+.esm-dash .badge.esm-dash-badge-archived,
+.esm-dash .badge.esm-dash-badge-cancelled,
+.esm-dash .badge.esm-dash-badge-expired { background: #e8ecf3; color: var(--esm-muted); }
+
+.esm-dash-plan {
+	font-size: 22px;
+	font-weight: 800;
+	color: var(--esm-navy);
+	margin: 0 0 14px;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.esm-dash .esm-dash-facts { margin-bottom: 16px; }
+.esm-dash .esm-dash-facts .list-group-item { border-color: var(--esm-border); background: transparent; }
+.esm-dash .esm-dash-facts span { color: var(--esm-muted); }
+.esm-dash .esm-dash-facts strong { text-align: right; }
+.esm-dash .card .esm-dash-muted { margin-bottom: 16px; }
+.esm-dash .card .esm-dash-head .esm-dash-muted,
+.esm-dash-head .esm-dash-muted { margin-bottom: 0; }
+
+.esm-dash .progress.esm-dash-meter { height: 10px; border-radius: 999px; background: #e6eefc; margin-bottom: 12px; }
+.esm-dash .progress-bar.esm-dash-meter-fill {
+	background: linear-gradient(90deg, var(--esm-navy), var(--esm-blue));
+	min-width: 4px;
+}
+
+@media (max-width: 767.98px) {
+	.esm-dash h2 { font-size: 25px; }
+	.esm-dash .card.esm-dash-card { padding: 18px; }
+	.esm-dash-store { flex-direction: column; align-items: stretch !important; }
+	.esm-dash-store .esm-dash-actions .btn { flex: 1 1 auto; }
+}

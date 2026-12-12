@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.10.0
+Stable tag: 1.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,19 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.11.0 =
+* Owner dashboard: new [saas_owner_dashboard] shortcode for a
+  /dashboard/ page. Logged-in owners see My Websites (status,
+  plan, type/category, template, View website + Go to store
+  admin), their subscription (plan, status, price/cycle, trial
+  end / next renewal, Upgrade plan link), usage vs plan limits
+  (websites, storage when tracked) and account basics with log
+  out (existing /owner/logout endpoint). Strictly owner-scoped
+  server-side; empty state links to /get-started/, logged-out
+  state links to /get-started/#login. Server-rendered Bootstrap
+  5.3.3 (jsDelivr CDN, dashboard page only) + small custom CSS
+  for the navy/blue brand colours. No new payment flows.
 
 = 1.10.0 =
 * Stores auto-activate after sign-up: live and indexable as

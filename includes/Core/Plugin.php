@@ -15,6 +15,7 @@ use EcommerceSaasManager\Modules\Customers\CustomerAuthService;
 use EcommerceSaasManager\Modules\Customers\CustomerRestController;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
 use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
+use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -285,6 +286,13 @@ final class Plugin {
 	private $get_started;
 
 	/**
+	 * Owner dashboard shortcode (v1.11.0).
+	 *
+	 * @var OwnerDashboardShortcode
+	 */
+	private $owner_dashboard;
+
+	/**
 	 * Private constructor enforces the singleton.
 	 */
 	private function __construct() {
@@ -439,6 +447,16 @@ final class Plugin {
 		$this->owner_rest  = new OwnerRestController( $this->owner_auth );
 		$this->get_started = new GetStartedShortcode();
 		$this->get_started->register();
+
+		// Owner dashboard (v1.11.0): [saas_owner_dashboard] on
+		// /dashboard/ — own websites, subscription, usage, account.
+		$this->owner_dashboard = new OwnerDashboardShortcode(
+			$this->provisioning,
+			$subscription_repository,
+			$this->subscription_service,
+			$plan_repository
+		);
+		$this->owner_dashboard->register();
 
 		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin );
 		$this->rest       = new RestController( $this );
