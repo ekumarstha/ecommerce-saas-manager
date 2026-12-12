@@ -117,7 +117,7 @@ class CouponsAdminPage {
 		$coupons   = $this->service->repository()->list_coupons();
 		$plans     = $this->plans->get_plans();
 
-		echo '<div class="wrap esm-coupons">';
+		echo '<div class="wrap esm-coupons" data-esm-noun="coupons" data-esm-add-label="+ Coupon">';
 		echo '<h1>' . esc_html__( 'Coupons', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 		echo '<p class="description">' . esc_html__( 'Platform subscription coupons for business owners. These are separate from WooCommerce store coupons.', 'ecommerce-saas-manager' ) . '</p>';
@@ -151,6 +151,7 @@ class CouponsAdminPage {
 			wp_nonce_field( 'esm_coupon_delete_' . (int) $coupon->id );
 			echo '<input type="hidden" name="esm_coupon_action" value="delete">';
 			echo '<input type="hidden" name="coupon_id" value="' . esc_attr( (int) $coupon->id ) . '">';
+			printf( '<a class="button button-primary button-small" href="%s">%s</a> ', esc_url( self::url( array( 'coupon_id' => (int) $coupon->id ) ) ), esc_html__( 'Edit', 'ecommerce-saas-manager' ) );
 			submit_button( __( 'Delete', 'ecommerce-saas-manager' ), 'secondary small', 'submit', false );
 			echo '</form></td></tr>';
 		}

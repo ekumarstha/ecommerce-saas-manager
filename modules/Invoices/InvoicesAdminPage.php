@@ -145,7 +145,7 @@ class InvoicesAdminPage {
 		}
 		$invoices = $this->service->repository()->list_invoices( $args );
 
-		echo '<div class="wrap esm-invoices">';
+		echo '<div class="wrap esm-invoices" data-esm-noun="invoices">';
 		echo '<h1>' . esc_html__( 'Invoices', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 
@@ -213,7 +213,7 @@ class InvoicesAdminPage {
 		}
 		$items = $this->service->repository()->get_items( $invoice_id );
 
-		echo '<div class="wrap esm-invoices">';
+		echo '<div class="wrap esm-invoices" data-esm-noun="invoices">';
 		printf(
 			'<h1>%s %s</h1>',
 			esc_html__( 'Invoice', 'ecommerce-saas-manager' ),

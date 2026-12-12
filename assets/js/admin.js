@@ -662,3 +662,448 @@
 		else if ( ! backdrop.hidden ) { close(); }
 	} );
 })();
+
+/* Shared admin design layout (v1.19.0): same hero / toolbar /
+   table / popup pattern as Website Types + Onboarding Questions,
+   applied to all remaining SaaS Manager admin pages. Existing
+   forms, actions and nonces are moved/fetched as-is — never rebuilt. */
+(function () {
+	'use strict';
+	var wraps = document.querySelectorAll(
+		'.wrap.esm-design-page,.wrap.esm-plans,.wrap.esm-plan-form,.wrap.esm-subscriptions,' +
+		'.wrap.esm-payments,.wrap.esm-invoices,.wrap.esm-coupons,.wrap.esm-websites,' +
+		'.wrap.esm-customers,.wrap.esm-dashboard,.wrap.esm-onboarding'
+	);
+	if ( ! wraps.length ) { return; }
+
+	function el( tag, className, text ) {
+		var node = document.createElement( tag );
+		if ( className ) { node.className = className; }
+		if ( text !== undefined ) { node.textContent = text; }
+		return node;
+	}
+
+	/* ---- Modal shell (one per page, reused) ---- */
+	var backdrop = null, modalTitle = null, modalBody = null, lastFocus = null;
+	function ensureModal() {
+		if ( backdrop ) { return; }
+		backdrop = el( 'div', 'esm-design-backdrop' );
+		backdrop.hidden = true;
+		var modal = el( 'section', 'esm-design-modal' );
+		modal.setAttribute( 'role', 'dialog' );
+		modal.setAttribute( 'aria-modal', 'true' );
+		var head = el( 'div', 'esm-design-modal-head' );
+		head.appendChild( el( 'span', 'esm-design-modal-icon', '+' ) );
+		modalTitle = el( 'h2', '', '' );
+		head.appendChild( modalTitle );
+		var close = el( 'button', 'esm-design-modal-close', '×' );
+		close.type = 'button';
+		close.setAttribute( 'aria-label', 'Close' );
+		close.addEventListener( 'click', closeModal );
+		head.appendChild( close );
+		modalBody = el( 'div', 'esm-design-modal-body' );
+		var foot = el( 'div', 'esm-design-modal-foot' );
+		var cancel = el( 'button', 'button', 'Cancel' );
+		cancel.type = 'button';
+		cancel.addEventListener( 'click', closeModal );
+		foot.appendChild( cancel );
+		modal.appendChild( head );
+		modal.appendChild( modalBody );
+		modal.appendChild( foot );
+		backdrop.appendChild( modal );
+		backdrop.addEventListener( 'click', function ( event ) {
+			if ( event.target === backdrop ) { closeModal(); }
+		} );
+		document.body.appendChild( backdrop );
+		document.addEventListener( 'keydown', function ( event ) {
+			if ( 'Escape' === event.key && backdrop && ! backdrop.hidden ) { closeModal(); }
+		} );
+	}
+	function openModal( title, contentNodes, trigger ) {
+		ensureModal();
+		lastFocus = trigger || document.activeElement;
+		modalTitle.textContent = title;
+		modalBody.innerHTML = '';
+		contentNodes.forEach( function ( node ) { modalBody.appendChild( node ); } );
+		groupFormSections( modalBody );
+		backdrop.hidden = false;
+		document.body.classList.add( 'esm-design-modal-open' );
+		var first = modalBody.querySelector( 'input:not([type=hidden]),select,textarea' );
+		if ( first ) { first.focus(); }
+	}
+	function closeModal() {
+		if ( ! backdrop ) { return; }
+		backdrop.hidden = true;
+		document.body.classList.remove( 'esm-design-modal-open' );
+		/* Return moved popup sections to their hidden home. */
+		modalBody.querySelectorAll( '[data-esm-design-home]' ).forEach( function ( node ) {
+			var home = document.getElementById( node.getAttribute( 'data-esm-design-home' ) );
+			if ( home ) { home.appendChild( node ); }
+		} );
+		modalBody.innerHTML = '';
+		if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+	}
+
+	/* ---- Delete confirm modal ---- */
+	var deleteBackdrop = null, pendingForm = null, pendingSubmitter = null;
+	function ensureDeleteModal() {
+		if ( deleteBackdrop ) { return; }
+		deleteBackdrop = el( 'div', 'esm-design-backdrop esm-design-delete-backdrop' );
+		deleteBackdrop.hidden = true;
+		var modal = el( 'section', 'esm-design-modal esm-design-delete-modal' );
+		modal.setAttribute( 'role', 'alertdialog' );
+		modal.setAttribute( 'aria-modal', 'true' );
+		var icon = el( 'div', 'esm-type-delete-icon', '!' );
+		var title = el( 'h2', '', 'Delete?' );
+		var text = el( 'p', 'esm-design-delete-text', '' );
+		var actions = el( 'div', 'esm-design-delete-actions' );
+		var cancel = el( 'button', 'button', 'Cancel' );
+		cancel.type = 'button';
+		var confirm = el( 'button', 'button esm-design-delete-confirm', 'Delete' );
+		confirm.type = 'button';
+		actions.appendChild( cancel );
+		actions.appendChild( confirm );
+		modal.appendChild( icon );
+		modal.appendChild( title );
+		modal.appendChild( text );
+		modal.appendChild( actions );
+		deleteBackdrop.appendChild( modal );
+		cancel.addEventListener( 'click', closeDelete );
+		deleteBackdrop.addEventListener( 'click', function ( event ) {
+			if ( event.target === deleteBackdrop ) { closeDelete(); }
+		} );
+		confirm.addEventListener( 'click', function () {
+			var form = pendingForm, submitter = pendingSubmitter;
+			pendingForm = null; pendingSubmitter = null;
+			deleteBackdrop.hidden = true;
+			document.body.classList.remove( 'esm-design-modal-open' );
+			if ( ! form ) { return; }
+			form.removeAttribute( 'onsubmit' );
+			if ( form.requestSubmit ) {
+				try { form.requestSubmit( submitter || undefined ); return; } catch ( e ) { /* fall through */ }
+			}
+			form.submit();
+		} );
+		document.body.appendChild( deleteBackdrop );
+	}
+	function closeDelete() {
+		if ( deleteBackdrop ) { deleteBackdrop.hidden = true; }
+		pendingForm = null; pendingSubmitter = null;
+		document.body.classList.remove( 'esm-design-modal-open' );
+		if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+	}
+	document.addEventListener( 'click', function ( event ) {
+		var trigger = event.target.closest( '[data-confirm]' );
+		if ( ! trigger ) {
+			var candidate = event.target.closest( 'button[type=submit],input[type=submit]' );
+			if ( candidate && /^\s*Delete\b/i.test( candidate.textContent || candidate.value || '' )
+				&& candidate.closest( '.wrap.esm-design-page,.wrap.esm-plans,.wrap.esm-coupons,.wrap.esm-websites,.wrap.esm-customers' ) ) {
+				trigger = candidate;
+			}
+		}
+		if ( ! trigger ) { return; }
+		var form = trigger.closest( 'form' );
+		if ( ! form ) { return; }
+		event.preventDefault();
+		event.stopPropagation();
+		ensureDeleteModal();
+		lastFocus = trigger;
+		pendingForm = form;
+		pendingSubmitter = trigger;
+		var message = trigger.getAttribute( 'data-confirm' )
+			|| 'Delete this item? This cannot be undone.';
+		deleteBackdrop.querySelector( '.esm-design-delete-text' ).textContent = message;
+		deleteBackdrop.hidden = false;
+		document.body.classList.add( 'esm-design-modal-open' );
+		var cancel = deleteBackdrop.querySelector( '.esm-design-delete-actions .button' );
+		if ( cancel ) { cancel.focus(); }
+	}, true );
+
+	/* ---- Grouped form cards: wrap each h2 section ---- */
+	function groupFormSections( root ) {
+		Array.prototype.slice.call( root.querySelectorAll( ':scope > h2, :scope > form > h2' ) ).forEach( function ( heading ) {
+			if ( heading.closest( '.esm-design-form-card' ) ) { return; }
+			var card = el( 'section', 'esm-design-form-card' );
+			heading.parentNode.insertBefore( card, heading );
+			card.appendChild( heading );
+			var next = card.nextSibling;
+			while ( next && ! ( 1 === next.nodeType && 'H2' === next.tagName ) ) {
+				var move = next;
+				next = next.nextSibling;
+				if ( 1 === move.nodeType && move.classList && move.classList.contains( 'submit' ) ) { break; }
+				card.appendChild( move );
+			}
+		} );
+	}
+
+	/* ---- Table search + pagination (12/page) ---- */
+	function enhanceTable( table, noun ) {
+		if ( table.getAttribute( 'data-esm-design-enhanced' ) ) { return; }
+		table.setAttribute( 'data-esm-design-enhanced', '1' );
+		table.classList.add( 'esm-design-table' );
+		table.classList.remove( 'wp-list-table', 'fixed' );
+		var wrap = el( 'div', 'esm-design-table-wrap' );
+		table.parentNode.insertBefore( wrap, table );
+		wrap.appendChild( table );
+		var toolbar = el( 'div', 'esm-design-toolbar' );
+		var searchLabel = el( 'label', 'esm-design-search' );
+		var search = document.createElement( 'input' );
+		search.type = 'search';
+		search.placeholder = 'Search ' + noun + '…';
+		search.setAttribute( 'aria-label', 'Search ' + noun );
+		searchLabel.appendChild( search );
+		var count = el( 'span', 'esm-design-count', '' );
+		toolbar.appendChild( searchLabel );
+		toolbar.appendChild( count );
+		wrap.parentNode.insertBefore( toolbar, wrap );
+		var empty = el( 'div', 'esm-design-empty', 'No ' + noun + ' match your search.' );
+		empty.hidden = true;
+		wrap.parentNode.insertBefore( empty, wrap.nextSibling );
+		var pagination = el( 'nav', 'esm-design-pagination' );
+		pagination.setAttribute( 'aria-label', noun + ' pagination' );
+		empty.parentNode.insertBefore( pagination, empty.nextSibling );
+
+		var bodyRows = Array.prototype.slice.call( table.querySelectorAll( 'tbody > tr' ) );
+		var rows = bodyRows.filter( function ( row ) {
+			return ! row.querySelector( 'td[colspan]' ) || row.children.length > 1;
+		} );
+		var emptyRow = rows.length ? null : ( bodyRows[0] || null );
+		var perPage = 12, page = 1;
+		function pageButton( label, target, options ) {
+			var button = el( 'button', 'esm-types-page-button' + ( options && options.current ? ' is-current' : '' ), label );
+			button.type = 'button';
+			if ( options && options.label ) { button.setAttribute( 'aria-label', options.label ); }
+			if ( options && options.current ) { button.setAttribute( 'aria-current', 'page' ); }
+			if ( options && options.disabled ) { button.disabled = true; }
+			button.addEventListener( 'click', function () {
+				page = target;
+				apply();
+				toolbar.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+			} );
+			return button;
+		}
+		function apply() {
+			var q = search.value.trim().toLowerCase();
+			var matches = rows.filter( function ( row ) {
+				return ! q || row.textContent.toLowerCase().indexOf( q ) !== -1;
+			} );
+			var totalPages = Math.max( 1, Math.ceil( matches.length / perPage ) );
+			if ( page > totalPages ) { page = totalPages; }
+			if ( page < 1 ) { page = 1; }
+			var start = ( page - 1 ) * perPage;
+			var visible = matches.slice( start, start + perPage );
+			rows.forEach( function ( row ) { row.hidden = visible.indexOf( row ) === -1; } );
+			if ( emptyRow ) { emptyRow.hidden = matches.length !== 0 || !! q; }
+			empty.hidden = ! ( q && matches.length === 0 );
+			count.textContent = matches.length
+				? 'Showing ' + ( start + 1 ) + '–' + ( start + visible.length ) + ' of ' + matches.length + ' ' + noun
+				: '0 of ' + rows.length + ' ' + noun;
+			pagination.innerHTML = '';
+			pagination.hidden = totalPages <= 1;
+			if ( totalPages > 1 ) {
+				pagination.appendChild( pageButton( '‹ Prev', page - 1, { disabled: page <= 1, label: 'Previous page' } ) );
+				var previous = 0;
+				for ( var i = 1; i <= totalPages; i++ ) {
+					if ( 1 !== i && totalPages !== i && Math.abs( i - page ) > 1 ) { continue; }
+					if ( previous && i - previous > 1 ) {
+						var ellipsis = el( 'span', 'esm-types-page-ellipsis', '…' );
+						ellipsis.setAttribute( 'aria-hidden', 'true' );
+						pagination.appendChild( ellipsis );
+					}
+					pagination.appendChild( pageButton( String( i ), i, { current: i === page, label: 'Page ' + i } ) );
+					previous = i;
+				}
+				pagination.appendChild( pageButton( 'Next ›', page + 1, { disabled: page >= totalPages, label: 'Next page' } ) );
+			}
+		}
+		search.addEventListener( 'input', function () { page = 1; apply(); } );
+		apply();
+	}
+
+	/* ---- Fetch a same-page form/detail into the popup ---- */
+	function fetchIntoModal( url, fallbackTitle, trigger ) {
+		trigger.setAttribute( 'aria-busy', 'true' );
+		fetch( url, { credentials: 'same-origin' } )
+			.then( function ( response ) { return response.text(); } )
+			.then( function ( html ) {
+				var doc = new DOMParser().parseFromString( html, 'text/html' );
+				var source = doc.querySelector( '.wrap' );
+				if ( ! source ) { window.location.href = url; return; }
+				var heading = source.querySelector( 'h1' );
+				var title = heading ? heading.textContent.trim() : fallbackTitle;
+				if ( heading ) { heading.remove(); }
+				source.querySelectorAll( '.notice, hr.wp-header-end' ).forEach( function ( node ) { node.remove(); } );
+				var children = Array.prototype.slice.call( source.childNodes ).filter( function ( node ) {
+					return 1 === node.nodeType;
+				} );
+				/* List+form pages (Coupons, Add Website): popup gets only
+				   the form section, not the whole list again. */
+				var formHeading = children.filter( function ( node ) {
+					return 'H2' === node.tagName && /^(Create|Edit|Add|Record)/i.test( node.textContent.trim() );
+				} )[0];
+				if ( formHeading && children.some( function ( node ) { return 'TABLE' === node.tagName; } ) ) {
+					children = children.slice( children.indexOf( formHeading ) );
+					title = formHeading.textContent.trim();
+				}
+				var nodes = children.map( function ( node ) { return document.importNode( node, true ); } );
+				/* Detail tables inside the popup get the same table design. */
+				openModal( title, nodes, trigger );
+				modalBody.querySelectorAll( 'table.wp-list-table' ).forEach( function ( table ) {
+					table.classList.add( 'esm-design-table' );
+					table.classList.remove( 'wp-list-table', 'fixed' );
+					var wrap = el( 'div', 'esm-design-table-wrap' );
+					table.parentNode.insertBefore( wrap, table );
+					wrap.appendChild( table );
+				} );
+				groupFormSections( modalBody );
+			} )
+			.catch( function () { window.location.href = url; } )
+			.finally( function () { trigger.removeAttribute( 'aria-busy' ); } );
+	}
+
+	/* ---- Per-page transform ---- */
+	wraps.forEach( function ( wrap ) {
+		if ( wrap.querySelector( ':scope > .esm-types-hero' ) ) { return; } /* already designed */
+		wrap.classList.add( 'esm-design-page' );
+		var h1 = wrap.querySelector( ':scope > h1' );
+		if ( ! h1 ) { return; }
+		var titleAction = h1.querySelector( '.page-title-action' ) || wrap.querySelector( ':scope > .page-title-action' );
+		var description = null;
+		var sibling = h1.nextElementSibling;
+		while ( sibling && sibling.classList.contains( 'notice' ) ) { sibling = sibling.nextElementSibling; }
+		if ( sibling && 'P' === sibling.tagName && sibling.classList.contains( 'description' ) ) {
+			description = sibling;
+		}
+		var hero = el( 'div', 'esm-design-hero' );
+		var main = el( 'div', 'esm-design-hero-main' );
+		var actions = el( 'div', 'esm-design-hero-actions' );
+		wrap.insertBefore( hero, h1 );
+		main.appendChild( h1 );
+		if ( description ) { main.appendChild( description ); }
+		hero.appendChild( main );
+		hero.appendChild( actions );
+		wrap.querySelectorAll( ':scope > hr.wp-header-end' ).forEach( function ( node ) { node.remove(); } );
+
+		/* Status filter links become pill tabs. */
+		var filters = wrap.querySelector( ':scope > ul.subsubsub' );
+		if ( filters ) {
+			filters.classList.add( 'esm-design-filters' );
+			filters.querySelectorAll( 'li' ).forEach( function ( li ) {
+				li.childNodes.forEach( function ( node ) {
+					if ( 3 === node.nodeType ) { node.textContent = node.textContent.replace( /\|/g, '' ); }
+				} );
+			} );
+			var clear = filters.nextElementSibling;
+			if ( clear && clear.classList.contains( 'clear' ) ) { clear.remove(); }
+		}
+
+		/* Popup form sections below the list (create/record/settings). */
+		var popupSections = [];
+		Array.prototype.slice.call( wrap.querySelectorAll( ':scope > h2' ) ).forEach( function ( heading ) {
+			var text = heading.textContent.trim();
+			if ( ! /^(Create|Edit|Add|Record|Stripe Settings)/i.test( text ) ) { return; }
+			var nodes = [ heading ];
+			var next = heading.nextElementSibling;
+			while ( next && 'H2' !== next.tagName ) {
+				nodes.push( next );
+				next = next.nextElementSibling;
+			}
+			if ( ! nodes.some( function ( node ) { return node.querySelector && node.querySelector( 'form' ) || 'FORM' === node.tagName; } ) ) { return; }
+			var home = el( 'div', '' );
+			home.hidden = true;
+			home.id = 'esm-design-home-' + Math.random().toString( 36 ).slice( 2, 9 );
+			heading.parentNode.insertBefore( home, heading );
+			nodes.forEach( function ( node ) {
+				node.setAttribute( 'data-esm-design-home', home.id );
+				home.appendChild( node );
+			} );
+			popupSections.push( { title: text, nodes: nodes } );
+		} );
+
+		var addLabel = wrap.getAttribute( 'data-esm-add-label' );
+		popupSections.forEach( function ( section, index ) {
+			var label = section.title
+				.replace( /^Create\s+/i, '+ ' )
+				.replace( /^Record Manual\s+/i, '+ ' )
+				.replace( /^Add\s+/i, '+ ' )
+				.replace( /^Edit\s+/i, '+ ' );
+			if ( 0 === index && addLabel ) { label = addLabel; }
+			var button = el( 'a', 'button button-primary button-small esm-design-add' + ( index ? ' is-secondary' : '' ), label );
+			button.href = '#';
+			button.setAttribute( 'aria-label', section.title );
+			button.addEventListener( 'click', function ( event ) {
+				event.preventDefault();
+				openModal( section.title, section.nodes, button );
+			} );
+			actions.appendChild( button );
+		} );
+
+		/* Existing title action (Create Plan / Add Website) opens popup. */
+		if ( titleAction ) {
+			var actionLabel = addLabel || ( '+ ' + titleAction.textContent.trim().replace( /^(Create|Add)\s+/i, '' ) );
+			var addButton = el( 'a', 'button button-primary button-small esm-design-add', actionLabel );
+			addButton.href = titleAction.href;
+			addButton.setAttribute( 'aria-label', titleAction.textContent.trim() );
+			addButton.addEventListener( 'click', function ( event ) {
+				event.preventDefault();
+				fetchIntoModal( titleAction.href, titleAction.textContent.trim(), addButton );
+			} );
+			actions.insertBefore( addButton, actions.firstChild );
+			titleAction.remove();
+		}
+
+		/* Server-rendered add links (placeholder pages). */
+		wrap.querySelectorAll( '[data-esm-design-add-link]' ).forEach( function ( link ) {
+			link.classList.add( 'button', 'button-primary', 'button-small', 'esm-design-add' );
+			actions.appendChild( link );
+		} );
+		wrap.querySelectorAll( '[data-esm-design-popup]' ).forEach( function ( trigger ) {
+			trigger.classList.add( 'button', 'button-primary', 'button-small', 'esm-design-add' );
+			actions.appendChild( trigger );
+			trigger.addEventListener( 'click', function ( event ) {
+				event.preventDefault();
+				var target = document.getElementById( trigger.getAttribute( 'data-esm-design-popup' ) );
+				if ( target ) {
+					openModal( trigger.getAttribute( 'data-esm-design-title' ) || trigger.textContent.trim(),
+						Array.prototype.slice.call( target.childNodes ).filter( function ( n ) { return 1 === n.nodeType; } ),
+						trigger );
+				}
+			} );
+		} );
+
+		/* Edit/detail links open in the popup (form fetched with nonce). */
+		wrap.querySelectorAll( 'table a[href*="action=edit"], table a[href*="coupon_id="], table a[href*="subscription_id="], table a[href*="invoice_id="], table a[href*="view=detail"]' )
+			.forEach( function ( link ) {
+				link.addEventListener( 'click', function ( event ) {
+					event.preventDefault();
+					fetchIntoModal( link.href, link.textContent.trim(), link );
+				} );
+			} );
+
+		/* Main list table(s): search + pagination. Detail/form tables skip. */
+		var noun = wrap.getAttribute( 'data-esm-noun' ) || 'items';
+		wrap.querySelectorAll( ':scope > table.wp-list-table, :scope > .esm-design-table-wrap > table, :scope > table.esm-design-table' )
+			.forEach( function ( table, index ) {
+				enhanceTable( table, 0 === index ? noun : 'items' );
+			} );
+
+		/* Server search box duplicates the toolbar search. */
+		wrap.querySelectorAll( ':scope > form .search-box' ).forEach( function ( node ) {
+			var form = node.closest( 'form' );
+			if ( form ) { form.remove(); }
+		} );
+
+		/* Remaining page forms (settings/defaults/detail) grouped cards. */
+		groupFormSections( wrap );
+		wrap.querySelectorAll( ':scope > form' ).forEach( function ( form ) {
+			if ( ! form.querySelector( 'table.wp-list-table' ) ) {
+				form.classList.add( 'esm-design-form-card' );
+			}
+		} );
+
+		/* Editing via direct URL auto-opens its popup. */
+		if ( /[?&](coupon_id|question_id)=\d+/.test( window.location.search ) && popupSections.length ) {
+			openModal( popupSections[0].title, popupSections[0].nodes, null );
+		}
+	} );
+})();

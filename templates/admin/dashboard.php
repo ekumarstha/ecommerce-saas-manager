@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<div class="wrap esm-dashboard">
+<div class="wrap esm-dashboard" data-esm-noun="stats">
 	<h1><?php esc_html_e( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' ); ?></h1>
 	<p class="description">
 		<?php esc_html_e( 'Platform overview. All figures come from the live network tables.', 'ecommerce-saas-manager' ); ?>

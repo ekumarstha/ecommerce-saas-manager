@@ -174,7 +174,7 @@ class OnboardingAdminPage {
 		$this->require_platform_manager();
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : self::PAGE_SLUG; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
 
-		echo '<div class="wrap esm-onboarding">';
+		echo '<div class="wrap esm-onboarding" data-esm-noun="questions">';
 		$this->render_notice();
 		switch ( $page ) {
 			case self::GROUPS_SLUG:

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.19
+Stable tag: 1.19.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,11 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.19.0 =
+* Same admin design layout on all remaining SaaS Manager pages: navy hero/header, small + Add button top right opening the form in a popup, simple table with proper columns, search, pagination (12/page), Edit/detail popup, Delete confirm modal, mobile one row per item with sideways scroll. Applied to Dashboard, Plans (+ Plan / Edit popup), Subscriptions (+ Subscription popup, detail popup), Payments (+ Payment popup, Stripe Settings popup), Invoices (detail popup), Coupons (+ Coupon / Edit popup), Websites (+ Website popup, Manage popup), Customers, Website Type Mapping, WooCommerce Field Mapping, Default Answers and Wizard Settings (grouped setting cards).
+* Placeholder pages replaced with designed real-data pages: Themes, Plugins, Website Templates, Add-ons, Domains, Webhooks, System Logs, Scheduled Jobs and Settings are searchable/paginated tables; Login & Signup, Authentication, Email & SMTP, Email/Notification Templates, Notifications, API Settings, Reports, Support, Security, Backup & Restore and System Status are grouped cards/tables with current values and honest pending status. No fake save forms; existing forms, actions and nonces unchanged.
+
 
 = 1.18.19 =
 * Onboarding Questions page tabs: General | Conditional. Conditional tab lists rules in the same table style (Question | Rule | Condition | Logic | Actions) with search, Show/Hide filter, pagination (12/page), + Rule button top right, Add/Edit popup and Delete confirm modal. Conditional Questions submenu removed (old URL opens the Conditional tab). Includes 1.18.18: + Group button/popup, group badge, Question Groups submenu removed.

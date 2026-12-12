@@ -283,7 +283,7 @@ class WebsitesAdminPage {
 
 		$view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : 'list'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
 
-		echo '<div class="wrap esm-websites">';
+		echo '<div class="wrap esm-websites" data-esm-noun="websites" data-esm-add-label="+ Website">';
 		echo '<h1>' . esc_html__( 'Websites', 'ecommerce-saas-manager' );
 		echo ' <a class="page-title-action" href="' . esc_url( self::url( array( 'view' => 'add' ) ) ) . '">' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>';
 		echo '</h1>';

@@ -32,7 +32,7 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 	return $default;
 };
 ?>
-<div class="wrap esm-plan-form">
+<div class="wrap esm-plan-form" data-esm-noun="plans">
 	<h1>
 		<?php
 		echo $plan_id

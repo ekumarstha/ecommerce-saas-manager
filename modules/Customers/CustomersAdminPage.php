@@ -142,7 +142,7 @@ class CustomersAdminPage {
 
 		$selected_blog_id = isset( $_GET['blog_id'] ) ? absint( $_GET['blog_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
 
-		echo '<div class="wrap esm-customers">';
+		echo '<div class="wrap esm-customers" data-esm-noun="websites">';
 		echo '<h1>' . esc_html__( 'Customers', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_notice();
 		echo '<p class="description">' . esc_html__( 'Each store has its own independent customer database. The same email can be a customer of many stores with different passwords and orders.', 'ecommerce-saas-manager' ) . '</p>';

@@ -55,7 +55,7 @@ $esm_format_storage = function ( $limit ) use ( $esm_format_limit ) {
 	return $esm_format_limit( $limit ) . ' MB';
 };
 ?>
-<div class="wrap esm-plans">
+<div class="wrap esm-plans" data-esm-noun="plans" data-esm-add-label="+ Plan">
 	<h1 class="wp-heading-inline"><?php esc_html_e( 'Plans', 'ecommerce-saas-manager' ); ?></h1>
 	<a href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url( array( 'action' => 'new' ) ) ); ?>" class="page-title-action"><?php esc_html_e( 'Create Plan', 'ecommerce-saas-manager' ); ?></a>
 	<hr class="wp-header-end">

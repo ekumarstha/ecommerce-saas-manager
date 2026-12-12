@@ -1,0 +1,496 @@
+<?php
+/**
+ * Remaining SaaS Manager admin pages in the shared design layout
+ * (v1.19.0): navy hero, small + Add button top right, simple table
+ * with proper columns, search + pagination (admin.js), grouped
+ * setting cards, mobile one-row sideways scroll.
+ *
+ * List pages show real data where it exists (installed themes /
+ * plugins, bundled website templates, store domains, webhook
+ * events, system/audit logs, provisioning jobs, saved settings).
+ * Settings-type pages show grouped cards with current values and
+ * honest status — no fake save forms for modules not built yet.
+ *
+ * @package EcommerceSaasManager\Core
+ */
+
+namespace EcommerceSaasManager\Core;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Designed placeholder/platform pages renderer.
+ */
+class PlatformAdminPages {
+
+	/**
+	 * Render one page by slug.
+	 *
+	 * @param string $slug  Page slug.
+	 * @param string $title Page title.
+	 */
+	public static function render( $slug, $title ) {
+		$page = self::definition( $slug, $title );
+
+		echo '<div class="wrap esm-design-page" data-esm-noun="' . esc_attr( $page['noun'] ) . '">';
+		echo '<h1>' . esc_html( $title ) . '</h1>';
+		echo '<p class="description">' . esc_html( $page['description'] ) . '</p>';
+
+		if ( ! empty( $page['add'] ) ) {
+			printf(
+				'<a data-esm-design-add-link href="%s">%s</a>',
+				esc_url( $page['add'][1] ),
+				esc_html( $page['add'][0] )
+			);
+		}
+		if ( ! empty( $page['popup'] ) ) {
+			printf(
+				'<a data-esm-design-popup="esm-design-popup-content" data-esm-design-title="%s" href="#">%s</a>',
+				esc_attr( $page['popup'][1] ),
+				esc_html( $page['popup'][0] )
+			);
+			echo '<div id="esm-design-popup-content" hidden>';
+			echo '<section class="esm-design-form-card"><h2>' . esc_html( $page['popup'][1] ) . '</h2>';
+			echo '<p>' . esc_html( $page['popup'][2] ) . '</p>';
+			if ( ! empty( $page['popup'][3] ) ) {
+				printf(
+					'<p><a class="button button-primary" href="%s">%s</a></p>',
+					esc_url( $page['popup'][3][1] ),
+					esc_html( $page['popup'][3][0] )
+				);
+			}
+			echo '</section></div>';
+		}
+
+		if ( isset( $page['table'] ) ) {
+			self::render_table( $page['table'][0], $page['table'][1], $page['noun'] );
+		}
+		if ( ! empty( $page['cards'] ) ) {
+			echo '<div class="esm-design-cards">';
+			foreach ( $page['cards'] as $card ) {
+				echo '<section class="esm-design-card"><h2>' . esc_html( $card[0] ) . '</h2>';
+				if ( ! empty( $card[1] ) ) {
+					echo '<p>' . esc_html( $card[1] ) . '</p>';
+				}
+				if ( ! empty( $card[2] ) ) {
+					echo '<dl>';
+					foreach ( $card[2] as $label => $value ) {
+						echo '<dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $value ) . '</dd>';
+					}
+					echo '</dl>';
+				}
+				if ( ! empty( $card[3] ) ) {
+					printf(
+						'<p><a class="button" href="%s">%s</a></p>',
+						esc_url( $card[3][1] ),
+						esc_html( $card[3][0] )
+					);
+				}
+				echo '</section>';
+			}
+			echo '</div>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Render a designed list table (search/pagination via admin.js).
+	 *
+	 * @param string[] $headings Column headings.
+	 * @param array[]  $rows     Rows of cell strings (already plain text).
+	 * @param string   $noun     Item noun for empty state.
+	 */
+	private static function render_table( $headings, $rows, $noun ) {
+		echo '<table class="widefat striped esm-design-table"><thead><tr>';
+		foreach ( $headings as $heading ) {
+			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		if ( empty( $rows ) ) {
+			printf(
+				'<tr><td colspan="%d">%s</td></tr>',
+				count( $headings ),
+				esc_html( sprintf( 'No %s yet.', $noun ) )
+			);
+		}
+		foreach ( $rows as $row ) {
+			echo '<tr>';
+			foreach ( $row as $index => $cell ) {
+				if ( 0 === $index ) {
+					echo '<td><strong>' . esc_html( $cell ) . '</strong></td>';
+				} elseif ( in_array( $cell, array( 'Active', 'Enabled', 'Network enabled', 'Network active', 'Published', 'Completed', 'Yes' ), true ) ) {
+					echo '<td><span class="esm-design-badge is-on">' . esc_html( $cell ) . '</span></td>';
+				} elseif ( in_array( $cell, array( 'Inactive', 'Disabled', 'Failed', 'No' ), true ) ) {
+					echo '<td><span class="esm-design-badge is-off">' . esc_html( $cell ) . '</span></td>';
+				} elseif ( in_array( $cell, array( 'Premium', 'Pending', 'Queued', 'Processing', 'Trialing' ), true ) ) {
+					echo '<td><span class="esm-design-badge is-warn">' . esc_html( $cell ) . '</span></td>';
+				} else {
+					echo '<td>' . esc_html( $cell ) . '</td>';
+				}
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * Query rows from a network table when it exists.
+	 *
+	 * @param string $table  Table name without prefix.
+	 * @param string $select Columns.
+	 * @param string $order  ORDER BY clause.
+	 * @return object[]
+	 */
+	private static function rows( $table, $select, $order = 'id DESC' ) {
+		global $wpdb;
+		$name = $wpdb->base_prefix . $table;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table/column names only.
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $name ) );
+		if ( ! $exists ) {
+			return array();
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table/column names only.
+		$rows = $wpdb->get_results( "SELECT {$select} FROM {$name} ORDER BY {$order} LIMIT 200" );
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Count rows in a network table when it exists.
+	 *
+	 * @param string $table Table name without prefix.
+	 * @return int
+	 */
+	private static function count_rows( $table ) {
+		global $wpdb;
+		$name = $wpdb->base_prefix . $table;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table name only.
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $name ) );
+		if ( ! $exists ) {
+			return 0;
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table name only.
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$name}" );
+	}
+
+	/**
+	 * Page definition: description, noun, add/popup, table, cards.
+	 *
+	 * @param string $slug  Page slug.
+	 * @param string $title Page title.
+	 * @return array
+	 */
+	private static function definition( $slug, $title ) {
+		switch ( $slug ) {
+			case 'saas-themes':
+				$enabled = (array) get_site_option( 'allowedthemes', array() );
+				$rows    = array();
+				foreach ( wp_get_themes() as $stylesheet => $theme ) {
+					$rows[] = array(
+						$theme->get( 'Name' ),
+						$stylesheet,
+						$theme->get( 'Version' ),
+						isset( $enabled[ $stylesheet ] ) ? 'Network enabled' : 'Disabled',
+					);
+				}
+				return array(
+					'description' => 'Themes available to stores. Network-enable a theme here in WordPress, then allow it per plan on the Plans page.',
+					'noun'        => 'themes',
+					'add'         => array( '+ Theme', network_admin_url( 'theme-install.php' ) ),
+					'table'       => array( array( 'Theme', 'Slug', 'Version', 'Status' ), $rows ),
+				);
+
+			case 'saas-plugins':
+				if ( ! function_exists( 'get_plugins' ) ) {
+					require_once ABSPATH . 'wp-admin/includes/plugin.php';
+				}
+				$network = (array) get_site_option( 'active_sitewide_plugins', array() );
+				$rows    = array();
+				foreach ( get_plugins() as $file => $plugin ) {
+					$rows[] = array(
+						$plugin['Name'],
+						dirname( $file ),
+						$plugin['Version'],
+						isset( $network[ $file ] ) ? 'Network active' : ( is_plugin_active( $file ) ? 'Active' : 'Inactive' ),
+					);
+				}
+				return array(
+					'description' => 'Plugins installed on the network. Store owners cannot upload plugins; allow plugins per plan on the Plans page.',
+					'noun'        => 'plugins',
+					'add'         => array( '+ Plugin', network_admin_url( 'plugin-install.php' ) ),
+					'table'       => array( array( 'Plugin', 'Slug', 'Version', 'Status' ), $rows ),
+				);
+
+			case 'saas-templates':
+				$rows     = array();
+				$registry = ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR . 'templates/registry.json';
+				$data     = file_exists( $registry ) ? json_decode( (string) file_get_contents( $registry ), true ) : array(); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- bundled registry file.
+				foreach ( isset( $data['templates'] ) && is_array( $data['templates'] ) ? $data['templates'] : array() as $template ) {
+					$rows[] = array(
+						isset( $template['name'] ) ? $template['name'] : $template['id'],
+						isset( $template['website_type'] ) ? $template['website_type'] : '',
+						isset( $template['version'] ) ? $template['version'] : '',
+						! empty( $template['plan']['premium'] ) ? 'Premium' : 'Free',
+						isset( $template['status'] ) ? ucfirst( $template['status'] ) : 'Active',
+					);
+				}
+				return array(
+					'description' => 'Bundled website templates auto-applied by website type during onboarding. Add a website type to map a new template.',
+					'noun'        => 'templates',
+					'add'         => array( '+ Type', network_admin_url( 'admin.php?page=saas-website-types' ) ),
+					'table'       => array( array( 'Template', 'Website Type', 'Version', 'Plan', 'Status' ), $rows ),
+				);
+
+			case 'saas-addons':
+				$rows = array();
+				foreach ( self::rows( 'saas_features', 'name, feature_key, category, description', 'category ASC, name ASC' ) as $feature ) {
+					$rows[] = array( $feature->name, $feature->category, $feature->feature_key, $feature->description );
+				}
+				return array(
+					'description' => 'Platform add-on features owners can unlock by plan. Toggle each feature per plan on the Plans page.',
+					'noun'        => 'add-ons',
+					'add'         => array( '+ Plan', network_admin_url( 'admin.php?page=saas-plans&action=new' ) ),
+					'table'       => array( array( 'Add-on', 'Category', 'Key', 'Description' ), $rows ),
+				);
+
+			case 'saas-domains':
+				$rows = array();
+				foreach ( self::rows( 'saas_stores', 'name, subdomain, custom_domain, status', 'id DESC' ) as $store ) {
+					$rows[] = array(
+						$store->name,
+						$store->subdomain ? $store->subdomain . '.' . self::platform_domain() : '—',
+						$store->custom_domain ? $store->custom_domain : '—',
+						ucfirst( str_replace( '_', ' ', $store->status ) ),
+					);
+				}
+				return array(
+					'description' => 'Store subdomains and custom domains. Custom domain connection (DNS + SSL) arrives in a later phase; subdomains are live now.',
+					'noun'        => 'domains',
+					'popup'       => array(
+						'+ Domain',
+						'Connect Custom Domain',
+						'Custom domains are not connected yet. Stores run on their platform subdomain until the custom-domain phase (DNS verification + SSL) is built.',
+						array( 'View Websites', network_admin_url( 'admin.php?page=saas-websites' ) ),
+					),
+					'table'       => array( array( 'Website', 'Subdomain', 'Custom Domain', 'Status' ), $rows ),
+				);
+
+			case 'saas-webhooks':
+				$rows = array();
+				foreach ( self::rows( 'saas_webhook_events', 'provider, event_type, status, attempts, received_at' ) as $event ) {
+					$rows[] = array( $event->provider, $event->event_type, ucfirst( $event->status ), (string) $event->attempts, $event->received_at );
+				}
+				return array(
+					'description' => 'Incoming webhook events. Stripe endpoint: ' . home_url( '/wp-json/saas/v1/webhooks/stripe' ),
+					'noun'        => 'webhook events',
+					'table'       => array( array( 'Provider', 'Event', 'Status', 'Attempts', 'Received' ), $rows ),
+				);
+
+			case 'saas-logs':
+				$rows = array();
+				foreach ( self::rows( 'saas_system_logs', 'event_type, severity, message, created_at' ) as $log ) {
+					$rows[] = array( $log->event_type, ucfirst( $log->severity ), $log->message, $log->created_at );
+				}
+				foreach ( self::rows( 'saas_audit_logs', 'event_type, severity, message, created_at' ) as $log ) {
+					$rows[] = array( $log->event_type, ucfirst( $log->severity ), $log->message, $log->created_at );
+				}
+				return array(
+					'description' => 'System and audit logs from the SaaS platform (secrets are redacted before logging).',
+					'noun'        => 'log entries',
+					'table'       => array( array( 'Event', 'Severity', 'Message', 'Date' ), $rows ),
+				);
+
+			case 'saas-jobs':
+				$rows = array();
+				foreach ( self::rows( 'saas_provisioning_jobs', 'id, store_id, status, current_step, progress_percent, attempts, created_at' ) as $job ) {
+					$rows[] = array(
+						'Job #' . $job->id,
+						'Store #' . $job->store_id,
+						ucfirst( $job->status ),
+						$job->current_step ? $job->current_step : '—',
+						$job->progress_percent . '%',
+						(string) $job->attempts,
+						$job->created_at,
+					);
+				}
+				return array(
+					'description' => 'Background provisioning jobs that generate new stores step by step.',
+					'noun'        => 'jobs',
+					'table'       => array( array( 'Job', 'Store', 'Status', 'Step', 'Progress', 'Attempts', 'Created' ), $rows ),
+				);
+
+			case 'saas-settings':
+				$rows = array();
+				foreach ( self::rows( 'saas_settings', 'setting_key, autoload, updated_at', 'setting_key ASC' ) as $setting ) {
+					$rows[] = array( $setting->setting_key, $setting->autoload, $setting->updated_at ? $setting->updated_at : '—' );
+				}
+				return array(
+					'description' => 'Saved platform settings (values are never shown here — keys only, so secrets stay hidden). Edit settings on their own pages: Payments (Stripe), Wizard Settings, Default Answers.',
+					'noun'        => 'settings',
+					'table'       => array( array( 'Setting', 'Autoload', 'Updated' ), $rows ),
+					'cards'       => array(
+						array( 'Payments & Stripe', 'Stripe keys, mode and billing behavior.', array(), array( 'Open Payments', network_admin_url( 'admin.php?page=saas-payments' ) ) ),
+						array( 'Wizard Settings', 'Onboarding wizard steps, resume and session expiry.', array(), array( 'Open Wizard Settings', network_admin_url( 'admin.php?page=saas-onboarding-settings' ) ) ),
+						array( 'Default Answers', 'Default onboarding answers applied in the wizard.', array(), array( 'Open Default Answers', network_admin_url( 'admin.php?page=saas-onboarding-defaults' ) ) ),
+					),
+				);
+
+			case 'saas-reports':
+				return array(
+					'description' => 'Platform totals from the live network tables.',
+					'noun'        => 'reports',
+					'cards'       => array(
+						array( 'Websites', '', array( 'Total' => (string) self::count_rows( 'saas_stores' ) ), array( 'View Websites', network_admin_url( 'admin.php?page=saas-websites' ) ) ),
+						array( 'Subscriptions', '', array( 'Total' => (string) self::count_rows( 'saas_subscriptions' ) ), array( 'View Subscriptions', network_admin_url( 'admin.php?page=saas-subscriptions' ) ) ),
+						array( 'Payments', '', array( 'Total' => (string) self::count_rows( 'saas_payments' ) ), array( 'View Payments', network_admin_url( 'admin.php?page=saas-payments' ) ) ),
+						array( 'Invoices', '', array( 'Total' => (string) self::count_rows( 'saas_invoices' ) ), array( 'View Invoices', network_admin_url( 'admin.php?page=saas-invoices' ) ) ),
+					),
+				);
+
+			case 'saas-status':
+				global $wp_version, $wpdb;
+				return array(
+					'description' => 'Live platform health checks.',
+					'noun'        => 'checks',
+					'cards'       => array(
+						array( 'WordPress', '', array( 'Version' => $wp_version, 'Multisite' => is_multisite() ? 'Yes' : 'No', 'Sites' => (string) get_blog_count(), 'Users' => (string) get_user_count() ) ),
+						array( 'Server', '', array( 'PHP' => PHP_VERSION, 'Database' => $wpdb->db_version(), 'Memory limit' => (string) ini_get( 'memory_limit' ) ) ),
+						array( 'SaaS Manager', '', array( 'Version' => ECOMMERCE_SAAS_MANAGER_VERSION, 'Plans' => (string) self::count_rows( 'saas_plans' ), 'Website types' => (string) self::count_rows( 'saas_website_types' ), 'Questions' => (string) self::count_rows( 'saas_onboarding_questions' ) ) ),
+						array( 'WooCommerce', '', array( 'Installed' => class_exists( 'WooCommerce' ) ? 'Yes' : 'No (per-store)', 'HPOS' => 'Enabled per store at provisioning' ) ),
+					),
+				);
+
+			case 'saas-login-signup':
+				return array(
+					'description' => 'Owner login and sign-up (Get Started) settings.',
+					'noun'        => 'settings',
+					'cards'       => array(
+						array( 'Get Started page', 'Left info panel, right form. Register is the onboarding wizard; login redirects to the owner store admin.', array( 'URL' => home_url( '/get-started/' ), 'Login URL' => home_url( '/get-started/#login' ) ), array( 'Open Get Started', home_url( '/get-started/' ) ) ),
+						array( 'Owner dashboard', 'Logged-in owners manage websites, subscriptions, billing and settings.', array( 'URL' => home_url( '/dashboard/' ) ), array( 'Open Dashboard', home_url( '/dashboard/' ) ) ),
+						array( 'Store customers', 'Per-store customer accounts are independent — the same email can register on many stores.', array( 'Accounts' => 'Per-store tables, never wp_users' ) ),
+					),
+				);
+
+			case 'saas-authentication':
+				return array(
+					'description' => 'Authentication methods for owners and store customers.',
+					'noun'        => 'methods',
+					'table'       => array(
+						array( 'Method', 'Who', 'Status' ),
+						array(
+							array( 'Email + password', 'Business owners', 'Active' ),
+							array( 'Email + password', 'Store customers (per store)', 'Active' ),
+							array( 'Google sign-in', 'Owners / customers', 'Pending' ),
+							array( 'Apple sign-in', 'Owners / customers', 'Pending' ),
+							array( 'OTP / phone', 'Store customers', 'Pending' ),
+						),
+					),
+				);
+
+			case 'saas-email-smtp':
+				return array(
+					'description' => 'Transactional email sending for the platform.',
+					'noun'        => 'settings',
+					'cards'       => array(
+						array( 'Current mailer', 'WordPress default mailer. Configure an SMTP provider before production launch so owner/customer emails deliver reliably (SPF/DKIM/DMARC).', array( 'From name' => get_site_option( 'site_name', '' ), 'Admin email' => get_site_option( 'admin_email', '' ), 'SMTP' => 'Not configured yet' ) ),
+						array( 'Stripe email', 'Payment receipts are handled by Stripe when billing is connected.', array(), array( 'Open Payments', network_admin_url( 'admin.php?page=saas-payments' ) ) ),
+					),
+				);
+
+			case 'saas-email-templates':
+			case 'saas-notification-templates':
+				$names = array( 'Welcome', 'Verify email', 'Password reset', 'Subscription trial started', 'Payment received', 'Payment failed', 'Subscription cancelled', 'Store ready', 'Invoice issued', 'Renewal reminder' );
+				$rows  = array();
+				foreach ( $names as $name ) {
+					$rows[] = array( $name, 'Email', 'Pending' );
+				}
+				return array(
+					'description' => 'Transactional templates. Editing arrives with the SMTP/email phase; names below are the planned set.',
+					'noun'        => 'templates',
+					'table'       => array( array( 'Template', 'Channel', 'Status' ), $rows ),
+				);
+
+			case 'saas-notifications':
+				return array(
+					'description' => 'Owner notifications. The dashboard bell currently counts unpaid invoices and past-due/suspended/expired subscriptions.',
+					'noun'        => 'notifications',
+					'cards'       => array(
+						array( 'Billing alerts', 'Unpaid invoices and subscription problems show on the owner dashboard bell.', array( 'Channel' => 'Owner dashboard' ), array( 'Open Dashboard', home_url( '/dashboard/' ) ) ),
+						array( 'Email notifications', 'Arrives with the SMTP/email phase.', array( 'Status' => 'Pending' ) ),
+					),
+				);
+
+			case 'saas-api':
+				$rows = array(
+					array( 'GET /wp-json/saas/v1/plans', 'Public plans', 'Active' ),
+					array( 'POST /wp-json/saas/v1/owner/register', 'Owner sign-up + store creation', 'Active' ),
+					array( 'POST /wp-json/saas/v1/owner/login', 'Owner login', 'Active' ),
+					array( 'POST /wp-json/saas/v1/owner/websites', 'Add website (logged in)', 'Active' ),
+					array( 'POST /wp-json/saas/v1/webhooks/stripe', 'Stripe webhook', 'Active' ),
+					array( 'API keys', 'Per-owner keys for Professional+', 'Pending' ),
+				);
+				return array(
+					'description' => 'Platform REST API. API key management arrives in a later phase.',
+					'noun'        => 'endpoints',
+					'table'       => array( array( 'Endpoint', 'Purpose', 'Status' ), $rows ),
+				);
+
+			case 'saas-support':
+				return array(
+					'description' => 'Support tools for helping business owners.',
+					'noun'        => 'tools',
+					'cards'       => array(
+						array( 'Find a website', 'Filter the native Sites list by owner, or open the SaaS websites list.', array(), array( 'Open Sites', network_admin_url( 'sites.php' ) ) ),
+						array( 'Find an owner', 'Native Users list shows each owner plan and websites.', array(), array( 'Open Users', network_admin_url( 'users.php' ) ) ),
+						array( 'System logs', 'Check errors before escalating.', array(), array( 'Open Logs', network_admin_url( 'admin.php?page=saas-logs' ) ) ),
+					),
+				);
+
+			case 'saas-security':
+				return array(
+					'description' => 'Platform security posture.',
+					'noun'        => 'checks',
+					'table'       => array(
+						array( 'Check', 'Detail', 'Status' ),
+						array(
+							array( 'Tenant isolation', 'Other-store users are guests on a storefront', 'Active' ),
+							array( 'Customer accounts', 'Per-store tables, hashed session tokens', 'Active' ),
+							array( 'Secrets', 'Encrypted at rest, redacted in logs', 'Active' ),
+							array( 'Nonce + capability checks', 'All admin actions', 'Active' ),
+							array( 'Signup hardening', 'Review wp-signup.php exposure', 'Pending' ),
+						),
+					),
+				);
+
+			case 'saas-backup':
+				return array(
+					'description' => 'Backup and restore for the platform.',
+					'noun'        => 'backups',
+					'cards'       => array(
+						array( 'Server backups', 'Use the hosting/VPS backup schedule for full-site backups before major changes.', array( 'Status' => 'Managed at server level' ) ),
+						array( 'Plugin data', 'Deactivation deletes nothing; permanent deletion needs explicit confirmation.', array( 'Tables' => 'saas_* network tables' ) ),
+					),
+				);
+
+			default:
+				return array(
+					'description' => sprintf( 'The %s module is part of a later phase and is not built yet.', $title ),
+					'noun'        => 'items',
+					'cards'       => array(
+						array( $title, 'This page already uses the shared admin design layout and will fill in when the module is built.' ),
+					),
+				);
+		}
+	}
+
+	/**
+	 * Platform domain for store subdomains.
+	 *
+	 * @return string
+	 */
+	private static function platform_domain() {
+		$host = wp_parse_url( network_home_url(), PHP_URL_HOST );
+		return $host ? $host : 'myecommercey.com';
+	}
+}

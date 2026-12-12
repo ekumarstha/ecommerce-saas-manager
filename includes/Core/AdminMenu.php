@@ -25,8 +25,9 @@
  * Onboarding Questions page (v1.18.19) so its submenu
  * entry is hidden as well, while their pages stay
  * reachable by URL
- * for links elsewhere. Remaining submenu pages render a
- * placeholder until their phase is built.
+ * for links elsewhere. Remaining submenu pages render designed real-data /
+ * grouped-card pages via PlatformAdminPages (v1.19.0) until
+ * their phase is built.
  *
  * @package EcommerceSaasManager\Core
  */
@@ -290,7 +291,7 @@ class AdminMenu {
 		$slug  = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		$title = isset( $this->pages[ $slug ] ) ? $this->pages[ $slug ] : __( 'eCommerce SaaS Manager', 'ecommerce-saas-manager' );
 
-		include ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR . 'templates/admin/placeholder.php';
+		PlatformAdminPages::render( $slug, $title );
 	}
 
 	/**
