@@ -494,11 +494,11 @@ trait ContentSetupTrait {
 			array( 'Contact Us', 'contact', 'publish', false ),
 			array( 'About Us', 'about', 'publish', false ),
 			array( 'FAQ', 'faq', 'publish', false ),
-			array( 'Privacy Policy', 'privacy-policy', 'draft', true ),
-			array( 'Terms and Conditions', 'terms-and-conditions', 'draft', true ),
-			array( 'Shipping Policy', 'shipping-policy', 'draft', true ),
-			array( 'Return Policy', 'return-policy', 'draft', true ),
-			array( 'Refund Policy', 'refund-policy', 'draft', true ),
+			array( 'Privacy Policy', 'privacy-policy', 'publish', true ),
+			array( 'Terms and Conditions', 'terms-and-conditions', 'publish', true ),
+			array( 'Shipping Policy', 'shipping-policy', 'publish', true ),
+			array( 'Return Policy', 'return-policy', 'publish', true ),
+			array( 'Refund Policy', 'refund-policy', 'publish', true ),
 		);
 	}
 
@@ -539,6 +539,10 @@ trait ContentSetupTrait {
 				}
 				return $content;
 			}
+		}
+
+		if ( PolicyPages::is_policy_slug( $slug ) ) {
+			return PolicyPages::content( $slug, $business );
 		}
 
 		switch ( $slug ) {
@@ -659,6 +663,13 @@ trait ContentSetupTrait {
 				}
 			}
 		}
+		if ( ! empty( $ctx['page_ids']['privacy-policy'] ) ) {
+			update_option( 'wp_page_for_privacy_policy', (int) $ctx['page_ids']['privacy-policy'] );
+		}
+		if ( ! empty( $ctx['page_ids']['terms-and-conditions'] ) ) {
+			update_option( 'woocommerce_terms_page_id', (int) $ctx['page_ids']['terms-and-conditions'] );
+		}
+		update_option( 'ecommerce_saas_manager_policy_pages_v1', 1 );
 		return array( 'pages' => count( $ctx['page_ids'] ), 'created' => $created );
 	}
 

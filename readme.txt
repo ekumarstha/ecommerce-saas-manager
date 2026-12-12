@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.10
+Stable tag: 1.20.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.11 =
+* Standard default policy pages auto-generated on onboarding: Shipping Policy, Return Policy, Refund Policy, Terms and Conditions, and Privacy Policy are published with real standard content personalized with the store name, contact email, city, and country from onboarding — plain Gutenberg heading/paragraph/list blocks the owner can edit. Existing stores get a one-time upgrade on first visit: missing policy pages are created, old one-line placeholder pages are replaced and published, owner-written policy content is never overwritten. WordPress privacy page and WooCommerce terms page options point at the generated pages.
 
 = 1.20.10 =
 * Bundled templates library v1.5.3: generated navigation URLs point at real destinations (Men/Women product-category archives, New Arrivals shop by date, Sale/Offers/Menu/Order Online shop, Categories/About/Contact generated pages) instead of 404 paths, and generic package headers include account + cart icons grouped right before search. All 15 packages patch-bumped.

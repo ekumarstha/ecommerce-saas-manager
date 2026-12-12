@@ -46,6 +46,7 @@ use EcommerceSaasManager\Modules\Payments\Stripe\StripeWebhookController;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlanService;
+use EcommerceSaasManager\Modules\Provisioning\PolicyPages;
 use EcommerceSaasManager\Modules\Provisioning\ProvisioningRepository;
 use EcommerceSaasManager\Modules\Provisioning\ProvisioningRestController;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
@@ -580,6 +581,11 @@ final class Plugin {
 		// shop/related/cart kept showing the grey placeholder
 		// while homepage cards showed demo photos.
 		add_action( 'init', array( $this, 'maybe_sideload_sample_product_images' ), 21 );
+		// One-time per-store upgrade (v1.20.11): standard default
+		// Shipping/Return/Refund/Terms/Privacy policy content for
+		// existing stores — missing pages created published,
+		// placeholder pages replaced, owner content untouched.
+		add_action( 'init', array( PolicyPages::class, 'maybe_upgrade_existing_store' ), 22 );
 		// After migrations/seeding (priority 10), before any output.
 		add_action( 'admin_init', array( $this->plans_admin, 'handle_actions' ), 20 );
 		foreach ( $this->billing_admin_pages as $billing_page ) {
