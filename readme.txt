@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.8
+Stable tag: 1.19.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.19.9 =
+* Reports submenu item and page removed. Old saas-reports URL redirects to the SaaS Dashboard.
 
 = 1.19.8 =
 * Backup & Restore submenu item and page removed (backups are managed at server level). Old saas-backup URL redirects to the SaaS Dashboard.
