@@ -17,6 +17,8 @@
 
 namespace EcommerceSaasManager\Modules\OwnerAuth;
 
+use EcommerceSaasManager\Modules\Design\ColorPatterns;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -252,6 +254,21 @@ class GetStartedShortcode {
 									<option value=""><?php esc_html_e( 'Auto — best design for my category', 'ecommerce-saas-manager' ); ?></option>
 								</select>
 								<p class="esm-gs-error" data-error-for="template_slug" hidden></p>
+							</div>
+							<p class="esm-gs-group-label"><?php esc_html_e( 'Color pattern', 'ecommerce-saas-manager' ); ?></p>
+							<p class="esm-gs-hint"><?php esc_html_e( 'Pick your store colors. We apply them to your header, hero banner, buttons and sections.', 'ecommerce-saas-manager' ); ?></p>
+							<div class="esm-gs-patterns" role="radiogroup" aria-label="<?php esc_attr_e( 'Color pattern', 'ecommerce-saas-manager' ); ?>">
+								<?php foreach ( ColorPatterns::all() as $pattern_slug => $pattern ) : ?>
+									<label class="esm-gs-pattern">
+										<input type="radio" name="color_pattern" value="<?php echo esc_attr( $pattern_slug ); ?>" data-gs-pattern-name="<?php echo esc_attr( $pattern['name'] ); ?>" <?php checked( ColorPatterns::DEFAULT_SLUG, $pattern_slug ); ?>>
+										<span class="esm-gs-pattern-swatches" aria-hidden="true">
+											<?php foreach ( array( 'primary', 'secondary', 'accent', 'background' ) as $swatch ) : ?>
+												<span class="esm-gs-pattern-swatch" style="background:<?php echo esc_attr( $pattern['palette'][ $swatch ] ); ?>"></span>
+											<?php endforeach; ?>
+										</span>
+										<span class="esm-gs-pattern-name"><?php echo esc_html( $pattern['name'] ); ?></span>
+									</label>
+								<?php endforeach; ?>
 							</div>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-subdomain"><?php esc_html_e( 'Store web address', 'ecommerce-saas-manager' ); ?></label>

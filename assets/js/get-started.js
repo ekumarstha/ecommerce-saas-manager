@@ -648,6 +648,10 @@
 				['Business', value('business_name')],
 				['Type', (type ? type.name : '') + (category ? ' — ' + category.name : '')],
 				['Design', templateLabel],
+				['Color pattern', (function () {
+					var checked = $('input[name="color_pattern"]:checked');
+					return checked ? (checked.getAttribute('data-gs-pattern-name') || checked.value) : 'Ocean Blue';
+				})()],
 				['Store address', subdomainInput.value.trim() + suffix],
 				['Location', [value('city'), value('country')].filter(Boolean).join(', ')],
 				['Products', radioValue('products_mode') === 'import'
@@ -769,6 +773,7 @@
 					website_type_id: Number(value('website_type_id')) || 0,
 					business_category_id: Number(value('business_category_id')) || 0,
 					template_slug: value('template_slug'),
+					color_pattern: radioValue('color_pattern') || 'ocean-blue',
 					subdomain: subdomainInput.value.trim(),
 					country: value('country') || 'US',
 					city: value('city'),

@@ -16,6 +16,7 @@ namespace EcommerceSaasManager\Modules\Provisioning;
 
 use EcommerceSaasManager\Modules\Customers\CustomerSettings;
 use EcommerceSaasManager\Modules\Customers\CustomerTables;
+use EcommerceSaasManager\Modules\Design\ColorPatterns;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -961,6 +962,15 @@ trait StoreSetupTrait {
 		$styles['version'] = 3;
 		$styles['isGlobalStylesUserThemeJSON'] = true;
 
+		// Chosen color pattern overrides the template palette (all 8
+		// storefront contract slugs). No pattern answer (for example
+		// admin-created stores) keeps the template palette as-is.
+		$color_pattern = sanitize_key( (string) $this->answer( $ctx, 'color_pattern', '' ) );
+		$pattern_entries = ColorPatterns::palette_entries( $color_pattern );
+		if ( ! $pattern_entries ) {
+			$color_pattern = '';
+		}
+
 		// Branding answers override the template palette.
 		$color_map = array(
 			'primary_color'    => 'primary',
@@ -977,6 +987,10 @@ trait StoreSetupTrait {
 				}
 			}
 		}
+		foreach ( $pattern_entries as $entry ) {
+			$palette[ $entry['slug'] ] = $entry;
+		}
+		// Explicit branding color answers still win over the pattern.
 		foreach ( $color_map as $field => $slug ) {
 			$color = sanitize_hex_color( (string) $this->answer( $ctx, $field, '' ) );
 			if ( $color ) {
@@ -989,6 +1003,30 @@ trait StoreSetupTrait {
 		}
 		if ( $palette ) {
 			$styles['settings']['color']['palette'] = array_values( $palette );
+		}
+
+		if ( '' !== $color_pattern ) {
+			// Point root/link/button styles at the palette presets so
+			// hardcoded template hex values cannot fight the pattern.
+			if ( ! isset( $styles['styles'] ) || ! is_array( $styles['styles'] ) ) {
+				$styles['styles'] = array();
+			}
+			$styles['styles']['color'] = array(
+				'background' => 'var:preset|color|background',
+				'text'       => 'var:preset|color|text',
+			);
+			if ( ! isset( $styles['styles']['elements'] ) || ! is_array( $styles['styles']['elements'] ) ) {
+				$styles['styles']['elements'] = array();
+			}
+			$styles['styles']['elements']['link']   = array(
+				'color' => array( 'text' => 'var:preset|color|primary' ),
+			);
+			$styles['styles']['elements']['button'] = array(
+				'color' => array(
+					'background' => 'var:preset|color|primary',
+					'text'       => '#ffffff',
+				),
+			);
 		}
 
 		$heading_font = sanitize_text_field( (string) $this->answer( $ctx, 'heading_font', '' ) );
@@ -1059,6 +1097,31 @@ trait StoreSetupTrait {
 			)
 		);
 
-		return array( 'global_styles_post_id' => (int) $post_id );
+		// Storefront hand-off: template identity + per-template custom
+		// CSS (theme prints it after its custom.css, scoped by the
+		// body.saas-template-{id} class). Manifest-declared path is
+		// read through TemplatePackage, which constrains it to the
+		// bundled package directory; absent/invalid CSS is skipped.
+		$template_slug = sanitize_title( (string) $ctx['store']->template_slug );
+		update_option( 'saas_storefront_template_id', $template_slug );
+		$template_css = '';
+		if ( ! empty( $manifest['custom_css'] ) && is_string( $manifest['custom_css'] ) ) {
+			$css = TemplatePackage::package_text( $template_slug, $manifest['custom_css'] );
+			if ( is_string( $css ) && '' !== trim( $css ) ) {
+				$template_css = substr( str_ireplace( '</style', '', $css ), 0, 102400 );
+			}
+		}
+		if ( '' !== $template_css ) {
+			update_option( 'saas_storefront_template_css', $template_css );
+		} else {
+			delete_option( 'saas_storefront_template_css' );
+		}
+
+		return array(
+			'global_styles_post_id' => (int) $post_id,
+			'color_pattern'         => $color_pattern,
+			'template_id'           => $template_slug,
+			'template_css'          => '' !== $template_css,
+		);
 	}
 }

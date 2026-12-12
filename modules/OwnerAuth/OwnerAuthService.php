@@ -15,6 +15,7 @@
 
 namespace EcommerceSaasManager\Modules\OwnerAuth;
 
+use EcommerceSaasManager\Modules\Design\ColorPatterns;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Plans\PlanService;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
@@ -426,6 +427,7 @@ class OwnerAuthService {
 	 * Input: name, email, password, plan_slug (or plan_id),
 	 * billing_cycle, website_type_id/slug, business_category_id/slug,
 	 * template_slug (optional, empty = category auto-apply),
+	 * color_pattern (optional preset slug, default Ocean Blue),
 	 * business_name, subdomain, country, city, phone.
 	 *
 	 * @param array $input Raw input.
@@ -567,6 +569,9 @@ class OwnerAuthService {
 				}
 			}
 		}
+		// Color pattern preset (invalid/missing = Ocean Blue default).
+		$color_pattern = ColorPatterns::sanitize( isset( $input['color_pattern'] ) ? $input['color_pattern'] : '' );
+
 		$first_product_name  = isset( $input['first_product_name'] ) ? sanitize_text_field( (string) $input['first_product_name'] ) : '';
 		$first_product_price = isset( $input['first_product_price'] ) ? $this->money_string( $input['first_product_price'] ) : '0';
 
@@ -780,6 +785,7 @@ class OwnerAuthService {
 					'business_phone'          => $phone,
 					'business_country'        => $country,
 					'business_city'           => $city,
+					'color_pattern'           => $color_pattern,
 					'shipping_methods'        => $shipping_methods,
 					'flat_rate_cost'          => $flat_rate_cost,
 					'free_shipping_minimum'   => $free_shipping_minimum,

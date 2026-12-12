@@ -15,6 +15,7 @@
 
 namespace EcommerceSaasManager\Modules\Provisioning;
 
+use EcommerceSaasManager\Modules\Design\ColorPatterns;
 use EcommerceSaasManager\Modules\Payments\BillingAdminTrait;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
@@ -244,6 +245,10 @@ class WebsitesAdminPage {
 				'business_country'        => isset( $_POST['business_country'] ) ? sanitize_text_field( wp_unslash( $_POST['business_country'] ) ) : 'US',
 				'business_city'           => isset( $_POST['business_city'] ) ? sanitize_text_field( wp_unslash( $_POST['business_city'] ) ) : '',
 				'generate_sample_content' => ! empty( $_POST['generate_sample_content'] ),
+				// Blank/invalid = template palette (no pattern override).
+				'color_pattern'           => isset( $_POST['color_pattern'] ) && ColorPatterns::exists( sanitize_key( wp_unslash( $_POST['color_pattern'] ) ) )
+					? sanitize_key( wp_unslash( $_POST['color_pattern'] ) )
+					: '',
 			),
 			// Admin-triggered runs execute immediately (synchronous
 			// fallback); the persisted job still tracks every step.
@@ -424,6 +429,16 @@ class WebsitesAdminPage {
 		}, true );
 		$this->select_row( 'template_slug', __( 'Template (blank = auto-apply by category)', 'ecommerce-saas-manager' ), $templates, function ( $template ) {
 			return array( $template->slug, $template->name . ( ! empty( $template->is_premium ) ? ' (Premium)' : '' ) );
+		}, true );
+		$color_patterns = array();
+		foreach ( ColorPatterns::all() as $pattern_slug => $pattern ) {
+			$color_patterns[] = (object) array(
+				'slug' => $pattern_slug,
+				'name' => $pattern['name'],
+			);
+		}
+		$this->select_row( 'color_pattern', __( 'Color pattern (blank = template colors)', 'ecommerce-saas-manager' ), $color_patterns, function ( $pattern ) {
+			return array( $pattern->slug, $pattern->name );
 		}, true );
 
 		$this->text_row( 'business_name', __( 'Business name', 'ecommerce-saas-manager' ), true );

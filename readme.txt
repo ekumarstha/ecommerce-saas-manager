@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.11.1
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,29 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.12.0 =
+* Color pattern choice in onboarding: Get Started Step 2 (beside
+  the design template) now shows 8 preset color patterns as
+  swatch cards (Ocean Blue default, Royal Purple, Emerald Green,
+  Sunset Orange, Rose Pink, Teal, Crimson Red, Charcoal & Gold).
+  The review step shows the chosen pattern; the register endpoint
+  validates the slug against the preset allowlist (invalid or
+  missing falls back to Ocean Blue) and stores it in the store
+  answers.
+* Provisioning applies the chosen pattern as per-site Global
+  Styles palette overrides (primary, secondary, accent,
+  background, surface, text, muted, border), so the storefront
+  top bar, header, hero, sections, footer and buttons recolor
+  together; root/link/button styles point at the palette presets.
+  No pattern chosen (e.g. admin-created stores without a
+  selection) keeps the template palette. Websites > Add Website
+  gained the same optional color pattern select.
+* Provisioning now also sets the storefront hand-off options
+  saas_storefront_template_id (always) and
+  saas_storefront_template_css (only when the template package
+  manifest declares custom_css; read from the bundled package,
+  </style stripped, capped at 100KB, removed when absent).
 
 = 1.11.1 =
 * General templates (general-modern / general-classic v1.1.0,

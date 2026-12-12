@@ -1,0 +1,240 @@
+<?php
+/**
+ * Onboarding color patterns (user directive 2026-12-11).
+ *
+ * Owners pick a color pattern during sign-up; provisioning writes
+ * the pattern as per-site Global Styles palette overrides using the
+ * saas-storefront contract slugs (primary, secondary, accent,
+ * background, surface, text, muted, border), which drive the top
+ * bar, header, hero, sections, footer and buttons. The template's
+ * own palette stays the fallback when no pattern was chosen (for
+ * example admin-created stores without a selection).
+ *
+ * @package EcommerceSaasManager\Modules\Design
+ */
+
+namespace EcommerceSaasManager\Modules\Design;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Preset color pattern catalog.
+ */
+class ColorPatterns {
+
+	/**
+	 * Default pattern slug (platform blue, preselected in wizard).
+	 */
+	const DEFAULT_SLUG = 'ocean-blue';
+
+	/**
+	 * Palette slugs in storefront contract order.
+	 *
+	 * @return string[]
+	 */
+	public static function palette_slugs() {
+		return array( 'primary', 'secondary', 'accent', 'background', 'surface', 'text', 'muted', 'border' );
+	}
+
+	/**
+	 * All patterns keyed by slug: name + full 8-color palette.
+	 *
+	 * Backgrounds/surfaces stay light and text stays dark in every
+	 * pattern so body copy keeps strong contrast; the brand colors
+	 * (primary/secondary/accent) carry the header, hero and buttons.
+	 *
+	 * @return array
+	 */
+	public static function all() {
+		return array(
+			'ocean-blue'    => array(
+				'name'    => __( 'Ocean Blue', 'ecommerce-saas-manager' ),
+				'palette' => array(
+					'primary'    => '#0866f5',
+					'secondary'  => '#09285d',
+					'accent'     => '#ef233c',
+					'background' => '#ffffff',
+					'surface'    => '#f2f7ff',
+					'text'       => '#102344',
+					'muted'      => '#5a6b84',
+					'border'     => '#d7e0ee',
+				),
+			),
+			'royal-purple'  => array(
+				'name'    => __( 'Royal Purple', 'ecommerce-saas-manager' ),
+				'palette' => array(
+					'primary'    => '#7c3aed',
+					'secondary'  => '#2e1065',
+					'accent'     => '#d97706',
+					'background' => '#ffffff',
+					'surface'    => '#f5f0ff',
+					'text'       => '#241243',
+					'muted'      => '#6b5b8f',
+					'border'     => '#e2d6fa',
+				),
+			),
+			'emerald-green' => array(
+				'name'    => __( 'Emerald Green', 'ecommerce-saas-manager' ),
+				'palette' => array(
+					'primary'    => '#059669',
+					'secondary'  => '#064e3b',
+					'accent'     => '#d97706',
+					'background' => '#ffffff',
+					'surface'    => '#ecfdf5',
+					'text'       => '#0b2e25',
+					'muted'      => '#52796b',
+					'border'     => '#c7ebdd',
+				),
+			),
+			'sunset-orange' => array(
+				'name'    => __( 'Sunset Orange', 'ecommerce-saas-manager' ),
+				'palette' => array(
+					'primary'    => '#ea580c',
+					'secondary'  => '#7c2d12',
+					'accent'     => '#be123c',
+					'background' => '#fffbf5',
+					'surface'    => '#fff1e6',
+					'text'       => '#3a1d0d',
+					'muted'      => '#8a6752',
+					'border'     => '#f5d9c3',
+				),
+			),
+			'rose-pink'     => array(
+				'name'    => __( 'Rose Pink', 'ecommerce-saas-manager' ),
+				'palette' => array(
+					'primary'    => '#db2777',
+					'secondary'  => '#831843',
+					'accent'     => '#7c3aed',
+					'background' => '#ffffff',
+					'surface'    => '#fdf2f8',
+					'text'       => '#3d0a22',
+					'muted'      => '#8f5b74',
+					'border'     => '#f5cfe2',
+				),
+			),
+			'teal'          => array(
+				'name'    => __( 'Teal', 'ecommerce-saas-manager' ),
+				'palette' => array(
+					'primary'    => '#0d9488',
+					'secondary'  => '#134e4a',
+					'accent'     => '#ea580c',
+					'background' => '#ffffff',
+					'surface'    => '#effaf8',
+					'text'       => '#0a2e2b',
+					'muted'      => '#527a76',
+					'border'     => '#c9e8e2',
+				),
+			),
+			'crimson-red'   => array(
+				'name'    => __( 'Crimson Red', 'ecommerce-saas-manager' ),
+				'palette' => array(
+					'primary'    => '#dc2626',
+					'secondary'  => '#7f1d1d',
+					'accent'     => '#d97706',
+					'background' => '#ffffff',
+					'surface'    => '#fef2f2',
+					'text'       => '#3b0a0a',
+					'muted'      => '#8a5b5b',
+					'border'     => '#f3d2d2',
+				),
+			),
+			'charcoal-gold' => array(
+				'name'    => __( 'Charcoal & Gold', 'ecommerce-saas-manager' ),
+				'palette' => array(
+					'primary'    => '#1f2430',
+					'secondary'  => '#111318',
+					'accent'     => '#a9821b',
+					'background' => '#ffffff',
+					'surface'    => '#f6f4ee',
+					'text'       => '#1c1e24',
+					'muted'      => '#666a75',
+					'border'     => '#e3ded2',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Whether a slug is a known pattern.
+	 *
+	 * @param string $slug Pattern slug.
+	 * @return bool
+	 */
+	public static function exists( $slug ) {
+		$patterns = self::all();
+		return isset( $patterns[ (string) $slug ] );
+	}
+
+	/**
+	 * Pattern by slug, or null when unknown/empty.
+	 *
+	 * Null is deliberate: provisioning treats it as "no pattern
+	 * chosen" and keeps the template's own palette.
+	 *
+	 * @param string $slug Pattern slug.
+	 * @return array|null
+	 */
+	public static function get( $slug ) {
+		$slug     = sanitize_key( (string) $slug );
+		$patterns = self::all();
+		return isset( $patterns[ $slug ] ) ? $patterns[ $slug ] : null;
+	}
+
+	/**
+	 * Validated slug for registration: unknown input falls back to
+	 * the default pattern (same style as tax_mode/products_mode).
+	 *
+	 * @param mixed $raw Raw input.
+	 * @return string
+	 */
+	public static function sanitize( $raw ) {
+		$slug = sanitize_key( (string) $raw );
+		return self::exists( $slug ) ? $slug : self::DEFAULT_SLUG;
+	}
+
+	/**
+	 * Display name for a slug (default pattern name when unknown).
+	 *
+	 * @param string $slug Pattern slug.
+	 * @return string
+	 */
+	public static function label( $slug ) {
+		$pattern = self::get( $slug );
+		if ( ! $pattern ) {
+			$pattern = self::get( self::DEFAULT_SLUG );
+		}
+		return $pattern['name'];
+	}
+
+	/**
+	 * Global Styles palette entries for a pattern, or empty array
+	 * when the slug is unknown.
+	 *
+	 * @param string $slug Pattern slug.
+	 * @return array List of {slug, color, name} entries.
+	 */
+	public static function palette_entries( $slug ) {
+		$pattern = self::get( $slug );
+		if ( ! $pattern ) {
+			return array();
+		}
+		$entries = array();
+		foreach ( self::palette_slugs() as $palette_slug ) {
+			if ( empty( $pattern['palette'][ $palette_slug ] ) ) {
+				continue;
+			}
+			$color = sanitize_hex_color( $pattern['palette'][ $palette_slug ] );
+			if ( ! $color ) {
+				continue;
+			}
+			$entries[] = array(
+				'slug'  => $palette_slug,
+				'color' => $color,
+				'name'  => ucfirst( $palette_slug ),
+			);
+		}
+		return $entries;
+	}
+}
