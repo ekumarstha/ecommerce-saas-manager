@@ -25,7 +25,11 @@
  * Onboarding Questions page (v1.18.19) so its submenu
  * entry is hidden as well, and Default Answers is a
  * section on the Wizard Settings page (v1.19.2) so its
- * submenu entry is hidden too, while their pages stay
+ * submenu entry is hidden too, and Themes / Plugins
+ * duplicate the native Network Admin Themes/Plugins
+ * screens so their submenu entries are hidden too and
+ * their old URLs redirect to the native screens
+ * (v1.19.4), while the other hidden pages stay
  * reachable by URL
  * for links elsewhere. Remaining submenu pages render designed real-data /
  * grouped-card pages via PlatformAdminPages (v1.19.0) until
@@ -128,7 +132,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -248,6 +252,29 @@ class AdminMenu {
 				$slug,
 				$callback
 			);
+		}
+	}
+
+	/**
+	 * Redirect the removed SaaS Themes/Plugins pages to the
+	 * inbuilt Network Admin Themes/Plugins screens.
+	 *
+	 * Hooked on admin_init so old bookmarks/links to
+	 * admin.php?page=saas-themes|saas-plugins land on the
+	 * native themes.php / plugins.php instead.
+	 */
+	public function maybe_redirect_native_pages() {
+		if ( ! is_network_admin() || ! current_user_can( 'manage_network' ) ) {
+			return;
+		}
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$native = array(
+			'saas-themes'  => 'themes.php',
+			'saas-plugins' => 'plugins.php',
+		);
+		if ( isset( $native[ $page ] ) ) {
+			wp_safe_redirect( network_admin_url( $native[ $page ] ) );
+			exit;
 		}
 	}
 

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.3
+Stable tag: 1.19.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.19.4 =
+* SaaS Themes and Plugins submenu items removed; use the inbuilt Network Admin Themes/Plugins screens. Old saas-themes/saas-plugins URLs redirect to native themes.php/plugins.php.
 
 = 1.19.3 =
 * Subscriptions/Payments/Invoices mobile: small "+ Sub" / "+ Pay" header buttons fit, Owner name bold with small truncated email below, invoice number fully visible in first column, Plan/Status/Renew columns reachable by sideways scroll from first column, status pills scroll in one row; + button fit applied to all admin headers.

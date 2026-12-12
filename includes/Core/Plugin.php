@@ -503,6 +503,7 @@ final class Plugin {
 
 		add_action( 'network_admin_menu', array( $this->admin_menu, 'register' ) );
 		add_action( 'admin_enqueue_scripts', array( $this->admin_menu, 'enqueue_assets' ) );
+		add_action( 'admin_init', array( $this->admin_menu, 'maybe_redirect_native_pages' ) );
 		add_action( 'rest_api_init', array( $this->rest, 'register_routes' ) );
 		add_action( 'rest_api_init', array( $this->customer_rest, 'register_routes' ) );
 		add_action( 'rest_api_init', array( $this->provisioning_rest, 'register_routes' ) );
