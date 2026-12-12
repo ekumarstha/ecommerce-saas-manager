@@ -1,6 +1,6 @@
 /**
  * Get Started wizard — [saas_get_started].
- * Login tab + 4-step register (Account, Website, Plan, Create)
+ * Login + 5-step register (Account, Website, Shipping & Payment, Plan, Create)
  * with live subdomain check and provisioning progress polling.
  */
 (function () {
@@ -133,7 +133,8 @@
 				name: 1, email: 1, password: 1,
 				business_name: 2, website_type: 2, business_category: 2,
 				template_slug: 2, subdomain: 2, country: 2,
-				plan_slug: 3
+				shipping_methods: 3, payment_methods: 3,
+				plan_slug: 4
 			};
 			var firstStep = null;
 			Object.keys(fields).forEach(function (name) {
@@ -406,9 +407,9 @@
 				item.classList.toggle('is-done', n < step);
 			});
 			$('[data-gs-back]').hidden = step === 1;
-			$('[data-gs-next]').hidden = step === 4;
-			$('[data-gs-create]').hidden = step !== 4;
-			if (step === 4) { renderReview(); }
+			$('[data-gs-next]').hidden = step === 5;
+			$('[data-gs-create]').hidden = step !== 5;
+			if (step === 5) { renderReview(); }
 		}
 
 		function validateStep(step) {
@@ -442,6 +443,10 @@
 				}
 			}
 			if (step === 3) {
+				if (!checkedValues('shipping_methods').length) { fail('shipping_methods', 'Please choose at least one shipping method.'); }
+				if (!checkedValues('payment_methods').length) { fail('payment_methods', 'Please choose at least one payment method.'); }
+			}
+			if (step === 4) {
 				if (!state.planSlug) { fail('plan_slug', 'Please choose a plan.'); }
 			}
 			return ok;
@@ -455,11 +460,43 @@
 				});
 				return;
 			}
-			if (validateStep(state.step)) { goToStep(Math.min(4, state.step + 1)); }
+			if (validateStep(state.step)) { goToStep(Math.min(5, state.step + 1)); }
 		});
 		$('[data-gs-back]').addEventListener('click', function () {
 			showAlert('');
 			goToStep(Math.max(1, state.step - 1));
+		});
+
+		function checkedValues(name) {
+			return $$('input[name="' + name + '"]:checked').map(function (el) { return el.value; });
+		}
+		var methodLabels = {
+			free_shipping: 'Free shipping', flat_rate: 'Flat rate', local_pickup: 'Local pickup',
+			cash_on_delivery: 'Cash on delivery', bank_transfer: 'Bank transfer',
+			stripe: 'Card payments (Stripe)', paypal: 'PayPal'
+		};
+		function radioValue(name) {
+			var el = registerForm.querySelector('input[name="' + name + '"]:checked');
+			return el ? el.value : '';
+		}
+		function methodNames(name) {
+			return checkedValues(name).map(function (v) { return methodLabels[v] || v; }).join(', ');
+		}
+		var flatRateToggle = $('[data-gs-flat-rate]');
+		if (flatRateToggle) {
+			flatRateToggle.addEventListener('change', function () {
+				$('[data-gs-flat-cost-wrap]').hidden = !flatRateToggle.checked;
+			});
+		}
+		$$('input[name="selling_locations"]').forEach(function (radio) {
+			radio.addEventListener('change', function () {
+				$('[data-gs-selling-countries]').hidden = radioValue('selling_locations') !== 'countries';
+			});
+		});
+		$$('input[name="tax_mode"]').forEach(function (radio) {
+			radio.addEventListener('change', function () {
+				$('[data-gs-tax-fields]').hidden = radioValue('tax_mode') !== 'manual';
+			});
 		});
 
 		function selectedPlan() {
@@ -482,6 +519,13 @@
 				['Design', templateLabel],
 				['Store address', subdomainInput.value.trim() + suffix],
 				['Location', [value('city'), value('country')].filter(Boolean).join(', ')],
+				['Shipping', methodNames('shipping_methods')],
+				['Payment', methodNames('payment_methods')],
+				['Sell to', radioValue('selling_locations') === 'worldwide' ? 'Worldwide'
+					: radioValue('selling_locations') === 'countries' ? checkedValues('selling_countries').join(', ')
+					: 'Only my country'],
+				['Tax', radioValue('tax_mode') === 'manual' ? ('Charge tax ' + (value('tax_rate') || '0') + '%')
+					: radioValue('tax_mode') === 'exempt' ? 'Tax exempt' : 'Set up later'],
 				['Plan', plan && price ? plan.name + ' — ' + money(price.amount, price.currency) +
 					'/' + (state.cycle === 'yearly' ? 'year' : 'month') +
 					(price.trialEnabled ? ' (' + price.trialDays + '-day free trial)' : '') : (plan ? plan.name : '')]
@@ -571,7 +615,7 @@
 		registerForm.addEventListener('submit', function (event) {
 			event.preventDefault();
 			if (state.submitting) { return; }
-			for (var s = 1; s <= 3; s++) {
+			for (var s = 1; s <= 4; s++) {
 				if (!validateStep(s)) { goToStep(s); return; }
 			}
 			showAlert('');
@@ -594,6 +638,15 @@
 					country: value('country') || 'US',
 					city: value('city'),
 					phone: value('phone'),
+					shipping_methods: checkedValues('shipping_methods'),
+					flat_rate_cost: value('flat_rate_cost'),
+					free_shipping_minimum: value('free_shipping_minimum'),
+					payment_methods: checkedValues('payment_methods'),
+					selling_locations: radioValue('selling_locations') || 'country',
+					selling_countries: checkedValues('selling_countries'),
+					tax_mode: radioValue('tax_mode') || 'later',
+					tax_rate: value('tax_rate'),
+					prices_include_tax: checkedValues('prices_include_tax').length > 0,
 					plan_slug: state.planSlug,
 					billing_cycle: state.cycle
 				}

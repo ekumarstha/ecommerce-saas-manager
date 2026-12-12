@@ -431,6 +431,45 @@ class OwnerAuthService {
 	 * @param array $input Raw input.
 	 * @return array|WP_Error
 	 */
+	/**
+	 * Sanitize a method-choice list against an allowlist.
+	 *
+	 * @param mixed $raw     Raw input (array or comma string).
+	 * @param array $allowed Allowed method ids.
+	 * @param array $default Default when empty/invalid.
+	 * @return array
+	 */
+	private function method_list( $raw, $allowed, $default ) {
+		if ( is_string( $raw ) ) {
+			$raw = explode( ',', $raw );
+		}
+		if ( ! is_array( $raw ) ) {
+			return $default;
+		}
+		$out = array();
+		foreach ( $raw as $item ) {
+			$item = sanitize_key( (string) $item );
+			if ( in_array( $item, $allowed, true ) && ! in_array( $item, $out, true ) ) {
+				$out[] = $item;
+			}
+		}
+		return $out ? $out : $default;
+	}
+
+	/**
+	 * Sanitize a money amount to a plain decimal string.
+	 *
+	 * @param mixed $raw Raw input.
+	 * @return string
+	 */
+	private function money_string( $raw ) {
+		$value = preg_replace( '/[^0-9.]/', '', (string) $raw );
+		if ( '' === $value || ! is_numeric( $value ) ) {
+			return '0';
+		}
+		return (string) max( 0, (float) $value );
+	}
+
 	public function register( $input ) {
 		$input = is_array( $input ) ? $input : array();
 
@@ -449,6 +488,43 @@ class OwnerAuthService {
 		if ( ! in_array( $billing_cycle, array( 'monthly', 'yearly' ), true ) ) {
 			$billing_cycle = 'monthly';
 		}
+
+		// Shipping + payment choices (WooCommerce methods). Defaults:
+		// free shipping + cash on delivery.
+		$shipping_methods = $this->method_list(
+			isset( $input['shipping_methods'] ) ? $input['shipping_methods'] : array(),
+			array( 'free_shipping', 'flat_rate', 'local_pickup' ),
+			array( 'free_shipping' )
+		);
+		$payment_methods = $this->method_list(
+			isset( $input['payment_methods'] ) ? $input['payment_methods'] : array(),
+			array( 'cash_on_delivery', 'bank_transfer', 'stripe', 'paypal', 'square' ),
+			array( 'cash_on_delivery' )
+		);
+		$flat_rate_cost       = isset( $input['flat_rate_cost'] ) ? $this->money_string( $input['flat_rate_cost'] ) : '0';
+		$free_shipping_minimum = isset( $input['free_shipping_minimum'] ) ? $this->money_string( $input['free_shipping_minimum'] ) : '';
+
+		// Selling countries + tax (saved into WooCommerce settings).
+		$selling_locations = isset( $input['selling_locations'] ) ? sanitize_key( (string) $input['selling_locations'] ) : 'country';
+		if ( ! in_array( $selling_locations, array( 'country', 'countries', 'worldwide' ), true ) ) {
+			$selling_locations = 'country';
+		}
+		$selling_countries = array();
+		if ( isset( $input['selling_countries'] ) && is_array( $input['selling_countries'] ) ) {
+			foreach ( $input['selling_countries'] as $code ) {
+				$code = strtoupper( sanitize_text_field( (string) $code ) );
+				if ( preg_match( '/^[A-Z]{2}$/', $code ) && ! in_array( $code, $selling_countries, true ) ) {
+					$selling_countries[] = $code;
+				}
+			}
+		}
+		$tax_mode = isset( $input['tax_mode'] ) ? sanitize_key( (string) $input['tax_mode'] ) : 'later';
+		if ( ! in_array( $tax_mode, array( 'manual', 'later', 'exempt' ), true ) ) {
+			$tax_mode = 'later';
+		}
+		$tax_rate = isset( $input['tax_rate'] ) && is_numeric( $input['tax_rate'] ) ? (float) $input['tax_rate'] : 0;
+		$tax_rate = max( 0, min( 100, $tax_rate ) );
+		$prices_include_tax = ! empty( $input['prices_include_tax'] );
 
 		$fields = array();
 		if ( '' === $name ) {
@@ -660,6 +736,17 @@ class OwnerAuthService {
 					'business_phone'          => $phone,
 					'business_country'        => $country,
 					'business_city'           => $city,
+					'shipping_methods'        => $shipping_methods,
+					'flat_rate_cost'          => $flat_rate_cost,
+					'free_shipping_minimum'   => $free_shipping_minimum,
+					'payment_methods'         => $payment_methods,
+					'selling_locations'       => $selling_locations,
+					'selling_countries'       => $selling_countries,
+					'tax_mode'                => $tax_mode,
+					'tax_rates'               => ( 'manual' === $tax_mode && $tax_rate > 0 )
+						? array( array( 'country' => $country, 'state' => '', 'rate' => $tax_rate, 'name' => 'Tax' ) )
+						: array(),
+					'prices_include_tax'      => $prices_include_tax,
 					'generate_sample_content' => true,
 				),
 			)

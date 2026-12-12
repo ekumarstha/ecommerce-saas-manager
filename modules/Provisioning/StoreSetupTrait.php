@@ -585,7 +585,7 @@ trait StoreSetupTrait {
 	private function step_configure_shipping( &$ctx ) {
 		$methods = $this->list_answer( $ctx, 'shipping_methods' );
 		if ( ! $methods ) {
-			$methods = array( 'flat_rate' );
+			$methods = array( 'free_shipping' );
 		}
 		if ( in_array( 'none', $methods, true ) ) {
 			update_option( 'ecommerce_saas_manager_shipping_methods', array( 'none' ) );

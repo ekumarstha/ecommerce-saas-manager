@@ -171,7 +171,7 @@ class GetStartedShortcode {
 							</div>
 							<p class="esm-gs-error" data-error-for="password" hidden></p>
 						</div>
-						<label class="esm-gs-check">
+						<label class="esm-gs-method">
 							<input type="checkbox" name="remember" value="1">
 							<span><?php esc_html_e( 'Remember me', 'ecommerce-saas-manager' ); ?></span>
 						</label>
@@ -190,8 +190,9 @@ class GetStartedShortcode {
 						<ol class="esm-gs-steps" data-gs-steps>
 							<li class="is-active" data-step-indicator="1"><span>1</span><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></li>
 							<li data-step-indicator="2"><span>2</span><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="3"><span>3</span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="4"><span>4</span><?php esc_html_e( 'Create', 'ecommerce-saas-manager' ); ?></li>
+							<li data-step-indicator="3"><span>3</span><?php esc_html_e( 'Shipping & Payment', 'ecommerce-saas-manager' ); ?></li>
+							<li data-step-indicator="4"><span>4</span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></li>
+							<li data-step-indicator="5"><span>5</span><?php esc_html_e( 'Create', 'ecommerce-saas-manager' ); ?></li>
 						</ol>
 
 						<!-- Step 1: Account -->
@@ -282,8 +283,123 @@ class GetStartedShortcode {
 							</div>
 						</fieldset>
 
-						<!-- Step 3: Plan -->
+						<!-- Step 3: Shipping & Payment -->
 						<fieldset class="esm-gs-step" data-gs-step="3" hidden>
+							<p class="esm-gs-group-label"><?php esc_html_e( 'Shipping methods', 'ecommerce-saas-manager' ); ?></p>
+							<label class="esm-gs-method">
+								<input type="checkbox" name="shipping_methods" value="free_shipping" checked>
+								<span><strong><?php esc_html_e( 'Free shipping', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Customers pay no shipping charge.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<div class="esm-gs-field esm-gs-subfield" data-gs-free-minimum-wrap>
+								<label for="<?php echo esc_attr( $uid ); ?>-free-minimum"><?php esc_html_e( 'Free shipping minimum order (optional)', 'ecommerce-saas-manager' ); ?></label>
+								<input type="number" min="0" step="0.01" id="<?php echo esc_attr( $uid ); ?>-free-minimum" name="free_shipping_minimum" placeholder="0">
+							</div>
+							<label class="esm-gs-method">
+								<input type="checkbox" name="shipping_methods" value="flat_rate" data-gs-flat-rate>
+								<span><strong><?php esc_html_e( 'Flat rate', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'One fixed shipping charge per order.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<div class="esm-gs-field esm-gs-subfield" data-gs-flat-cost-wrap hidden>
+								<label for="<?php echo esc_attr( $uid ); ?>-flat-cost"><?php esc_html_e( 'Flat rate cost', 'ecommerce-saas-manager' ); ?></label>
+								<input type="number" min="0" step="0.01" id="<?php echo esc_attr( $uid ); ?>-flat-cost" name="flat_rate_cost" placeholder="5.00">
+							</div>
+							<label class="esm-gs-method">
+								<input type="checkbox" name="shipping_methods" value="local_pickup">
+								<span><strong><?php esc_html_e( 'Local pickup', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Customers pick up from your location.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<p class="esm-gs-error" data-error-for="shipping_methods" hidden></p>
+
+							<p class="esm-gs-group-label"><?php esc_html_e( 'Payment methods', 'ecommerce-saas-manager' ); ?></p>
+							<label class="esm-gs-method">
+								<input type="checkbox" name="payment_methods" value="cash_on_delivery" checked>
+								<span><strong><?php esc_html_e( 'Cash on delivery', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Customers pay cash when the order arrives.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<label class="esm-gs-method">
+								<input type="checkbox" name="payment_methods" value="bank_transfer">
+								<span><strong><?php esc_html_e( 'Bank transfer', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Customers pay directly into your bank account.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<label class="esm-gs-method">
+								<input type="checkbox" name="payment_methods" value="stripe">
+								<span><strong><?php esc_html_e( 'Card payments (Stripe)', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Connect your Stripe account after setup.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<label class="esm-gs-method">
+								<input type="checkbox" name="payment_methods" value="paypal">
+								<span><strong><?php esc_html_e( 'PayPal', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Connect your PayPal account after setup.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<p class="esm-gs-error" data-error-for="payment_methods" hidden></p>
+
+							<p class="esm-gs-group-label"><?php esc_html_e( 'Where will you sell?', 'ecommerce-saas-manager' ); ?></p>
+							<label class="esm-gs-method">
+								<input type="radio" name="selling_locations" value="country" checked>
+								<span><strong><?php esc_html_e( 'Only my country', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Sell only in the country you chose above (for example, only USA).', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<label class="esm-gs-method">
+								<input type="radio" name="selling_locations" value="countries" data-gs-selling-specific>
+								<span><strong><?php esc_html_e( 'Specific countries', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Choose the countries you sell to.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<div class="esm-gs-subfield" data-gs-selling-countries hidden>
+								<?php
+								$selling_options = array(
+									'US' => __( 'United States', 'ecommerce-saas-manager' ),
+									'CA' => __( 'Canada', 'ecommerce-saas-manager' ),
+									'GB' => __( 'United Kingdom', 'ecommerce-saas-manager' ),
+									'AU' => __( 'Australia', 'ecommerce-saas-manager' ),
+									'IN' => __( 'India', 'ecommerce-saas-manager' ),
+									'NP' => __( 'Nepal', 'ecommerce-saas-manager' ),
+								);
+								foreach ( $selling_options as $code => $label ) :
+									?>
+									<label class="esm-gs-check">
+										<input type="checkbox" name="selling_countries" value="<?php echo esc_attr( $code ); ?>" <?php checked( 'US', $code ); ?>>
+										<?php echo esc_html( $label ); ?>
+									</label>
+								<?php endforeach; ?>
+							</div>
+							<label class="esm-gs-method">
+								<input type="radio" name="selling_locations" value="worldwide">
+								<span><strong><?php esc_html_e( 'Worldwide', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Sell to all countries.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+
+							<p class="esm-gs-group-label"><?php esc_html_e( 'Tax', 'ecommerce-saas-manager' ); ?></p>
+							<label class="esm-gs-method">
+								<input type="radio" name="tax_mode" value="later" checked>
+								<span><strong><?php esc_html_e( 'Set up tax later', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'No tax charged until you configure it.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<label class="esm-gs-method">
+								<input type="radio" name="tax_mode" value="manual" data-gs-tax-manual>
+								<span><strong><?php esc_html_e( 'Charge tax', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Enter your tax rate for your country.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<div class="esm-gs-subfield" data-gs-tax-fields hidden>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-tax-rate"><?php esc_html_e( 'Tax rate (%)', 'ecommerce-saas-manager' ); ?></label>
+									<input type="number" min="0" max="100" step="0.01" id="<?php echo esc_attr( $uid ); ?>-tax-rate" name="tax_rate" placeholder="8.25">
+								</div>
+								<label class="esm-gs-check">
+									<input type="checkbox" name="prices_include_tax" value="1">
+									<?php esc_html_e( 'My prices already include tax', 'ecommerce-saas-manager' ); ?>
+								</label>
+							</div>
+							<label class="esm-gs-method">
+								<input type="radio" name="tax_mode" value="exempt">
+								<span><strong><?php esc_html_e( 'Tax exempt', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Do not charge tax.', 'ecommerce-saas-manager' ); ?></small></span>
+							</label>
+							<p class="esm-gs-muted"><?php esc_html_e( 'Shipping, payment, selling countries and tax are saved in your store WooCommerce settings. You can change them anytime in your store admin.', 'ecommerce-saas-manager' ); ?></p>
+						</fieldset>
+
+						<!-- Step 4: Plan -->
+						<fieldset class="esm-gs-step" data-gs-step="4" hidden>
 							<div class="esm-gs-cycle" role="group" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
 								<button type="button" class="is-active" data-gs-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
 								<button type="button" data-gs-cycle="yearly"><?php esc_html_e( 'Yearly', 'ecommerce-saas-manager' ); ?></button>
@@ -292,8 +408,8 @@ class GetStartedShortcode {
 							<p class="esm-gs-error" data-error-for="plan_slug" hidden></p>
 						</fieldset>
 
-						<!-- Step 4: Review + create -->
-						<fieldset class="esm-gs-step" data-gs-step="4" hidden>
+						<!-- Step 5: Review + create -->
+						<fieldset class="esm-gs-step" data-gs-step="5" hidden>
 							<div class="esm-gs-review" data-gs-review></div>
 							<p class="esm-gs-muted"><?php esc_html_e( 'We will create your account, start your trial and generate your store with sample products. You can change everything later.', 'ecommerce-saas-manager' ); ?></p>
 						</fieldset>
