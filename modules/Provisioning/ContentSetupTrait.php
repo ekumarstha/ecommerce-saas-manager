@@ -522,7 +522,22 @@ trait ContentSetupTrait {
 		if ( isset( $patterns[ $slug ] ) ) {
 			$content = TemplatePackage::package_text( $ctx['store']->template_slug, $patterns[ $slug ] );
 			if ( null !== $content && '' !== trim( $content ) ) {
-				return TemplatePackage::substitute( $content, $business );
+				$content = TemplatePackage::substitute( $content, $business );
+				// The page template already prints the page title as the
+				// one heading; strip a leading content heading that
+				// repeats it (older packages) so titles never stack.
+				$content = preg_replace(
+					'/^\s*<!-- wp:heading[^>]*-->\s*<h[12][^>]*>\s*' . preg_quote( $title, '/' ) . '\s*<\/h[12]>\s*<!-- \/wp:heading -->\s*/i',
+					'',
+					$content,
+					1
+				);
+				// Categories page: the title is the heading; a second
+				// "Browse Categories" grid heading only duplicates it.
+				if ( 'product-categories' === $slug ) {
+					$content = str_replace( '"heading":"Browse Categories"', '"heading":""', $content );
+				}
+				return $content;
 			}
 		}
 
@@ -541,10 +556,12 @@ trait ContentSetupTrait {
 			case 'wishlist':
 				return "<!-- wp:paragraph -->\n<p>" . esc_html__( 'Products you save to your wishlist will appear here.', 'ecommerce-saas-manager' ) . "</p>\n<!-- /wp:paragraph -->\n";
 			case 'faq':
-				return "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">" . esc_html__( 'Frequently Asked Questions', 'ecommerce-saas-manager' ) . "</h2>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>" . esc_html__( 'Add your most common customer questions and answers here.', 'ecommerce-saas-manager' ) . "</p>\n<!-- /wp:paragraph -->\n";
+				// Page title is the heading; no repeated content heading.
+				return "<!-- wp:paragraph -->\n<p>" . esc_html__( 'Add your most common customer questions and answers here.', 'ecommerce-saas-manager' ) . "</p>\n<!-- /wp:paragraph -->\n";
 			default:
 				// Legal drafts and any other page: owner-review starter.
-				return "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">" . esc_html( $title ) . "</h2>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>"
+				// Page title is the heading; no repeated content heading.
+				return "<!-- wp:paragraph -->\n<p>"
 					. esc_html(
 						sprintf(
 							/* translators: %s: business name. */
