@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.16
+Stable tag: 1.20.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,7 +210,10 @@ Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
 
-= 1.20.16 =
+= 1.20.17 =
+* Billing > Payment Methods "Choose a plan" now opens the dashboard Plans page (with the owner's subscription when available) instead of Add Website. Same fix for the Subscriptions "See plans" empty state, the My Websites Renew fallback, and unpaid-invoice "Pay Now" (now Plans page for that invoice's subscription).
+
+= 1.20.17 =
 * Renew no longer opens a popup: Renew / Manage Plan opens the dashboard Plans page (new sidebar section), where the owner selects a plan (monthly/yearly, current plan marked) and clicks Pay by Stripe there. Multiple subscriptions first pick the website; cancel/failure returns to the Plans page.
 
 = 1.20.15 =

@@ -322,6 +322,24 @@ class OwnerDashboardShortcode {
 	}
 
 	/**
+	 * Plans page URL, carrying the subscription when known
+	 * (one subscription defaults to it; several open the
+	 * Plans page website picker; none still opens Plans).
+	 *
+	 * @param array    $data            Owner data.
+	 * @param int|null $subscription_id Specific subscription.
+	 * @return string
+	 */
+	private function plans_url( $data, $subscription_id = null ) {
+		if ( ! $subscription_id && ! empty( $data['subscriptions'] ) && 1 === count( $data['subscriptions'] ) ) {
+			$subscription_id = (int) $data['subscriptions'][0]['id'];
+		}
+		return $subscription_id
+			? $this->section_url( 'plans', array( 'subscription_id' => (int) $subscription_id ) )
+			: $this->section_url( 'plans' );
+	}
+
+	/**
 	 * Gather this owner's real data (current-user scoped only).
 	 *
 	 * @return array
@@ -848,7 +866,7 @@ class OwnerDashboardShortcode {
 										<?php if ( $sub ) : ?>
 											<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $this->section_url( 'plans', array( 'subscription_id' => (int) $sub['id'] ) ) ); ?>"><?php esc_html_e( 'Renew', 'ecommerce-saas-manager' ); ?></a>
 										<?php else : ?>
-											<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Renew', 'ecommerce-saas-manager' ); ?></a>
+											<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $this->plans_url( $data ) ); ?>"><?php esc_html_e( 'Renew', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
 										<?php if ( ! in_array( $store['status'], array( 'preview', 'draft' ), true ) ) : ?>
 											<form method="post" class="esm-dash-delete-form" data-esm-delete-website data-store-name="<?php echo esc_attr( $store['name'] ); ?>">
@@ -1061,7 +1079,7 @@ class OwnerDashboardShortcode {
 			<?php if ( ! $data['subscriptions'] ) : ?>
 				<div class="esm-dash-empty text-center">
 					<p><?php esc_html_e( 'No subscription yet. Choose a plan when you create your website.', 'ecommerce-saas-manager' ); ?></p>
-					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'See plans', 'ecommerce-saas-manager' ); ?></a>
+					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $this->plans_url( $data ) ); ?>"><?php esc_html_e( 'See plans', 'ecommerce-saas-manager' ); ?></a>
 				</div>
 			<?php else : ?>
 				<div class="table-responsive">
@@ -1227,7 +1245,7 @@ class OwnerDashboardShortcode {
 											<?php elseif ( $paid ) : ?>
 												<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost" href="<?php echo esc_url( wp_nonce_url( $this->section_url( 'billing', array( 'invoice' => (int) $invoice->id, 'download' => 1 ) ), 'esm_invoice_download_' . (int) $invoice->id ) ); ?>">⬇ <?php esc_html_e( 'Download', 'ecommerce-saas-manager' ); ?></a>
 											<?php elseif ( ! $paid ) : ?>
-												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $this->section_url( 'subscriptions' ) ); ?>" title="<?php esc_attr_e( 'Online payment is not connected yet — manage your plan here.', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
+												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $this->plans_url( $data, $invoice->subscription_id ? (int) $invoice->subscription_id : null ) ); ?>" title="<?php esc_attr_e( 'Online payment is not connected yet — choose a plan and pay here.', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
 											<?php endif; ?>
 										</td>
 									</tr>
@@ -1260,7 +1278,7 @@ class OwnerDashboardShortcode {
 			<p class="esm-dash-muted"><?php esc_html_e( 'Your card is saved securely with Stripe. Card details are never stored on MyEcommercey.', 'ecommerce-saas-manager' ); ?></p>
 		<?php else : ?>
 			<p class="esm-dash-muted"><?php esc_html_e( 'No saved payment method yet. When you pay for a plan by card, it will be saved securely with our payment provider and shown here.', 'ecommerce-saas-manager' ); ?></p>
-			<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Choose a plan', 'ecommerce-saas-manager' ); ?></a>
+			<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $this->plans_url( $data ) ); ?>"><?php esc_html_e( 'Choose a plan', 'ecommerce-saas-manager' ); ?></a>
 		<?php endif; ?>
 		<?php
 	}
