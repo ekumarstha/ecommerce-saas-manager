@@ -423,10 +423,48 @@ class PolicyPages {
 					update_option( 'woocommerce_terms_page_id', (int) $page->ID );
 				}
 			}
+			self::maybe_add_contact_form();
 			update_option( 'ecommerce_saas_manager_policy_pages_v1', 1 );
 		} catch ( \Throwable $e ) {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Degrade, never break storefront.
 			error_log( 'SaaS policy pages upgrade failed: ' . $e->getMessage() );
 		}
+	}
+
+	/**
+	 * Existing stores: contact page must have a real contact form
+	 * (right column; info/hours left via the storefront contact
+	 * grid). Pages that already contain any form are untouched.
+	 * Missing info/hours blocks are added so the left column is
+	 * never empty. Runs inside the one-time upgrade above.
+	 */
+	private static function maybe_add_contact_form() {
+		$page = get_page_by_path( 'contact', OBJECT, 'page' );
+		if ( ! $page ) {
+			return;
+		}
+		$content = (string) $page->post_content;
+		if ( false !== strpos( $content, 'saas/contact-form' ) || false !== stripos( $content, '<form' ) ) {
+			return;
+		}
+		$prefix = '';
+		if ( false === strpos( $content, 'saas/contact-info' ) ) {
+			$prefix .= "<!-- wp:saas/contact-info /-->\n\n";
+		}
+		if ( false === strpos( $content, 'saas/business-hours' ) ) {
+			$prefix .= "<!-- wp:saas/business-hours {\"heading\":\"Business Hours\"} /-->\n\n";
+		}
+		$form = "<!-- wp:saas/contact-form {\"heading\":\"Send Us a Message\"} /-->\n\n";
+		$pos  = strpos( $content, '<!-- wp:saas/newsletter' );
+		$content = false !== $pos
+			? $prefix . substr( $content, 0, $pos ) . $form . substr( $content, $pos )
+			: $prefix . $content . "\n" . $form;
+		wp_update_post(
+			array(
+				'ID'           => (int) $page->ID,
+				'post_content' => wp_slash( $content ),
+			)
+		);
+		update_post_meta( (int) $page->ID, '_saas_contact_form_default', 'v1' );
 	}
 }

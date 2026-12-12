@@ -534,6 +534,16 @@ trait ContentSetupTrait {
 				);
 				// Categories page: the title is the heading; a second
 				// "Browse Categories" grid heading only duplicates it.
+				if ( 'contact' === $slug && false === strpos( $content, 'saas/contact-form' ) ) {
+					// Real contact form on the right (info/hours left via
+					// storefront contact grid); some packages shipped
+					// only a newsletter block on the contact page.
+					$form = "<!-- wp:saas/contact-form {\"heading\":\"Send Us a Message\"} /-->\n\n";
+					$pos  = strpos( $content, '<!-- wp:saas/newsletter' );
+					$content = false !== $pos
+						? substr( $content, 0, $pos ) . $form . substr( $content, $pos )
+						: $content . "\n" . $form;
+				}
 				if ( 'product-categories' === $slug ) {
 					$content = str_replace( '"heading":"Browse Categories"', '"heading":""', $content );
 				}
