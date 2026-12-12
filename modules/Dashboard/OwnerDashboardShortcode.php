@@ -31,6 +31,7 @@
 namespace EcommerceSaasManager\Modules\Dashboard;
 
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
+use EcommerceSaasManager\Security\Security;
 use EcommerceSaasManager\Modules\OwnerAuth\OwnerAuthService;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
@@ -61,6 +62,9 @@ class OwnerDashboardShortcode {
 	/** @var InvoiceService|null */
 	private $invoices;
 
+	/** @var Security|null */
+	private $security;
+
 	/**
 	 * Constructor.
 	 *
@@ -69,19 +73,22 @@ class OwnerDashboardShortcode {
 	 * @param SubscriptionService        $subscriptions Subscription service.
 	 * @param PlanRepository             $plans Plan repository.
 	 * @param InvoiceService|null        $invoices Invoice service (billing).
+	 * @param Security|null              $security Credential encryption (SMTP).
 	 */
 	public function __construct(
 		WebsiteProvisioningService $provisioning,
 		SubscriptionRepository $subscriptions_repository,
 		SubscriptionService $subscriptions,
 		PlanRepository $plans,
-		$invoices = null
+		$invoices = null,
+		$security = null
 	) {
 		$this->provisioning             = $provisioning;
 		$this->subscriptions_repository = $subscriptions_repository;
 		$this->subscriptions            = $subscriptions;
 		$this->plans                    = $plans;
 		$this->invoices                 = $invoices;
+		$this->security                 = $security;
 	}
 
 	/**
@@ -162,6 +169,7 @@ class OwnerDashboardShortcode {
 	 * settings form POSTs before any output.
 	 */
 	public function maybe_takeover() {
+		$this->maybe_download_invoice();
 		$this->maybe_handle_post();
 
 		if ( ! $this->is_dashboard_page() ) {
@@ -186,6 +194,48 @@ class OwnerDashboardShortcode {
 			<?php wp_footer(); ?>
 		</body>
 		</html>
+		<?php
+		exit;
+	}
+
+	/**
+	 * Download one of the owner's invoices as a printable HTML file.
+	 * Owner-checked + nonce; never another owner's invoice.
+	 */
+	private function maybe_download_invoice() {
+		if ( empty( $_GET['download'] ) || empty( $_GET['invoice'] ) || ! $this->invoices ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked below.
+			return;
+		}
+		if ( ! is_user_logged_in() || ! $this->is_dashboard_page() ) {
+			return;
+		}
+		$invoice_id = absint( wp_unslash( $_GET['invoice'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked next.
+		check_admin_referer( 'esm_invoice_download_' . $invoice_id );
+		$invoice = $this->invoices->repository()->get( $invoice_id );
+		if ( ! $invoice || (int) $invoice->owner_id !== get_current_user_id() ) {
+			wp_die( esc_html__( 'Invoice not found.', 'ecommerce-saas-manager' ), 404 );
+		}
+		$user   = wp_get_current_user();
+		$number = $invoice->invoice_number ? $invoice->invoice_number : '#' . (int) $invoice->id;
+		$amount = (float) $invoice->total > 0 ? (float) $invoice->total : (float) $invoice->amount_due;
+		header( 'Content-Type: text/html; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="invoice-' . sanitize_file_name( $number ) . '.html"' );
+		?>
+		<!DOCTYPE html><html><head><meta charset="utf-8">
+		<title><?php echo esc_html( sprintf( 'Invoice %s', $number ) ); ?></title>
+		<style>body{font-family:Arial,sans-serif;color:#111827;max-width:720px;margin:40px auto;padding:0 20px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #e5e7eb;padding:10px;text-align:left}.muted{color:#6b7280}</style>
+		</head><body>
+		<h1><?php echo esc_html( get_bloginfo( 'name' ) ); ?></h1>
+		<h2><?php echo esc_html( sprintf( 'Invoice %s', $number ) ); ?></h2>
+		<p class="muted"><?php echo esc_html( $user->display_name . ' · ' . $user->user_email ); ?></p>
+		<table>
+			<tr><th>Amount</th><td><?php echo esc_html( $this->money( $amount, $invoice->currency ) ); ?></td></tr>
+			<tr><th>Status</th><td><?php echo esc_html( ucfirst( (string) $invoice->status ) ); ?></td></tr>
+			<tr><th>Issue date</th><td><?php echo esc_html( $this->format_date( $invoice->issued_at ) ); ?></td></tr>
+			<tr><th>Due date</th><td><?php echo esc_html( $this->format_date( $invoice->due_at ) ? $this->format_date( $invoice->due_at ) : '—' ); ?></td></tr>
+		</table>
+		<p class="muted">Print this file to PDF from your browser if you need a PDF copy.</p>
+		</body></html>
 		<?php
 		exit;
 	}
@@ -398,7 +448,20 @@ class OwnerDashboardShortcode {
 					<div class="card esm-dash-card esm-dash-login">
 						<h2><?php esc_html_e( 'My Dashboard', 'ecommerce-saas-manager' ); ?></h2>
 						<p><?php esc_html_e( 'Log in to manage your ecommerce website, plan and account.', 'ecommerce-saas-manager' ); ?></p>
-						<p class="esm-dash-actions d-flex flex-wrap gap-2">
+						<h4 class="mt-4"><?php esc_html_e( 'Domains', 'ecommerce-saas-manager' ); ?></h4>
+		<?php if ( $data['stores'] ) : ?>
+			<ul class="list-group list-group-flush esm-dash-facts">
+				<?php foreach ( $data['stores'] as $store ) : ?>
+					<li class="list-group-item d-flex justify-content-between gap-3 px-0">
+						<span><?php echo esc_html( $store['name'] ); ?><br><a href="<?php echo esc_url( $store['url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( preg_replace( '#^https?://#', '', $store['url'] ) ); ?></a></span>
+						<span class="esm-dash-muted"><?php echo esc_html( ! empty( $store['custom_domain'] ) ? $store['custom_domain'] : __( 'Custom domain: not connected (coming soon)', 'ecommerce-saas-manager' ) ); ?></span>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		<?php else : ?>
+			<p class="esm-dash-muted"><?php esc_html_e( 'No websites yet. Your store address and custom domain will appear here.', 'ecommerce-saas-manager' ); ?></p>
+		<?php endif; ?>
+		<p class="esm-dash-actions d-flex flex-wrap gap-2">
 							<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( home_url( '/get-started/#login' ) ); ?>"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></a>
 							<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( home_url( '/get-started/' ) ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
 						</p>
@@ -910,10 +973,10 @@ class OwnerDashboardShortcode {
 												<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost" href="<?php echo esc_url( $invoice->provider_pdf_url ); ?>" target="_blank" rel="noopener">⬇ <?php esc_html_e( 'PDF', 'ecommerce-saas-manager' ); ?></a>
 											<?php elseif ( ! $paid && ! empty( $invoice->provider_hosted_url ) ) : ?>
 												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $invoice->provider_hosted_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
+											<?php elseif ( $paid ) : ?>
+												<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost" href="<?php echo esc_url( wp_nonce_url( $this->section_url( 'billing', array( 'invoice' => (int) $invoice->id, 'download' => 1 ) ), 'esm_invoice_download_' . (int) $invoice->id ) ); ?>">⬇ <?php esc_html_e( 'Download', 'ecommerce-saas-manager' ); ?></a>
 											<?php elseif ( ! $paid ) : ?>
-												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['get_started_url'] ); ?>"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
-											<?php else : ?>
-												<span class="esm-dash-muted">—</span>
+												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $this->section_url( 'subscriptions' ) ); ?>" title="<?php esc_attr_e( 'Online payment is not connected yet — manage your plan here.', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
 											<?php endif; ?>
 										</td>
 									</tr>
@@ -1002,12 +1065,9 @@ class OwnerDashboardShortcode {
 					case 'notifications':
 						$this->render_settings_notifications( $data );
 						break;
-					case 'smtp':
-						$this->render_coming_soon(
-							__( 'Email (SMTP) Settings', 'ecommerce-saas-manager' ),
-							__( 'Send store emails from your own email address. SMTP connection is not configured yet — your store emails currently use the platform sender.', 'ecommerce-saas-manager' )
-						);
-						break;
+				case 'smtp':
+					$this->render_settings_smtp( $data );
+					break;
 					case 'api':
 						$this->render_coming_soon(
 							__( 'API Settings', 'ecommerce-saas-manager' ),
@@ -1041,6 +1101,7 @@ class OwnerDashboardShortcode {
 			'profile_updated'       => array( 'success', __( 'Your profile has been updated.', 'ecommerce-saas-manager' ) ),
 			'password_updated'      => array( 'success', __( 'Your password has been changed.', 'ecommerce-saas-manager' ) ),
 			'notifications_updated' => array( 'success', __( 'Notification preferences saved.', 'ecommerce-saas-manager' ) ),
+			'smtp_updated'          => array( 'success', __( 'SMTP settings saved securely. Sending is not connected yet.', 'ecommerce-saas-manager' ) ),
 			'name_required'         => array( 'danger', __( 'Please enter your name.', 'ecommerce-saas-manager' ) ),
 			'current_password'      => array( 'danger', __( 'Your current password is incorrect.', 'ecommerce-saas-manager' ) ),
 			'password_mismatch'     => array( 'danger', __( 'The new passwords do not match.', 'ecommerce-saas-manager' ) ),
@@ -1063,7 +1124,7 @@ class OwnerDashboardShortcode {
 		?>
 		<h3><?php esc_html_e( 'Profile Settings', 'ecommerce-saas-manager' ); ?></h3>
 		<p class="esm-dash-muted"><?php esc_html_e( 'Update your personal information.', 'ecommerce-saas-manager' ); ?></p>
-		<p><span class="esm-dash-avatar esm-dash-avatar-lg" aria-hidden="true"><?php echo esc_html( $this->initials( $user->display_name ) ); ?></span></p>
+		<p><span class="esm-dash-avatar-wrap"><span class="esm-dash-avatar esm-dash-avatar-lg" aria-hidden="true"><?php echo esc_html( $this->initials( $user->display_name ) ); ?></span><span class="esm-dash-avatar-badge" aria-hidden="true">📷</span></span></p>
 		<form method="post" action="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => 'profile' ) ) ); ?>">
 			<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
 			<input type="hidden" name="esm_dashboard_action" value="profile">
@@ -1142,7 +1203,7 @@ class OwnerDashboardShortcode {
 		$saved = is_array( $saved ) ? $saved : array();
 		?>
 		<h3><?php esc_html_e( 'Notifications', 'ecommerce-saas-manager' ); ?></h3>
-		<p class="esm-dash-muted"><?php esc_html_e( 'Choose which emails you receive.', 'ecommerce-saas-manager' ); ?></p>
+		<p class="esm-dash-muted"><?php esc_html_e( 'Choose which emails you receive. Preferences are saved now; email delivery starts when platform email (SMTP) is configured.', 'ecommerce-saas-manager' ); ?></p>
 		<form method="post" action="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => 'notifications' ) ) ); ?>">
 			<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
 			<input type="hidden" name="esm_dashboard_action" value="notifications">
@@ -1156,6 +1217,48 @@ class OwnerDashboardShortcode {
 			<div class="text-end">
 				<button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Save Changes', 'ecommerce-saas-manager' ); ?></button>
 			</div>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Email (SMTP) panel: settings saved encrypted; sending not yet
+	 * connected (honest note), password write-only, never echoed.
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_settings_smtp( $data ) {
+		$saved = get_user_meta( (int) $data['user']->ID, 'ecommerce_saas_manager_smtp', true );
+		$saved = is_array( $saved ) ? $saved : array();
+		$val   = function ( $key, $default = '' ) use ( $saved ) {
+			return isset( $saved[ $key ] ) ? (string) $saved[ $key ] : $default;
+		};
+		?>
+		<h3><?php esc_html_e( 'Email (SMTP) Settings', 'ecommerce-saas-manager' ); ?></h3>
+		<p class="esm-dash-muted"><?php esc_html_e( 'Save your own SMTP details to send store emails from your address. Sending is not connected yet — until it is switched on, store emails use the platform sender and these details are only stored securely.', 'ecommerce-saas-manager' ); ?></p>
+		<form method="post" action="<?php echo esc_url( $this->section_url( 'settings', array( 'sub' => 'smtp' ) ) ); ?>">
+			<?php wp_nonce_field( 'esm_dashboard_profile' ); ?>
+			<input type="hidden" name="esm_dashboard_action" value="smtp">
+			<div class="mb-3"><label class="form-label" for="esm-smtp-host"><?php esc_html_e( 'SMTP Host', 'ecommerce-saas-manager' ); ?></label>
+			<input class="form-control" type="text" id="esm-smtp-host" name="smtp_host" value="<?php echo esc_attr( $val( 'host' ) ); ?>" placeholder="smtp.example.com"></div>
+			<div class="mb-3"><label class="form-label" for="esm-smtp-port"><?php esc_html_e( 'Port', 'ecommerce-saas-manager' ); ?></label>
+			<input class="form-control" type="number" id="esm-smtp-port" name="smtp_port" min="1" max="65535" value="<?php echo esc_attr( $val( 'port', '587' ) ); ?>"></div>
+			<div class="mb-3"><label class="form-label" for="esm-smtp-encryption"><?php esc_html_e( 'Encryption', 'ecommerce-saas-manager' ); ?></label>
+			<select class="form-select" id="esm-smtp-encryption" name="smtp_encryption">
+				<?php foreach ( array( 'tls' => 'TLS', 'ssl' => 'SSL', 'none' => __( 'None', 'ecommerce-saas-manager' ) ) as $k => $label ) : ?>
+					<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $val( 'encryption', 'tls' ), $k ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select></div>
+			<div class="mb-3"><label class="form-label" for="esm-smtp-username"><?php esc_html_e( 'Username', 'ecommerce-saas-manager' ); ?></label>
+			<input class="form-control" type="text" id="esm-smtp-username" name="smtp_username" value="<?php echo esc_attr( $val( 'username' ) ); ?>" autocomplete="off"></div>
+			<div class="mb-3"><label class="form-label" for="esm-smtp-password"><?php esc_html_e( 'Password', 'ecommerce-saas-manager' ); ?></label>
+			<input class="form-control" type="password" id="esm-smtp-password" name="smtp_password" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( ! empty( $saved['password_encrypted'] ) ? __( 'Saved — leave blank to keep', 'ecommerce-saas-manager' ) : '' ); ?>">
+			<div class="form-text"><?php esc_html_e( 'Stored encrypted, never shown again.', 'ecommerce-saas-manager' ); ?></div></div>
+			<div class="mb-3"><label class="form-label" for="esm-smtp-from-name"><?php esc_html_e( 'From Name', 'ecommerce-saas-manager' ); ?></label>
+			<input class="form-control" type="text" id="esm-smtp-from-name" name="smtp_from_name" value="<?php echo esc_attr( $val( 'from_name' ) ); ?>"></div>
+			<div class="mb-3"><label class="form-label" for="esm-smtp-from-email"><?php esc_html_e( 'From Email', 'ecommerce-saas-manager' ); ?></label>
+			<input class="form-control" type="email" id="esm-smtp-from-email" name="smtp_from_email" value="<?php echo esc_attr( $val( 'from_email' ) ); ?>"></div>
+			<div class="text-end"><button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Save Changes', 'ecommerce-saas-manager' ); ?></button></div>
 		</form>
 		<?php
 	}
@@ -1214,7 +1317,7 @@ class OwnerDashboardShortcode {
 			return;
 		}
 		$action = sanitize_key( wp_unslash( $_POST['esm_dashboard_action'] ) );
-		if ( ! in_array( $action, array( 'profile', 'password', 'notifications' ), true ) ) {
+		if ( ! in_array( $action, array( 'profile', 'password', 'notifications', 'smtp' ), true ) ) {
 			return;
 		}
 		check_admin_referer( 'esm_dashboard_profile' );
@@ -1238,6 +1341,30 @@ class OwnerDashboardShortcode {
 				update_user_meta( (int) $user->ID, 'ecommerce_saas_manager_phone', $phone );
 				$notice = 'profile_updated';
 			}
+		} elseif ( 'smtp' === $action ) {
+			$sub   = 'smtp';
+			$saved = get_user_meta( (int) $user->ID, 'ecommerce_saas_manager_smtp', true );
+			$saved = is_array( $saved ) ? $saved : array();
+			$enc   = isset( $_POST['smtp_encryption'] ) ? sanitize_key( wp_unslash( $_POST['smtp_encryption'] ) ) : 'tls';
+			$settings = array(
+				'host'       => isset( $_POST['smtp_host'] ) ? sanitize_text_field( wp_unslash( $_POST['smtp_host'] ) ) : '',
+				'port'       => isset( $_POST['smtp_port'] ) ? min( 65535, max( 1, absint( $_POST['smtp_port'] ) ) ) : 587, // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint sanitizes.
+				'encryption' => in_array( $enc, array( 'tls', 'ssl', 'none' ), true ) ? $enc : 'tls',
+				'username'   => isset( $_POST['smtp_username'] ) ? sanitize_text_field( wp_unslash( $_POST['smtp_username'] ) ) : '',
+				'from_name'  => isset( $_POST['smtp_from_name'] ) ? sanitize_text_field( wp_unslash( $_POST['smtp_from_name'] ) ) : '',
+				'from_email' => isset( $_POST['smtp_from_email'] ) ? sanitize_email( wp_unslash( $_POST['smtp_from_email'] ) ) : '',
+			);
+			$password = isset( $_POST['smtp_password'] ) ? (string) wp_unslash( $_POST['smtp_password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- credential, encrypted below.
+			if ( '' !== $password && $this->security ) {
+				$encrypted = $this->security->encrypt( $password );
+				if ( false !== $encrypted ) {
+					$settings['password_encrypted'] = $encrypted;
+				}
+			} elseif ( ! empty( $saved['password_encrypted'] ) ) {
+				$settings['password_encrypted'] = $saved['password_encrypted'];
+			}
+			update_user_meta( (int) $user->ID, 'ecommerce_saas_manager_smtp', $settings );
+			$notice = 'smtp_updated';
 		} elseif ( 'notifications' === $action ) {
 			$sub    = 'notifications';
 			$posted = isset( $_POST['notify'] ) && is_array( $_POST['notify'] ) ? wp_unslash( $_POST['notify'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- keys allowlisted below.

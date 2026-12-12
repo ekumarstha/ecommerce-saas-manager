@@ -456,7 +456,8 @@ final class Plugin {
 			$subscription_repository,
 			$this->subscription_service,
 			$plan_repository,
-			$this->invoice_service
+			$this->invoice_service,
+			$this->security
 		);
 		$this->owner_dashboard->register();
 
