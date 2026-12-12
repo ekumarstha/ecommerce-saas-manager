@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.15
+Stable tag: 1.20.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.16 =
+* Renew no longer opens a popup: Renew / Manage Plan opens the dashboard Plans page (new sidebar section), where the owner selects a plan (monthly/yearly, current plan marked) and clicks Pay by Stripe there. Multiple subscriptions first pick the website; cancel/failure returns to the Plans page.
 
 = 1.20.15 =
 * Critical fix: escape quotes in the fallback footer policy-links string (unescaped href quotes in ContentSetupTrait caused a PHP parse error / critical error on load in 1.20.13–1.20.14). Full PHP syntax audit of all 91 plugin files passes.
