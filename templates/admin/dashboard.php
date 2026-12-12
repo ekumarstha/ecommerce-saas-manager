@@ -69,6 +69,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<p>
 		<a class="button button-primary" href="<?php echo esc_url( network_admin_url( 'admin.php?page=saas-websites' ) ); ?>"><?php esc_html_e( 'Manage websites', 'ecommerce-saas-manager' ); ?></a>
 		<a class="button" href="<?php echo esc_url( network_admin_url( 'admin.php?page=saas-plans' ) ); ?>"><?php esc_html_e( 'Manage plans', 'ecommerce-saas-manager' ); ?></a>
-		<a class="button" href="<?php echo esc_url( network_admin_url( 'admin.php?page=saas-status' ) ); ?>"><?php esc_html_e( 'System status', 'ecommerce-saas-manager' ); ?></a>
+		<a class="button" href="<?php echo esc_url( network_admin_url( 'admin.php?page=saas-settings' ) ); ?>"><?php esc_html_e( 'Settings', 'ecommerce-saas-manager' ); ?></a>
 	</p>
 </div>
