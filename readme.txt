@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.19
+Stable tag: 1.20.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,11 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.0 =
+* Google (Gmail) authentication works end-to-end. Settings > Authentication: Google Client ID + Client Secret (encrypted, never shown), enable toggle, exact authorized redirect URI + JavaScript origin, and Google Cloud setup steps. OAuth 2.0 authorization-code flow with PKCE, state cookie + server-side state, nonce, and verified-email ID-token checks; secrets/tokens are never logged or stored.
+* Owners: "Continue with Google" on Get Started login/register. Existing owner (Google subject or verified email) is linked and signed in; a new Google owner is created and lands directly on dashboard Add Site onboarding, while owners with a store land on /dashboard/.
+* Store customers: "Continue with Google" on WooCommerce My Account. One main-site callback hands a one-time encrypted completion token to the store, which links/creates the per-store customer and sets its host-only session cookie — customer accounts stay independent per store.
 
 = 1.19.19 =
 * Settings tabs mobile fix: one-line horizontal-scroll pills, no wrap/big block (applies to all tab rows). Email Templates restored in the left menu as its own page and removed from Settings tabs (Settings: General | Email & SMTP | API | Authentication); old Settings Email Templates tab URL and Notifications/Notification Templates URLs redirect to the Email Templates page, template CRUD/groups/+ Template unchanged.

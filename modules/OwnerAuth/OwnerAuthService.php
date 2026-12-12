@@ -1031,6 +1031,154 @@ class OwnerAuthService {
 	}
 
 	// -----------------------------------------------------------------
+	// Google (Gmail) sign-in.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Resolve a verified Google profile to a business owner and
+	 * establish the WordPress session.
+	 *
+	 * Rules (email is already verified by Google — the caller must
+	 * never pass an unverified profile):
+	 * - Known Google subject (user meta) -> that owner.
+	 * - Verified email matching an existing user -> link + owner.
+	 * - No match -> create the owner (random unusable password;
+	 *   password reset can set a real one later).
+	 * - Super admins are refused: the public Google flow must never
+	 *   mint a network-admin session.
+	 * - A Google subject already linked to a different user, or an
+	 *   email whose account is linked to a different subject, is
+	 *   refused instead of silently re-linking.
+	 *
+	 * Redirect: owners with a store land on /dashboard/; owners
+	 * with no store yet (new Google sign-ups) land directly on the
+	 * Add Site onboarding inside the dashboard.
+	 *
+	 * @param array $profile {sub, email, name, first_name, last_name, picture}.
+	 * @return array|\WP_Error Owner payload + redirect_url + is_new.
+	 */
+	public function login_with_google( $profile ) {
+		$profile = is_array( $profile ) ? $profile : array();
+		$sub     = isset( $profile['sub'] ) ? sanitize_text_field( (string) $profile['sub'] ) : '';
+		$email   = isset( $profile['email'] ) ? sanitize_email( (string) $profile['email'] ) : '';
+		if ( '' === $sub || '' === $email || ! is_email( $email ) ) {
+			return new \WP_Error(
+				'esm_google_profile_invalid',
+				__( 'We could not verify your Google account. Please try again or log in with your email and password.', 'ecommerce-saas-manager' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$user   = null;
+		$is_new = false;
+
+		$linked = get_users(
+			array(
+				'meta_key'   => 'ecommerce_saas_manager_google_sub', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one-row lookup by unique subject.
+				'meta_value' => $sub, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one-row lookup by unique subject.
+				'number'     => 1,
+				'fields'     => 'all',
+			)
+		);
+		if ( $linked ) {
+			$user = $linked[0];
+		} else {
+			$existing = get_user_by( 'email', $email );
+			if ( $existing ) {
+				$existing_sub = (string) get_user_meta( (int) $existing->ID, 'ecommerce_saas_manager_google_sub', true );
+				if ( '' !== $existing_sub && $existing_sub !== $sub ) {
+					return new \WP_Error(
+						'esm_google_link_conflict',
+						__( 'This email is already linked to a different Google account. Please log in with your email and password.', 'ecommerce-saas-manager' ),
+						array( 'status' => 409 )
+					);
+				}
+				$user = $existing;
+			}
+		}
+
+		if ( $user && is_super_admin( (int) $user->ID ) ) {
+			return new \WP_Error(
+				'esm_google_super_admin',
+				__( 'Please sign in to Network Admin with your administrator account instead.', 'ecommerce-saas-manager' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		if ( ! $user ) {
+			$name       = isset( $profile['name'] ) ? sanitize_text_field( (string) $profile['name'] ) : '';
+			$first_name = isset( $profile['first_name'] ) ? sanitize_text_field( (string) $profile['first_name'] ) : '';
+			$last_name  = isset( $profile['last_name'] ) ? sanitize_text_field( (string) $profile['last_name'] ) : '';
+			if ( '' === $name ) {
+				$name = trim( $first_name . ' ' . $last_name );
+			}
+			if ( '' === $name ) {
+				$name = self::username_base_from_email( $email );
+			}
+
+			$username = self::username_base_from_email( $email );
+			if ( username_exists( $username ) ) {
+				$suffix = 2;
+				while ( username_exists( $username . $suffix ) ) {
+					$suffix++;
+				}
+				$username = $username . $suffix;
+			}
+
+			$user_id = wp_insert_user(
+				array(
+					'user_login'   => $username,
+					'user_email'   => $email,
+					'user_pass'    => wp_generate_password( 32, true, true ),
+					'display_name' => $name,
+					'first_name'   => $first_name,
+					'last_name'    => $last_name,
+					'role'         => 'subscriber',
+				)
+			);
+			if ( is_wp_error( $user_id ) ) {
+				return new \WP_Error(
+					'esm_google_registration_failed',
+					__( 'We could not create your account. Please try again.', 'ecommerce-saas-manager' ),
+					array( 'status' => 500 )
+				);
+			}
+			$user   = get_userdata( (int) $user_id );
+			$is_new = true;
+		}
+
+		$user_id = (int) $user->ID;
+		update_user_meta( $user_id, self::OWNER_META, 1 );
+		update_user_meta( $user_id, 'ecommerce_saas_manager_google_sub', $sub );
+		update_user_meta( $user_id, 'ecommerce_saas_manager_email_verified', 1 );
+		if ( ! empty( $profile['picture'] ) ) {
+			update_user_meta( $user_id, 'ecommerce_saas_manager_google_picture', esc_url_raw( (string) $profile['picture'] ) );
+		}
+
+		$rest_nonce = $this->establish_session( $user_id, true );
+		$payload    = $this->owner_payload( $user );
+
+		$payload['rest_nonce']   = $rest_nonce;
+		$payload['is_new']       = $is_new;
+		$payload['redirect_url'] = ! empty( $payload['stores'] )
+			? home_url( '/dashboard/' )
+			: home_url( '/dashboard/?section=add-website' );
+
+		if ( $this->logger ) {
+			$this->logger->audit(
+				$is_new ? 'owner.registered_google' : 'owner.login_google',
+				$is_new ? 'Business owner registered with Google.' : 'Business owner logged in with Google.',
+				array(
+					'user_id'    => $user_id,
+					'has_store'  => ! empty( $payload['stores'] ),
+				)
+			);
+		}
+
+		return $payload;
+	}
+
+	// -----------------------------------------------------------------
 	// Login / logout / me.
 	// -----------------------------------------------------------------
 

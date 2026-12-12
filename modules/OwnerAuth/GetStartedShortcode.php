@@ -17,6 +17,7 @@
 
 namespace EcommerceSaasManager\Modules\OwnerAuth;
 
+use EcommerceSaasManager\Modules\Authentication\Google\GoogleAuthService;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -31,6 +32,9 @@ class GetStartedShortcode {
 	/** @var OwnerAuthService|null */
 	private $owner_auth;
 
+	/** @var GoogleAuthService|null */
+	private $google_auth;
+
 	/** @var bool Embedded dashboard Add Website mode. */
 	private $add_mode = false;
 
@@ -40,10 +44,26 @@ class GetStartedShortcode {
 	/**
 	 * Constructor.
 	 *
-	 * @param OwnerAuthService|null $owner_auth Owner auth service (add-website context).
+	 * @param OwnerAuthService|null  $owner_auth Owner auth service (add-website context).
+	 * @param GoogleAuthService|null $google_auth Google sign-in (button + errors).
 	 */
-	public function __construct( $owner_auth = null ) {
-		$this->owner_auth = $owner_auth;
+	public function __construct( $owner_auth = null, $google_auth = null ) {
+		$this->owner_auth  = $owner_auth;
+		$this->google_auth = $google_auth;
+	}
+
+	/**
+	 * "Continue with Google" button + divider ('' when Google
+	 * sign-in is not configured in Settings > Authentication).
+	 *
+	 * @return string HTML.
+	 */
+	private function google_button() {
+		if ( $this->add_mode || ! $this->google_auth ) {
+			return '';
+		}
+		$button = $this->google_auth->button_html( 'owner' );
+		return '' === $button ? '' : $button . $this->google_auth->divider_html();
 	}
 
 	/**
@@ -198,12 +218,19 @@ class GetStartedShortcode {
 				<div class="esm-gs-card">
 
 					<div class="esm-gs-alert" data-gs-alert role="alert" hidden></div>
+					<?php
+					$esm_google_error = isset( $_GET['esm_google_error'] ) ? sanitize_key( wp_unslash( $_GET['esm_google_error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice code.
+					if ( '' !== $esm_google_error && ! $this->add_mode ) :
+						?>
+						<div class="esm-gs-alert is-error" role="alert"><?php echo esc_html( GoogleAuthService::error_message( $esm_google_error ) ); ?></div>
+					<?php endif; ?>
 
 					<?php if ( ! $this->add_mode ) : ?>
 					<!-- Login -->
 					<form class="esm-gs-panel" data-gs-panel="login" novalidate hidden>
 						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Welcome back', 'ecommerce-saas-manager' ); ?></h3>
 						<p class="esm-gs-form-sub"><?php esc_html_e( 'Log in to manage your ecommerce website.', 'ecommerce-saas-manager' ); ?></p>
+						<?php echo $this->google_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
 						<div class="esm-gs-field">
 							<label for="<?php echo esc_attr( $uid ); ?>-login-email"><?php esc_html_e( 'Email', 'ecommerce-saas-manager' ); ?></label>
 							<input type="email" id="<?php echo esc_attr( $uid ); ?>-login-email" name="login" autocomplete="email" required>
@@ -260,6 +287,7 @@ class GetStartedShortcode {
 						<?php if ( ! $this->add_mode ) : ?>
 						<!-- Step 1: Account -->
 						<fieldset class="esm-gs-step" data-gs-step="1">
+							<?php echo $this->google_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-name"><?php esc_html_e( 'Your name', 'ecommerce-saas-manager' ); ?></label>
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-name" name="name" autocomplete="name" required>

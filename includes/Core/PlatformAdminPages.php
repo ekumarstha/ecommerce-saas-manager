@@ -16,6 +16,9 @@
 
 namespace EcommerceSaasManager\Core;
 
+use EcommerceSaasManager\Modules\Authentication\Google\GoogleSettings;
+use EcommerceSaasManager\Security\Security;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -75,6 +78,12 @@ class PlatformAdminPages {
 			echo '</nav>';
 		}
 
+		if ( 'saas-authentication' === $slug ) {
+			self::render_authentication();
+			echo '</div>';
+			return;
+		}
+
 		if ( ! empty( $page['add'] ) ) {
 			printf(
 				'<a data-esm-design-add-link href="%s">%s</a>',
@@ -130,6 +139,97 @@ class PlatformAdminPages {
 			echo '</div>';
 		}
 		echo '</div>';
+	}
+
+
+	/**
+	 * Settings > Authentication tab (v1.20.0): methods table with
+	 * live Google status, Google client settings form (secret
+	 * encrypted, never shown), exact callback URL + setup steps.
+	 */
+	private static function render_authentication() {
+		$settings   = new GoogleSettings( new Security() );
+		$configured = $settings->is_configured();
+		$saved      = isset( $_GET['esm_google_saved'] ) ? sanitize_key( wp_unslash( $_GET['esm_google_saved'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+		if ( '1' === $saved ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Google sign-in settings saved.', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'error' === $saved ) {
+			$message = get_site_transient( 'esm_google_settings_error_' . get_current_user_id() );
+			delete_site_transient( 'esm_google_settings_error_' . get_current_user_id() );
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $message ? $message : __( 'Google sign-in settings could not be saved.', 'ecommerce-saas-manager' ) ) . '</p></div>';
+		}
+
+		self::render_table(
+			array( 'Method', 'Who', 'Status' ),
+			array(
+				array( 'Email + password', 'Business owners', 'Active' ),
+				array( 'Email + password', 'Store customers (per store)', 'Active' ),
+				array( 'Google sign-in', 'Owners / customers', $configured ? 'Active' : 'Pending' ),
+				array( 'Apple sign-in', 'Owners / customers', 'Pending' ),
+				array( 'OTP / phone', 'Store customers', 'Pending' ),
+			),
+			'methods'
+		);
+
+		echo '<section class="esm-design-form-card">';
+		echo '<h2>' . esc_html__( 'Google (Gmail) sign-in', 'ecommerce-saas-manager' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Owners get "Continue with Google" on Get Started and land in their dashboard (new owners go straight to Add Site onboarding). Store customers get it on My Account and sign in to that store only.', 'ecommerce-saas-manager' ) . '</p>';
+		if ( $settings->from_constants() ) {
+			echo '<p><strong>' . esc_html__( 'Client ID and secret are set in wp-config.php constants and cannot be changed here.', 'ecommerce-saas-manager' ) . '</strong></p>';
+		}
+		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=authentication' ) ) . '">';
+		wp_nonce_field( 'esm_google_settings' );
+		echo '<input type="hidden" name="esm_google_settings_action" value="1">';
+		echo '<table class="form-table" role="presentation"><tbody>';
+
+		echo '<tr><th scope="row">' . esc_html__( 'Enable Google sign-in', 'ecommerce-saas-manager' ) . '</th><td>';
+		echo '<label class="esm-switch"><input type="checkbox" name="esm_google_enabled" value="1"' . checked( $settings->is_enabled(), true, false ) . '>';
+		echo '<span class="esm-switch-track" aria-hidden="true"><span class="esm-switch-knob"></span></span>';
+		echo '<span class="esm-switch-label">' . esc_html__( 'Show "Continue with Google"', 'ecommerce-saas-manager' ) . '</span></label>';
+		echo '<p class="description">' . esc_html__( 'Buttons appear only when this is on and the Client ID + Secret below are saved.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+
+		echo '<tr><th scope="row"><label for="esm-google-client-id">' . esc_html__( 'Google Client ID', 'ecommerce-saas-manager' ) . '</label></th><td>';
+		echo '<input class="regular-text" type="text" id="esm-google-client-id" name="esm_google_client_id" autocomplete="off" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com" value="' . esc_attr( $settings->from_constants() ? '' : $settings->client_id() ) . '"' . ( $settings->from_constants() ? ' disabled' : '' ) . '>';
+		echo '</td></tr>';
+
+		echo '<tr><th scope="row"><label for="esm-google-client-secret">' . esc_html__( 'Google Client Secret', 'ecommerce-saas-manager' ) . '</label></th><td>';
+		echo '<input class="regular-text" type="password" id="esm-google-client-secret" name="esm_google_client_secret" autocomplete="new-password" spellcheck="false" placeholder="' . esc_attr( $settings->has_secret() ? __( 'Saved — leave blank to keep', 'ecommerce-saas-manager' ) : 'GOCSPX-…' ) . '"' . ( $settings->from_constants() ? ' disabled' : '' ) . '>';
+		echo '<p class="description">' . esc_html__( 'Stored encrypted and never shown again.', 'ecommerce-saas-manager' );
+		if ( $settings->has_secret() && ! $settings->from_constants() ) {
+			echo ' <label><input type="checkbox" name="esm_google_clear_secret" value="1"> ' . esc_html__( 'Remove saved secret', 'ecommerce-saas-manager' ) . '</label>';
+		}
+		echo '</p></td></tr>';
+
+		echo '<tr><th scope="row"><label for="esm-google-callback">' . esc_html__( 'Authorized redirect URI', 'ecommerce-saas-manager' ) . '</label></th><td>';
+		echo '<input class="regular-text" type="text" id="esm-google-callback" readonly onclick="this.select()" value="' . esc_attr( $settings->callback_url() ) . '">';
+		echo '<p class="description">' . esc_html__( 'Paste this exact URL in Google Cloud. One callback works for owners and every store.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+
+		echo '<tr><th scope="row"><label for="esm-google-origin">' . esc_html__( 'Authorized JavaScript origin', 'ecommerce-saas-manager' ) . '</label></th><td>';
+		echo '<input class="regular-text" type="text" id="esm-google-origin" readonly onclick="this.select()" value="' . esc_attr( $settings->javascript_origin() ) . '">';
+		echo '</td></tr>';
+
+		echo '</tbody></table>';
+		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save Google settings', 'ecommerce-saas-manager' ) . '</button></p>';
+		echo '</form></section>';
+
+		echo '<section class="esm-design-form-card">';
+		echo '<h2>' . esc_html__( 'Setup steps (Google Cloud Console)', 'ecommerce-saas-manager' ) . '</h2><ol>';
+		$steps = array(
+			__( 'Open Google Cloud Console and create or select a project for this platform.', 'ecommerce-saas-manager' ),
+			__( 'APIs & Services > OAuth consent screen: choose External, add the app name, support email and developer email, and keep the default scopes (email, profile, openid).', 'ecommerce-saas-manager' ),
+			__( 'While the consent screen is in Testing, add your Gmail under Test users. Publish the app (In production) before real owners/customers use it, so any Gmail can sign in.', 'ecommerce-saas-manager' ),
+			__( 'APIs & Services > Credentials > Create credentials > OAuth client ID > Web application.', 'ecommerce-saas-manager' ),
+			__( 'Add the Authorized JavaScript origin and the exact Authorized redirect URI shown above, then create the client.', 'ecommerce-saas-manager' ),
+			__( 'Copy the Client ID and Client Secret into the form above, turn on "Show Continue with Google", and save.', 'ecommerce-saas-manager' ),
+			__( 'Test: open Get Started in a private window and use Continue with Google; a new owner lands on Add Site onboarding, an existing owner on the dashboard. Then test a store My Account page the same way.', 'ecommerce-saas-manager' ),
+		);
+		foreach ( $steps as $step ) {
+			echo '<li>' . esc_html( $step ) . '</li>';
+		}
+		echo '</ol><p>';
+		echo '<a class="button" target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/apis/credentials">' . esc_html__( 'Open Google Cloud Credentials', 'ecommerce-saas-manager' ) . '</a> ';
+		echo '<a class="button" target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/apis/credentials/consent">' . esc_html__( 'Open OAuth consent screen', 'ecommerce-saas-manager' ) . '</a>';
+		echo '</p></section>';
 	}
 
 	/**
@@ -417,7 +517,7 @@ class PlatformAdminPages {
 						array(
 							array( 'Email + password', 'Business owners', 'Active' ),
 							array( 'Email + password', 'Store customers (per store)', 'Active' ),
-							array( 'Google sign-in', 'Owners / customers', 'Pending' ),
+							array( 'Google sign-in', 'Owners / customers', ( new GoogleSettings( new Security() ) )->is_configured() ? 'Active' : 'Pending' ),
 							array( 'Apple sign-in', 'Owners / customers', 'Pending' ),
 							array( 'OTP / phone', 'Store customers', 'Pending' ),
 						),

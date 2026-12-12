@@ -8,6 +8,8 @@
 namespace EcommerceSaasManager\Core;
 
 use EcommerceSaasManager\Database\Migrator;
+use EcommerceSaasManager\Modules\Authentication\Google\GoogleAuthService;
+use EcommerceSaasManager\Modules\Authentication\Google\GoogleSettings;
 use EcommerceSaasManager\Modules\Coupons\CouponRepository;
 use EcommerceSaasManager\Modules\Coupons\CouponService;
 use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
@@ -291,6 +293,13 @@ final class Plugin {
 	private $get_started;
 
 	/**
+	 * Google (Gmail) authentication (v1.20.0).
+	 *
+	 * @var GoogleAuthService
+	 */
+	private $google_auth;
+
+	/**
 	 * Owner dashboard shortcode (v1.11.0).
 	 *
 	 * @var OwnerDashboardShortcode
@@ -461,7 +470,15 @@ final class Plugin {
 			$this->logger
 		);
 		$this->owner_rest  = new OwnerRestController( $this->owner_auth );
-		$this->get_started = new GetStartedShortcode( $this->owner_auth );
+
+		// Google (Gmail) sign-in (v1.20.0): owners on Get Started,
+		// per-store customers on My Account. One network OAuth
+		// client + callback; settings in Settings > Authentication.
+		$google_settings   = new GoogleSettings( $this->security );
+		$this->google_auth = new GoogleAuthService( $google_settings, $this->security, $this->owner_auth, $this->customer_auth, $this->logger );
+		$this->google_auth->register();
+
+		$this->get_started = new GetStartedShortcode( $this->owner_auth, $this->google_auth );
 		$this->get_started->register();
 
 		// Owner dashboard (v1.11.0): [saas_owner_dashboard] on
