@@ -2,31 +2,38 @@
   "categories": [
     {
       "name": "Fresh Produce",
-      "slug": "fresh-produce"
+      "slug": "fresh-produce",
+      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Dairy",
-      "slug": "dairy"
+      "slug": "dairy",
+      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Meat and Seafood",
-      "slug": "meat-and-seafood"
+      "slug": "meat-and-seafood",
+      "image": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Bakery",
-      "slug": "bakery"
+      "slug": "bakery",
+      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Snacks",
-      "slug": "snacks"
+      "slug": "snacks",
+      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Beverages",
-      "slug": "beverages"
+      "slug": "beverages",
+      "image": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Pantry",
-      "slug": "pantry"
+      "slug": "pantry",
+      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80&auto=format&fit=crop"
     }
   ]
 }

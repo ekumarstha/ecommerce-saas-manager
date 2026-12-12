@@ -2,23 +2,28 @@
   "categories": [
     {
       "name": "Men",
-      "slug": "men"
+      "slug": "men",
+      "image": "https://images.unsplash.com/photo-1488161628813-04466f872be2?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Women",
-      "slug": "women"
+      "slug": "women",
+      "image": "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Kids",
-      "slug": "kids"
+      "slug": "kids",
+      "image": "https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Shoes",
-      "slug": "shoes"
+      "slug": "shoes",
+      "image": "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Accessories",
-      "slug": "accessories"
+      "slug": "accessories",
+      "image": "https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=800&q=80&auto=format&fit=crop"
     }
   ]
 }

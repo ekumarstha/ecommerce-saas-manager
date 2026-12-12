@@ -1,5 +1,5 @@
 {
-  "version": "1.4.2",
+  "version": "1.5.0",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -10,7 +10,7 @@
         "general",
         "retail"
       ],
-      "version": "1.3.2",
+      "version": "1.4.0",
       "status": "active",
       "path": "templates/general-modern",
       "plan": {
@@ -28,7 +28,7 @@
         "pizza",
         "general"
       ],
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "active",
       "path": "templates/restaurant-modern",
       "plan": {
@@ -46,7 +46,7 @@
         "accessories",
         "general"
       ],
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "active",
       "path": "templates/fashion-modern",
       "plan": {
@@ -63,7 +63,7 @@
         "organic",
         "general"
       ],
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "active",
       "path": "templates/grocery-modern",
       "plan": {
@@ -82,7 +82,7 @@
         "software",
         "general"
       ],
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "active",
       "path": "templates/digital-modern",
       "plan": {
@@ -98,7 +98,7 @@
         "general",
         "retail"
       ],
-      "version": "1.2.1",
+      "version": "1.2.2",
       "status": "active",
       "path": "templates/general-classic",
       "plan": {
@@ -115,7 +115,7 @@
         "nepali",
         "general"
       ],
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "active",
       "path": "templates/restaurant-traditional",
       "plan": {
@@ -133,7 +133,7 @@
         "accessories",
         "general"
       ],
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "active",
       "path": "templates/fashion-luxury",
       "plan": {
@@ -148,7 +148,7 @@
       "categories": [
         "indian"
       ],
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "active",
       "path": "templates/indian-restaurant",
       "plan": {
@@ -163,7 +163,7 @@
       "categories": [
         "pizza"
       ],
-      "version": "1.1.1",
+      "version": "1.1.2",
       "status": "active",
       "path": "templates/pizza-restaurant",
       "plan": {
@@ -179,7 +179,7 @@
         "general",
         "retail"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/general-bold",
       "plan": {
@@ -196,7 +196,7 @@
         "nepali",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/restaurant-elegant",
       "plan": {
@@ -214,7 +214,7 @@
         "accessories",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/fashion-minimal",
       "plan": {
@@ -231,7 +231,7 @@
         "organic",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/grocery-fresh",
       "plan": {
@@ -250,7 +250,7 @@
         "software",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/digital-creator",
       "plan": {

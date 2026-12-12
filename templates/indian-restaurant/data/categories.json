@@ -2,35 +2,43 @@
   "categories": [
     {
       "name": "Appetizers",
-      "slug": "appetizers"
+      "slug": "appetizers",
+      "image": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Vegetarian",
-      "slug": "vegetarian"
+      "slug": "vegetarian",
+      "image": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Chicken",
-      "slug": "chicken"
+      "slug": "chicken",
+      "image": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Lamb",
-      "slug": "lamb"
+      "slug": "lamb",
+      "image": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Rice",
-      "slug": "rice"
+      "slug": "rice",
+      "image": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Breads",
-      "slug": "breads"
+      "slug": "breads",
+      "image": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Desserts",
-      "slug": "desserts"
+      "slug": "desserts",
+      "image": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80&auto=format&fit=crop"
     },
     {
       "name": "Beverages",
-      "slug": "beverages"
+      "slug": "beverages",
+      "image": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=80&auto=format&fit=crop"
     }
   ]
 }

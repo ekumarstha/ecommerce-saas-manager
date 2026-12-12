@@ -1,7 +1,7 @@
 {
   "id": "restaurant-traditional",
   "name": "Traditional Restaurant",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "website_type": "restaurant",
   "categories": [
     "indian",

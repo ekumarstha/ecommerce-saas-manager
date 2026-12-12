@@ -54,6 +54,64 @@ trait ContentSetupTrait {
 		);
 	}
 
+
+	/**
+	 * Sideload a remote demo/sample image into the store media
+	 * library. Returns attachment ID or 0 (never fatal: a failed
+	 * download just leaves the block-level demo fallback).
+	 *
+	 * @param string $url Remote image URL.
+	 * @param string $title Attachment title.
+	 * @return int
+	 */
+	private function sideload_demo_image( $url, $title ) {
+		$url = esc_url_raw( (string) $url );
+		if ( '' === $url || 0 !== strpos( $url, 'http' ) ) {
+			return 0;
+		}
+		if ( ! function_exists( 'media_sideload_image' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
+		$attachment_id = media_sideload_image( $url, 0, sanitize_text_field( (string) $title ), 'id' );
+		return is_wp_error( $attachment_id ) ? 0 : (int) $attachment_id;
+	}
+
+	/**
+	 * Create 3 sample blog posts with demo featured images so the
+	 * homepage blog section shows real cards (idempotent by slug).
+	 */
+	private function create_sample_blog_posts() {
+		$posts = array(
+			array( 'new-season-styles-you-will-love', __( 'New Season Styles You Will Love', 'ecommerce-saas-manager' ), __( 'Fresh arrivals, easy outfits and the pieces our customers reach for every day. Browse the new collection and find your next favorite.', 'ecommerce-saas-manager' ), 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=800&q=80&auto=format&fit=crop' ),
+			array( 'how-to-choose-the-perfect-gift', __( 'How to Choose the Perfect Gift', 'ecommerce-saas-manager' ), __( 'Simple gift ideas for every budget and occasion, with fast shipping and easy returns on every order.', 'ecommerce-saas-manager' ), 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&q=80&auto=format&fit=crop' ),
+			array( 'behind-the-store-quality-first', __( 'Behind the Store: Quality First', 'ecommerce-saas-manager' ), __( 'How we pick every product, check every detail and pack every order with care before it ships to you.', 'ecommerce-saas-manager' ), 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=800&q=80&auto=format&fit=crop' ),
+		);
+		foreach ( $posts as $item ) {
+			if ( get_page_by_path( $item[0], OBJECT, 'post' ) ) {
+				continue;
+			}
+			$post_id = wp_insert_post(
+				array(
+					'post_type'    => 'post',
+					'post_status'  => 'publish',
+					'post_name'    => $item[0],
+					'post_title'   => $item[1],
+					'post_excerpt' => $item[2],
+					'post_content' => '<!-- wp:paragraph --><p>' . esc_html( $item[2] ) . '</p><!-- /wp:paragraph -->',
+				)
+			);
+			if ( $post_id && ! is_wp_error( $post_id ) ) {
+				update_post_meta( (int) $post_id, '_saas_sample_post', 'yes' );
+				$image_id = $this->sideload_demo_image( $item[3], $item[1] );
+				if ( $image_id ) {
+					set_post_thumbnail( (int) $post_id, $image_id );
+				}
+			}
+		}
+	}
+
 	/**
 	 * Step: create product categories from the template dataset.
 	 *
@@ -124,6 +182,12 @@ trait ContentSetupTrait {
 				$term_id = (int) $term->term_id;
 			}
 			$ctx['category_ids'][ $slug ] = $term_id;
+			if ( ! empty( $category['image'] ) && ! get_term_meta( $term_id, 'thumbnail_id', true ) ) {
+				$image_id = $this->sideload_demo_image( $category['image'], $name );
+				if ( $image_id ) {
+					update_term_meta( $term_id, 'thumbnail_id', $image_id );
+				}
+			}
 		}
 
 		return array( 'categories' => count( $ctx['category_ids'] ), 'created' => $created );
@@ -347,12 +411,19 @@ trait ContentSetupTrait {
 				$skipped++;
 				continue;
 			}
+			if ( ! empty( $item['image'] ) ) {
+				$image_id = $this->sideload_demo_image( $item['image'], $item['name'] );
+				if ( $image_id ) {
+					set_post_thumbnail( $product_id, $image_id );
+				}
+			}
 			update_post_meta( $product_id, '_saas_sample_product', 'yes' );
 			update_post_meta( $product_id, '_saas_sample_dataset', $dataset['dataset'] );
 			update_post_meta( $product_id, '_saas_generation_job', (int) $ctx['job']->id );
 			$imported++;
 		}
 
+		$this->create_sample_blog_posts();
 		return array(
 			'imported'      => $imported,
 			'skipped_count' => $skipped,
@@ -747,9 +818,13 @@ trait ContentSetupTrait {
 				}
 			}
 			if ( 'header' === $slug && ! empty( $ctx['navigation_ids']['primary'] ) ) {
+				// Replace the whole navigation block including any
+				// inner fallback links (the old self-closing-only
+				// regex never matched, so stores showed only the
+				// fallback "Sale" link instead of the full menu).
 				$content = preg_replace(
-					'/<!-- wp:navigation(\s+\{[^}]*\})?\s*\/-->/',
-					'<!-- wp:navigation {"ref":' . (int) $ctx['navigation_ids']['primary'] . ',"layout":{"type":"flex","justifyContent":"center"}} /-->',
+					'/<!-- wp:navigation(\s+\{.*?\})?\s*(?:\/-->|-->.*?<!-- \/wp:navigation -->)/s',
+					'<!-- wp:navigation {"ref":' . (int) $ctx['navigation_ids']['primary'] . ',"overlayMenu":"mobile","layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"center","verticalAlignment":"center"}} /-->',
 					$content,
 					1
 				);

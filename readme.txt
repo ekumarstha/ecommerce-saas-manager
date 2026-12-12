@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.16.5
+Stable tag: 1.17.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.17.0 =
+* Rich demo storefront: provisioning sideloads demo product/category images and creates 3 sample blog posts with featured images; header navigation injection fixed (full menu, not only Sale); pattern enforcement keeps newsletter Subscribe accent and footer text readable; bundled templates library v1.5.0 / general-modern v1.4.0 (coherent fashion/lifestyle general dataset with demo images). Requires blocks 1.3.0 + storefront 1.3.0.
 
 = 1.16.5 =
 * Bundled templates: product source "latest" renamed to "recent" in all patterns (LiteSpeed WAF blocked editor previews); hero script accent text accent-colored in pattern enforcement. Requires blocks 1.2.4.

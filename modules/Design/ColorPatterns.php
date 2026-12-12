@@ -346,6 +346,13 @@ class ColorPatterns {
 			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__accent{color:' . $clean['accent'] . '!important}';
 			$rules[] = $scope . ' .saas-hero-banner--stylewear .saas-hero-banner__accent::after{background:' . $clean['accent'] . '!important}';
 		}
+		if ( ! empty( $clean['accent'] ) ) {
+			// Newsletter Subscribe stays accent (yellow) on navy.
+			$rules[] = $scope . ' .saas-newsletter--bar .saas-newsletter__button{background-color:' . $clean['accent'] . '!important;color:' . ( ! empty( $clean['secondary'] ) ? $clean['secondary'] : '#0a1e46' ) . '!important}';
+		}
+		// Footer text stays readable on the dark footer.
+		$rules[] = $scope . ' footer.wp-block-template-part h3,' . $scope . ' footer.wp-block-template-part a,' . $scope . ' footer.wp-block-template-part li,' . $scope . ' footer.wp-block-template-part p{color:rgba(255,255,255,.88)!important}';
+		$rules[] = $scope . ' .saas-promo-banner--sale .saas-promo-banner__heading{color:#fff!important}';
 		// Semantic sale red wins over the navigation color rule above.
 		$rules[] = $scope . ' .wp-block-navigation .saas-menu-sale a,' . $scope . ' .wp-block-navigation a.saas-menu-sale{color:#d92d20!important;font-weight:700}';
 		if ( ! empty( $clean['surface'] ) ) {
