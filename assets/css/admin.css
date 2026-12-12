@@ -235,3 +235,7 @@ body.esm-type-modal-open{overflow:hidden}
 .esm-type-actions{display:flex;flex-wrap:nowrap;gap:5px}
 .esm-type-actions .button{flex:0 0 auto!important;width:auto!important;min-height:28px!important;padding:0 8px!important;font-size:12px}
 }
+
+/* Website Types + only Add button (v1.18.10). */
+.esm-types-add.button{display:inline-grid;place-items:center;width:32px;height:32px;min-height:32px;padding:0;font-size:20px;font-weight:700;line-height:1;border-radius:9px}
+@media(max-width:782px){.esm-types-hero{padding-right:58px}.esm-types-add.button{width:32px;height:32px;min-height:32px;padding:0;font-size:20px}}

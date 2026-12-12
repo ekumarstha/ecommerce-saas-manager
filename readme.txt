@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.18.9
+Stable tag: 1.18.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.18.10 =
+* Website Types Add button is now only a small + button in the top-right corner (tooltip/aria-label "Add Website Type"). Table stays Name | Template | Sample Data | Actions with compact mobile rows, search, pagination and Add/Edit/Delete popups.
 
 = 1.18.9 =
 * Website Types table proper columns only: Name | Template | Sample Data | Actions (Slug, Order and Status columns removed from the list, still editable in the Add/Edit popup; hero count stats removed). Small Add button top-right corner. Mobile keeps a real compact table (columns aligned, small row height, small inline Edit/Delete buttons instead of stacked full-width rows). Search, pagination and Add/Edit/Delete popups unchanged.
