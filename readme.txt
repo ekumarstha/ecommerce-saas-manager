@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.15.9
+Stable tag: 1.15.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,9 @@ Invoices and Coupons are managed in Network Admin > eCommerce SaaS
 Manager.
 
 == Changelog ==
+
+= 1.15.10 =
+* Admin bar: "User Dashboard" link added to the profile dropdown (between Edit Profile and Log Out) for non-super-admins on every site, front end included, pointing to the owner dashboard (/dashboard/). Super admins skipped.
 
 = 1.15.9 =
 * WooCommerce menu cleanup: Home submenu item also removed from store owners' wp-admin menu (non-super-admins on subsites). Orders, Customers, Coupons and Extensions stay. Super admins keep Home.

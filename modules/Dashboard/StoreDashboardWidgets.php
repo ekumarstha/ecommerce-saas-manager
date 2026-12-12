@@ -36,6 +36,13 @@
  * — hide the WooCommerce Home (wc-admin) submenu item from
  * store owners too. Orders/Customers/Coupons/Extensions stay.
  *
+ * User directive (v1.15.10): "Add there menu user dashboard /
+ * Link" — add a "User Dashboard" link in the admin-bar
+ * profile dropdown (between Edit Profile and Log Out) pointing
+ * to the owner dashboard (/dashboard/ on the main site), so
+ * owners can get back to it from any site, front end included.
+ * Skipped for super admins to keep their menu clean.
+ *
  * Live verify (v1.15.8): the Dashboard left-sidebar submenu
  * still showed a "My Sites" text link under Home for owners
  * (admin-bar icon already removed in v1.15.3, my-sites.php
@@ -72,6 +79,9 @@ class StoreDashboardWidgets {
 		// Late priority: core adds "My Sites" at priority 20, so
 		// strip it after every node is registered.
 		add_action( 'admin_bar_menu', array( $this, 'remove_my_sites_menu' ), 999 );
+		// Same late priority: core account menu already built, so
+		// we can slot User Dashboard in before Log Out.
+		add_action( 'admin_bar_menu', array( $this, 'add_user_dashboard_menu' ), 999 );
 		// Late priority so no other plugin/theme footer text wins.
 		add_filter( 'admin_footer_text', array( $this, 'remove_admin_footer_text' ), 999 );
 		add_filter( 'update_footer', array( $this, 'remove_admin_footer_text' ), 999 );
@@ -163,6 +173,40 @@ class StoreDashboardWidgets {
 		// Admin link and the per-site switcher entries).
 		$wp_admin_bar->remove_node( 'my-sites' );
 		$wp_admin_bar->remove_node( 'my-sites-super-admin' );
+	}
+
+	/**
+	 * Add a "User Dashboard" link to the admin-bar profile
+	 * dropdown for non-super-admins, on every site (store
+	 * admin, main site, front end), pointing to the owner
+	 * dashboard on the main site. Super admins are skipped to
+	 * keep their menu clean.
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
+	 */
+	public function add_user_dashboard_menu( $wp_admin_bar ) {
+		if ( ! is_multisite() || ! is_user_logged_in() || is_super_admin() ) {
+			return;
+		}
+
+		$wp_admin_bar->add_node(
+			array(
+				'id'     => 'esm-user-dashboard',
+				'parent' => 'user-actions',
+				'title'  => __( 'User Dashboard', 'ecommerce-saas-manager' ),
+				'href'   => network_site_url( '/dashboard/' ),
+			)
+		);
+
+		// Children render in add order and core added Log Out
+		// long before this late hook, so re-add Log Out after
+		// our link to land User Dashboard between Edit Profile
+		// and Log Out.
+		$logout = $wp_admin_bar->get_node( 'logout' );
+		if ( $logout ) {
+			$wp_admin_bar->remove_node( 'logout' );
+			$wp_admin_bar->add_node( (array) $logout );
+		}
 	}
 
 	/**
