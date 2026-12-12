@@ -69,7 +69,8 @@
  * old URLs redirect to the matching Wizard Settings
  * section (v1.19.16), and Webhooks submenu entry is
  * hidden too (old URL redirects to the Settings API
- * tab, v1.19.17), while
+ * tab, v1.19.17), and the duplicate System Manager
+ * submenu WordPress auto-adds is removed (v1.19.18), while
  * the other hidden pages stay
  * reachable by URL
  * for links elsewhere. Remaining submenu pages render designed real-data /
@@ -299,6 +300,12 @@ class AdminMenu {
 				$callback
 			);
 		}
+
+		// WordPress auto-adds a duplicate "System Manager" submenu
+		// entry (same slug as the parent) when no submenu matches
+		// the parent slug; remove it so only the top menu opens
+		// the Dashboard (v1.19.18). The page hook stays registered.
+		remove_submenu_page( self::PARENT_SLUG, self::PARENT_SLUG );
 	}
 
 	/**

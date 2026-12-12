@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.19.17
+Stable tag: 1.19.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.19.18 =
+* Duplicate System Manager submenu item removed (WordPress auto-adds it when no submenu matches the parent slug); the top System Manager menu opens the Dashboard.
 
 = 1.19.17 =
 * Webhooks submenu item removed; old saas-webhooks URL redirects to the Settings API tab.
