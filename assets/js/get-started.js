@@ -206,7 +206,7 @@
 			if (!fields) { return; }
 			var stepFor = {
 				name: 1, email: 1, password: 1, password_confirm: 1,
-				business_name: 2, business_logo: 2, website_type: 2, website_type_id: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
+				business_name: 2, business_logo: 2, facebook_url: 2, instagram_url: 2, x_url: 2, tiktok_url: 2, youtube_url: 2, linkedin_url: 2, website_type: 2, website_type_id: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
 				template_slug: 2, color_pattern: 2, subdomain: 2, address: 2, business_address: 2,
 				city: 2, state: 2, postcode: 2, business_postcode: 2, country: 2, phone: 2,
 				products_mode: 3, first_product_name: 3, first_product_price: 3, import_products: 3,
@@ -1028,6 +1028,7 @@
 				['Store address', subdomainInput.value.trim() + suffix],
 				['Address', [value('address'), value('city'), value('state'), value('postcode'), value('country')].filter(Boolean).join(', ')],
 				['Phone', value('phone')],
+				['Social media', [['Facebook','facebook_url'],['Instagram','instagram_url'],['X','x_url'],['TikTok','tiktok_url'],['YouTube','youtube_url'],['LinkedIn','linkedin_url']].filter(function (n) { return value(n[1]); }).map(function (n) { return n[0]; }).join(', ') || 'None'],
 				['Products', radioValue('products_mode') === 'import'
 					? ((mappedProducts() || []).length ? ('Import ' + mappedProducts().length + ' products from CSV') : 'Import products later')
 					: radioValue('products_mode') === 'create' ? ('Create first product: ' + value('first_product_name'))
@@ -1045,14 +1046,14 @@
 					(state.startMode === 'paid' ? ' — Pay now with Stripe' : price.trialEnabled ? ' (' + price.trialDays + '-day free trial, no card)' : '') : (plan ? plan.name : '')]
 			];
 			var groups = addMode ? [
-				['Website', 2, rows.slice(2, 11)],
-				['Store setup', 3, rows.slice(11, 17)],
-				['Plan', 4, rows.slice(17)]
+				['Website', 2, rows.slice(2, 12)],
+				['Store setup', 3, rows.slice(12, 18)],
+				['Plan', 4, rows.slice(18)]
 			] : [
 				['Account', 1, rows.slice(0, 2)],
-				['Website', 2, rows.slice(2, 11)],
-				['Store setup', 3, rows.slice(11, 17)],
-				['Plan', 4, rows.slice(17)]
+				['Website', 2, rows.slice(2, 12)],
+				['Store setup', 3, rows.slice(12, 18)],
+				['Plan', 4, rows.slice(18)]
 			];
 			$('[data-gs-review]').innerHTML = groups.map(function (group) {
 				return '<section class="esm-gs-review-group"><div class="esm-gs-review-head"><h4>' + esc(group[0]) + '</h4>' +
@@ -1182,6 +1183,8 @@
 					state: value('state'),
 					postcode: value('postcode'),
 					phone: value('phone'),
+					facebook_url: value('facebook_url'), instagram_url: value('instagram_url'), x_url: value('x_url'),
+					tiktok_url: value('tiktok_url'), youtube_url: value('youtube_url'), linkedin_url: value('linkedin_url'),
 					shipping_methods: checkedValues('shipping_methods'),
 					flat_rate_cost: value('flat_rate_cost'),
 					free_shipping_minimum: value('free_shipping_minimum'),

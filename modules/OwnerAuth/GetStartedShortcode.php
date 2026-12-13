@@ -478,6 +478,39 @@ class GetStartedShortcode {
 								<p class="esm-gs-error" data-error-for="phone" hidden></p>
 							</div>
 							</div>
+							<div class="esm-gs-subcard"><p class="esm-gs-group-label"><?php esc_html_e( 'Social media links (optional)', 'ecommerce-saas-manager' ); ?></p>
+							<p class="esm-gs-hint"><?php esc_html_e( 'Shown as icons in your store header and footer. Leave blank to skip.', 'ecommerce-saas-manager' ); ?></p>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-facebook">Facebook (optional)</label>
+									<input type="url" id="<?php echo esc_attr( $uid ); ?>-facebook" name="facebook_url" inputmode="url" placeholder="https://facebook.com/yourpage">
+									<p class="esm-gs-error" data-error-for="facebook_url" hidden></p>
+								</div>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-instagram">Instagram (optional)</label>
+									<input type="url" id="<?php echo esc_attr( $uid ); ?>-instagram" name="instagram_url" inputmode="url" placeholder="https://instagram.com/yourpage">
+									<p class="esm-gs-error" data-error-for="instagram_url" hidden></p>
+								</div>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-x">X (optional)</label>
+									<input type="url" id="<?php echo esc_attr( $uid ); ?>-x" name="x_url" inputmode="url" placeholder="https://x.com/yourpage">
+									<p class="esm-gs-error" data-error-for="x_url" hidden></p>
+								</div>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-tiktok">TikTok (optional)</label>
+									<input type="url" id="<?php echo esc_attr( $uid ); ?>-tiktok" name="tiktok_url" inputmode="url" placeholder="https://tiktok.com/@yourpage">
+									<p class="esm-gs-error" data-error-for="tiktok_url" hidden></p>
+								</div>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-youtube">YouTube (optional)</label>
+									<input type="url" id="<?php echo esc_attr( $uid ); ?>-youtube" name="youtube_url" inputmode="url" placeholder="https://youtube.com/@yourchannel">
+									<p class="esm-gs-error" data-error-for="youtube_url" hidden></p>
+								</div>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-linkedin">LinkedIn (optional)</label>
+									<input type="url" id="<?php echo esc_attr( $uid ); ?>-linkedin" name="linkedin_url" inputmode="url" placeholder="https://linkedin.com/company/yourpage">
+									<p class="esm-gs-error" data-error-for="linkedin_url" hidden></p>
+								</div>
+							</div>
 						</fieldset>
 
 						<!-- Step 3: Store setup -->

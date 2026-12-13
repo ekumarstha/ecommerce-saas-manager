@@ -637,6 +637,14 @@ class OwnerAuthService {
 		$business_name = isset( $input['business_name'] ) ? sanitize_text_field( (string) $input['business_name'] ) : '';
 		$business_logo_data = isset( $input['business_logo_data'] ) ? trim( (string) $input['business_logo_data'] ) : '';
 		$business_logo_name = isset( $input['business_logo_name'] ) ? sanitize_file_name( (string) $input['business_logo_name'] ) : '';
+		$social_urls = array();
+		foreach ( array( 'facebook', 'instagram', 'x', 'tiktok', 'youtube', 'linkedin' ) as $social_key ) {
+			$social_raw = isset( $input[ $social_key . '_url' ] ) ? trim( (string) $input[ $social_key . '_url' ] ) : '';
+			if ( '' !== $social_raw && ! preg_match( '#^https?://#i', $social_raw ) ) {
+				$social_raw = 'https://' . $social_raw;
+			}
+			$social_urls[ $social_key ] = $social_raw ? esc_url_raw( $social_raw ) : '';
+		}
 		$phone         = isset( $input['phone'] ) && '' !== trim( (string) $input['phone'] )
 			? sanitize_text_field( (string) $input['phone'] )
 			: ( $existing_user ? (string) get_user_meta( (int) $existing_user->ID, 'ecommerce_saas_manager_phone', true ) : '' );
@@ -786,6 +794,23 @@ class OwnerAuthService {
 		$phone_digits = preg_replace( '/\D+/', '', $phone );
 		if ( ! preg_match( '/^\+?[0-9(). -]+$/', $phone ) || strlen( $phone_digits ) < 7 || strlen( $phone_digits ) > 15 ) {
 			$fields['phone'] = __( 'Please enter a valid phone number.', 'ecommerce-saas-manager' );
+		}
+
+		$social_hosts = array(
+			'facebook' => array( 'facebook.com', 'fb.com' ), 'instagram' => array( 'instagram.com' ),
+			'x' => array( 'x.com', 'twitter.com' ), 'tiktok' => array( 'tiktok.com' ),
+			'youtube' => array( 'youtube.com', 'youtu.be' ), 'linkedin' => array( 'linkedin.com' ),
+		);
+		foreach ( $social_urls as $social_key => $social_url ) {
+			if ( '' === $social_url ) { continue; }
+			$social_host = strtolower( (string) wp_parse_url( $social_url, PHP_URL_HOST ) );
+			$social_ok = false;
+			foreach ( $social_hosts[ $social_key ] as $allowed_host ) {
+				if ( $social_host === $allowed_host || substr( $social_host, -strlen( '.' . $allowed_host ) ) === '.' . $allowed_host ) { $social_ok = true; }
+			}
+			if ( ! $social_ok ) {
+				$fields[ $social_key . '_url' ] = __( 'Please enter a valid profile link for this network, or leave it blank.', 'ecommerce-saas-manager' );
+			}
 		}
 
 		// Plan must exist, be public and active (never trust the client).
@@ -1073,6 +1098,12 @@ class OwnerAuthService {
 			'business_name'           => $business_name,
 			'business_logo_data'      => $business_logo_data,
 			'business_logo_name'      => $business_logo_name,
+			'facebook_url'            => $social_urls['facebook'],
+			'instagram_url'           => $social_urls['instagram'],
+			'x_url'                   => $social_urls['x'],
+			'tiktok_url'              => $social_urls['tiktok'],
+			'youtube_url'             => $social_urls['youtube'],
+			'linkedin_url'            => $social_urls['linkedin'],
 			'business_email'          => $email,
 			'business_phone'          => $phone,
 			'business_address'        => $address,

@@ -380,10 +380,12 @@ trait StoreSetupTrait {
 		}
 
 		$social = array();
-		foreach ( array( 'facebook_url', 'instagram_url', 'tiktok_url', 'youtube_url' ) as $key ) {
-			$url = esc_url_raw( (string) $this->answer( $ctx, $key, '' ) );
+		foreach ( array( 'facebook', 'instagram', 'x', 'tiktok', 'youtube', 'linkedin' ) as $network ) {
+			$url = esc_url_raw( (string) $this->answer( $ctx, $network . '_url', '' ) );
 			if ( $url ) {
-				$social[ $key ] = $url;
+				$social[ $network . '_url' ] = $url;
+				// Read by the Social Links block in header + footer.
+				update_option( 'saas_social_' . $network, $url );
 			}
 		}
 
