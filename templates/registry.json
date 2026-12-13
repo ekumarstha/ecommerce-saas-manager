@@ -1,5 +1,5 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.3",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -260,7 +260,7 @@
     },
     {
       "id": "sports-modern",
-      "name": "Sports Modern",
+      "name": "Sports Theme (Sports Modern)",
       "website_type": "sports",
       "categories": [
         "sports",
@@ -272,13 +272,14 @@
         "equipment",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/sports-modern",
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "theme": "myecommercey-sports"
     }
   ],
   "datasets": [
