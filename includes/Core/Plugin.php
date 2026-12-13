@@ -50,6 +50,8 @@ use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlanService;
 use EcommerceSaasManager\Modules\Provisioning\PolicyPages;
 use EcommerceSaasManager\Modules\Provisioning\ProvisioningRepository;
+use EcommerceSaasManager\Modules\Provisioning\SampleVariations;
+use EcommerceSaasManager\Modules\Provisioning\TemplatePackage;
 use EcommerceSaasManager\Modules\Provisioning\ProvisioningRestController;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
 use EcommerceSaasManager\Modules\Provisioning\WebsitesAdminPage;
@@ -605,6 +607,10 @@ final class Plugin {
 		// shop/related/cart kept showing the grey placeholder
 		// while homepage cards showed demo photos.
 		add_action( 'init', array( $this, 'maybe_sideload_sample_product_images' ), 21 );
+		// One-time per-store upgrade: sample sports/fashion products
+		// become real variable products (color/size variations with
+		// stock + images) for the swatch / Size & Quantity pattern.
+		add_action( 'init', array( $this, 'maybe_upgrade_sample_variable_products' ), 23 );
 		// One-time per-store upgrade (v1.20.11): standard default
 		// Shipping/Return/Refund/Terms/Privacy policy content for
 		// existing stores — missing pages created published,
@@ -824,6 +830,65 @@ final class Plugin {
 		} catch ( \Throwable $e ) {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Degrade, never break storefront.
 			error_log( 'SaaS sample publish upgrade failed: ' . $e->getMessage() );
+		}
+	}
+
+
+	/**
+	 * One-time upgrade: convert sample-marked sports/fashion demo
+	 * products to variable products with color/size variations
+	 * (stock, price, color image per variation) matching the bundled
+	 * dataset. Sample meta only; owner products untouched.
+	 */
+	public function maybe_upgrade_sample_variable_products() {
+		try {
+			if ( is_main_site() || get_option( 'ecommerce_saas_manager_sample_variations_v1' ) || ! function_exists( 'wc_get_product' ) ) {
+				return;
+			}
+			update_option( 'ecommerce_saas_manager_sample_variations_v1', 1 );
+			$ids = get_posts(
+				array(
+					'post_type'      => 'product',
+					'post_status'    => array( 'publish', 'draft', 'private', 'pending' ),
+					'posts_per_page' => 200,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One-time upgrade, sample meta only.
+						array(
+							'key'   => '_saas_sample_product',
+							'value' => 'yes',
+						),
+					),
+				)
+			);
+			$datasets = array();
+			foreach ( (array) $ids as $product_id ) {
+				$product = wc_get_product( $product_id );
+				if ( ! $product || ! $product->get_sku() ) {
+					continue;
+				}
+				$dataset_id = sanitize_key( (string) get_post_meta( $product_id, '_saas_sample_dataset', true ) );
+				if ( ! $dataset_id ) {
+					continue;
+				}
+				if ( ! isset( $datasets[ $dataset_id ] ) ) {
+					$dataset = TemplatePackage::dataset( $dataset_id );
+					$map     = array();
+					foreach ( isset( $dataset['products'] ) && is_array( $dataset['products'] ) ? $dataset['products'] : array() as $item ) {
+						if ( ! empty( $item['sku'] ) ) {
+							$map[ (string) $item['sku'] ] = $item;
+						}
+					}
+					$datasets[ $dataset_id ] = $map;
+				}
+				$item = isset( $datasets[ $dataset_id ][ $product->get_sku() ] ) ? $datasets[ $dataset_id ][ $product->get_sku() ] : null;
+				if ( $item && SampleVariations::is_variable_item( $item ) ) {
+					SampleVariations::ensure_variable_product( (int) $product_id, $item );
+				}
+			}
+		} catch ( \Throwable $e ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Degrade, never break storefront.
+			error_log( 'SaaS sample variations upgrade failed: ' . $e->getMessage() );
 		}
 	}
 

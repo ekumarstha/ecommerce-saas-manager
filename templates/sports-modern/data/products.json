@@ -4,7 +4,7 @@
     {
       "name": "Soccer Shorts",
       "sku": "DEMO-SOCCER-SHORTS",
-      "type": "simple",
+      "type": "variable",
       "regular_price": "19.99",
       "category": "sports-apparel",
       "description": "Sample product description for Soccer Shorts. Replace with your real product details before publishing.",
@@ -13,7 +13,235 @@
       "featured": true,
       "manage_stock": false,
       "stock_status": "instock",
-      "sample": true
+      "sample": true,
+      "attributes": [
+        {
+          "name": "Color",
+          "options": [
+            "Black",
+            "Navy",
+            "Red",
+            "White"
+          ]
+        },
+        {
+          "name": "Size",
+          "options": [
+            "S",
+            "M",
+            "L",
+            "XL",
+            "2XL"
+          ]
+        }
+      ],
+      "default_attributes": {
+        "Color": "Black",
+        "Size": "M"
+      },
+      "size_chart": true,
+      "variations": [
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "S"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "BLACK-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "M"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "BLACK-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "L"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "BLACK-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "XL"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "BLACK-XL",
+          "stock_quantity": 0,
+          "stock_status": "outofstock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "2XL"
+          },
+          "regular_price": "21.99",
+          "sku_suffix": "BLACK-2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Navy",
+            "Size": "S"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "NAVY-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Navy",
+            "Size": "M"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "NAVY-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Navy",
+            "Size": "L"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "NAVY-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Navy",
+            "Size": "XL"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "NAVY-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Navy",
+            "Size": "2XL"
+          },
+          "regular_price": "21.99",
+          "sku_suffix": "NAVY-2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "S"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "RED-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "M"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "RED-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "L"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "RED-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "XL"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "RED-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "2XL"
+          },
+          "regular_price": "21.99",
+          "sku_suffix": "RED-2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "S"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "WHITE-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "M"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "WHITE-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "L"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "WHITE-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "XL"
+          },
+          "regular_price": "19.99",
+          "sku_suffix": "WHITE-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "2XL"
+          },
+          "regular_price": "21.99",
+          "sku_suffix": "WHITE-2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        }
+      ]
     },
     {
       "name": "Training Shorts",
@@ -46,7 +274,7 @@
     {
       "name": "Team Jersey",
       "sku": "DEMO-TEAM-JERSEY",
-      "type": "simple",
+      "type": "variable",
       "regular_price": "29.99",
       "category": "soccer-uniforms",
       "description": "Sample product description for Team Jersey. Replace with your real product details before publishing.",
@@ -55,7 +283,345 @@
       "featured": true,
       "manage_stock": false,
       "stock_status": "instock",
-      "sample": true
+      "sample": true,
+      "attributes": [
+        {
+          "name": "Color",
+          "options": [
+            "White/Navy",
+            "White/Black",
+            "White/Red",
+            "White/Royal",
+            "White/Green",
+            "White/Maroon"
+          ]
+        },
+        {
+          "name": "Size",
+          "options": [
+            "AS",
+            "AM",
+            "AL",
+            "AXL",
+            "A2XL"
+          ]
+        }
+      ],
+      "default_attributes": {
+        "Color": "White/Navy",
+        "Size": "AM"
+      },
+      "color_images": {
+        "White/Navy": "https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=900&q=80&auto=format&fit=crop",
+        "White/Black": "https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=900&q=80&auto=format&fit=crop",
+        "White/Red": "https://images.unsplash.com/photo-1517466787929-bc90951d0974?w=900&q=80&auto=format&fit=crop",
+        "White/Royal": "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=900&q=80&auto=format&fit=crop",
+        "White/Green": "https://images.unsplash.com/photo-1517649763962-0c623066013b?w=900&q=80&auto=format&fit=crop",
+        "White/Maroon": "https://images.unsplash.com/photo-1486286701208-1d58e9338013?w=900&q=80&auto=format&fit=crop"
+      },
+      "size_chart": true,
+      "variations": [
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "AS"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-NAVY-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "AM"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-NAVY-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "AL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-NAVY-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "AXL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-NAVY-AXL",
+          "stock_quantity": 0,
+          "stock_status": "outofstock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "A2XL"
+          },
+          "regular_price": "31.99",
+          "sku_suffix": "WHITE-NAVY-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Black",
+            "Size": "AS"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-BLACK-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Black",
+            "Size": "AM"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-BLACK-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Black",
+            "Size": "AL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-BLACK-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Black",
+            "Size": "AXL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-BLACK-AXL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Black",
+            "Size": "A2XL"
+          },
+          "regular_price": "31.99",
+          "sku_suffix": "WHITE-BLACK-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "AS"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-RED-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "AM"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-RED-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "AL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-RED-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "AXL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-RED-AXL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "A2XL"
+          },
+          "regular_price": "31.99",
+          "sku_suffix": "WHITE-RED-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Royal",
+            "Size": "AS"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-ROYAL-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Royal",
+            "Size": "AM"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-ROYAL-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Royal",
+            "Size": "AL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-ROYAL-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Royal",
+            "Size": "AXL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-ROYAL-AXL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Royal",
+            "Size": "A2XL"
+          },
+          "regular_price": "31.99",
+          "sku_suffix": "WHITE-ROYAL-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Green",
+            "Size": "AS"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-GREEN-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Green",
+            "Size": "AM"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-GREEN-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Green",
+            "Size": "AL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-GREEN-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Green",
+            "Size": "AXL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-GREEN-AXL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Green",
+            "Size": "A2XL"
+          },
+          "regular_price": "31.99",
+          "sku_suffix": "WHITE-GREEN-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Maroon",
+            "Size": "AS"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-MAROON-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Maroon",
+            "Size": "AM"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-MAROON-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Maroon",
+            "Size": "AL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-MAROON-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Maroon",
+            "Size": "AXL"
+          },
+          "regular_price": "29.99",
+          "sku_suffix": "WHITE-MAROON-AXL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Maroon",
+            "Size": "A2XL"
+          },
+          "regular_price": "31.99",
+          "sku_suffix": "WHITE-MAROON-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        }
+      ]
     },
     {
       "name": "Shin Guards",
@@ -130,7 +696,7 @@
     {
       "name": "Custom Team Kit",
       "sku": "DEMO-CUSTOM-TEAM-KIT",
-      "type": "simple",
+      "type": "variable",
       "regular_price": "49.99",
       "category": "custom-gear",
       "description": "Sample product description for Custom Team Kit. Replace with your real product details before publishing.",
@@ -139,7 +705,235 @@
       "featured": true,
       "manage_stock": false,
       "stock_status": "instock",
-      "sample": true
+      "sample": true,
+      "attributes": [
+        {
+          "name": "Color",
+          "options": [
+            "White/Navy",
+            "White/Red",
+            "Black/Gold",
+            "Green/White"
+          ]
+        },
+        {
+          "name": "Size",
+          "options": [
+            "AS",
+            "AM",
+            "AL",
+            "AXL",
+            "A2XL"
+          ]
+        }
+      ],
+      "default_attributes": {
+        "Color": "White/Navy",
+        "Size": "AM"
+      },
+      "size_chart": true,
+      "variations": [
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "AS"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "WHITE-NAVY-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "AM"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "WHITE-NAVY-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "AL"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "WHITE-NAVY-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "AXL"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "WHITE-NAVY-AXL",
+          "stock_quantity": 0,
+          "stock_status": "outofstock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Navy",
+            "Size": "A2XL"
+          },
+          "regular_price": "51.99",
+          "sku_suffix": "WHITE-NAVY-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "AS"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "WHITE-RED-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "AM"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "WHITE-RED-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "AL"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "WHITE-RED-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "AXL"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "WHITE-RED-AXL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White/Red",
+            "Size": "A2XL"
+          },
+          "regular_price": "51.99",
+          "sku_suffix": "WHITE-RED-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black/Gold",
+            "Size": "AS"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "BLACK-GOLD-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black/Gold",
+            "Size": "AM"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "BLACK-GOLD-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black/Gold",
+            "Size": "AL"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "BLACK-GOLD-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black/Gold",
+            "Size": "AXL"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "BLACK-GOLD-AXL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black/Gold",
+            "Size": "A2XL"
+          },
+          "regular_price": "51.99",
+          "sku_suffix": "BLACK-GOLD-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Green/White",
+            "Size": "AS"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "GREEN-WHITE-AS",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Green/White",
+            "Size": "AM"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "GREEN-WHITE-AM",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Green/White",
+            "Size": "AL"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "GREEN-WHITE-AL",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Green/White",
+            "Size": "AXL"
+          },
+          "regular_price": "49.99",
+          "sku_suffix": "GREEN-WHITE-AXL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Green/White",
+            "Size": "A2XL"
+          },
+          "regular_price": "51.99",
+          "sku_suffix": "GREEN-WHITE-A2XL",
+          "stock_quantity": 42,
+          "stock_status": "instock"
+        }
+      ]
     },
     {
       "name": "Basketball",
@@ -172,7 +966,7 @@
     {
       "name": "Cycling Jersey",
       "sku": "DEMO-CYCLING-JERSEY",
-      "type": "simple",
+      "type": "variable",
       "regular_price": "39.99",
       "category": "sports-apparel",
       "description": "Sample product description for Cycling Jersey. Replace with your real product details before publishing.",
@@ -181,12 +975,199 @@
       "featured": false,
       "manage_stock": false,
       "stock_status": "instock",
-      "sample": true
+      "sample": true,
+      "attributes": [
+        {
+          "name": "Color",
+          "options": [
+            "Blue",
+            "Red",
+            "Black",
+            "White"
+          ]
+        },
+        {
+          "name": "Size",
+          "options": [
+            "S",
+            "M",
+            "L",
+            "XL"
+          ]
+        }
+      ],
+      "default_attributes": {
+        "Color": "Blue",
+        "Size": "M"
+      },
+      "size_chart": true,
+      "variations": [
+        {
+          "attributes": {
+            "Color": "Blue",
+            "Size": "S"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "BLUE-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Blue",
+            "Size": "M"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "BLUE-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Blue",
+            "Size": "L"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "BLUE-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Blue",
+            "Size": "XL"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "BLUE-XL",
+          "stock_quantity": 0,
+          "stock_status": "outofstock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "S"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "RED-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "M"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "RED-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "L"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "RED-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Red",
+            "Size": "XL"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "RED-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "S"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "BLACK-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "M"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "BLACK-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "L"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "BLACK-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "XL"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "BLACK-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "S"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "WHITE-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "M"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "WHITE-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "L"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "WHITE-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "White",
+            "Size": "XL"
+          },
+          "regular_price": "39.99",
+          "sku_suffix": "WHITE-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        }
+      ]
     },
     {
       "name": "Goalkeeper Jersey",
       "sku": "DEMO-GOALKEEPER-JERSEY",
-      "type": "simple",
+      "type": "variable",
       "regular_price": "34.99",
       "category": "goalkeeping-gear",
       "description": "Sample product description for Goalkeeper Jersey. Replace with your real product details before publishing.",
@@ -195,7 +1176,194 @@
       "featured": false,
       "manage_stock": false,
       "stock_status": "instock",
-      "sample": true
+      "sample": true,
+      "attributes": [
+        {
+          "name": "Color",
+          "options": [
+            "Green",
+            "Black",
+            "Orange",
+            "Yellow"
+          ]
+        },
+        {
+          "name": "Size",
+          "options": [
+            "S",
+            "M",
+            "L",
+            "XL"
+          ]
+        }
+      ],
+      "default_attributes": {
+        "Color": "Green",
+        "Size": "M"
+      },
+      "size_chart": true,
+      "variations": [
+        {
+          "attributes": {
+            "Color": "Green",
+            "Size": "S"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "GREEN-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Green",
+            "Size": "M"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "GREEN-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Green",
+            "Size": "L"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "GREEN-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Green",
+            "Size": "XL"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "GREEN-XL",
+          "stock_quantity": 0,
+          "stock_status": "outofstock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "S"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "BLACK-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "M"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "BLACK-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "L"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "BLACK-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Black",
+            "Size": "XL"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "BLACK-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Orange",
+            "Size": "S"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "ORANGE-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Orange",
+            "Size": "M"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "ORANGE-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Orange",
+            "Size": "L"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "ORANGE-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Orange",
+            "Size": "XL"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "ORANGE-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Yellow",
+            "Size": "S"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "YELLOW-S",
+          "stock_quantity": 999,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Yellow",
+            "Size": "M"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "YELLOW-M",
+          "stock_quantity": 240,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Yellow",
+            "Size": "L"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "YELLOW-L",
+          "stock_quantity": 180,
+          "stock_status": "instock"
+        },
+        {
+          "attributes": {
+            "Color": "Yellow",
+            "Size": "XL"
+          },
+          "regular_price": "34.99",
+          "sku_suffix": "YELLOW-XL",
+          "stock_quantity": 96,
+          "stock_status": "instock"
+        }
+      ]
     },
     {
       "name": "Team Warm-Up Jacket",

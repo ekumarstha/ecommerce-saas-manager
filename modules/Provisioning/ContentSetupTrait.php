@@ -378,7 +378,13 @@ trait ContentSetupTrait {
 				continue;
 			}
 			$sku = sanitize_text_field( (string) $item['sku'] );
-			if ( wc_get_product_id_by_sku( $sku ) ) {
+			$existing_id = wc_get_product_id_by_sku( $sku );
+			if ( $existing_id ) {
+				// Repair sample variable products provisioned before
+				// variations existed (attributes/stock/images).
+				if ( SampleVariations::is_variable_item( $item ) && 'yes' === get_post_meta( $existing_id, '_saas_sample_product', true ) ) {
+					SampleVariations::ensure_variable_product( (int) $existing_id, $item );
+				}
 				$skipped++;
 				continue;
 			}
@@ -444,11 +450,15 @@ trait ContentSetupTrait {
 				}
 			}
 
+			if ( 'variable' === $type && SampleVariations::is_variable_item( $item ) ) {
+				SampleVariations::apply_attributes( $product, $item );
+			}
 			$product_id = $product->save();
 			if ( ! $product_id ) {
 				$skipped++;
 				continue;
 			}
+			$image_id = 0;
 			if ( ! empty( $item['image'] ) ) {
 				$image_id = $this->sideload_demo_image( $item['image'], $item['name'] );
 				if ( $image_id ) {
@@ -456,6 +466,10 @@ trait ContentSetupTrait {
 				} else {
 					update_post_meta( $product_id, '_saas_demo_image_url', esc_url_raw( (string) $item['image'] ) );
 				}
+			}
+			if ( 'variable' === $type && SampleVariations::is_variable_item( $item ) ) {
+				SampleVariations::ensure_variations( (int) $product_id, $item, (int) $image_id );
+				update_post_meta( $product_id, '_saas_variable_sample', 'yes' );
 			}
 			update_post_meta( $product_id, '_saas_sample_product', 'yes' );
 			update_post_meta( $product_id, '_saas_sample_dataset', $dataset['dataset'] );

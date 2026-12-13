@@ -70,7 +70,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "S-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 120
         },
         {
           "attributes": {
@@ -79,7 +80,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "S-WHITE",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 85
         },
         {
           "attributes": {
@@ -88,7 +90,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "S-NAVY",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 64
         },
         {
           "attributes": {
@@ -97,7 +100,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "M-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 38
         },
         {
           "attributes": {
@@ -106,7 +110,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "M-WHITE",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 120
         },
         {
           "attributes": {
@@ -115,7 +120,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "M-NAVY",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 85
         },
         {
           "attributes": {
@@ -124,7 +130,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "L-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 64
         },
         {
           "attributes": {
@@ -133,7 +140,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "L-WHITE",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 38
         },
         {
           "attributes": {
@@ -142,7 +150,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "L-NAVY",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 120
         },
         {
           "attributes": {
@@ -151,7 +160,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "XL-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 85
         },
         {
           "attributes": {
@@ -160,7 +170,8 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "XL-WHITE",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 64
         },
         {
           "attributes": {
@@ -169,9 +180,20 @@
           },
           "regular_price": "19.99",
           "sku_suffix": "XL-NAVY",
-          "stock_status": "instock"
+          "stock_status": "outofstock",
+          "stock_quantity": 0
         }
-      ]
+      ],
+      "default_attributes": {
+        "Color": "Black",
+        "Size": "M"
+      },
+      "color_images": {
+        "Black": "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=800&q=80&auto=format&fit=crop",
+        "White": "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=800&q=80&auto=format&fit=crop",
+        "Navy": "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=800&q=80&auto=format&fit=crop"
+      },
+      "size_chart": true
     },
     {
       "name": "Casual Shirt",
@@ -226,7 +248,8 @@
           },
           "regular_price": "49.99",
           "sku_suffix": "30-BLUE",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 120
         },
         {
           "attributes": {
@@ -235,7 +258,8 @@
           },
           "regular_price": "49.99",
           "sku_suffix": "30-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 85
         },
         {
           "attributes": {
@@ -244,7 +268,8 @@
           },
           "regular_price": "49.99",
           "sku_suffix": "32-BLUE",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 64
         },
         {
           "attributes": {
@@ -253,7 +278,8 @@
           },
           "regular_price": "49.99",
           "sku_suffix": "32-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 38
         },
         {
           "attributes": {
@@ -262,7 +288,8 @@
           },
           "regular_price": "49.99",
           "sku_suffix": "34-BLUE",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 120
         },
         {
           "attributes": {
@@ -271,7 +298,8 @@
           },
           "regular_price": "49.99",
           "sku_suffix": "34-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 85
         },
         {
           "attributes": {
@@ -280,7 +308,8 @@
           },
           "regular_price": "49.99",
           "sku_suffix": "36-BLUE",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 64
         },
         {
           "attributes": {
@@ -289,9 +318,19 @@
           },
           "regular_price": "49.99",
           "sku_suffix": "36-BLACK",
-          "stock_status": "instock"
+          "stock_status": "outofstock",
+          "stock_quantity": 0
         }
-      ]
+      ],
+      "default_attributes": {
+        "Color": "Blue",
+        "Size": "32"
+      },
+      "color_images": {
+        "Blue": "https://images.unsplash.com/photo-1542272604-787c3835535d?w=800&q=80&auto=format&fit=crop",
+        "Black": "https://images.unsplash.com/photo-1542272604-787c3835535d?w=800&q=80&auto=format&fit=crop"
+      },
+      "size_chart": true
     },
     {
       "name": "Summer Dress",
@@ -333,7 +372,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "XS-RED",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 120
         },
         {
           "attributes": {
@@ -342,7 +382,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "XS-FLORAL",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 85
         },
         {
           "attributes": {
@@ -351,7 +392,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "XS-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 64
         },
         {
           "attributes": {
@@ -360,7 +402,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "S-RED",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 38
         },
         {
           "attributes": {
@@ -369,7 +412,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "S-FLORAL",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 120
         },
         {
           "attributes": {
@@ -378,7 +422,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "S-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 85
         },
         {
           "attributes": {
@@ -387,7 +432,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "M-RED",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 64
         },
         {
           "attributes": {
@@ -396,7 +442,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "M-FLORAL",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 38
         },
         {
           "attributes": {
@@ -405,7 +452,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "M-BLACK",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 120
         },
         {
           "attributes": {
@@ -414,7 +462,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "L-RED",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 85
         },
         {
           "attributes": {
@@ -423,7 +472,8 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "L-FLORAL",
-          "stock_status": "instock"
+          "stock_status": "instock",
+          "stock_quantity": 64
         },
         {
           "attributes": {
@@ -432,9 +482,20 @@
           },
           "regular_price": "44.99",
           "sku_suffix": "L-BLACK",
-          "stock_status": "instock"
+          "stock_status": "outofstock",
+          "stock_quantity": 0
         }
-      ]
+      ],
+      "default_attributes": {
+        "Color": "Red",
+        "Size": "S"
+      },
+      "color_images": {
+        "Red": "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&q=80&auto=format&fit=crop",
+        "Floral": "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&q=80&auto=format&fit=crop",
+        "Black": "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&q=80&auto=format&fit=crop"
+      },
+      "size_chart": true
     },
     {
       "name": "Women Blouse",
