@@ -75,3 +75,14 @@ body.saas-template-sports-modern .saas-header-search .saas-product-search{displa
 body.saas-template-sports-modern .saas-header-search .saas-product-search:focus-within{border-color:var(--saas-sports-green);box-shadow:0 0 0 3px rgba(7,133,46,.18)}
 body.saas-template-sports-modern .saas-header-search input,body.saas-template-sports-modern .saas-header-search .saas-product-search__input{border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;background:transparent}
 body.saas-template-sports-modern .saas-header-search button,body.saas-template-sports-modern .saas-header-search .saas-product-search__button{border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;margin:0}
+
+/* Mobile trust badges: one-row horizontal snap scroll, compact. */
+@media (max-width:767.98px){
+ body.saas-template-sports-modern .saas-trust-badges{padding:0;overflow:hidden}
+ body.saas-template-sports-modern .saas-trust-badges__list{display:flex;flex-wrap:nowrap;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:.8rem .4rem}
+ body.saas-template-sports-modern .saas-trust-badges__list::-webkit-scrollbar{display:none}
+ body.saas-template-sports-modern .saas-trust-badge{flex:0 0 72%;max-width:280px;scroll-snap-align:start;justify-content:flex-start;gap:.55rem;padding:0 .8rem;box-sizing:border-box}
+ body.saas-template-sports-modern .saas-trust-badge__icon{width:2.25rem;height:2.25rem}
+ body.saas-template-sports-modern .saas-trust-badge__text strong{font-size:.92rem;line-height:1.2}
+ body.saas-template-sports-modern .saas-trust-badge__text small{font-size:.8rem;line-height:1.25}
+}
