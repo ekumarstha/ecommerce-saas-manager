@@ -37,6 +37,13 @@ class PlanCatalog {
 		);
 	}
 
+	/** Shared premium/allowance eligibility (client mirrors this). */
+	public static function template_eligible( $features, $allowed_templates, $template_slug, $is_premium ) {
+		if ( $is_premium && ! in_array( 'premium_themes', (array) $features, true ) ) { return false; }
+		if ( $allowed_templates && ! in_array( $template_slug, (array) $allowed_templates, true ) ) { return false; }
+		return true;
+	}
+
 	/**
 	 * Feature catalog (spec section 11 feature list, plus the basic
 	 * theme/plugin/report features named in section 12).

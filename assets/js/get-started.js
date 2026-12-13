@@ -335,21 +335,32 @@
 			if (!slug || !state.options) { return null; }
 			return (state.options.templates || []).filter(function (t) { return t.slug === slug; })[0] || null;
 		}
+		function effectiveTemplate() {
+			// Auto resolves server-side and can be premium
+			// (Fashion/Jewelry -> Fashion Modern): eligibility must
+			// use the resolved design, exactly like the server.
+			var chosen = selectedTemplate();
+			if (chosen || !state.options) { return chosen; }
+			var subtype = currentSubtype();
+			var type = currentType();
+			var slug = (subtype && subtype.auto_template_slug) || (type && type.auto_template_slug) || '';
+			return (state.options.templates || []).filter(function (t) { return t.slug === slug; })[0] || null;
+		}
 		function planEligibleForTemplate(plan) {
-			var template = selectedTemplate();
+			var template = effectiveTemplate();
 			if (!template || !plan) { return true; }
 			if (template.is_premium && (plan.features || []).indexOf('premium_themes') < 0) { return false; }
 			if ((plan.templates || []).length && plan.templates.indexOf(template.slug) < 0) { return false; }
 			return true;
 		}
 		function renderTemplateNotice() {
-			var template = selectedTemplate();
+			var template = effectiveTemplate();
 			var html = '';
 			if (template && template.is_premium) {
 				html = '<strong>Premium template:</strong> “' + esc(template.name) + '” needs a plan that includes premium designs. ' +
-					'Choose an eligible plan in the Plan step, or use a free/Auto template. Your entered details stay saved.' +
+					'Choose an eligible plan in the Plan step, or use a free template. Your entered details stay saved.' +
 					'<div class="esm-gs-notice-actions">' +
-					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-gs-use-free-template>Use free Auto template</button>' +
+					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-gs-use-free-template>Use a free template</button>' +
 					'<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-gs-choose-eligible-plan>Choose eligible plan</button></div>';
 			}
 			['[data-gs-template-notice]', '[data-gs-plan-template-notice]'].forEach(function (sel) {
@@ -359,12 +370,13 @@
 			$$('[data-gs-use-free-template]').forEach(function (btn) {
 				btn.addEventListener('click', function () {
 					var select = $('[data-gs-template]');
-					select.value = '';
+					var free = Array.prototype.filter.call(select.options, function (o) { return o.value && o.textContent.indexOf('Premium') < 0; })[0];
+					select.value = free ? free.value : '';
 					setFieldError('template_slug', '');
 					renderTemplateNotice();
 					renderPlans();
 					queueSave();
-					if (state.step === 4) { showAlert('Free Auto template selected. Choose any plan to continue.', 'success'); }
+					if (state.step === 4) { showAlert('Free template selected. Choose any plan to continue.', 'success'); }
 				});
 			});
 			$$('[data-gs-choose-eligible-plan]').forEach(function (btn) {
@@ -376,7 +388,7 @@
 			if (!box || !state.options) { return; }
 			renderPlanContext();
 			renderTemplateNotice();
-			var template = selectedTemplate();
+			var template = effectiveTemplate();
 			if (template && template.is_premium) {
 				var selected = selectedPlan();
 				if (selected && !planEligibleForTemplate(selected)) {
@@ -601,6 +613,7 @@
 			renderSubtypes(false);
 			setFieldError('website_subtype', '');
 			renderTemplates();
+			renderPlans();
 			queueSave();
 		});
 		var subtypeSelect = $('[data-gs-subtype]');
@@ -609,6 +622,7 @@
 				setFieldError('website_subtype', '');
 				renderSubtypes(true);
 				renderTemplates();
+				renderPlans();
 				queueSave();
 			});
 		}
@@ -711,7 +725,7 @@
 			if (step === 1) { return !!(value('name') && value('email')); }
 			if (step === 2) { return !!(value('business_name') && value('website_type_id') && value('website_subtype_id') && subdomainInput.value.trim() && value('address') && value('city') && value('state') && value('postcode') && value('phone')); }
 			if (step === 3) { return !!(checkedValues('shipping_methods').length && checkedValues('payment_methods').length); }
-			if (step === 4) { return !!state.planSlug; }
+			if (step === 4) { return !!state.planSlug && planEligibleForTemplate(selectedPlan()); }
 			return false;
 		}
 		$$('[data-gs-step-link]').forEach(function (btn) {
@@ -771,7 +785,7 @@
 			if (step === 4) {
 				if (!state.planSlug) { fail('plan_slug', 'Please choose a plan.'); }
 				else if (!planEligibleForTemplate(selectedPlan())) {
-					fail('plan_slug', 'This premium template is not included in the selected plan. Choose an eligible plan above, or use the free Auto template. Your details are preserved.');
+					fail('plan_slug', 'This premium template is not included in the selected plan. Choose an eligible plan above, or use a free template. Your details are preserved.');
 					renderTemplateNotice();
 				}
 			}
@@ -966,7 +980,7 @@
 				['Business', value('business_name')],
 				['Type', type ? type.name : ''],
 				['Subtype', currentSubtype() ? currentSubtype().name : ''],
-				['Design', templateLabel + (selectedTemplate() && selectedTemplate().is_premium ? ' (Premium)' : '')],
+				['Design', templateLabel + (effectiveTemplate() && effectiveTemplate().is_premium ? ' (Premium)' : '')],
 				['Color pattern', (function () {
 					var checked = $('input[name="color_pattern"]:checked');
 					return checked ? (checked.getAttribute('data-gs-pattern-name') || checked.value) : 'Ocean Blue';

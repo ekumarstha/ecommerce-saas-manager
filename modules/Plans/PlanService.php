@@ -377,6 +377,8 @@ class PlanService {
 			'limits'   => $limits,
 			'themes'   => $themes,
 			'plugins'  => $plugins,
+			'templates' => isset( $aggregate['templates'] ) ? array_values( $aggregate['templates'] ) : array(),
+			'blocks'   => isset( $aggregate['blocks'] ) ? array_values( $aggregate['blocks'] ) : array(),
 		);
 	}
 
@@ -637,6 +639,8 @@ class PlanService {
 			'features' => array_values( array_unique( $features ) ),
 			'themes'   => $themes,
 			'plugins'  => $plugins,
+			'templates' => isset( $aggregate['templates'] ) ? array_values( $aggregate['templates'] ) : array(),
+			'blocks'   => isset( $aggregate['blocks'] ) ? array_values( $aggregate['blocks'] ) : array(),
 		);
 	}
 

@@ -493,9 +493,11 @@ class WebsiteProvisioningService {
 			$version = $this->plans->get_version( (int) $subscription->plan_version_id );
 			if ( $version && ! empty( $version->snapshot_json ) ) {
 				$snapshot = json_decode( $version->snapshot_json, true );
-				if ( is_array( $snapshot ) && isset( $snapshot['features'] ) && is_array( $snapshot['features'] ) ) {
-					return in_array( $feature_key, $snapshot['features'], true );
+				if ( is_array( $snapshot ) && isset( $snapshot['features'] ) && is_array( $snapshot['features'] ) && in_array( $feature_key, $snapshot['features'], true ) ) {
+					return true;
 				}
+				// Fall through to live plan: stale snapshots must not
+				// block a feature the current plan (shown in UI) includes.
 			}
 		}
 		return $subscription
@@ -655,15 +657,15 @@ class WebsiteProvisioningService {
 		if ( $allowed_templates && ! in_array( $template_slug, $allowed_templates, true ) ) {
 			return new \WP_Error(
 				'esm_template_not_in_plan',
-				__( 'This template is not included in your plan. Choose an eligible plan, or choose a free/Auto template. Your entered details are preserved.', 'ecommerce-saas-manager' ),
-				array( 'status' => 403, 'action' => 'choose_eligible_plan_or_free_template', 'step' => 4, 'fields' => array( 'template_slug' => __( 'Choose a free/Auto template or an eligible plan.', 'ecommerce-saas-manager' ), 'plan_slug' => __( 'Choose an eligible plan for this premium template.', 'ecommerce-saas-manager' ) ) )
+				__( 'This template is not included in your plan. Choose an eligible plan, or choose a free template. Your entered details are preserved.', 'ecommerce-saas-manager' ),
+				array( 'status' => 403, 'action' => 'choose_eligible_plan_or_free_template', 'step' => 4, 'fields' => array( 'template_slug' => __( 'Choose a free template or an eligible plan.', 'ecommerce-saas-manager' ), 'plan_slug' => __( 'Choose an eligible plan for this premium template.', 'ecommerce-saas-manager' ) ) )
 			);
 		}
 		if ( ! empty( $template->is_premium ) && ! $this->plan_has_feature( $subscription, 'premium_themes' ) ) {
 			return new \WP_Error(
 				'esm_template_premium',
-				__( 'This is a premium template. Choose an eligible plan, or choose a free/Auto template. Your entered details are preserved.', 'ecommerce-saas-manager' ),
-				array( 'status' => 403, 'action' => 'choose_eligible_plan_or_free_template', 'step' => 4, 'fields' => array( 'template_slug' => __( 'Choose a free/Auto template or an eligible plan.', 'ecommerce-saas-manager' ), 'plan_slug' => __( 'Choose an eligible plan for this premium template.', 'ecommerce-saas-manager' ) ) )
+				__( 'This is a premium template. Choose an eligible plan, or choose a free template. Your entered details are preserved.', 'ecommerce-saas-manager' ),
+				array( 'status' => 403, 'action' => 'choose_eligible_plan_or_free_template', 'step' => 4, 'fields' => array( 'template_slug' => __( 'Choose a free template or an eligible plan.', 'ecommerce-saas-manager' ), 'plan_slug' => __( 'Choose an eligible plan for this premium template.', 'ecommerce-saas-manager' ) ) )
 			);
 		}
 

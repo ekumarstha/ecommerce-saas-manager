@@ -375,6 +375,7 @@ class OwnerAuthService {
 					'icon'                 => $category->icon,
 					'sample_dataset'       => $defaults['sample_dataset'],
 					'suggested_categories' => $defaults['suggested_categories'],
+					'auto_template_slug'   => WebsiteProvisioningService::default_template_for( $type->slug, $category->slug ),
 				);
 			}
 			$types[] = array(
@@ -385,6 +386,7 @@ class OwnerAuthService {
 				'icon'        => $type->icon,
 				'categories'  => $categories,
 				'subtypes'    => $categories,
+				'auto_template_slug' => WebsiteProvisioningService::default_template_for( $type->slug ),
 			);
 		}
 
@@ -849,11 +851,17 @@ class OwnerAuthService {
 		if ( 'auto' === $template_slug ) {
 			$template_slug = '';
 		}
+		// Resolve Auto to its effective template NOW: Auto can be
+		// premium (Fashion/Jewelry -> Fashion Modern), so eligibility
+		// must be checked against the resolved design, not empty.
+		if ( '' === $template_slug && $type ) {
+			$template_slug = WebsiteProvisioningService::default_template_for( $type->slug, $category ? $category->slug : '' );
+		}
 		$template = null;
 		if ( '' !== $template_slug ) {
 			$template = $this->website_types->get_template_by_slug( $template_slug );
 			if ( ! $template || 'active' !== $template->status ) {
-				$fields['template_slug'] = __( 'The selected design is not available. Choose Auto instead.', 'ecommerce-saas-manager' );
+				$fields['template_slug'] = __( 'The selected design is not available. Choose another design.', 'ecommerce-saas-manager' );
 			}
 		}
 
@@ -905,7 +913,7 @@ class OwnerAuthService {
 		// Premium / plan-restricted template: validate BEFORE any
 		// account, subscription, payment or provisioning, with a
 		// friendly step-mapped error (never a generation failure).
-		if ( $plan && $template && ! isset( $fields['template_slug'] ) && ! isset( $fields['plan_slug'] ) ) {
+		if ( $plan && $template && ! isset( $fields['template_slug'] ) ) {
 			$aggregate          = $this->plan_service->get_plan_aggregate( (int) $plan->id );
 			$features           = $aggregate && isset( $aggregate['features'] ) ? (array) $aggregate['features'] : array();
 			$allowed_templates  = $aggregate && isset( $aggregate['templates'] ) ? (array) $aggregate['templates'] : array();
@@ -914,7 +922,7 @@ class OwnerAuthService {
 			if ( $premium_blocked || $allowance_blocked ) {
 				$message = sprintf(
 					/* translators: 1: template name, 2: plan name. */
-					__( '"%1$s" is a premium template and is not included in the %2$s plan. Choose an eligible plan in the Plan step, or go back to Website and choose a free/Auto template. Your entered details are preserved.', 'ecommerce-saas-manager' ),
+					__( '"%1$s" is a premium template and is not included in the %2$s plan. Choose an eligible plan in the Plan step, or go back to Website and choose a free template. Your entered details are preserved.', 'ecommerce-saas-manager' ),
 					$template->name,
 					$plan->name
 				);

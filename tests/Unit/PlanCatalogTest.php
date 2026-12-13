@@ -7,6 +7,8 @@
  */
 
 use EcommerceSaasManager\Modules\Plans\PlanCatalog;
+use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeCatalog;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -94,5 +96,22 @@ class PlanCatalogTest extends TestCase {
 
 		$enterprise = PlanCatalog::default_plans()[3];
 		$this->assertSame( $keys, $enterprise['features'] );
+	}
+
+	/** Auto premium template eligibility matches client/server. */
+	public function test_auto_premium_template_eligibility() {
+		$slug = WebsiteProvisioningService::default_template_for( 'fashion', 'clothing' );
+		$this->assertSame( 'fashion-modern', $slug );
+		$templates = array();
+		foreach ( WebsiteTypeCatalog::templates() as $t ) { $templates[ $t['slug'] ] = $t; }
+		$this->assertSame( 1, $templates[ $slug ]['is_premium'] );
+		$plans = array();
+		foreach ( PlanCatalog::default_plans() as $plan ) { $plans[ $plan['slug'] ] = $plan; }
+		$this->assertFalse( PlanCatalog::template_eligible( $plans['starter']['features'], array(), $slug, true ) );
+		foreach ( array( 'business', 'professional', 'enterprise' ) as $eligible ) {
+			$this->assertTrue( PlanCatalog::template_eligible( $plans[ $eligible ]['features'], array(), $slug, true ) );
+		}
+		$this->assertFalse( PlanCatalog::template_eligible( $plans['business']['features'], array( 'general-modern' ), $slug, true ) );
+		$this->assertTrue( PlanCatalog::template_eligible( $plans['starter']['features'], array(), 'general-modern', false ) );
 	}
 }
