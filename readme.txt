@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.27
+Stable tag: 1.20.28
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,12 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.28 =
+* Onboarding each-step clean flow: every step has a header/description card (address in its own sub-card), stepper shows progress bar and checkmarks, and completed steps are clickable to jump back.
+* Answers are preserved on Back and page reload via session storage (passwords and CSV files are never stored); saved state clears when creation/payment starts.
+* Current-step validation and server field errors focus the first invalid field and map every field (including full address/phone, store setup, plan/start mode) to its step.
+* Review is grouped (Account/Website/Store setup/Plan) with Edit links that jump to that step without losing answers; mobile stepper labels, sticky nav buttons, and clean success state.
 
 = 1.20.27 =
 * Onboarding Website step now asks for the full business address: street address, city, state/province, ZIP/postal code, country, and required validated phone, in a clean responsive layout with inline errors and review summary.

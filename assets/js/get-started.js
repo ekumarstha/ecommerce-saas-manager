@@ -93,7 +93,8 @@
 			subdomainState: '', // '' | checking | ok | bad
 			subdomainTouched: false,
 			pollTimer: null,
-			submitting: false
+			submitting: false,
+			maxStep: firstStep
 		};
 
 		var $ = function (sel) { return root.querySelector(sel); };
@@ -112,6 +113,55 @@
 		function value(name) {
 			var el = field(name);
 			return el ? String(el.value || '').trim() : '';
+		}
+
+		var storageKey = 'esm-onboarding-' + (addMode ? 'add-' + ((config.owner && config.owner.email) || 'owner') : 'register');
+		var saveTimer = null;
+		function saveState() {
+			try {
+				var fields = {};
+				$$('input, select, textarea').forEach(function (el) {
+					if (!el.name || el.type === 'password' || el.type === 'file') { return; }
+					if (el.type === 'checkbox' || el.type === 'radio') {
+						fields[el.name] = fields[el.name] || [];
+						if (el.checked) { fields[el.name].push(el.value); }
+					} else { fields[el.name] = el.value; }
+				});
+				sessionStorage.setItem(storageKey, JSON.stringify({
+					fields: fields, step: state.step, maxStep: state.maxStep,
+					cycle: state.cycle, planSlug: state.planSlug, startMode: state.startMode,
+					subdomainTouched: state.subdomainTouched
+				}));
+			} catch (e) {}
+		}
+		function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 250); }
+		function clearSavedState() { try { sessionStorage.removeItem(storageKey); } catch (e) {} }
+		function restoreState() {
+			var saved;
+			try { saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (e) { saved = null; }
+			if (!saved || !saved.fields) { return; }
+			Object.keys(saved.fields).forEach(function (name) {
+				if (name === 'password' || name === 'password_confirm') { return; }
+				var els = $$('[name="' + name + '"]');
+				els.forEach(function (el) {
+					if (el.type === 'password' || el.type === 'file') { return; }
+					if (el.type === 'checkbox' || el.type === 'radio') {
+						el.checked = (saved.fields[name] || []).indexOf(el.value) >= 0;
+					} else { el.value = saved.fields[name]; }
+				});
+			});
+			state.cycle = saved.cycle === 'yearly' ? 'yearly' : 'monthly';
+			state.planSlug = saved.planSlug || state.planSlug;
+			state.startMode = saved.startMode === 'paid' ? 'paid' : 'trial';
+			state.subdomainTouched = !!saved.subdomainTouched;
+			state.maxStep = Math.max(firstStep, Math.min(5, Number(saved.maxStep) || firstStep));
+			state.step = Math.max(firstStep, Math.min(state.maxStep, Number(saved.step) || firstStep));
+			$$('[data-gs-cycle]').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-gs-cycle') === state.cycle); });
+			var flat = $('[data-gs-flat-rate]'); if (flat) { $('[data-gs-flat-cost-wrap]').hidden = !flat.checked; }
+			$('[data-gs-first-product]').hidden = radioValue('products_mode') !== 'create';
+			$('[data-gs-selling-countries]').hidden = radioValue('selling_locations') !== 'countries';
+			$('[data-gs-tax-fields]').hidden = radioValue('tax_mode') !== 'manual';
+			if (subdomainInput.value.trim()) { checkSubdomain(); }
 		}
 
 		function showAlert(message, type) {
@@ -133,6 +183,7 @@
 				err.textContent = message || '';
 			}
 			if (input) {
+				input.setAttribute('aria-invalid', message ? 'true' : 'false');
 				var wrap = input.closest('.esm-gs-field');
 				if (wrap) { wrap.classList.toggle('has-error', !!message); }
 			}
@@ -141,23 +192,38 @@
 			$$('[data-error-for]').forEach(function (err) { err.hidden = true; err.textContent = ''; });
 			$$('.esm-gs-field.has-error').forEach(function (w) { w.classList.remove('has-error'); });
 		}
+		function focusField(name) {
+			if (!name) { return; }
+			var el = field(name) || root.querySelector('[name="' + name + '"]') ||
+				root.querySelector('[data-error-for="' + name + '"]');
+			if (el) {
+				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				if (el.focus) { setTimeout(function () { el.focus({ preventScroll: true }); }, 80); }
+			}
+		}
 		function applyServerFieldErrors(fields) {
 			if (!fields) { return; }
 			var stepFor = {
-				name: 1, email: 1, password: 1,
-				business_name: 2, website_type: 2, business_category: 2,
-				template_slug: 2, subdomain: 2, country: 2,
-				shipping_methods: 3, payment_methods: 3,
-				plan_slug: 4
+				name: 1, email: 1, password: 1, password_confirm: 1,
+				business_name: 2, website_type: 2, website_type_id: 2, business_category: 2,
+				template_slug: 2, color_pattern: 2, subdomain: 2, address: 2, business_address: 2,
+				city: 2, state: 2, postcode: 2, business_postcode: 2, country: 2, phone: 2,
+				products_mode: 3, first_product_name: 3, first_product_price: 3, import_products: 3,
+				product_categories: 3, shipping_methods: 3, flat_rate_cost: 3, free_shipping_minimum: 3,
+				payment_methods: 3, selling_locations: 3, selling_countries: 3, tax_mode: 3, tax_rate: 3,
+				plan_slug: 4, billing_cycle: 4, start_mode: 4
 			};
+			var alias = { website_type_id: 'website_type', business_address: 'address', business_postcode: 'postcode' };
 			var firstStep = null;
+			var firstName = null;
 			Object.keys(fields).forEach(function (name) {
-				setFieldError(name, fields[name]);
+				setFieldError(alias[name] || name, fields[name]);
+				if (!firstName && stepFor[name]) { firstName = alias[name] || name; }
 				if (stepFor[name] && (firstStep === null || stepFor[name] < firstStep)) {
 					firstStep = stepFor[name];
 				}
 			});
-			if (firstStep) { goToStep(firstStep); }
+			if (firstStep) { goToStep(firstStep); focusField(firstName); }
 		}
 
 		// ---- Tabs -------------------------------------------------
@@ -263,17 +329,68 @@
 			box.textContent = text;
 		}
 
+		function selectedTemplate() {
+			var slug = value('template_slug');
+			if (!slug || !state.options) { return null; }
+			return (state.options.templates || []).filter(function (t) { return t.slug === slug; })[0] || null;
+		}
+		function planEligibleForTemplate(plan) {
+			var template = selectedTemplate();
+			if (!template || !plan) { return true; }
+			if (template.is_premium && (plan.features || []).indexOf('premium_themes') < 0) { return false; }
+			if ((plan.templates || []).length && plan.templates.indexOf(template.slug) < 0) { return false; }
+			return true;
+		}
+		function renderTemplateNotice() {
+			var template = selectedTemplate();
+			var html = '';
+			if (template && template.is_premium) {
+				html = '<strong>Premium template:</strong> “' + esc(template.name) + '” needs a plan that includes premium designs. ' +
+					'Choose an eligible plan in the Plan step, or use a free/Auto template. Your entered details stay saved.' +
+					'<div class="esm-gs-notice-actions">' +
+					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-gs-use-free-template>Use free Auto template</button>' +
+					'<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-gs-choose-eligible-plan>Choose eligible plan</button></div>';
+			}
+			['[data-gs-template-notice]', '[data-gs-plan-template-notice]'].forEach(function (sel) {
+				var box = $(sel);
+				if (box) { box.innerHTML = html; box.hidden = !html; }
+			});
+			$$('[data-gs-use-free-template]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					var select = $('[data-gs-template]');
+					select.value = '';
+					setFieldError('template_slug', '');
+					renderTemplateNotice();
+					renderPlans();
+					queueSave();
+					if (state.step === 4) { showAlert('Free Auto template selected. Choose any plan to continue.', 'success'); }
+				});
+			});
+			$$('[data-gs-choose-eligible-plan]').forEach(function (btn) {
+				btn.addEventListener('click', function () { showAlert(''); goToStep(4); });
+			});
+		}
 		function renderPlans() {
 			var box = $('[data-gs-plans]');
 			if (!box || !state.options) { return; }
 			renderPlanContext();
+			renderTemplateNotice();
+			var template = selectedTemplate();
+			if (template && template.is_premium) {
+				var selected = selectedPlan();
+				if (selected && !planEligibleForTemplate(selected)) {
+					var eligible = state.options.plans.filter(function (pl) { return planEligibleForTemplate(pl) && !planBlocked(pl); })[0];
+					if (eligible) { state.planSlug = eligible.slug; }
+				}
+			}
 			box.innerHTML = state.options.plans.map(function (plan) {
 				var p = planPrice(plan, state.cycle);
 				var features = (plan.features || [])
 					.map(function (key) { return FEATURE_LABELS[key]; })
 					.filter(Boolean).slice(0, 4);
 				var lines = limitLine(plan).concat(features).slice(0, 6);
-				var blocked = planBlocked(plan);
+				var premiumBlocked = !planEligibleForTemplate(plan);
+				var blocked = planBlocked(plan) || premiumBlocked;
 				var isCurrent = addMode && addContext && plan.slug === addContext.current_plan_slug;
 				var badge = isCurrent
 					? (addContext.can_reuse ? 'Current plan — included' : 'Current plan')
@@ -283,13 +400,17 @@
 					(blocked ? ' is-blocked' : '') +
 					'" data-gs-plan="' + esc(plan.slug) + '" aria-pressed="' +
 					(plan.slug === state.planSlug ? 'true' : 'false') + '"' +
-					(blocked ? ' disabled title="Not enough websites on this plan"' : '') + '>' +
+					(blocked ? ' disabled title="' + (premiumBlocked ? 'Premium template not included in this plan' : 'Not enough websites on this plan') + '"' : '') + '>' +
 					(badge ? '<span class="esm-gs-plan-badge">' + esc(badge) + '</span>' : '') +
 					'<span class="esm-gs-plan-name">' + esc(plan.name) + '</span>' +
 					'<span class="esm-gs-plan-price">' + (p ? esc(money(p.amount, p.currency)) : '') +
 					'<small> / ' + (state.cycle === 'yearly' ? 'year' : 'month') + '</small></span>' +
-					(blocked
-						? '<span class="esm-gs-plan-trial">Not enough websites — choose a bigger plan</span>'
+					(premiumBlocked
+						? '<span class="esm-gs-plan-trial is-premium-blocked">Premium template not included</span>'
+						: template && template.is_premium
+							? '<span class="esm-gs-plan-trial">Includes premium template ✓</span>'
+							: blocked
+								? '<span class="esm-gs-plan-trial">Not enough websites — choose a bigger plan</span>'
 						: isCurrent && addContext.can_reuse
 							? '<span class="esm-gs-plan-trial">Included in your current plan</span>'
 							: p && p.trialEnabled
@@ -357,11 +478,12 @@
 			select.innerHTML = '<option value="">Auto — best design for my website type</option>' +
 				matching.map(function (t) {
 					return '<option value="' + esc(t.slug) + '">' + esc(t.name) +
-						(t.is_premium ? ' (Premium)' : '') + '</option>';
+						(t.is_premium ? ' — Premium (eligible plan required)' : '') + '</option>';
 				}).join('');
 			if (current && matching.some(function (t) { return t.slug === current; })) {
 				select.value = current;
 			}
+			renderTemplateNotice();
 		}
 
 		function loadOptions() {
@@ -380,10 +502,12 @@
 				var params = new URLSearchParams(window.location.search);
 				var wanted = (params.get('plan') || '').toLowerCase();
 				var slugs = (data.plans || []).map(function (p) { return p.slug; });
-				state.planSlug = slugs.indexOf(wanted) >= 0 ? wanted
-					: addMode && addContext && slugs.indexOf(addContext.current_plan_slug) >= 0
+				if (slugs.indexOf(wanted) >= 0) { state.planSlug = wanted; }
+				else if (slugs.indexOf(state.planSlug) < 0) {
+					state.planSlug = addMode && addContext && slugs.indexOf(addContext.current_plan_slug) >= 0
 						? addContext.current_plan_slug
 						: (data.default_plan_slug || slugs[0] || '');
+				}
 				if (addMode) {
 					var selected = (data.plans || []).filter(function (p) { return p.slug === state.planSlug; })[0];
 					if (selected && planBlocked(selected)) {
@@ -392,9 +516,12 @@
 					}
 				}
 
+				restoreState();
+				renderTemplates();
 				renderMiniPlans();
 				renderPlans();
-				renderTemplates();
+				goToStep(state.step);
+				queueSave();
 			}).catch(function () {
 				showAlert('We could not load the signup options. Please refresh the page and try again.');
 			});
@@ -403,6 +530,12 @@
 		$('[data-gs-type]').addEventListener('change', function () {
 			setFieldError('website_type', '');
 			renderTemplates();
+		});
+		$('[data-gs-template]').addEventListener('change', function () {
+			setFieldError('template_slug', '');
+			renderTemplateNotice();
+			renderPlans();
+			queueSave();
 		});
 		$$('[data-gs-cycle]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
@@ -464,24 +597,54 @@
 		// ---- Steps --------------------------------------------------
 		function goToStep(step) {
 			state.step = step;
+			state.maxStep = Math.max(state.maxStep, step);
 			$$('[data-gs-step]').forEach(function (panel) {
 				panel.hidden = Number(panel.getAttribute('data-gs-step')) !== step;
 			});
 			$$('[data-step-indicator]').forEach(function (item) {
 				var n = Number(item.getAttribute('data-step-indicator'));
+				var done = n < step || (n <= state.maxStep && n < 5 && n !== step && validateStepQuiet(n));
 				item.classList.toggle('is-active', n === step);
-				item.classList.toggle('is-done', n < step);
+				item.classList.toggle('is-done', done);
+				var btn = item.querySelector('[data-gs-step-link]');
+				var num = item.querySelector('[data-gs-step-number]');
+				if (num) { num.textContent = done ? '✓' : String(n - firstStep + 1); }
+				if (btn) {
+					btn.disabled = !(n < step || n <= state.maxStep);
+					btn.setAttribute('aria-current', n === step ? 'step' : 'false');
+					btn.title = btn.disabled ? '' : 'Go to this step';
+				}
 			});
+			var total = 5 - firstStep + 1;
+			var bar = $('[data-gs-step-progress]');
+			if (bar) { bar.style.width = Math.round(((step - firstStep + 1) / total) * 100) + '%'; }
 			$('[data-gs-back]').hidden = step === firstStep;
 			$('[data-gs-next]').hidden = step === 5;
 			$('[data-gs-create]').hidden = step !== 5;
 			if (step === 5) { renderReview(); }
+			queueSave();
 		}
+		function validateStepQuiet(step) {
+			// Lightweight completion check for stepper checkmarks;
+			// full validation (with errors) runs on Continue/submit.
+			if (step === 1) { return !!(value('name') && value('email')); }
+			if (step === 2) { return !!(value('business_name') && value('website_type_id') && subdomainInput.value.trim() && value('address') && value('city') && value('state') && value('postcode') && value('phone')); }
+			if (step === 3) { return !!(checkedValues('shipping_methods').length && checkedValues('payment_methods').length); }
+			if (step === 4) { return !!state.planSlug; }
+			return false;
+		}
+		$$('[data-gs-step-link]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var target = Number(btn.getAttribute('data-gs-step-link'));
+				if (target <= state.maxStep) { showAlert(''); goToStep(target); }
+			});
+		});
 
 		function validateStep(step) {
 			clearErrors();
 			var ok = true;
-			function fail(name, message) { setFieldError(name, message); ok = false; }
+			var firstInvalid = null;
+			function fail(name, message) { setFieldError(name, message); if (!firstInvalid) { firstInvalid = name; } ok = false; }
 
 			if (step === 1) {
 				if (!value('name')) { fail('name', 'Please enter your name.'); }
@@ -525,7 +688,12 @@
 			}
 			if (step === 4) {
 				if (!state.planSlug) { fail('plan_slug', 'Please choose a plan.'); }
+				else if (!planEligibleForTemplate(selectedPlan())) {
+					fail('plan_slug', 'This premium template is not included in the selected plan. Choose an eligible plan above, or use the free Auto template. Your details are preserved.');
+					renderTemplateNotice();
+				}
 			}
+			if (!ok) { focusField(firstInvalid); }
 			return ok;
 		}
 
@@ -715,7 +883,7 @@
 				['Email', addMode && config.owner ? config.owner.email : value('email')],
 				['Business', value('business_name')],
 				['Type', type ? type.name : ''],
-				['Design', templateLabel],
+				['Design', templateLabel + (selectedTemplate() && selectedTemplate().is_premium ? ' (Premium)' : '')],
 				['Color pattern', (function () {
 					var checked = $('input[name="color_pattern"]:checked');
 					return checked ? (checked.getAttribute('data-gs-pattern-name') || checked.value) : 'Ocean Blue';
@@ -739,13 +907,34 @@
 					'/' + (state.cycle === 'yearly' ? 'year' : 'month') +
 					(state.startMode === 'paid' ? ' — Pay now with Stripe' : price.trialEnabled ? ' (' + price.trialDays + '-day free trial, no card)' : '') : (plan ? plan.name : '')]
 			];
-			$('[data-gs-review]').innerHTML = '<dl>' + rows.map(function (row) {
-				return '<dt>' + esc(row[0]) + '</dt><dd>' + esc(row[1]) + '</dd>';
-			}).join('') + '</dl>';
+			var groups = addMode ? [
+				['Website', 2, rows.slice(2, 9)],
+				['Store setup', 3, rows.slice(9, 15)],
+				['Plan', 4, rows.slice(15)]
+			] : [
+				['Account', 1, rows.slice(0, 2)],
+				['Website', 2, rows.slice(2, 9)],
+				['Store setup', 3, rows.slice(9, 15)],
+				['Plan', 4, rows.slice(15)]
+			];
+			$('[data-gs-review]').innerHTML = groups.map(function (group) {
+				return '<section class="esm-gs-review-group"><div class="esm-gs-review-head"><h4>' + esc(group[0]) + '</h4>' +
+					'<button type="button" class="esm-gs-edit-link" data-gs-edit-step="' + group[1] + '">Edit</button></div><dl>' +
+					group[2].map(function (row) {
+						return '<dt>' + esc(row[0]) + '</dt><dd>' + esc(row[1] || '—') + '</dd>';
+					}).join('') + '</dl></section>';
+			}).join('');
+			$$('[data-gs-edit-step]').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					showAlert('');
+					goToStep(Number(btn.getAttribute('data-gs-edit-step')));
+				});
+			});
 		}
 
 		// ---- Progress -----------------------------------------------
 		function showProgress(title, label, percent) {
+			clearSavedState();
 			registerForm.hidden = true;
 			if (loginForm) { loginForm.hidden = true; }
 			progressPanel.hidden = false;
@@ -775,7 +964,8 @@
 
 					if (job.status === 'completed') {
 						setProgress(100, 'Your ecommerce website is ready!');
-						$('[data-gs-progress-title]').textContent = '🎉 Your ecommerce website is ready!';
+						$('[data-gs-progress-title]').textContent = 'Your ecommerce website is ready!';
+						var icon = $('[data-gs-success-icon]'); if (icon) { icon.hidden = false; }
 						var storeUrl = (store && store.url) || job.preview_url || '';
 						var dashboardUrl = job.dashboard_url || (store && store.dashboard_url) || '';
 						showResult(
@@ -891,17 +1081,30 @@
 				}
 				if (data.next_step === 'retry_store_creation') {
 					showProgress(addMode ? 'Almost there' : 'Account created', data.message || 'Store creation needs another try.', 0);
+					saveState();
 					showResult(
 						'<p>' + (addMode
-							? 'We could not start generating your new website. Please try Add Website again, or contact support.'
+							? 'We could not start generating your new website. Your details are preserved — go back to the template or plan step and try again.'
 							: 'Your account and trial are ready, but we could not start store generation. ' +
 								'Please log in and try creating your store again, or contact support.') + '</p>' +
 						'<div class="esm-gs-result-actions">' +
+						'<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-gs-back-to-step="2">Back to template</button>' +
+						'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-gs-back-to-step="4">Back to plan</button>' +
 						(addMode && config.websitesUrl
-							? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(config.websitesUrl) + '">Back to My Websites</a>'
-							: '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a>') +
+							? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(config.websitesUrl) + '">Back to My Websites</a>'
+							: '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a>') +
 						'</div>'
 					);
+					$$('[data-gs-back-to-step]').forEach(function (btn) {
+						btn.addEventListener('click', function () {
+							progressPanel.hidden = true;
+							registerForm.hidden = false;
+							state.submitting = false;
+							var cb = $('[data-gs-create]'); cb.disabled = false;
+							cb.textContent = addMode ? 'Create website' : 'Create my ecommerce website';
+							goToStep(Number(btn.getAttribute('data-gs-back-to-step')));
+						});
+					});
 					return;
 				}
 				if (data.job_id) {
@@ -957,6 +1160,13 @@
 				showAlert(err.message);
 			});
 		});
+
+		registerForm.addEventListener('input', queueSave);
+		registerForm.addEventListener('change', queueSave);
+		root.addEventListener('click', function (e) {
+			if (e.target.closest('[data-gs-plan],[data-gs-start],[data-gs-cycle]')) { queueSave(); }
+		});
+		window.addEventListener('beforeunload', saveState);
 
 		// ---- Init ------------------------------------------------------
 		goToStep(firstStep);

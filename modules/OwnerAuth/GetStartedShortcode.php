@@ -330,19 +330,21 @@ class GetStartedShortcode {
 							}
 							?>
 						</p>
+						<div class="esm-gs-step-progress" aria-hidden="true"><span data-gs-step-progress></span></div>
 						<ol class="esm-gs-steps" data-gs-steps>
 							<?php if ( ! $this->add_mode ) : ?>
-							<li class="is-active" data-step-indicator="1"><span>1</span><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></li>
+							<li class="is-active" data-step-indicator="1"><button type="button" data-gs-step-link="1" aria-current="step"><span data-gs-step-number>1</span><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></button></li>
 							<?php endif; ?>
-							<li class="<?php echo $this->add_mode ? 'is-active' : ''; ?>" data-step-indicator="2"><span><?php echo $this->add_mode ? '1' : '2'; ?></span><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="3"><span><?php echo $this->add_mode ? '2' : '3'; ?></span><?php esc_html_e( 'Store Setup', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="4"><span><?php echo $this->add_mode ? '3' : '4'; ?></span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></li>
-							<li data-step-indicator="5"><span><?php echo $this->add_mode ? '4' : '5'; ?></span><?php esc_html_e( 'Create', 'ecommerce-saas-manager' ); ?></li>
+							<li class="<?php echo $this->add_mode ? 'is-active' : ''; ?>" data-step-indicator="2"><button type="button" data-gs-step-link="2"><span data-gs-step-number><?php echo $this->add_mode ? '1' : '2'; ?></span><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></button></li>
+							<li data-step-indicator="3"><button type="button" data-gs-step-link="3"><span data-gs-step-number><?php echo $this->add_mode ? '2' : '3'; ?></span><?php esc_html_e( 'Store Setup', 'ecommerce-saas-manager' ); ?></button></li>
+							<li data-step-indicator="4"><button type="button" data-gs-step-link="4"><span data-gs-step-number><?php echo $this->add_mode ? '3' : '4'; ?></span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></button></li>
+							<li data-step-indicator="5"><button type="button" data-gs-step-link="5"><span data-gs-step-number><?php echo $this->add_mode ? '4' : '5'; ?></span><?php esc_html_e( 'Create', 'ecommerce-saas-manager' ); ?></button></li>
 						</ol>
 
 						<?php if ( ! $this->add_mode ) : ?>
 						<!-- Step 1: Account -->
 						<fieldset class="esm-gs-step" data-gs-step="1">
+							<div class="esm-gs-step-head"><h4>Your account</h4><p>Create your owner account. You will use it to manage every website.</p></div>
 							<?php echo $this->google_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-name"><?php esc_html_e( 'Your name', 'ecommerce-saas-manager' ); ?></label>
@@ -373,6 +375,7 @@ class GetStartedShortcode {
 
 						<!-- Step 2: Website -->
 						<fieldset class="esm-gs-step" data-gs-step="2"<?php echo $this->add_mode ? '' : ' hidden'; ?>>
+							<div class="esm-gs-step-head"><h4>Your website</h4><p>Business details, design, web address and full contact address.</p></div>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-business"><?php esc_html_e( 'Business name', 'ecommerce-saas-manager' ); ?></label>
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-business" name="business_name" autocomplete="organization" required>
@@ -390,6 +393,7 @@ class GetStartedShortcode {
 								<select id="<?php echo esc_attr( $uid ); ?>-template" name="template_slug" data-gs-template>
 									<option value=""><?php esc_html_e( 'Auto — best design for my website type', 'ecommerce-saas-manager' ); ?></option>
 								</select>
+								<div class="esm-gs-template-notice" data-gs-template-notice hidden></div>
 								<p class="esm-gs-error" data-error-for="template_slug" hidden></p>
 							</div>
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Color pattern', 'ecommerce-saas-manager' ); ?></p>
@@ -416,7 +420,7 @@ class GetStartedShortcode {
 								<p class="esm-gs-hint" data-gs-subdomain-status aria-live="polite"></p>
 								<p class="esm-gs-error" data-error-for="subdomain" hidden></p>
 							</div>
-							<p class="esm-gs-group-label"><?php esc_html_e( 'Business address', 'ecommerce-saas-manager' ); ?></p>
+							<div class="esm-gs-subcard"><p class="esm-gs-group-label"><?php esc_html_e( 'Business address', 'ecommerce-saas-manager' ); ?></p>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-address"><?php esc_html_e( 'Street address', 'ecommerce-saas-manager' ); ?></label>
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-address" name="address" autocomplete="street-address" placeholder="<?php esc_attr_e( '123 Main Street', 'ecommerce-saas-manager' ); ?>" required>
@@ -455,10 +459,12 @@ class GetStartedShortcode {
 								<input type="tel" id="<?php echo esc_attr( $uid ); ?>-phone" name="phone" autocomplete="tel" inputmode="tel" placeholder="<?php esc_attr_e( '(626) 555-0100', 'ecommerce-saas-manager' ); ?>" value="<?php echo esc_attr( $context ? $context['phone'] : '' ); ?>" required>
 								<p class="esm-gs-error" data-error-for="phone" hidden></p>
 							</div>
+							</div>
 						</fieldset>
 
 						<!-- Step 3: Store setup -->
 						<fieldset class="esm-gs-step" data-gs-step="3" hidden>
+							<div class="esm-gs-step-head"><h4>Store setup</h4><p>Products, shipping, payment, selling countries and tax. Change anytime later.</p></div>
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Your products', 'ecommerce-saas-manager' ); ?></p>
 							<label class="esm-gs-method">
 								<input type="radio" name="products_mode" value="sample" checked>
@@ -653,7 +659,9 @@ class GetStartedShortcode {
 
 						<!-- Step 4: Plan -->
 						<fieldset class="esm-gs-step" data-gs-step="4" hidden>
+							<div class="esm-gs-step-head"><h4>Choose your plan</h4><p>Start with a free trial or pay now securely with Stripe.</p></div>
 							<div class="esm-gs-plan-context" data-gs-plan-context hidden></div>
+							<div class="esm-gs-template-notice" data-gs-plan-template-notice hidden></div>
 							<div class="esm-gs-cycle" role="group" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
 								<button type="button" class="is-active" data-gs-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
 								<button type="button" data-gs-cycle="yearly"><?php esc_html_e( 'Yearly', 'ecommerce-saas-manager' ); ?></button>
@@ -666,6 +674,7 @@ class GetStartedShortcode {
 
 						<!-- Step 5: Review + create -->
 						<fieldset class="esm-gs-step" data-gs-step="5" hidden>
+							<div class="esm-gs-step-head"><h4>Review and create</h4><p>Check each section. Use Edit to jump back without losing your answers.</p></div>
 							<div class="esm-gs-review" data-gs-review></div>
 							<p class="esm-gs-muted"><?php echo esc_html( $this->add_mode ? __( 'We will generate your new website and add it to My Websites. You can change everything later.', 'ecommerce-saas-manager' ) : __( 'We will create your account, start your trial and generate your store with sample products. You can change everything later.', 'ecommerce-saas-manager' ) ); ?></p>
 						</fieldset>
@@ -687,6 +696,7 @@ class GetStartedShortcode {
 
 					<!-- Progress / result -->
 					<div class="esm-gs-panel" data-gs-panel="progress" hidden>
+						<div class="esm-gs-success-icon" data-gs-success-icon hidden aria-hidden="true">✓</div>
 						<h3 data-gs-progress-title><?php esc_html_e( 'Building your ecommerce website…', 'ecommerce-saas-manager' ); ?></h3>
 						<div class="esm-gs-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-gs-progressbar>
 							<div class="esm-gs-progress-bar" data-gs-progress-fill></div>
