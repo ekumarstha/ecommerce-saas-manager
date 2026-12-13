@@ -556,8 +556,14 @@ final class Plugin {
 		// Store-admin Products > Import (v1.20.36): CSV link to the
 		// inbuilt WooCommerce importer + per-store BigCommerce API
 		// import (categories/products, duplicate SKU updates).
-		$product_import = new ProductImportAdminPage( $this->security );
-		$product_import->register();
+		// Since v1.20.37 this lives in the standalone MyEcommercey
+		// Product Import plugin; when that plugin is active it owns
+		// the menu/pages, so the Manager copy stays off to avoid a
+		// duplicate Products > Import menu.
+		if ( ! defined( 'MPI_VERSION' ) && ! class_exists( 'MyEcommerceyProductImport\ProductImportAdminPage', false ) ) {
+			$product_import = new ProductImportAdminPage( $this->security );
+			$product_import->register();
+		}
 
 		// Native Network Admin lists (v1.18.1): Sites list gains
 		// SaaS Plan / Subscription Status / Owner columns (plan

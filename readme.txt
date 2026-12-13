@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.35
+Stable tag: 1.20.37
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.37 =
+* Products Import moved to standalone MyEcommercey Product Import plugin; Manager hides its duplicate Import menu when that plugin is active.
 
 = 1.20.35 =
 * Store-admin Products > Import menu: Bootstrap cards for CSV (inbuilt WooCommerce importer), BigCommerce API import (per-store encrypted Store Hash + Access Token, test connection, categories + products with images/stock, duplicate SKU updates, batch progress/result/log), and Shopify/Wix/Squarespace/Magento listed as coming soon.

@@ -329,7 +329,7 @@ Register/login set the WordPress auth cookie and return a fresh
 `rest_nonce`, so the page can immediately poll
 `GET /saas/v1/provisioning/{job_id}` (owner-scoped) for progress.
 
-## Product imports (v1.20.36)
+## Product imports (v1.20.37 — standalone plugin)
 
 Store admins use **Products → Import**. CSV, BigCommerce, Shopify,
 Wix, Squarespace and Magento each open their own clean Bootstrap page
@@ -338,7 +338,7 @@ CSV links to the inbuilt WooCommerce importer; BigCommerce saves an
 encrypted per-store API token and imports categories/products with
 duplicate-SKU updates; the other platforms show coming-soon CSV export
 instructions. Import logs support search, type filter, pagination
-(12/page), clear, and auto-delete retention (default 30 days).
+(12/page), clear, and auto-delete retention (default 30 days). Since v1.20.37 this is the standalone **MyEcommercey Product Import** plugin (`ekumarstha/myecommercey-product-import`); when it is network-active the Manager does not register its own duplicate Import menu.
 
 ## Requirements
 
