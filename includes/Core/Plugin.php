@@ -30,6 +30,7 @@ use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
+use EcommerceSaasManager\Modules\Imports\ProductImportAdminPage;
 use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Onboarding\OnboardingAdminPage;
 use EcommerceSaasManager\Modules\Onboarding\OnboardingRepository;
@@ -551,6 +552,12 @@ final class Plugin {
 		// and super admins untouched.
 		$this->store_dashboard_widgets = new StoreDashboardWidgets();
 		$this->store_dashboard_widgets->register();
+
+		// Store-admin Products > Import (v1.20.35): CSV link to the
+		// inbuilt WooCommerce importer + per-store BigCommerce API
+		// import (categories/products, duplicate SKU updates).
+		$product_import = new ProductImportAdminPage( $this->security );
+		$product_import->register();
 
 		// Native Network Admin lists (v1.18.1): Sites list gains
 		// SaaS Plan / Subscription Status / Owner columns (plan

@@ -1,0 +1,11 @@
+/* Products > Import (Bootstrap CDN + scoped tweaks). */
+.esm-import-wrap{max-width:1200px}
+.esm-import-wrap h1{margin-bottom:4px}
+.esm-import-intro{color:#50575e;margin:0 0 16px}
+.esm-import-cards .card{border-radius:12px}
+.esm-import-soon{opacity:.75}
+.esm-import-wrap .card{border-radius:12px}
+.esm-import-wrap .progress{height:14px;border-radius:999px}
+.esm-import-action-form{margin:0}
+.esm-import-wrap .btn[disabled]{pointer-events:none}
+@media(max-width:782px){.esm-import-wrap .d-flex.gap-2 .btn{width:100%}.esm-import-action-form{flex:1 1 100%}}
