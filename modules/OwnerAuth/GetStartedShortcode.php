@@ -389,9 +389,17 @@ class GetStartedShortcode {
 									<p class="esm-gs-error" data-error-for="website_type" hidden></p>
 								</div>
 							<div class="esm-gs-field">
+								<label for="<?php echo esc_attr( $uid ); ?>-subtype"><?php esc_html_e( 'Website subtype', 'ecommerce-saas-manager' ); ?></label>
+								<select id="<?php echo esc_attr( $uid ); ?>-subtype" name="website_subtype_id" data-gs-subtype required disabled>
+									<option value=""><?php esc_html_e( 'Select website type first', 'ecommerce-saas-manager' ); ?></option>
+								</select>
+								<p class="esm-gs-hint" data-gs-subtype-hint><?php esc_html_e( 'Designs, sample products and categories adjust to your subtype.', 'ecommerce-saas-manager' ); ?></p>
+								<p class="esm-gs-error" data-error-for="website_subtype" hidden></p>
+							</div>
+							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-template"><?php esc_html_e( 'Design template', 'ecommerce-saas-manager' ); ?></label>
 								<select id="<?php echo esc_attr( $uid ); ?>-template" name="template_slug" data-gs-template>
-									<option value=""><?php esc_html_e( 'Auto — best design for my website type', 'ecommerce-saas-manager' ); ?></option>
+									<option value=""><?php esc_html_e( 'Auto — best design for my subtype', 'ecommerce-saas-manager' ); ?></option>
 								</select>
 								<div class="esm-gs-template-notice" data-gs-template-notice hidden></div>
 								<p class="esm-gs-error" data-error-for="template_slug" hidden></p>

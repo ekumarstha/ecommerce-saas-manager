@@ -24,6 +24,7 @@ use EcommerceSaasManager\Modules\Plans\PlanService;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionService;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeCatalog;
 use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeRepository;
 use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeService;
 
@@ -366,11 +367,14 @@ class OwnerAuthService {
 		foreach ( $this->website_types->list_types( true ) as $type ) {
 			$categories = array();
 			foreach ( $this->website_types->list_categories( (int) $type->id, true ) as $category ) {
+				$defaults     = WebsiteTypeCatalog::category_defaults( $type->slug, $category->slug );
 				$categories[] = array(
-					'id'   => (int) $category->id,
-					'name' => $category->name,
-					'slug' => $category->slug,
-					'icon' => $category->icon,
+					'id'                   => (int) $category->id,
+					'name'                 => $category->name,
+					'slug'                 => $category->slug,
+					'icon'                 => $category->icon,
+					'sample_dataset'       => $defaults['sample_dataset'],
+					'suggested_categories' => $defaults['suggested_categories'],
 				);
 			}
 			$types[] = array(
@@ -380,6 +384,7 @@ class OwnerAuthService {
 				'description' => $type->description,
 				'icon'        => $type->icon,
 				'categories'  => $categories,
+				'subtypes'    => $categories,
 			);
 		}
 
@@ -793,18 +798,21 @@ class OwnerAuthService {
 			$type                   = null;
 		}
 
-		$category = null;
-		if ( ! empty( $input['business_category_id'] ) ) {
-			$category = $this->website_types->get_category( absint( $input['business_category_id'] ) );
-		} elseif ( ! empty( $input['business_category_slug'] ) && $type ) {
-			$category = $this->website_types->get_category_by_slug(
-				(int) $type->id,
-				sanitize_title( (string) $input['business_category_slug'] )
-			);
+		// Website subtype = business category (admin-manageable under
+		// Website Types). Accept website_subtype_* aliases; the
+		// wizard sends both so answers/provisioning stay explicit.
+		$subtype_id   = ! empty( $input['website_subtype_id'] ) ? absint( $input['website_subtype_id'] ) : ( ! empty( $input['business_category_id'] ) ? absint( $input['business_category_id'] ) : 0 );
+		$subtype_slug = ! empty( $input['website_subtype_slug'] ) ? sanitize_title( (string) $input['website_subtype_slug'] ) : ( ! empty( $input['business_category_slug'] ) ? sanitize_title( (string) $input['business_category_slug'] ) : '' );
+		$category     = null;
+		if ( $subtype_id ) {
+			$category = $this->website_types->get_category( $subtype_id );
+		} elseif ( '' !== $subtype_slug && $type ) {
+			$category = $this->website_types->get_category_by_slug( (int) $type->id, $subtype_slug );
 		}
-		if ( ! empty( $input['business_category_id'] ) || ! empty( $input['business_category_slug'] ) ) {
+		if ( $subtype_id || '' !== $subtype_slug ) {
 			if ( ! $category || 'active' !== $category->status || ( $type && (int) $category->website_type_id !== (int) $type->id ) ) {
-				$fields['business_category'] = __( 'Please choose a category for your website type.', 'ecommerce-saas-manager' );
+				$fields['website_subtype']   = __( 'Please choose a subtype for your website type.', 'ecommerce-saas-manager' );
+				$fields['business_category'] = $fields['website_subtype'];
 				$category                    = null;
 			}
 		} elseif ( $type ) {
@@ -1036,6 +1044,9 @@ class OwnerAuthService {
 		$payload['job']        = null;
 		$payload['job_id']     = null;
 
+		if ( ! $product_categories && $type && $category ) {
+			$product_categories = WebsiteTypeCatalog::suggested_categories( $type->slug, $category->slug );
+		}
 		$store_answers = array(
 			'business_name'           => $business_name,
 			'business_email'          => $email,
@@ -1046,6 +1057,15 @@ class OwnerAuthService {
 			'business_state'          => $state,
 			'business_postcode'       => $postcode,
 			'color_pattern'           => $color_pattern,
+			'website_type_id'         => (int) $type->id,
+			'website_type_slug'       => $type->slug,
+			'website_type'            => $type->name,
+			'website_subtype_id'      => $category ? (int) $category->id : 0,
+			'website_subtype_slug'    => $category ? $category->slug : '',
+			'website_subtype'         => $category ? $category->name : '',
+			'business_category_id'    => $category ? (int) $category->id : 0,
+			'business_category_slug'  => $category ? $category->slug : '',
+			'sample_dataset'          => $category ? WebsiteTypeCatalog::category_defaults( $type->slug, $category->slug )['sample_dataset'] : '',
 			'shipping_methods'        => $shipping_methods,
 			'flat_rate_cost'          => $flat_rate_cost,
 			'free_shipping_minimum'   => $free_shipping_minimum,
@@ -1079,6 +1099,8 @@ class OwnerAuthService {
 			$this->save_pending_onboarding( $subscription, array(
 				'website_type_id'      => (int) $type->id,
 				'business_category_id' => $category ? (int) $category->id : 0,
+				'website_subtype_id'   => $category ? (int) $category->id : 0,
+				'website_subtype_slug' => $category ? $category->slug : '',
 				'template_slug'        => $template_slug,
 				'subdomain'            => $subdomain,
 				'business_name'        => $business_name,

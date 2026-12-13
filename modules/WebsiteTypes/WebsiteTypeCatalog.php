@@ -86,26 +86,26 @@ class WebsiteTypeCatalog {
 	 */
 	public static function categories() {
 		return array(
-			'restaurant'  => array( 'Indian Restaurant', 'Nepali Restaurant', 'Chinese Restaurant', 'Pizza Restaurant', 'Mexican Restaurant', 'Thai Restaurant', 'American Restaurant', 'Cafe', 'Bakery', 'Food Truck', 'Fast Food' ),
-			'fashion'     => array( "Men's Clothing", "Women's Clothing", "Children's Clothing", 'Shoes', 'Handbags', 'Accessories', 'Traditional Clothing', 'Sportswear' ),
-			'grocery'     => array( 'General Grocery', 'Organic Grocery', 'International Grocery', 'Fresh Produce', 'Meat and Seafood', 'Dairy Products', 'Snacks and Beverages' ),
-			'electronics' => array( 'Mobile Phones', 'Computers', 'Accessories', 'Audio Products', 'Smart Home', 'Cameras', 'Gaming Products' ),
-			'general-ecommerce' => array( 'General Store', 'Retail Store', 'Online Shop', 'Department Store', 'Convenience Store' ),
-			'beauty' => array( 'Skincare', 'Makeup', 'Hair Care', 'Fragrances', 'Salon Supplies' ),
-			'jewelry' => array( 'Gold Jewelry', 'Silver Jewelry', 'Diamond Jewelry', 'Fashion Jewelry', 'Watches' ),
-			'furniture' => array( 'Living Room', 'Bedroom', 'Office Furniture', 'Outdoor Furniture', 'Home Decor' ),
-			'digital-products' => array( 'Ebooks', 'Courses', 'Software', 'Music', 'Templates', 'Graphics' ),
-			'wholesale' => array( 'Wholesale General', 'Food Wholesale', 'Clothing Wholesale', 'Electronics Wholesale' ),
-			'service-business' => array( 'Home Services', 'Cleaning', 'Repair Services', 'Consulting', 'Salon and Spa' ),
-			'bakery' => array( 'Bakery', 'Cake Shop', 'Pastry Shop', 'Coffee and Bakery' ),
-			'pet-supplies' => array( 'Dog Supplies', 'Cat Supplies', 'Pet Food', 'Aquarium', 'Bird Supplies' ),
-			'health-wellness' => array( 'Vitamins', 'Fitness', 'Organic Products', 'Medical Supplies', 'Personal Care' ),
-			'sports-fitness' => array( 'Team Sports', 'Soccer Uniforms', 'Training Equipment', 'Sports Apparel', 'Goalkeeping Gear', 'Custom Gear', 'Gym Equipment', 'Outdoor Gear', 'Bicycles' ),
-			'gift' => array( 'Gift Shop', 'Flowers', 'Personalized Gifts', 'Party Supplies', 'Souvenirs' ),
-			'home-garden' => array( 'Garden Supplies', 'Tools', 'Kitchen', 'Home Decor', 'Plants' ),
-			'book' => array( 'Fiction', 'Non-Fiction', 'Children Books', 'Educational', 'Comics' ),
-			'auto-parts' => array( 'Car Parts', 'Motorcycle Parts', 'Tires', 'Accessories', 'Tools' ),
-			'custom-business' => array( 'Custom Business', 'Other Business' ),
+			'general-ecommerce' => array( 'General Store', 'Retail Store', 'Online Shop', 'Department Store', 'Convenience Store', 'Variety Store', 'Discount Store', 'Wholesale Retail', 'Pop-up Shop', 'Marketplace Seller', 'Subscription Box', 'Local Store' ),
+			'restaurant' => array( 'Indian Restaurant', 'Nepali Restaurant', 'Chinese Restaurant', 'Pizza Restaurant', 'Mexican Restaurant', 'Thai Restaurant', 'American Restaurant', 'Italian Restaurant', 'Japanese Restaurant', 'Korean Restaurant', 'Middle Eastern Restaurant', 'Mediterranean Restaurant', 'Seafood Restaurant', 'Steakhouse', 'Vegetarian Restaurant', 'Vegan Restaurant', 'Cafe', 'Coffee Shop', 'Bakery', 'Food Truck', 'Fast Food', 'Burger Restaurant', 'Chicken Restaurant', 'BBQ Restaurant', 'Fine Dining', 'Family Restaurant', 'Buffet', 'Catering' ),
+			'grocery' => array( 'General Grocery', 'Organic Grocery', 'International Grocery', 'Asian Grocery', 'Indian Grocery', 'Nepali Grocery', 'Mexican Grocery', 'Fresh Produce', 'Meat and Seafood', 'Dairy Products', 'Snacks and Beverages', 'Fresh Market', 'Convenience Grocery', 'Bulk Foods', 'Health Foods', 'Frozen Foods', 'Bakery Grocery', 'Spice Store' ),
+			'fashion' => array( 'General Fashion', 'Men\'s Clothing', 'Women\'s Clothing', 'Children\'s Clothing', 'Shoes', 'Handbags', 'Accessories', 'Traditional Clothing', 'Ethnic Clothing', 'Sportswear', 'Luxury Fashion', 'Boutique', 'Streetwear', 'Formal Wear', 'Bridal Fashion', 'Maternity Fashion', 'Plus Size Fashion', 'Vintage Fashion', 'Jewelry Fashion', 'Watches', 'Sunglasses', 'Lingerie', 'Swimwear' ),
+			'electronics' => array( 'Mobile Phones', 'Computers', 'Laptops', 'Accessories', 'Audio Products', 'Smart Home', 'Cameras', 'Gaming Products', 'TV and Home Theater', 'Wearables', 'Drones', 'Computer Parts', 'Networking', 'Printers', 'Home Appliances', 'Kitchen Appliances', 'Security Systems', 'Car Electronics' ),
+			'beauty' => array( 'Skincare', 'Makeup', 'Hair Care', 'Fragrances', 'Salon Supplies', 'Nail Products', 'Bath and Body', 'Natural Beauty', 'Anti-Aging', 'Mens Grooming', 'Beauty Tools', 'Spa Products', 'Cosmetics', 'Perfume Store' ),
+			'jewelry' => array( 'Gold Jewelry', 'Silver Jewelry', 'Diamond Jewelry', 'Fashion Jewelry', 'Watches', 'Bridal Jewelry', 'Gemstone Jewelry', 'Handmade Jewelry', 'Mens Jewelry', 'Luxury Watches', 'Earrings', 'Necklaces', 'Rings', 'Bracelets' ),
+			'furniture' => array( 'Living Room', 'Bedroom', 'Office Furniture', 'Outdoor Furniture', 'Home Decor', 'Dining Room', 'Kitchen Furniture', 'Kids Furniture', 'Mattresses', 'Lighting', 'Rugs', 'Storage Furniture', 'Luxury Furniture', 'Modern Furniture', 'Traditional Furniture' ),
+			'digital-products' => array( 'General Digital', 'Ebooks', 'Courses', 'Software', 'Music', 'Templates', 'Graphics', 'Creator Products', 'Stock Photos', 'Videos', 'Fonts', 'Plugins', 'Themes', 'Digital Art', 'Audiobooks', 'Podcasts', 'Memberships', 'Online Coaching' ),
+			'wholesale' => array( 'Wholesale General', 'Food Wholesale', 'Clothing Wholesale', 'Electronics Wholesale', 'Beauty Wholesale', 'Furniture Wholesale', 'Grocery Wholesale', 'Restaurant Supplies', 'Packaging Supplies', 'Household Wholesale', 'Toy Wholesale', 'Jewelry Wholesale', 'Auto Parts Wholesale' ),
+			'service-business' => array( 'Home Services', 'Cleaning', 'Repair Services', 'Consulting', 'Salon and Spa', 'Plumbing', 'Electrical', 'HVAC', 'Landscaping', 'Moving Services', 'Photography', 'Event Services', 'Legal Services', 'Accounting', 'Marketing Agency', 'Web Design', 'Tutoring', 'Pet Services', 'Car Repair', 'Real Estate' ),
+			'bakery' => array( 'Bakery', 'Cake Shop', 'Pastry Shop', 'Coffee and Bakery', 'Bread Bakery', 'Donut Shop', 'Cupcake Shop', 'Custom Cakes', 'Gluten Free Bakery', 'Vegan Bakery', 'Dessert Shop', 'Ice Cream Shop' ),
+			'pet-supplies' => array( 'Dog Supplies', 'Cat Supplies', 'Pet Food', 'Aquarium', 'Bird Supplies', 'Small Pets', 'Reptile Supplies', 'Horse Supplies', 'Pet Toys', 'Pet Grooming', 'Pet Health', 'Pet Clothing' ),
+			'health-wellness' => array( 'Vitamins', 'Fitness', 'Organic Products', 'Medical Supplies', 'Personal Care', 'Supplements', 'Herbal Products', 'Yoga Products', 'Mental Wellness', 'Weight Loss', 'Sports Nutrition', 'Pharmacy', 'Natural Remedies', 'Wellness Spa' ),
+			'sports-fitness' => array( 'Soccer', 'Team Sports', 'Soccer Uniforms', 'Fitness', 'Gym Equipment', 'Training Equipment', 'Sports Apparel', 'Goalkeeping Gear', 'Custom Gear', 'Outdoor Gear', 'Bicycles', 'Basketball', 'Baseball', 'Football', 'Tennis', 'Golf', 'Running', 'Yoga', 'Martial Arts', 'Fishing', 'Hunting', 'Camping', 'Winter Sports', 'Water Sports', 'Cycling', 'Skateboarding' ),
+			'gift' => array( 'Gift Shop', 'Flowers', 'Personalized Gifts', 'Party Supplies', 'Souvenirs', 'Gift Baskets', 'Wedding Gifts', 'Birthday Gifts', 'Corporate Gifts', 'Holiday Gifts', 'Candles', 'Cards and Stationery', 'Toys and Games', 'Baby Gifts' ),
+			'home-garden' => array( 'Garden Supplies', 'Tools', 'Kitchen', 'Home Decor', 'Plants', 'Outdoor Living', 'Lighting', 'Cleaning Supplies', 'Storage and Organization', 'Bathroom', 'Bedding', 'Home Improvement', 'Patio Furniture', 'Seeds and Bulbs' ),
+			'book' => array( 'Fiction', 'Non-Fiction', 'Children Books', 'Educational', 'Comics', 'Manga', 'Religious Books', 'Business Books', 'Cookbooks', 'Audiobooks', 'Ebooks', 'Used Books', 'Textbooks', 'Magazines' ),
+			'auto-parts' => array( 'Car Parts', 'Motorcycle Parts', 'Tires', 'Accessories', 'Tools', 'Car Audio', 'Performance Parts', 'Brakes', 'Engine Parts', 'Lighting', 'Interior Accessories', 'Exterior Accessories', 'Truck Parts', 'EV Accessories' ),
+			'custom-business' => array( 'Custom Business', 'Other Business', 'Local Business', 'Online Business', 'Startup', 'Nonprofit', 'Community', 'Portfolio', 'Booking Business', 'Rental Business' ),
 		);
 	}
 
@@ -133,8 +133,10 @@ class WebsiteTypeCatalog {
 			$dataset = 'electronics-store';
 		}
 
+		$suggested = self::suggested_categories( $type_slug, $category_slug );
 		return array(
 			'template_category'    => $type_slug,
+			'suggested_categories' => $suggested,
 			'sample_dataset'       => $dataset,
 			'homepage_sections'    => array( 'hero', 'categories', 'featured_products', 'promo', 'new_arrivals', 'reviews', 'newsletter' ),
 			'navigation'           => 'restaurant' === $type_slug
@@ -148,6 +150,57 @@ class WebsiteTypeCatalog {
 				? array( 'local_pickup', 'local_delivery' )
 				: array( 'flat_rate', 'free_shipping', 'local_pickup' ),
 		);
+	}
+
+	/**
+	 * Suggested store product categories for a website subtype
+	 * (business category). Used to auto-fill onboarding categories
+	 * when the owner leaves them blank.
+	 *
+	 * @param string $type_slug Website type slug.
+	 * @param string $category_slug Subtype slug.
+	 * @return string[]
+	 */
+	public static function suggested_categories( $type_slug, $category_slug ) {
+		$slug = strtolower( (string) $category_slug );
+		$map  = array(
+			'pizza' => array( 'Pizza', 'Sides', 'Drinks', 'Desserts', 'Deals' ),
+			'indian' => array( 'Starters', 'Curries', 'Tandoori', 'Breads', 'Rice', 'Desserts', 'Drinks' ),
+			'nepali' => array( 'Momo', 'Thali', 'Curries', 'Snacks', 'Drinks' ),
+			'cafe' => array( 'Coffee', 'Tea', 'Bakery', 'Breakfast', 'Sandwiches' ),
+			'bakery' => array( 'Cakes', 'Pastries', 'Breads', 'Cookies', 'Drinks' ),
+			'soccer' => array( 'Soccer Uniforms', 'Soccer Balls', 'Training Equipment', 'Goalkeeping Gear', 'Accessories' ),
+			'team' => array( 'Team Uniforms', 'Custom Gear', 'Training Equipment', 'Accessories' ),
+			'fitness' => array( 'Gym Equipment', 'Fitness Apparel', 'Supplements', 'Accessories' ),
+			'gym' => array( 'Gym Equipment', 'Weights', 'Fitness Apparel', 'Supplements' ),
+			'men' => array( "Men's Clothing", 'Shoes', 'Accessories', 'New Arrivals', 'Sale' ),
+			'women' => array( "Women's Clothing", 'Shoes', 'Handbags', 'Accessories', 'New Arrivals', 'Sale' ),
+			'organic' => array( 'Organic Produce', 'Dairy & Eggs', 'Pantry', 'Snacks', 'Beverages' ),
+			'fresh' => array( 'Fresh Produce', 'Meat & Seafood', 'Dairy & Eggs', 'Bakery', 'Pantry' ),
+			'courses' => array( 'Courses', 'Ebooks', 'Templates', 'Bundles' ),
+			'ebooks' => array( 'Ebooks', 'Audiobooks', 'Bundles' ),
+			'software' => array( 'Software', 'Plugins', 'Templates', 'Licenses' ),
+		);
+		foreach ( $map as $needle => $categories ) {
+			if ( false !== strpos( $slug, $needle ) ) {
+				return $categories;
+			}
+		}
+		switch ( strtolower( (string) $type_slug ) ) {
+			case 'restaurant':
+				return array( 'Starters', 'Main Dishes', 'Sides', 'Desserts', 'Drinks' );
+			case 'fashion':
+				return array( 'New Arrivals', 'Clothing', 'Shoes', 'Accessories', 'Sale' );
+			case 'grocery':
+				return array( 'Fresh Produce', 'Pantry', 'Dairy & Eggs', 'Meat & Seafood', 'Snacks', 'Beverages' );
+			case 'sports-fitness':
+			case 'sports':
+				return array( 'Team Uniforms', 'Training Equipment', 'Sports Apparel', 'Accessories', 'Custom Gear' );
+			case 'digital-products':
+				return array( 'Ebooks', 'Courses', 'Software', 'Templates' );
+			default:
+				return array( 'New Arrivals', 'Featured', 'Best Sellers', 'Sale' );
+		}
 	}
 
 	/**

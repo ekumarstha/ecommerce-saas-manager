@@ -140,6 +140,7 @@
 			var saved;
 			try { saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (e) { saved = null; }
 			if (!saved || !saved.fields) { return; }
+			state.savedFields = saved.fields;
 			Object.keys(saved.fields).forEach(function (name) {
 				if (name === 'password' || name === 'password_confirm') { return; }
 				var els = $$('[name="' + name + '"]');
@@ -205,7 +206,7 @@
 			if (!fields) { return; }
 			var stepFor = {
 				name: 1, email: 1, password: 1, password_confirm: 1,
-				business_name: 2, website_type: 2, website_type_id: 2, business_category: 2,
+				business_name: 2, website_type: 2, website_type_id: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
 				template_slug: 2, color_pattern: 2, subdomain: 2, address: 2, business_address: 2,
 				city: 2, state: 2, postcode: 2, business_postcode: 2, country: 2, phone: 2,
 				products_mode: 3, first_product_name: 3, first_product_price: 3, import_products: 3,
@@ -213,7 +214,7 @@
 				payment_methods: 3, selling_locations: 3, selling_countries: 3, tax_mode: 3, tax_rate: 3,
 				plan_slug: 4, billing_cycle: 4, start_mode: 4
 			};
-			var alias = { website_type_id: 'website_type', business_address: 'address', business_postcode: 'postcode' };
+			var alias = { website_type_id: 'website_type', website_subtype_id: 'website_subtype', business_category: 'website_subtype', business_address: 'address', business_postcode: 'postcode' };
 			var firstStep = null;
 			var firstName = null;
 			Object.keys(fields).forEach(function (name) {
@@ -468,14 +469,81 @@
 			var id = Number(value('website_type_id'));
 			return (state.options.website_types || []).filter(function (t) { return t.id === id; })[0] || null;
 		}
+		function currentSubtype() {
+			var type = currentType();
+			var id = Number(value('website_subtype_id'));
+			if (!type || !id) { return null; }
+			return (type.subtypes || type.categories || []).filter(function (c) { return c.id === id; })[0] || null;
+		}
+		function renderSubtypes(keepValue) {
+			var select = $('[data-gs-subtype]');
+			if (!select) { return; }
+			var type = currentType();
+			var current = keepValue ? (select.value || (state.savedFields && state.savedFields.website_subtype_id) || '') : '';
+			if (!type) {
+				select.innerHTML = '<option value="">Select website type first</option>';
+				select.disabled = true;
+				return;
+			}
+			var subtypes = type.subtypes || type.categories || [];
+			select.disabled = false;
+			select.innerHTML = '<option value="">Select website subtype</option>' +
+				subtypes.map(function (c) {
+					return '<option value="' + c.id + '">' + esc((c.icon ? c.icon + ' ' : '') + c.name) + '</option>';
+				}).join('');
+			if (current && subtypes.some(function (c) { return String(c.id) === String(current); })) {
+				select.value = current;
+			} else if (subtypes.length) {
+				// Sensible default: first subtype, owner can change.
+				select.value = String(subtypes[0].id);
+			}
+			var hint = $('[data-gs-subtype-hint]');
+			var subtype = currentSubtype();
+			if (hint) {
+				hint.textContent = subtype
+					? 'Designs, sample products (' + (subtype.sample_dataset || 'general') + ') and categories adjust for ' + subtype.name + '.'
+					: 'Designs, sample products and categories adjust to your subtype.';
+			}
+			var cats = field('product_categories');
+			if (cats && subtype && subtype.suggested_categories && subtype.suggested_categories.length) {
+				cats.placeholder = 'Auto: ' + subtype.suggested_categories.join(', ');
+			}
+		}
+		function subtypeKeywords(subtype) {
+			if (!subtype) { return []; }
+			return subtype.slug.split('-').filter(function (w) { return w.length > 2 && ['restaurant','store','general','products','clothing'].indexOf(w) < 0; });
+		}
 		function renderTemplates() {
 			var select = $('[data-gs-template]');
 			var type = currentType();
+			var subtype = currentSubtype();
+			var keywords = subtypeKeywords(subtype);
 			var matching = (state.options.templates || []).filter(function (t) {
 				return !!(type && t.website_type_slug === type.slug);
 			});
+			if (!matching.length && type) {
+				// Types without a dedicated design use general designs.
+				matching = (state.options.templates || []).filter(function (t) { return t.website_type_slug === 'general-ecommerce'; });
+			}
+			// Subtype-relevant designs first; hide clearly unrelated
+			// specialty designs (e.g. Pizza only for pizza subtypes).
+			matching = matching.filter(function (t) {
+				var cats = t.categories || [];
+				var specialty = cats.filter(function (c) { return ['pizza','indian','nepali','luxury','organic','courses','soccer'].indexOf(c) >= 0; });
+				if (!specialty.length || !subtype) { return true; }
+				return specialty.some(function (c) { return subtype.slug.indexOf(c) >= 0 || keywords.indexOf(c) >= 0; });
+			}).sort(function (a, b) {
+				function score(t) {
+					var cats = t.categories || [];
+					var n = 0;
+					keywords.forEach(function (k) { if (cats.indexOf(k) >= 0 || t.slug.indexOf(k) >= 0) { n += 2; } });
+					if (subtype && t.slug.indexOf(subtype.slug) >= 0) { n += 3; }
+					return n;
+				}
+				return score(b) - score(a);
+			});
 			var current = select.value;
-			select.innerHTML = '<option value="">Auto — best design for my website type</option>' +
+			select.innerHTML = '<option value="">Auto — best design for my subtype</option>' +
 				matching.map(function (t) {
 					return '<option value="' + esc(t.slug) + '">' + esc(t.name) +
 						(t.is_premium ? ' — Premium (eligible plan required)' : '') + '</option>';
@@ -517,6 +585,7 @@
 				}
 
 				restoreState();
+				renderSubtypes(true);
 				renderTemplates();
 				renderMiniPlans();
 				renderPlans();
@@ -529,8 +598,20 @@
 
 		$('[data-gs-type]').addEventListener('change', function () {
 			setFieldError('website_type', '');
+			renderSubtypes(false);
+			setFieldError('website_subtype', '');
 			renderTemplates();
+			queueSave();
 		});
+		var subtypeSelect = $('[data-gs-subtype]');
+		if (subtypeSelect) {
+			subtypeSelect.addEventListener('change', function () {
+				setFieldError('website_subtype', '');
+				renderSubtypes(true);
+				renderTemplates();
+				queueSave();
+			});
+		}
 		$('[data-gs-template]').addEventListener('change', function () {
 			setFieldError('template_slug', '');
 			renderTemplateNotice();
@@ -628,7 +709,7 @@
 			// Lightweight completion check for stepper checkmarks;
 			// full validation (with errors) runs on Continue/submit.
 			if (step === 1) { return !!(value('name') && value('email')); }
-			if (step === 2) { return !!(value('business_name') && value('website_type_id') && subdomainInput.value.trim() && value('address') && value('city') && value('state') && value('postcode') && value('phone')); }
+			if (step === 2) { return !!(value('business_name') && value('website_type_id') && value('website_subtype_id') && subdomainInput.value.trim() && value('address') && value('city') && value('state') && value('postcode') && value('phone')); }
 			if (step === 3) { return !!(checkedValues('shipping_methods').length && checkedValues('payment_methods').length); }
 			if (step === 4) { return !!state.planSlug; }
 			return false;
@@ -661,6 +742,7 @@
 			if (step === 2) {
 				if (!value('business_name')) { fail('business_name', 'Please enter your business name.'); }
 				if (!value('website_type_id')) { fail('website_type', 'Please choose your website type.'); }
+				if (!value('website_subtype_id')) { fail('website_subtype', 'Please choose your website subtype.'); }
 				var label = subdomainInput.value.trim();
 				if (!label) { fail('subdomain', 'Please choose a website address.'); }
 				else if (state.subdomainState === 'bad') {
@@ -883,6 +965,7 @@
 				['Email', addMode && config.owner ? config.owner.email : value('email')],
 				['Business', value('business_name')],
 				['Type', type ? type.name : ''],
+				['Subtype', currentSubtype() ? currentSubtype().name : ''],
 				['Design', templateLabel + (selectedTemplate() && selectedTemplate().is_premium ? ' (Premium)' : '')],
 				['Color pattern', (function () {
 					var checked = $('input[name="color_pattern"]:checked');
@@ -895,7 +978,7 @@
 					? ((mappedProducts() || []).length ? ('Import ' + mappedProducts().length + ' products from CSV') : 'Import products later')
 					: radioValue('products_mode') === 'create' ? ('Create first product: ' + value('first_product_name'))
 					: 'Sample products'],
-				['Categories', value('product_categories') || 'Auto for my website type'],
+				['Categories', value('product_categories') || (currentSubtype() && currentSubtype().suggested_categories ? 'Auto: ' + currentSubtype().suggested_categories.join(', ') : 'Auto for my subtype')],
 				['Shipping', methodNames('shipping_methods')],
 				['Payment', methodNames('payment_methods')],
 				['Sell to', radioValue('selling_locations') === 'worldwide' ? 'Worldwide'
@@ -908,14 +991,14 @@
 					(state.startMode === 'paid' ? ' — Pay now with Stripe' : price.trialEnabled ? ' (' + price.trialDays + '-day free trial, no card)' : '') : (plan ? plan.name : '')]
 			];
 			var groups = addMode ? [
-				['Website', 2, rows.slice(2, 9)],
-				['Store setup', 3, rows.slice(9, 15)],
-				['Plan', 4, rows.slice(15)]
+				['Website', 2, rows.slice(2, 10)],
+				['Store setup', 3, rows.slice(10, 16)],
+				['Plan', 4, rows.slice(16)]
 			] : [
 				['Account', 1, rows.slice(0, 2)],
-				['Website', 2, rows.slice(2, 9)],
-				['Store setup', 3, rows.slice(9, 15)],
-				['Plan', 4, rows.slice(15)]
+				['Website', 2, rows.slice(2, 10)],
+				['Store setup', 3, rows.slice(10, 16)],
+				['Plan', 4, rows.slice(16)]
 			];
 			$('[data-gs-review]').innerHTML = groups.map(function (group) {
 				return '<section class="esm-gs-review-group"><div class="esm-gs-review-head"><h4>' + esc(group[0]) + '</h4>' +
@@ -1031,7 +1114,9 @@
 					password: addMode ? '' : field('password').value,
 					business_name: value('business_name'),
 					website_type_id: Number(value('website_type_id')) || 0,
-					business_category_id: 0, // Type is the category; server derives it.
+					website_subtype_id: Number(value('website_subtype_id')) || 0,
+					website_subtype_slug: currentSubtype() ? currentSubtype().slug : '',
+					business_category_id: Number(value('website_subtype_id')) || 0,
 					template_slug: value('template_slug'),
 					color_pattern: radioValue('color_pattern') || 'ocean-blue',
 					subdomain: subdomainInput.value.trim(),
