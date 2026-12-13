@@ -367,6 +367,7 @@ class WebsiteTypeService {
 							'description'       => $definition['description'],
 							'website_type_slug' => 'sports-fitness',
 							'categories_json'   => wp_json_encode( $definition['categories'] ),
+							'theme_slug'        => 'myecommercey-sports',
 							'is_premium'        => 0,
 							'display_order'     => (int) $definition['display_order'],
 							'status'            => 'active',
@@ -383,7 +384,7 @@ class WebsiteTypeService {
 					'description'       => $definition['description'],
 					'website_type_slug' => $definition['website_type_slug'],
 					'categories_json'   => wp_json_encode( $definition['categories'] ),
-					'theme_slug'        => 'saas-storefront',
+					'theme_slug'        => isset( $definition['theme_slug'] ) ? $definition['theme_slug'] : 'saas-storefront',
 					'version'           => '1.0.0',
 					'is_premium'        => (int) $definition['is_premium'],
 					'manifest_json'     => wp_json_encode(
@@ -391,7 +392,7 @@ class WebsiteTypeService {
 							'id'           => $definition['slug'],
 							'website_type' => $definition['website_type_slug'],
 							'categories'   => $definition['categories'],
-							'theme'        => 'saas-storefront',
+							'theme'        => isset( $definition['theme_slug'] ) ? $definition['theme_slug'] : 'saas-storefront',
 						)
 					),
 					'display_order'     => (int) $definition['display_order'],

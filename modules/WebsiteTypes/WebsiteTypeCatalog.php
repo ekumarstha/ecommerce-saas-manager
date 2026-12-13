@@ -347,9 +347,10 @@ class WebsiteTypeCatalog {
 				'display_order'     => 55,
 			),
 			array(
-				'name'              => 'Sports Modern',
+				'name'              => 'Sports Theme (Sports Modern)',
 				'slug'              => 'sports-modern',
-				'description'       => __( 'Green sports/team storefront with uniforms, equipment, categories and custom team gear sections.', 'ecommerce-saas-manager' ),
+				'description'       => __( 'MyEcommercey Sports theme: green sports/team storefront with uniforms, equipment, categories and custom team gear sections.', 'ecommerce-saas-manager' ),
+				'theme_slug'        => 'myecommercey-sports',
 				'website_type_slug' => 'sports-fitness',
 				'categories'        => array( 'sports', 'team-sports', 'fitness', 'gym', 'training', 'uniforms', 'equipment', 'general' ),
 				'is_premium'        => 0,

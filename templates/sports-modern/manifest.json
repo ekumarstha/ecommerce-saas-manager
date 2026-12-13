@@ -1,6 +1,6 @@
 {
   "id": "sports-modern",
-  "name": "Sports Modern",
+  "name": "Sports Theme (Sports Modern)",
   "version": "1.0.1",
   "website_type": "sports",
   "categories": [
@@ -13,7 +13,7 @@
     "equipment",
     "general"
   ],
-  "theme": "saas-storefront",
+  "theme": "myecommercey-sports",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

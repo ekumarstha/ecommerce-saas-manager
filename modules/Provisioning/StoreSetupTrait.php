@@ -129,28 +129,46 @@ trait StoreSetupTrait {
 	}
 
 	/**
-	 * Step: activate the universal saas-storefront block theme.
+	 * Step: activate the template's theme (Storefront, or Sports for sports sites).
 	 *
 	 * @param array $ctx Provisioning context (by reference).
 	 * @return array Step context.
 	 * @throws \RuntimeException When the theme is not installed.
 	 */
 	private function step_activate_theme( &$ctx ) {
+		// Template may map to its own theme (Sports Modern design ->
+		// MyEcommercey Sports child theme, selectable in onboarding and
+		// Appearance). Fall back to Storefront if it is not installed.
 		$stylesheet = 'saas-storefront';
-		$theme      = wp_get_theme( $stylesheet );
+		$mapped     = isset( $ctx['manifest']['theme'] ) ? sanitize_title( (string) $ctx['manifest']['theme'] ) : '';
+		if ( in_array( $mapped, array( 'saas-storefront', 'myecommercey-sports' ), true ) ) {
+			$candidate = wp_get_theme( $mapped );
+			if ( $candidate && $candidate->exists() ) {
+				$stylesheet = $mapped;
+			}
+		}
+		$theme = wp_get_theme( $stylesheet );
 		if ( ! $theme || ! $theme->exists() ) {
 			throw new \RuntimeException( __( 'The saas-storefront theme is not installed on the network.', 'ecommerce-saas-manager' ) );
 		}
 
-		// Make sure the theme is network-enabled in multisite
-		// (allowedthemes is a network/site option, not per-blog).
+		// Make sure Storefront + Sports are network-enabled in multisite
+		// (allowedthemes is a network/site option, not per-blog), so
+		// owners can select either in Appearance > Themes.
 		if ( is_multisite() ) {
 			$allowed = get_site_option( 'allowedthemes', array() );
 			if ( ! is_array( $allowed ) ) {
 				$allowed = array();
 			}
-			if ( empty( $allowed[ $stylesheet ] ) ) {
-				$allowed[ $stylesheet ] = true;
+			$changed = false;
+			foreach ( array( 'saas-storefront', 'myecommercey-sports', $stylesheet ) as $slug ) {
+				$candidate = wp_get_theme( $slug );
+				if ( $candidate && $candidate->exists() && empty( $allowed[ $slug ] ) ) {
+					$allowed[ $slug ] = true;
+					$changed          = true;
+				}
+			}
+			if ( $changed ) {
 				update_site_option( 'allowedthemes', $allowed );
 			}
 		}

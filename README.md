@@ -373,7 +373,7 @@ instructions. Import logs support search, type filter, pagination
   token/session/lockout logic, provisioning subdomain/progress/
   checklist/template logic) run without WordPress.
 
-## Network Admin menu (v1.20.38)
+## Network Admin menu (v1.20.39)
 
 Settings live inside **System Manager** only: platform **Settings**
 (General | Payments | Email & SMTP | API | Authentication) and
