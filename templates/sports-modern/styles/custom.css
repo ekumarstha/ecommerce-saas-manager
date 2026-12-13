@@ -1,0 +1,9 @@
+/* Sports Modern — per-template CSS. Layout/responsive: Bootstrap 5 CDN (loaded by MyEcommercey Storefront theme). */
+body.saas-template-sports-modern{--saas-sports-green:#0a7a2f;--saas-sports-dark:#063d1a}
+body.saas-template-sports-modern .saas-announcement-bar,body.saas-template-sports-modern .saas-sports-menu{background:var(--saas-sports-green)!important;color:#fff}
+body.saas-template-sports-modern .saas-sports-menu{border-radius:0;padding:.35rem 1rem}
+body.saas-template-sports-modern .saas-sports-menu a{color:#fff!important;font-weight:600;text-transform:uppercase;font-size:.82rem}
+body.saas-template-sports-modern .saas-hero-banner__button,body.saas-template-sports-modern .saas-promo-banner__button{background:var(--saas-sports-green)!important;color:#fff!important;border-radius:999px}
+body.saas-template-sports-modern .saas-sports-promos{gap:1rem}
+body.saas-template-sports-modern .saas-site-footer{background:#111!important}
+@media(max-width:767.98px){body.saas-template-sports-modern .saas-sports-menu{overflow-x:auto;justify-content:flex-start!important}body.saas-template-sports-modern .saas-sports-promos{flex-direction:column}}

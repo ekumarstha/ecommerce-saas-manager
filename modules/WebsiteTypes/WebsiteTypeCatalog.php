@@ -100,7 +100,7 @@ class WebsiteTypeCatalog {
 			'bakery' => array( 'Bakery', 'Cake Shop', 'Pastry Shop', 'Coffee and Bakery' ),
 			'pet-supplies' => array( 'Dog Supplies', 'Cat Supplies', 'Pet Food', 'Aquarium', 'Bird Supplies' ),
 			'health-wellness' => array( 'Vitamins', 'Fitness', 'Organic Products', 'Medical Supplies', 'Personal Care' ),
-			'sports-fitness' => array( 'Gym Equipment', 'Sportswear', 'Outdoor Gear', 'Bicycles', 'Team Sports' ),
+			'sports-fitness' => array( 'Team Sports', 'Soccer Uniforms', 'Training Equipment', 'Sports Apparel', 'Goalkeeping Gear', 'Custom Gear', 'Gym Equipment', 'Outdoor Gear', 'Bicycles' ),
 			'gift' => array( 'Gift Shop', 'Flowers', 'Personalized Gifts', 'Party Supplies', 'Souvenirs' ),
 			'home-garden' => array( 'Garden Supplies', 'Tools', 'Kitchen', 'Home Decor', 'Plants' ),
 			'book' => array( 'Fiction', 'Non-Fiction', 'Children Books', 'Educational', 'Comics' ),
@@ -127,6 +127,8 @@ class WebsiteTypeCatalog {
 			$dataset = 'grocery-store';
 		} elseif ( 'digital-products' === $type_slug || 'digital' === $type_slug ) {
 			$dataset = 'digital-products';
+		} elseif ( 'sports-fitness' === $type_slug || 'sports' === $type_slug ) {
+			$dataset = 'sports-store';
 		} elseif ( 'electronics' === $type_slug ) {
 			$dataset = 'electronics-store';
 		}
@@ -149,7 +151,7 @@ class WebsiteTypeCatalog {
 	}
 
 	/**
-	 * Seeded template registry rows (the fifteen bundled packages
+	 * Seeded template registry rows (the sixteen bundled packages
 	 * in templates/; source of truth is the saas-templates repo).
 	 *
 	 * @return array[]
@@ -290,6 +292,15 @@ class WebsiteTypeCatalog {
 				'categories'        => array( 'digital', 'ebooks', 'courses', 'software', 'general' ),
 				'is_premium'        => 0,
 				'display_order'     => 55,
+			),
+			array(
+				'name'              => 'Sports Modern',
+				'slug'              => 'sports-modern',
+				'description'       => __( 'Green sports/team storefront with uniforms, equipment, categories and custom team gear sections.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'sports-fitness',
+				'categories'        => array( 'sports', 'soccer', 'team-sports', 'fitness', 'general' ),
+				'is_premium'        => 0,
+				'display_order'     => 60,
 			),
 		);
 	}

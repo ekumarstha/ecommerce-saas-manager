@@ -1,0 +1,104 @@
+{
+  "primary": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "Shop",
+      "url": "/shop/"
+    },
+    {
+      "title": "Team Orders",
+      "url": "/shop/"
+    },
+    {
+      "title": "Team Wear",
+      "url": "/product-category/soccer-uniforms/"
+    },
+    {
+      "title": "Goal Keeper",
+      "url": "/product-category/goalkeeping-gear/"
+    },
+    {
+      "title": "Sportswear",
+      "url": "/product-category/sports-apparel/"
+    },
+    {
+      "title": "Equipment",
+      "url": "/product-category/training-equipment/"
+    },
+    {
+      "title": "Soccer Balls",
+      "url": "/product-category/accessories/"
+    },
+    {
+      "title": "Custom Gear",
+      "url": "/product-category/custom-gear/"
+    },
+    {
+      "title": "Accessories",
+      "url": "/product-category/accessories/"
+    }
+  ],
+  "footer": [
+    {
+      "title": "About Us",
+      "url": "/about/"
+    },
+    {
+      "title": "Contact Us",
+      "url": "/contact/"
+    },
+    {
+      "title": "FAQ",
+      "url": "/faq/"
+    },
+    {
+      "title": "Shipping Policy",
+      "url": "/shipping-policy/"
+    },
+    {
+      "title": "Return Policy",
+      "url": "/return-policy/"
+    },
+    {
+      "title": "Refund Policy",
+      "url": "/refund-policy/"
+    },
+    {
+      "title": "Terms and Conditions",
+      "url": "/terms-and-conditions/"
+    },
+    {
+      "title": "Privacy Policy",
+      "url": "/privacy-policy/"
+    }
+  ],
+  "mobile": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "Shop",
+      "url": "/shop/"
+    },
+    {
+      "title": "Team Orders",
+      "url": "/shop/"
+    },
+    {
+      "title": "Team Wear",
+      "url": "/product-category/soccer-uniforms/"
+    },
+    {
+      "title": "Goal Keeper",
+      "url": "/product-category/goalkeeping-gear/"
+    },
+    {
+      "title": "Sportswear",
+      "url": "/product-category/sports-apparel/"
+    }
+  ]
+}

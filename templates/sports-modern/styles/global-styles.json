@@ -1,0 +1,82 @@
+{
+  "version": 3,
+  "settings": {
+    "color": {
+      "palette": [
+        {
+          "slug": "primary",
+          "color": "#0a7a2f",
+          "name": "Primary"
+        },
+        {
+          "slug": "secondary",
+          "color": "#063d1a",
+          "name": "Secondary"
+        },
+        {
+          "slug": "accent",
+          "color": "#ffc400",
+          "name": "Accent"
+        },
+        {
+          "slug": "background",
+          "color": "#ffffff",
+          "name": "Background"
+        },
+        {
+          "slug": "surface",
+          "color": "#f2f7f2",
+          "name": "Surface"
+        },
+        {
+          "slug": "text",
+          "color": "#10261a",
+          "name": "Text"
+        },
+        {
+          "slug": "muted",
+          "color": "#5b6b5f",
+          "name": "Muted"
+        },
+        {
+          "slug": "border",
+          "color": "#d7e6da",
+          "name": "Border"
+        }
+      ]
+    },
+    "typography": {
+      "fontFamilies": [
+        {
+          "slug": "body",
+          "name": "Body",
+          "fontFamily": "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+        },
+        {
+          "slug": "heading",
+          "name": "Heading",
+          "fontFamily": "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+        }
+      ]
+    }
+  },
+  "styles": {
+    "color": {
+      "background": "#ffffff",
+      "text": "#10261a"
+    },
+    "elements": {
+      "link": {
+        "color": {
+          "text": "#0a7a2f"
+        }
+      },
+      "button": {
+        "color": {
+          "background": "#0a7a2f",
+          "text": "#ffffff"
+        }
+      }
+    }
+  }
+}

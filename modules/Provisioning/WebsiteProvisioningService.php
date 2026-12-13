@@ -349,6 +349,9 @@ class WebsiteProvisioningService {
 				return 'fashion-modern';
 			case 'grocery':
 				return 'grocery-modern';
+			case 'sports-fitness':
+			case 'sports':
+				return 'sports-modern';
 			case 'digital-products':
 			case 'digital':
 				return 'digital-modern';

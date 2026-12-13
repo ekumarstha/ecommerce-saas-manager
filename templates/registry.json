@@ -1,5 +1,5 @@
 {
-  "version": "1.5.4",
+  "version": "1.6.0",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -257,6 +257,25 @@
         "availability": "free",
         "premium": false
       }
+    },
+    {
+      "id": "sports-modern",
+      "name": "Sports Modern",
+      "website_type": "sports",
+      "categories": [
+        "sports",
+        "soccer",
+        "team-sports",
+        "fitness",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/sports-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      }
     }
   ],
   "datasets": [
@@ -293,6 +312,12 @@
     {
       "id": "digital-products",
       "path": "datasets/digital-products.json",
+      "categories": 6,
+      "products": 16
+    },
+    {
+      "id": "sports-store",
+      "path": "datasets/sports-store.json",
       "categories": 6,
       "products": 16
     }
