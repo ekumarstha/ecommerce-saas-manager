@@ -373,6 +373,15 @@ instructions. Import logs support search, type filter, pagination
   token/session/lockout logic, provisioning subdomain/progress/
   checklist/template logic) run without WordPress.
 
+## Network Admin menu (v1.20.38)
+
+Settings live inside **System Manager** only: platform **Settings**
+(General | Payments | Email & SMTP | API | Authentication) and
+**Network Settings** (the native WordPress network settings screen)
+are both System Manager submenus. The duplicate top-level WordPress
+Settings menu is hidden; the native screen stays reachable from the
+submenu.
+
 ## Roadmap (spec phases)
 
 1. ✅ Core Architecture

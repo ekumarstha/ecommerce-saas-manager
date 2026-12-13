@@ -317,6 +317,20 @@ class AdminMenu {
 		// the parent slug; remove it so only the top menu opens
 		// the Dashboard (v1.19.18). The page hook stays registered.
 		remove_submenu_page( self::PARENT_SLUG, self::PARENT_SLUG );
+
+		// Keep settings in one place: native Network Settings is
+		// linked inside System Manager (after the platform Settings
+		// submenu above), and the duplicate top-level WordPress
+		// Settings menu is hidden (v1.20.38). The native
+		// settings.php screen itself stays fully reachable.
+		add_submenu_page(
+			self::PARENT_SLUG,
+			__( 'Network Settings', 'ecommerce-saas-manager' ),
+			__( 'Network Settings', 'ecommerce-saas-manager' ),
+			'manage_network',
+			'settings.php'
+		);
+		remove_menu_page( 'settings.php' );
 	}
 
 	/**
