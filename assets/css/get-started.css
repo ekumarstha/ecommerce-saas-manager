@@ -480,9 +480,11 @@
 .esm-gs-google-card .esm-google-btn svg { width: 24px; height: 24px; flex: none; }
 .esm-gs-google-note { color: var(--esm-muted); font-size: 14px; line-height: 1.55; margin: 0; text-align: center; }
 @media (max-width: 820px) {
+	/* Mobile: Google sign-in first, no navy info block. */
+	.esm-gs-google-only { padding: 12px 0 20px; }
 	.esm-gs-google-only .esm-gs-grid { grid-template-columns: 1fr; }
-	.esm-gs-google-only .esm-gs-info { padding: 28px 24px; }
-	.esm-gs-google-card { padding: 26px 22px 30px; }
+	.esm-gs-google-only .esm-gs-info { display: none; }
+	.esm-gs-google-card { width: 100%; padding: 28px 22px 32px; }
 }
 
 /* Onboarding each-step flow */
