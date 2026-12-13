@@ -1,9 +1,32 @@
-/* Sports Modern — per-template CSS. Layout/responsive: Bootstrap 5 CDN (loaded by MyEcommercey Storefront theme). */
-body.saas-template-sports-modern{--saas-sports-green:#0a7a2f;--saas-sports-dark:#063d1a}
-body.saas-template-sports-modern .saas-announcement-bar,body.saas-template-sports-modern .saas-sports-menu{background:var(--saas-sports-green)!important;color:#fff}
-body.saas-template-sports-modern .saas-sports-menu{border-radius:0;padding:.35rem 1rem}
-body.saas-template-sports-modern .saas-sports-menu a{color:#fff!important;font-weight:600;text-transform:uppercase;font-size:.82rem}
-body.saas-template-sports-modern .saas-hero-banner__button,body.saas-template-sports-modern .saas-promo-banner__button{background:var(--saas-sports-green)!important;color:#fff!important;border-radius:999px}
+/* Sports Modern — Arriba Sports style. Layout/responsive: Bootstrap 5 CDN (MyEcommercey Storefront). */
+body.saas-template-sports-modern{--saas-sports-green:#07852e;--saas-sports-bright:#13a83c;--saas-sports-dark:#043d16;--saas-sports-ink:#111}
+body.saas-template-sports-modern .saas-announcement-bar{background:linear-gradient(90deg,var(--saas-sports-dark),var(--saas-sports-green),var(--saas-sports-dark))!important;color:#fff!important;font-weight:600}
+body.saas-template-sports-modern .saas-site-header{padding-bottom:0!important}
+body.saas-template-sports-modern .saas-header-brand .wp-block-site-title{font-weight:900;text-transform:uppercase;letter-spacing:-.03em}
+body.saas-template-sports-modern .saas-header-brand .wp-block-site-title a{color:var(--saas-sports-ink)}
+body.saas-template-sports-modern .saas-header-search input{border:1px solid #cfd8d1!important;border-radius:4px!important}
+body.saas-template-sports-modern .saas-header-search button{background:var(--saas-sports-green)!important;color:#fff!important;border-radius:4px!important}
+body.saas-template-sports-modern .saas-sports-menu{background:linear-gradient(180deg,var(--saas-sports-bright),var(--saas-sports-green))!important;color:#fff;margin-top:1rem;border-radius:0;padding:.45rem 1rem;box-shadow:0 2px 8px rgba(4,61,22,.25)}
+body.saas-template-sports-modern .saas-sports-menu a{color:#fff!important;font-weight:700;font-size:.86rem;white-space:nowrap}
+body.saas-template-sports-modern .saas-sports-menu a:hover{color:#eaffef!important;text-decoration:underline}
+body.saas-template-sports-modern .saas-hero-banner--stylewear{background:linear-gradient(90deg,rgba(0,0,0,.88),rgba(4,61,22,.72)),#111;color:#fff}
+body.saas-template-sports-modern .saas-hero-banner__heading{color:#fff!important;font-weight:900;text-transform:uppercase}
+body.saas-template-sports-modern .saas-hero-banner__accent{color:var(--saas-sports-bright)!important;font-weight:900;text-transform:uppercase}
+body.saas-template-sports-modern .saas-hero-banner__subheading{color:#fff!important;font-weight:600}
+body.saas-template-sports-modern .saas-hero-banner__button,body.saas-template-sports-modern .saas-promo-banner__button{background:var(--saas-sports-green)!important;color:#fff!important;border-radius:999px;font-weight:800}
+body.saas-template-sports-modern .saas-trust-badges{border-bottom:1px solid #e3eee5}
 body.saas-template-sports-modern .saas-sports-promos{gap:1rem}
-body.saas-template-sports-modern .saas-site-footer{background:#111!important}
-@media(max-width:767.98px){body.saas-template-sports-modern .saas-sports-menu{overflow-x:auto;justify-content:flex-start!important}body.saas-template-sports-modern .saas-sports-promos{flex-direction:column}}
+body.saas-template-sports-modern .saas-promo-banner{border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.16)}
+body.saas-template-sports-modern .saas-promo-banner__script{color:#fff!important;font-weight:900;text-transform:uppercase}
+body.saas-template-sports-modern .saas-promo-banner__heading{color:#ffe600!important;font-weight:900;text-transform:uppercase}
+body.saas-template-sports-modern .saas-product-grid>h2,body.saas-template-sports-modern .saas-category-grid>h2,body.saas-template-sports-modern .saas-testimonials>h2{text-align:center;font-weight:900;text-transform:uppercase;letter-spacing:.01em}
+body.saas-template-sports-modern .saas-product-card,body.saas-template-sports-modern .saas-category-card{border:1px solid #e1e8e2;border-radius:8px;overflow:hidden;background:#fff}
+body.saas-template-sports-modern .saas-product-card .saas-button,body.saas-template-sports-modern .woocommerce a.button{background:var(--saas-sports-green)!important;color:#fff!important;border-radius:4px;font-weight:700}
+body.saas-template-sports-modern .saas-newsletter--bar{background:linear-gradient(90deg,var(--saas-sports-dark),var(--saas-sports-green))!important;color:#fff}
+body.saas-template-sports-modern .saas-newsletter--bar .saas-newsletter__heading,body.saas-template-sports-modern .saas-newsletter--bar .saas-newsletter__description{color:#fff!important}
+body.saas-template-sports-modern .saas-newsletter--bar .saas-newsletter__button{background:#063d1a!important;color:#fff!important}
+body.saas-template-sports-modern .saas-site-footer{background:#111!important;color:#fff}
+body.saas-template-sports-modern .saas-site-footer a{color:#e8f5eb!important}
+body.saas-template-sports-modern .saas-site-footer h3{color:#fff!important;font-weight:800}
+@media(max-width:991.98px){body.saas-template-sports-modern .saas-sports-menu{overflow-x:auto;justify-content:flex-start!important}}
+@media(max-width:767.98px){body.saas-template-sports-modern .saas-sports-promos{flex-direction:column}body.saas-template-sports-modern .saas-header-actions{font-size:.82rem}}

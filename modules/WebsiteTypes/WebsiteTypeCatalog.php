@@ -351,7 +351,7 @@ class WebsiteTypeCatalog {
 				'slug'              => 'sports-modern',
 				'description'       => __( 'Green sports/team storefront with uniforms, equipment, categories and custom team gear sections.', 'ecommerce-saas-manager' ),
 				'website_type_slug' => 'sports-fitness',
-				'categories'        => array( 'sports', 'soccer', 'team-sports', 'fitness', 'general' ),
+				'categories'        => array( 'sports', 'team-sports', 'fitness', 'gym', 'training', 'uniforms', 'equipment', 'general' ),
 				'is_premium'        => 0,
 				'display_order'     => 60,
 			),

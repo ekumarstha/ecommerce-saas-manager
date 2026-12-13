@@ -357,6 +357,23 @@ class WebsiteTypeService {
 
 		foreach ( WebsiteTypeCatalog::templates() as $definition ) {
 			if ( $this->repository->get_template_by_slug( $definition['slug'] ) ) {
+				// Sports Modern must stay free, active and selectable
+				// for every Sports subtype on existing installs too.
+				if ( 'sports-modern' === $definition['slug'] ) {
+					$this->repository->update_template_by_slug(
+						'sports-modern',
+						array(
+							'name'              => $definition['name'],
+							'description'       => $definition['description'],
+							'website_type_slug' => 'sports-fitness',
+							'categories_json'   => wp_json_encode( $definition['categories'] ),
+							'is_premium'        => 0,
+							'display_order'     => (int) $definition['display_order'],
+							'status'            => 'active',
+						)
+					);
+					$this->repository->ensure_template_allowed_for_restricted_plans( 'sports-modern' );
+				}
 				continue;
 			}
 			$this->repository->insert_template(

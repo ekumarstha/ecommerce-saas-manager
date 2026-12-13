@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -264,12 +264,15 @@
       "website_type": "sports",
       "categories": [
         "sports",
-        "soccer",
         "team-sports",
         "fitness",
+        "gym",
+        "training",
+        "uniforms",
+        "equipment",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/sports-modern",
       "plan": {

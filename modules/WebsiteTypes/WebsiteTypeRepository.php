@@ -359,6 +359,60 @@ class WebsiteTypeRepository {
 	}
 
 	/**
+	 * Update one template registry row by slug.
+	 *
+	 * @param string $slug Template slug.
+	 * @param array  $data Column data.
+	 * @return bool
+	 */
+	public function update_template_by_slug( $slug, $data ) {
+		global $wpdb;
+		$data['updated_at'] = $this->now();
+		return false !== $wpdb->update( $this->table( 'templates' ), $data, array( 'slug' => sanitize_title( $slug ) ) );
+	}
+
+	/**
+	 * Add a free template to every plan that has a restricted
+	 * template allowance list (unrestricted plans need no row).
+	 *
+	 * @param string $slug Template slug.
+	 * @return bool
+	 */
+	public function ensure_template_allowed_for_restricted_plans( $slug ) {
+		global $wpdb;
+		$table   = $this->table( 'plan_templates' );
+		$slug    = sanitize_title( $slug );
+		$plan_ids = $wpdb->get_col( "SELECT DISTINCT plan_id FROM {$table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed internal table name.
+		foreach ( (array) $plan_ids as $plan_id ) {
+			$exists = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM {$table} WHERE plan_id = %d AND template_slug = %s",
+					absint( $plan_id ),
+					$slug
+				)
+			);
+			if ( $exists ) {
+				$wpdb->update( $table, array( 'is_allowed' => 1, 'updated_at' => $this->now() ), array( 'id' => absint( $exists ) ) );
+				continue;
+			}
+			$ok = $wpdb->insert(
+				$table,
+				array(
+					'plan_id'       => absint( $plan_id ),
+					'template_slug' => $slug,
+					'is_allowed'    => 1,
+					'created_at'    => $this->now(),
+					'updated_at'    => $this->now(),
+				)
+			);
+			if ( false === $ok ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Allowed template slugs for a plan (empty = unrestricted).
 	 *
 	 * @param int $plan_id Plan ID.

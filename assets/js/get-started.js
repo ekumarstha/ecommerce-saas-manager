@@ -540,8 +540,10 @@
 			// Subtype-relevant designs first; hide clearly unrelated
 			// specialty designs (e.g. Pizza only for pizza subtypes).
 			matching = matching.filter(function (t) {
+				// Sports Modern is the free design for every Sports subtype.
+				if (type && (type.slug === 'sports-fitness' || type.slug === 'sports') && t.slug === 'sports-modern') { return true; }
 				var cats = t.categories || [];
-				var specialty = cats.filter(function (c) { return ['pizza','indian','nepali','luxury','organic','courses','soccer'].indexOf(c) >= 0; });
+				var specialty = cats.filter(function (c) { return ['pizza','indian','nepali','luxury','organic','courses'].indexOf(c) >= 0; });
 				if (!specialty.length || !subtype) { return true; }
 				return specialty.some(function (c) { return subtype.slug.indexOf(c) >= 0 || keywords.indexOf(c) >= 0; });
 			}).sort(function (a, b) {
@@ -550,12 +552,16 @@
 					var n = 0;
 					keywords.forEach(function (k) { if (cats.indexOf(k) >= 0 || t.slug.indexOf(k) >= 0) { n += 2; } });
 					if (subtype && t.slug.indexOf(subtype.slug) >= 0) { n += 3; }
+					if (type && (type.slug === 'sports-fitness' || type.slug === 'sports') && t.slug === 'sports-modern') { n += 100; }
 					return n;
 				}
 				return score(b) - score(a);
 			});
 			var current = select.value;
-			select.innerHTML = '<option value="">Auto — best design for my subtype</option>' +
+			var autoSlug = (subtype && subtype.auto_template_slug) || (type && type.auto_template_slug) || '';
+			var autoTemplate = matching.filter(function (t) { return t.slug === autoSlug; })[0];
+			var autoLabel = autoTemplate ? 'Auto — ' + autoTemplate.name + ' (recommended)' : 'Auto — best design for my subtype';
+			select.innerHTML = '<option value="">' + esc(autoLabel) + '</option>' +
 				matching.map(function (t) {
 					return '<option value="' + esc(t.slug) + '">' + esc(t.name) +
 						(t.is_premium ? ' — Premium (eligible plan required)' : '') + '</option>';

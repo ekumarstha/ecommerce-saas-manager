@@ -33,8 +33,16 @@
       "url": "/product-category/accessories/"
     },
     {
-      "title": "Custom Gear",
-      "url": "/product-category/custom-gear/"
+      "title": "Referee",
+      "url": "/shop/?s=Referee"
+    },
+    {
+      "title": "Goals",
+      "url": "/shop/?s=Goals"
+    },
+    {
+      "title": "Nets",
+      "url": "/shop/?s=Nets"
     },
     {
       "title": "Accessories",
