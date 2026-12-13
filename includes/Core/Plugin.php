@@ -553,7 +553,7 @@ final class Plugin {
 		$this->store_dashboard_widgets = new StoreDashboardWidgets();
 		$this->store_dashboard_widgets->register();
 
-		// Store-admin Products > Import (v1.20.35): CSV link to the
+		// Store-admin Products > Import (v1.20.36): CSV link to the
 		// inbuilt WooCommerce importer + per-store BigCommerce API
 		// import (categories/products, duplicate SKU updates).
 		$product_import = new ProductImportAdminPage( $this->security );

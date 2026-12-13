@@ -1,6 +1,6 @@
 <?php
 /**
- * Store-admin Products > Import page (v1.20.35).
+ * Store-admin Products > Import pages (v1.20.36).
  *
  * Supported imports, per store:
  *  - CSV: links to the inbuilt WooCommerce product importer.
@@ -12,8 +12,11 @@
  *    existing WooCommerce product instead of creating a copy.
  *    Product import runs in batches with saved progress, a
  *    result summary and a per-store import log.
- *  - Shopify / Wix / Squarespace / Magento: listed honestly as
- *    coming soon (no fake config).
+ *  - Shopify / Wix / Squarespace / Magento: own coming-soon
+ *    pages with CSV export instructions (no fake config).
+ * Each platform has its own clean page with Connect/Config,
+ * Import/Sync and Logs tabs. Logs support search, pagination
+ * and auto-delete retention (default 30 days).
  *
  * @package EcommerceSaasManager\Modules\Imports
  */
@@ -38,7 +41,9 @@ class ProductImportAdminPage {
 	const OPTION_CAT_MAP  = 'esm_bigcommerce_category_map';
 	const BATCH_SIZE      = 25;
 	const MAX_IMAGES      = 5;
-	const LOG_LIMIT       = 50;
+	const LOG_LIMIT       = 500;
+	const LOG_PAGE_SIZE   = 12;
+	const OPTION_LOG_DAYS = 'esm_import_log_retention_days';
 
 	/**
 	 * Security service (credential encryption).
@@ -64,6 +69,125 @@ class ProductImportAdminPage {
 		add_action( 'admin_menu', array( $this, 'register_menu' ), 60 );
 		add_action( 'admin_init', array( $this, 'handle_actions' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'esm_import_prune_logs', array( $this, 'prune_logs' ) );
+		add_action( 'admin_init', array( $this, 'ensure_log_cron' ), 30 );
+	}
+
+
+	/**
+	 * Import platforms shown as cards / own pages.
+	 *
+	 * @return array
+	 */
+	private function platforms() {
+		return array(
+			'csv'         => array(
+				'name'        => __( 'CSV File', 'ecommerce-saas-manager' ),
+				'badge'       => __( 'Supported', 'ecommerce-saas-manager' ),
+				'badge_class' => 'text-bg-success',
+				'description' => __( 'Upload a CSV with the inbuilt WooCommerce product importer. Map columns, update existing products by ID/SKU, and import images from URLs.', 'ecommerce-saas-manager' ),
+			),
+			'bigcommerce' => array(
+				'name'        => __( 'BigCommerce', 'ecommerce-saas-manager' ),
+				'badge'       => __( 'Supported', 'ecommerce-saas-manager' ),
+				'badge_class' => 'text-bg-success',
+				'description' => __( 'Connect with your Store Hash and API Access Token, then import categories and products (name, SKU, price, description, images, stock). Duplicate SKUs update the existing product.', 'ecommerce-saas-manager' ),
+			),
+			'shopify'     => array(
+				'name'        => __( 'Shopify', 'ecommerce-saas-manager' ),
+				'badge'       => __( 'Coming soon', 'ecommerce-saas-manager' ),
+				'badge_class' => 'text-bg-secondary',
+				'description' => __( 'Direct Shopify API import is coming soon. For now export products to CSV in Shopify and import the file here.', 'ecommerce-saas-manager' ),
+				'export'      => __( 'In Shopify go to Products, click Export, choose All products and CSV for Excel, Numbers, or other spreadsheet programs, then download the file.', 'ecommerce-saas-manager' ),
+			),
+			'wix'         => array(
+				'name'        => __( 'Wix', 'ecommerce-saas-manager' ),
+				'badge'       => __( 'Coming soon', 'ecommerce-saas-manager' ),
+				'badge_class' => 'text-bg-secondary',
+				'description' => __( 'Direct Wix API import is coming soon. For now export your Wix store products to CSV and import the file here.', 'ecommerce-saas-manager' ),
+				'export'      => __( 'In Wix go to Store Products, click More Actions, then Export, and download the product CSV file.', 'ecommerce-saas-manager' ),
+			),
+			'squarespace' => array(
+				'name'        => __( 'Squarespace', 'ecommerce-saas-manager' ),
+				'badge'       => __( 'Coming soon', 'ecommerce-saas-manager' ),
+				'badge_class' => 'text-bg-secondary',
+				'description' => __( 'Direct Squarespace API import is coming soon. For now export products to CSV in Squarespace and import the file here.', 'ecommerce-saas-manager' ),
+				'export'      => __( 'In Squarespace go to Commerce, then Inventory, click Export, and download the product CSV file.', 'ecommerce-saas-manager' ),
+			),
+			'magento'     => array(
+				'name'        => __( 'Magento', 'ecommerce-saas-manager' ),
+				'badge'       => __( 'Coming soon', 'ecommerce-saas-manager' ),
+				'badge_class' => 'text-bg-secondary',
+				'description' => __( 'Direct Magento API import is coming soon. For now export products to CSV in Magento and import the file here.', 'ecommerce-saas-manager' ),
+				'export'      => __( 'In Magento go to System, then Data Transfer, then Export, choose Products and CSV, then download the export file.', 'ecommerce-saas-manager' ),
+			),
+		);
+	}
+
+	/**
+	 * URL for the import landing page or one platform/tab page.
+	 *
+	 * @param string $platform Platform key or empty for landing.
+	 * @param string $tab      connect|sync|logs.
+	 * @return string
+	 */
+	private function page_url( $platform = '', $tab = 'connect' ) {
+		$url = admin_url( 'edit.php?post_type=product&page=' . self::PAGE_SLUG );
+		if ( '' !== $platform ) {
+			$url = add_query_arg(
+				array(
+					'platform'   => $platform,
+					'import_tab' => in_array( $tab, array( 'connect', 'sync', 'logs' ), true ) ? $tab : 'connect',
+				),
+				$url
+			);
+		}
+		return $url;
+	}
+
+	/**
+	 * Daily log pruning cron for this store.
+	 */
+	public function ensure_log_cron() {
+		if ( ! is_main_site() && ! wp_next_scheduled( 'esm_import_prune_logs' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'esm_import_prune_logs' );
+		}
+	}
+
+	/**
+	 * Auto-delete retention in days (0 = never).
+	 *
+	 * @return int
+	 */
+	private function retention_days() {
+		$days = get_option( self::OPTION_LOG_DAYS, 30 );
+		return max( 0, min( 3650, (int) $days ) );
+	}
+
+	/**
+	 * Delete log entries older than the retention setting.
+	 */
+	public function prune_logs() {
+		$days = $this->retention_days();
+		if ( $days <= 0 ) {
+			return;
+		}
+		$log = get_option( self::OPTION_LOG, array() );
+		if ( ! is_array( $log ) || ! $log ) {
+			return;
+		}
+		$cutoff = time() - ( $days * DAY_IN_SECONDS );
+		$kept   = array_values(
+			array_filter(
+				$log,
+				function ( $entry ) use ( $cutoff ) {
+					return ! isset( $entry['time'] ) || (int) $entry['time'] >= $cutoff;
+				}
+			)
+		);
+		if ( count( $kept ) !== count( $log ) ) {
+			update_option( self::OPTION_LOG, $kept, false );
+		}
 	}
 
 	/**
@@ -174,9 +298,10 @@ class ProductImportAdminPage {
 	 *
 	 * @param string $type    categories|products|connection|config.
 	 * @param string $status  success|error|info.
-	 * @param string $message Log message (never contains secrets).
+	 * @param string $message  Log message (never contains secrets).
+	 * @param string $platform Platform key.
 	 */
-	private function log( $type, $status, $message ) {
+	private function log( $type, $status, $message, $platform = 'bigcommerce' ) {
 		$log = get_option( self::OPTION_LOG, array() );
 		$log = is_array( $log ) ? $log : array();
 		array_unshift(
@@ -186,6 +311,7 @@ class ProductImportAdminPage {
 				'type'    => sanitize_key( $type ),
 				'status'  => sanitize_key( $status ),
 				'message' => sanitize_text_field( $message ),
+				'platform' => sanitize_key( $platform ),
 			)
 		);
 		update_option( self::OPTION_LOG, array_slice( $log, 0, self::LOG_LIMIT ), false );
@@ -227,12 +353,30 @@ class ProductImportAdminPage {
 				delete_option( self::OPTION_STATE );
 				$result = array( 'success', __( 'Product import progress reset. Run Import Products to start again from the first batch.', 'ecommerce-saas-manager' ) );
 				break;
+			case 'save_log_retention':
+				$days = isset( $_POST['log_retention_days'] ) ? max( 0, min( 3650, (int) $_POST['log_retention_days'] ) ) : 30;
+				update_option( self::OPTION_LOG_DAYS, $days, false );
+				$this->prune_logs();
+				$result = array( 'success', $days > 0 ? sprintf( __( 'Import logs will auto-delete after %d days. Old logs were cleaned now.', 'ecommerce-saas-manager' ), $days ) : __( 'Import log auto-delete is off.', 'ecommerce-saas-manager' ) );
+				break;
+			case 'clear_logs':
+				$platform = isset( $_POST['import_platform'] ) ? sanitize_key( wp_unslash( $_POST['import_platform'] ) ) : 'bigcommerce';
+				$log      = get_option( self::OPTION_LOG, array() );
+				$log      = is_array( $log ) ? array_values( array_filter( $log, function ( $entry ) use ( $platform ) { return ( isset( $entry['platform'] ) ? $entry['platform'] : 'bigcommerce' ) !== $platform; } ) ) : array();
+				update_option( self::OPTION_LOG, $log, false );
+				$result = array( 'success', __( 'Import logs cleared for this platform.', 'ecommerce-saas-manager' ) );
+				break;
 			default:
 				return;
 		}
 
+		$redirect_platform = isset( $_POST['import_platform'] ) ? sanitize_key( wp_unslash( $_POST['import_platform'] ) ) : 'bigcommerce';
+		if ( ! isset( $this->platforms()[ $redirect_platform ] ) ) {
+			$redirect_platform = 'bigcommerce';
+		}
+		$redirect_tab = in_array( $action, array( 'import_categories', 'import_products', 'reset_products' ), true ) ? 'sync' : ( in_array( $action, array( 'save_log_retention', 'clear_logs' ), true ) ? 'logs' : 'connect' );
 		set_transient( 'esm_import_result_' . get_current_user_id(), $result, MINUTE_IN_SECONDS );
-		wp_safe_redirect( admin_url( 'edit.php?post_type=product&page=' . self::PAGE_SLUG . '#bigcommerce' ) );
+		wp_safe_redirect( $this->page_url( $redirect_platform, $redirect_tab ) );
 		exit;
 	}
 
@@ -735,185 +879,430 @@ class ProductImportAdminPage {
 	}
 
 	/**
-	 * Render the Import page: Bootstrap cards for each source.
+	 * Render landing cards or one platform page with tabs.
 	 */
 	public function render() {
 		if ( ! $this->can_import() ) {
 			wp_die( esc_html__( 'You do not have permission to import products.', 'ecommerce-saas-manager' ) );
 		}
-		$settings   = $this->settings();
-		$state      = $this->state();
-		$configured = $this->is_configured();
-		$csv_url    = admin_url( 'edit.php?post_type=product&page=product_importer' );
-		$result     = get_transient( 'esm_import_result_' . get_current_user_id() );
+		$this->prune_logs();
+		$result = get_transient( 'esm_import_result_' . get_current_user_id() );
 		if ( $result ) {
 			delete_transient( 'esm_import_result_' . get_current_user_id() );
 		}
-		$log = get_option( self::OPTION_LOG, array() );
-		$log = is_array( $log ) ? $log : array();
-		$percent = ! empty( $state['products_total'] ) ? min( 100, round( 100 * (int) $state['products_done'] / max( 1, (int) $state['products_total'] ) ) ) : 0;
+		$platform = isset( $_GET['platform'] ) ? sanitize_key( wp_unslash( $_GET['platform'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page routing.
+		if ( '' === $platform || ! isset( $this->platforms()[ $platform ] ) ) {
+			$this->render_landing( $result );
+			return;
+		}
+		$tab = isset( $_GET['import_tab'] ) ? sanitize_key( wp_unslash( $_GET['import_tab'] ) ) : 'connect'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page routing.
+		if ( ! in_array( $tab, array( 'connect', 'sync', 'logs' ), true ) ) {
+			$tab = 'connect';
+		}
+		$this->render_platform( $platform, $tab, $result );
+	}
+
+	/**
+	 * Result alert.
+	 *
+	 * @param mixed $result Transient result.
+	 */
+	private function render_result( $result ) {
+		if ( is_array( $result ) && ! empty( $result[1] ) ) {
+			?>
+			<div class="alert alert-<?php echo 'error' === $result[0] ? 'danger' : 'success'; ?>" role="alert"><?php echo esc_html( $result[1] ); ?></div>
+			<?php
+		}
+	}
+
+	/**
+	 * Landing page: click a platform to open its own page.
+	 *
+	 * @param mixed $result Transient result.
+	 */
+	private function render_landing( $result ) {
+		$settings   = $this->settings();
+		$configured = $this->is_configured();
 		?>
 		<div class="wrap esm-import-wrap">
 			<h1><?php esc_html_e( 'Import Products', 'ecommerce-saas-manager' ); ?></h1>
-			<p class="esm-import-intro"><?php esc_html_e( 'Bring your products into this store from a file or another platform. Imports run only for this store.', 'ecommerce-saas-manager' ); ?></p>
-
-			<?php if ( is_array( $result ) && ! empty( $result[1] ) ) : ?>
-				<div class="alert alert-<?php echo 'error' === $result[0] ? 'danger' : 'success'; ?>" role="alert"><?php echo esc_html( $result[1] ); ?></div>
-			<?php endif; ?>
-
+			<p class="esm-import-intro"><?php esc_html_e( 'Choose where your products are coming from. Each platform opens its own page with Connect/Config, Import/Sync and Logs tabs. Imports run only for this store.', 'ecommerce-saas-manager' ); ?></p>
+			<?php $this->render_result( $result ); ?>
 			<div class="row g-3 esm-import-cards">
-				<div class="col-12 col-md-6 col-xl-4">
-					<div class="card h-100 shadow-sm">
-						<div class="card-body d-flex flex-column">
-							<h2 class="h5 card-title"><?php esc_html_e( 'CSV File', 'ecommerce-saas-manager' ); ?> <span class="badge text-bg-success"><?php esc_html_e( 'Supported', 'ecommerce-saas-manager' ); ?></span></h2>
-							<p class="card-text"><?php esc_html_e( 'Upload a CSV with the inbuilt WooCommerce product importer. Map columns, update existing products by ID/SKU, and import images from URLs.', 'ecommerce-saas-manager' ); ?></p>
-							<a class="btn btn-primary mt-auto" href="<?php echo esc_url( $csv_url ); ?>"><?php esc_html_e( 'Open CSV Importer', 'ecommerce-saas-manager' ); ?></a>
-						</div>
-					</div>
-				</div>
-
-				<div class="col-12 col-md-6 col-xl-4">
-					<div class="card h-100 shadow-sm border-primary">
-						<div class="card-body d-flex flex-column">
-							<h2 class="h5 card-title"><?php esc_html_e( 'BigCommerce', 'ecommerce-saas-manager' ); ?> <span class="badge text-bg-success"><?php esc_html_e( 'Supported', 'ecommerce-saas-manager' ); ?></span></h2>
-							<p class="card-text"><?php esc_html_e( 'Connect with your Store Hash and API Access Token, then import categories and products (name, SKU, price, description, images, stock). Duplicate SKUs update the existing product.', 'ecommerce-saas-manager' ); ?></p>
-							<?php if ( $configured ) : ?>
-								<p class="mb-2"><span class="badge text-bg-<?php echo $settings['connected_at'] ? 'success' : 'warning'; ?>"><?php echo $settings['connected_at'] ? esc_html__( 'Connected', 'ecommerce-saas-manager' ) : esc_html__( 'Saved — test connection', 'ecommerce-saas-manager' ); ?></span>
-								<?php if ( $settings['store_name'] ) : ?><strong><?php echo esc_html( $settings['store_name'] ); ?></strong><?php endif; ?></p>
-							<?php endif; ?>
-							<a class="btn btn-primary mt-auto" href="#bigcommerce"><?php echo $configured ? esc_html__( 'Manage BigCommerce Import', 'ecommerce-saas-manager' ) : esc_html__( 'Set Up BigCommerce', 'ecommerce-saas-manager' ); ?></a>
-						</div>
-					</div>
-				</div>
-
-				<?php
-				$coming_soon = array( 'Shopify', 'Wix', 'Squarespace', 'Magento' );
-				foreach ( $coming_soon as $platform ) :
-					?>
+				<?php foreach ( $this->platforms() as $key => $platform ) : ?>
 					<div class="col-12 col-md-6 col-xl-4">
-						<div class="card h-100 shadow-sm esm-import-soon">
+						<div class="card h-100 shadow-sm<?php echo 'bigcommerce' === $key ? ' border-primary' : ''; ?>">
 							<div class="card-body d-flex flex-column">
-								<h2 class="h5 card-title"><?php echo esc_html( $platform ); ?> <span class="badge text-bg-secondary"><?php esc_html_e( 'Coming soon', 'ecommerce-saas-manager' ); ?></span></h2>
-								<p class="card-text"><?php esc_html_e( 'Direct API import is not available yet. For now, export a CSV from this platform and use the CSV importer above.', 'ecommerce-saas-manager' ); ?></p>
-								<button type="button" class="btn btn-outline-secondary mt-auto" disabled><?php esc_html_e( 'Coming soon', 'ecommerce-saas-manager' ); ?></button>
+								<h2 class="h5 card-title"><?php echo esc_html( $platform['name'] ); ?> <span class="badge <?php echo esc_attr( $platform['badge_class'] ); ?>"><?php echo esc_html( $platform['badge'] ); ?></span></h2>
+								<p class="card-text"><?php echo esc_html( $platform['description'] ); ?></p>
+								<?php if ( 'bigcommerce' === $key && $configured ) : ?>
+									<p class="mb-2"><span class="badge text-bg-<?php echo $settings['connected_at'] ? 'success' : 'warning'; ?>"><?php echo $settings['connected_at'] ? esc_html__( 'Connected', 'ecommerce-saas-manager' ) : esc_html__( 'Saved — test connection', 'ecommerce-saas-manager' ); ?></span>
+									<?php if ( $settings['store_name'] ) : ?><strong><?php echo esc_html( $settings['store_name'] ); ?></strong><?php endif; ?></p>
+								<?php endif; ?>
+								<a class="btn btn-primary mt-auto" href="<?php echo esc_url( $this->page_url( $key ) ); ?>"><?php echo esc_html( sprintf( __( 'Open %s Import', 'ecommerce-saas-manager' ), $platform['name'] ) ); ?></a>
 							</div>
 						</div>
 					</div>
 				<?php endforeach; ?>
 			</div>
-
-			<div class="card shadow-sm mt-4" id="bigcommerce">
-				<div class="card-body">
-					<h2 class="h5"><?php esc_html_e( 'BigCommerce Setup', 'ecommerce-saas-manager' ); ?></h2>
-					<p class="text-muted"><?php esc_html_e( 'In BigCommerce go to Settings → API → Store-level API accounts → Create API account. Give it Products read-only scope, then copy the Store Hash and Access Token here. The token is stored encrypted for this store only and never shown again.', 'ecommerce-saas-manager' ); ?></p>
-
-					<form method="post" class="row g-3 esm-import-form">
-						<?php wp_nonce_field( 'esm_product_import' ); ?>
-						<input type="hidden" name="esm_import_action" value="save_bigcommerce">
-						<div class="col-12 col-md-5">
-							<label class="form-label" for="esm-bc-hash"><?php esc_html_e( 'Store Hash', 'ecommerce-saas-manager' ); ?></label>
-							<input class="form-control" id="esm-bc-hash" name="bc_store_hash" value="<?php echo esc_attr( $settings['store_hash'] ); ?>" placeholder="abc123" autocomplete="off" required>
-						</div>
-						<div class="col-12 col-md-5">
-							<label class="form-label" for="esm-bc-token"><?php esc_html_e( 'API Access Token', 'ecommerce-saas-manager' ); ?></label>
-							<input class="form-control" type="password" id="esm-bc-token" name="bc_access_token" value="" placeholder="<?php echo $settings['token_encrypted'] ? esc_attr__( 'Saved (encrypted) — leave blank to keep', 'ecommerce-saas-manager' ) : esc_attr__( 'Paste access token', 'ecommerce-saas-manager' ); ?>" autocomplete="new-password">
-						</div>
-						<div class="col-12 col-md-2 d-flex align-items-end">
-							<button type="submit" class="btn btn-primary w-100"><?php esc_html_e( 'Save', 'ecommerce-saas-manager' ); ?></button>
-						</div>
-					</form>
-
-					<div class="d-flex flex-wrap gap-2 mt-3">
-						<?php
-						$actions = array(
-							'test_bigcommerce'   => __( 'Test connection', 'ecommerce-saas-manager' ),
-							'import_categories'  => __( 'Import Categories', 'ecommerce-saas-manager' ),
-							'import_products'    => ! empty( $state['products_done'] ) && empty( $state['finished'] ) ? __( 'Continue Product Import', 'ecommerce-saas-manager' ) : __( 'Import Products', 'ecommerce-saas-manager' ),
-						);
-						foreach ( $actions as $action => $label ) :
-							?>
-							<form method="post" class="esm-import-action-form">
-								<?php wp_nonce_field( 'esm_product_import' ); ?>
-								<input type="hidden" name="esm_import_action" value="<?php echo esc_attr( $action ); ?>">
-								<button type="submit" class="btn <?php echo 'import_products' === $action ? 'btn-success' : 'btn-outline-primary'; ?>" <?php disabled( ! $configured ); ?>><?php echo esc_html( $label ); ?></button>
-							</form>
-						<?php endforeach; ?>
-						<?php if ( ! empty( $state['products_done'] ) ) : ?>
-							<form method="post" class="esm-import-action-form">
-								<?php wp_nonce_field( 'esm_product_import' ); ?>
-								<input type="hidden" name="esm_import_action" value="reset_products">
-								<button type="submit" class="btn btn-outline-secondary"><?php esc_html_e( 'Reset progress', 'ecommerce-saas-manager' ); ?></button>
-							</form>
-						<?php endif; ?>
-						<?php if ( $configured ) : ?>
-							<form method="post" class="esm-import-action-form" data-confirm="<?php esc_attr_e( 'Disconnect BigCommerce from this store? Imported products stay.', 'ecommerce-saas-manager' ); ?>">
-								<?php wp_nonce_field( 'esm_product_import' ); ?>
-								<input type="hidden" name="esm_import_action" value="disconnect_bigcommerce">
-								<button type="submit" class="btn btn-outline-danger"><?php esc_html_e( 'Disconnect', 'ecommerce-saas-manager' ); ?></button>
-							</form>
-						<?php endif; ?>
-					</div>
-
-					<?php if ( ! empty( $state['products_total'] ) || ! empty( $state['products_done'] ) ) : ?>
-						<div class="mt-4">
-							<div class="d-flex justify-content-between">
-								<strong><?php esc_html_e( 'Product import progress', 'ecommerce-saas-manager' ); ?></strong>
-								<span><?php echo esc_html( sprintf( '%1$d / %2$d (%3$d%%)', (int) $state['products_done'], (int) $state['products_total'], (int) $percent ) ); ?></span>
-							</div>
-							<div class="progress mt-1" role="progressbar" aria-valuenow="<?php echo esc_attr( $percent ); ?>" aria-valuemin="0" aria-valuemax="100">
-								<div class="progress-bar <?php echo ! empty( $state['finished'] ) ? 'bg-success' : ''; ?>" style="width: <?php echo esc_attr( $percent ); ?>%"></div>
-							</div>
-							<p class="text-muted mt-2 mb-0">
-								<?php
-								echo esc_html(
-									sprintf(
-										/* translators: 1: created, 2: updated, 3: skipped. */
-										__( 'Created %1$d · Updated by SKU %2$d · Skipped %3$d', 'ecommerce-saas-manager' ),
-										(int) $state['created'],
-										(int) $state['updated'],
-										(int) $state['skipped']
-									)
-								);
-								if ( ! empty( $state['finished'] ) ) {
-									echo ' · ' . esc_html__( 'Finished. Import again any time to refresh prices, stock and images.', 'ecommerce-saas-manager' );
-								}
-								?>
-							</p>
-						</div>
-					<?php endif; ?>
-				</div>
-			</div>
-
-			<div class="card shadow-sm mt-4">
-				<div class="card-body">
-					<h2 class="h5"><?php esc_html_e( 'Import Log', 'ecommerce-saas-manager' ); ?></h2>
-					<?php if ( ! $log ) : ?>
-						<p class="text-muted mb-0"><?php esc_html_e( 'No imports yet for this store.', 'ecommerce-saas-manager' ); ?></p>
-					<?php else : ?>
-						<div class="table-responsive">
-							<table class="table table-sm align-middle mb-0">
-								<thead><tr>
-									<th><?php esc_html_e( 'Time', 'ecommerce-saas-manager' ); ?></th>
-									<th><?php esc_html_e( 'Type', 'ecommerce-saas-manager' ); ?></th>
-									<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
-									<th><?php esc_html_e( 'Message', 'ecommerce-saas-manager' ); ?></th>
-								</tr></thead>
-								<tbody>
-								<?php foreach ( array_slice( $log, 0, 12 ) as $entry ) : ?>
-									<tr>
-										<td><?php echo esc_html( wp_date( 'Y-m-d H:i', (int) $entry['time'] ) ); ?></td>
-										<td><?php echo esc_html( ucfirst( (string) $entry['type'] ) ); ?></td>
-										<td><span class="badge text-bg-<?php echo 'error' === $entry['status'] ? 'danger' : ( 'success' === $entry['status'] ? 'success' : 'secondary' ); ?>"><?php echo esc_html( ucfirst( (string) $entry['status'] ) ); ?></span></td>
-										<td><?php echo esc_html( $entry['message'] ); ?></td>
-									</tr>
-								<?php endforeach; ?>
-								</tbody>
-							</table>
-						</div>
-					<?php endif; ?>
-				</div>
-			</div>
 		</div>
 		<?php
 	}
+
+	/**
+	 * One platform page with QuickBooks-style tabs.
+	 *
+	 * @param string $platform Platform key.
+	 * @param string $tab      Active tab.
+	 * @param mixed  $result   Transient result.
+	 */
+	private function render_platform( $platform, $tab, $result ) {
+		$info = $this->platforms()[ $platform ];
+		$tabs = array(
+			'connect' => __( 'Connect / Config', 'ecommerce-saas-manager' ),
+			'sync'    => __( 'Import / Sync', 'ecommerce-saas-manager' ),
+			'logs'    => __( 'Logs', 'ecommerce-saas-manager' ),
+		);
+		?>
+		<div class="wrap esm-import-wrap">
+			<p class="mb-2"><a href="<?php echo esc_url( $this->page_url() ); ?>">&larr; <?php esc_html_e( 'All import platforms', 'ecommerce-saas-manager' ); ?></a></p>
+			<h1><?php echo esc_html( sprintf( __( '%s Import', 'ecommerce-saas-manager' ), $info['name'] ) ); ?> <span class="badge <?php echo esc_attr( $info['badge_class'] ); ?> align-middle"><?php echo esc_html( $info['badge'] ); ?></span></h1>
+			<p class="esm-import-intro"><?php echo esc_html( $info['description'] ); ?></p>
+			<?php $this->render_result( $result ); ?>
+			<ul class="nav nav-tabs esm-import-tabs mb-3">
+				<?php foreach ( $tabs as $key => $label ) : ?>
+					<li class="nav-item"><a class="nav-link<?php echo $tab === $key ? ' active' : ''; ?>" href="<?php echo esc_url( $this->page_url( $platform, $key ) ); ?>"><?php echo esc_html( $label ); ?></a></li>
+				<?php endforeach; ?>
+			</ul>
+			<?php
+			if ( 'logs' === $tab ) {
+				$this->render_logs( $platform );
+			} elseif ( 'bigcommerce' === $platform ) {
+				if ( 'connect' === $tab ) {
+					$this->render_bigcommerce_connect();
+				} else {
+					$this->render_bigcommerce_sync();
+				}
+			} elseif ( 'csv' === $platform ) {
+				if ( 'connect' === $tab ) {
+					$this->render_csv_config();
+				} else {
+					$this->render_csv_sync();
+				}
+			} else {
+				if ( 'connect' === $tab ) {
+					$this->render_coming_soon_connect( $platform, $info );
+				} else {
+					$this->render_coming_soon_sync( $platform, $info );
+				}
+			}
+			?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * CSV config instructions.
+	 */
+	private function render_csv_config() {
+		?>
+		<div class="card shadow-sm"><div class="card-body">
+			<h2 class="h5"><?php esc_html_e( 'CSV file setup', 'ecommerce-saas-manager' ); ?></h2>
+			<p class="text-muted"><?php esc_html_e( 'No API connection is needed. Prepare a UTF-8 CSV file, then use the inbuilt WooCommerce importer on the Import / Sync tab to map your columns.', 'ecommerce-saas-manager' ); ?></p>
+			<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+				<thead><tr><th><?php esc_html_e( 'Column', 'ecommerce-saas-manager' ); ?></th><th><?php esc_html_e( 'Use', 'ecommerce-saas-manager' ); ?></th></tr></thead>
+				<tbody>
+					<tr><td><code>SKU</code></td><td><?php esc_html_e( 'Recommended. Matching SKUs update the existing product instead of creating a duplicate.', 'ecommerce-saas-manager' ); ?></td></tr>
+					<tr><td><code>Name</code></td><td><?php esc_html_e( 'Product name (required).', 'ecommerce-saas-manager' ); ?></td></tr>
+					<tr><td><code>Regular price</code> / <code>Sale price</code></td><td><?php esc_html_e( 'Numbers only, without currency symbols.', 'ecommerce-saas-manager' ); ?></td></tr>
+					<tr><td><code>Categories</code></td><td><?php esc_html_e( 'Category names separated by commas; use > for parent > child.', 'ecommerce-saas-manager' ); ?></td></tr>
+					<tr><td><code>Images</code></td><td><?php esc_html_e( 'Public image URLs separated by commas. The first image becomes the product image.', 'ecommerce-saas-manager' ); ?></td></tr>
+					<tr><td><code>Stock</code></td><td><?php esc_html_e( 'Stock quantity when stock management is enabled.', 'ecommerce-saas-manager' ); ?></td></tr>
+				</tbody>
+			</table></div>
+		</div></div>
+		<?php
+	}
+
+	/**
+	 * CSV import action.
+	 */
+	private function render_csv_sync() {
+		$csv_url = admin_url( 'edit.php?post_type=product&page=product_importer' );
+		?>
+		<div class="card shadow-sm"><div class="card-body">
+			<h2 class="h5"><?php esc_html_e( 'Import from CSV', 'ecommerce-saas-manager' ); ?></h2>
+			<ol class="text-muted">
+				<li><?php esc_html_e( 'Open the inbuilt WooCommerce importer.', 'ecommerce-saas-manager' ); ?></li>
+				<li><?php esc_html_e( 'Upload your CSV file and map each column.', 'ecommerce-saas-manager' ); ?></li>
+				<li><?php esc_html_e( 'Choose update existing products if your SKUs already exist, then run the import.', 'ecommerce-saas-manager' ); ?></li>
+			</ol>
+			<a class="btn btn-success" href="<?php echo esc_url( $csv_url ); ?>"><?php esc_html_e( 'Open CSV Importer', 'ecommerce-saas-manager' ); ?></a>
+		</div></div>
+		<?php
+	}
+
+	/**
+	 * BigCommerce Connect / Config tab.
+	 */
+	private function render_bigcommerce_connect() {
+		$settings   = $this->settings();
+		$configured = $this->is_configured();
+		?>
+		<div class="card shadow-sm"><div class="card-body">
+			<h2 class="h5"><?php esc_html_e( 'BigCommerce connection', 'ecommerce-saas-manager' ); ?>
+				<?php if ( $configured ) : ?><span class="badge text-bg-<?php echo $settings['connected_at'] ? 'success' : 'warning'; ?>"><?php echo $settings['connected_at'] ? esc_html__( 'Connected', 'ecommerce-saas-manager' ) : esc_html__( 'Saved — test connection', 'ecommerce-saas-manager' ); ?></span><?php endif; ?>
+			</h2>
+			<?php if ( $settings['store_name'] ) : ?><p><strong><?php echo esc_html( $settings['store_name'] ); ?></strong></p><?php endif; ?>
+			<p class="text-muted"><?php esc_html_e( 'In BigCommerce go to Settings → API → Store-level API accounts → Create API account. Give it Products read-only scope, then copy the Store Hash and Access Token here. The token is stored encrypted for this store only and never shown again.', 'ecommerce-saas-manager' ); ?></p>
+			<form method="post" class="row g-3 esm-import-form">
+				<?php wp_nonce_field( 'esm_product_import' ); ?>
+				<input type="hidden" name="esm_import_action" value="save_bigcommerce">
+				<input type="hidden" name="import_platform" value="bigcommerce">
+				<div class="col-12 col-md-5">
+					<label class="form-label" for="esm-bc-hash"><?php esc_html_e( 'Store Hash', 'ecommerce-saas-manager' ); ?></label>
+					<input class="form-control" id="esm-bc-hash" name="bc_store_hash" value="<?php echo esc_attr( $settings['store_hash'] ); ?>" placeholder="abc123" autocomplete="off" required>
+				</div>
+				<div class="col-12 col-md-5">
+					<label class="form-label" for="esm-bc-token"><?php esc_html_e( 'API Access Token', 'ecommerce-saas-manager' ); ?></label>
+					<input class="form-control" type="password" id="esm-bc-token" name="bc_access_token" value="" placeholder="<?php echo $settings['token_encrypted'] ? esc_attr__( 'Saved (encrypted) — leave blank to keep', 'ecommerce-saas-manager' ) : esc_attr__( 'Paste access token', 'ecommerce-saas-manager' ); ?>" autocomplete="new-password">
+				</div>
+				<div class="col-12 col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-primary w-100"><?php esc_html_e( 'Save', 'ecommerce-saas-manager' ); ?></button></div>
+			</form>
+			<div class="d-flex flex-wrap gap-2 mt-3">
+				<form method="post" class="esm-import-action-form">
+					<?php wp_nonce_field( 'esm_product_import' ); ?>
+					<input type="hidden" name="esm_import_action" value="test_bigcommerce">
+					<input type="hidden" name="import_platform" value="bigcommerce">
+					<button type="submit" class="btn btn-outline-primary" <?php disabled( ! $configured ); ?>><?php esc_html_e( 'Test connection', 'ecommerce-saas-manager' ); ?></button>
+				</form>
+				<?php if ( $configured ) : ?>
+					<form method="post" class="esm-import-action-form" data-confirm="<?php esc_attr_e( 'Disconnect BigCommerce from this store? Imported products stay.', 'ecommerce-saas-manager' ); ?>">
+						<?php wp_nonce_field( 'esm_product_import' ); ?>
+						<input type="hidden" name="esm_import_action" value="disconnect_bigcommerce">
+						<input type="hidden" name="import_platform" value="bigcommerce">
+						<button type="submit" class="btn btn-outline-danger"><?php esc_html_e( 'Disconnect', 'ecommerce-saas-manager' ); ?></button>
+					</form>
+					<a class="btn btn-success" href="<?php echo esc_url( $this->page_url( 'bigcommerce', 'sync' ) ); ?>"><?php esc_html_e( 'Go to Import / Sync', 'ecommerce-saas-manager' ); ?></a>
+				<?php endif; ?>
+			</div>
+		</div></div>
+		<?php
+	}
+
+	/**
+	 * BigCommerce Import / Sync tab.
+	 */
+	private function render_bigcommerce_sync() {
+		$state      = $this->state();
+		$configured = $this->is_configured();
+		$percent    = ! empty( $state['products_total'] ) ? min( 100, round( 100 * (int) $state['products_done'] / max( 1, (int) $state['products_total'] ) ) ) : 0;
+		?>
+		<div class="card shadow-sm"><div class="card-body">
+			<h2 class="h5"><?php esc_html_e( 'Import categories and products', 'ecommerce-saas-manager' ); ?></h2>
+			<?php if ( ! $configured ) : ?>
+				<div class="alert alert-warning"><?php esc_html_e( 'Connect BigCommerce first on the Connect / Config tab.', 'ecommerce-saas-manager' ); ?></div>
+			<?php endif; ?>
+			<p class="text-muted"><?php esc_html_e( 'Import categories first, then products in batches. Duplicate SKUs update the existing WooCommerce product. Re-run any time to refresh prices, stock and images.', 'ecommerce-saas-manager' ); ?></p>
+			<div class="d-flex flex-wrap gap-2">
+				<?php
+				$actions = array(
+					'import_categories' => __( 'Import Categories', 'ecommerce-saas-manager' ),
+					'import_products'   => ! empty( $state['products_done'] ) && empty( $state['finished'] ) ? __( 'Continue Product Import', 'ecommerce-saas-manager' ) : __( 'Import Products', 'ecommerce-saas-manager' ),
+				);
+				foreach ( $actions as $action => $label ) :
+					?>
+					<form method="post" class="esm-import-action-form">
+						<?php wp_nonce_field( 'esm_product_import' ); ?>
+						<input type="hidden" name="esm_import_action" value="<?php echo esc_attr( $action ); ?>">
+						<input type="hidden" name="import_platform" value="bigcommerce">
+						<button type="submit" class="btn <?php echo 'import_products' === $action ? 'btn-success' : 'btn-outline-primary'; ?>" <?php disabled( ! $configured ); ?>><?php echo esc_html( $label ); ?></button>
+					</form>
+				<?php endforeach; ?>
+				<?php if ( ! empty( $state['products_done'] ) ) : ?>
+					<form method="post" class="esm-import-action-form">
+						<?php wp_nonce_field( 'esm_product_import' ); ?>
+						<input type="hidden" name="esm_import_action" value="reset_products">
+						<input type="hidden" name="import_platform" value="bigcommerce">
+						<button type="submit" class="btn btn-outline-secondary"><?php esc_html_e( 'Reset progress', 'ecommerce-saas-manager' ); ?></button>
+					</form>
+				<?php endif; ?>
+			</div>
+			<?php if ( ! empty( $state['products_total'] ) || ! empty( $state['products_done'] ) ) : ?>
+				<div class="mt-4">
+					<div class="d-flex justify-content-between"><strong><?php esc_html_e( 'Product import progress', 'ecommerce-saas-manager' ); ?></strong><span><?php echo esc_html( sprintf( '%1$d / %2$d (%3$d%%)', (int) $state['products_done'], (int) $state['products_total'], (int) $percent ) ); ?></span></div>
+					<div class="progress mt-1" role="progressbar" aria-valuenow="<?php echo esc_attr( $percent ); ?>" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar <?php echo ! empty( $state['finished'] ) ? 'bg-success' : ''; ?>" style="width: <?php echo esc_attr( $percent ); ?>%"></div></div>
+					<p class="text-muted mt-2 mb-0"><?php echo esc_html( sprintf( __( 'Created %1$d · Updated by SKU %2$d · Skipped %3$d', 'ecommerce-saas-manager' ), (int) $state['created'], (int) $state['updated'], (int) $state['skipped'] ) ); ?><?php if ( ! empty( $state['finished'] ) ) : ?> · <?php esc_html_e( 'Finished.', 'ecommerce-saas-manager' ); ?><?php endif; ?></p>
+				</div>
+			<?php endif; ?>
+		</div></div>
+		<?php
+	}
+
+	/**
+	 * Coming-soon platform Connect / Config tab.
+	 *
+	 * @param string $platform Platform key.
+	 * @param array  $info     Platform info.
+	 */
+	private function render_coming_soon_connect( $platform, $info ) {
+		?>
+		<div class="card shadow-sm"><div class="card-body">
+			<h2 class="h5"><?php echo esc_html( sprintf( __( '%s connection coming soon', 'ecommerce-saas-manager' ), $info['name'] ) ); ?></h2>
+			<p class="text-muted"><?php esc_html_e( 'Direct API connection is not available yet, so there are no API keys to enter here. Use the CSV route below today; your products, categories, prices, SKUs and image URLs can still be imported.', 'ecommerce-saas-manager' ); ?></p>
+			<h3 class="h6"><?php esc_html_e( 'Export your products to CSV', 'ecommerce-saas-manager' ); ?></h3>
+			<p><?php echo esc_html( $info['export'] ); ?></p>
+			<a class="btn btn-primary" href="<?php echo esc_url( $this->page_url( $platform, 'sync' ) ); ?>"><?php esc_html_e( 'Continue to Import / Sync', 'ecommerce-saas-manager' ); ?></a>
+		</div></div>
+		<?php
+	}
+
+	/**
+	 * Coming-soon platform Import / Sync tab (CSV route).
+	 *
+	 * @param string $platform Platform key.
+	 * @param array  $info     Platform info.
+	 */
+	private function render_coming_soon_sync( $platform, $info ) {
+		$csv_url = admin_url( 'edit.php?post_type=product&page=product_importer' );
+		?>
+		<div class="card shadow-sm"><div class="card-body">
+			<h2 class="h5"><?php echo esc_html( sprintf( __( 'Import %s products by CSV', 'ecommerce-saas-manager' ), $info['name'] ) ); ?></h2>
+			<ol class="text-muted">
+				<li><?php echo esc_html( $info['export'] ); ?></li>
+				<li><?php esc_html_e( 'Open the CSV importer and upload the exported file.', 'ecommerce-saas-manager' ); ?></li>
+				<li><?php esc_html_e( 'Map Name, SKU, price, categories, stock and image columns, then run the import.', 'ecommerce-saas-manager' ); ?></li>
+			</ol>
+			<div class="d-flex flex-wrap gap-2">
+				<a class="btn btn-success" href="<?php echo esc_url( $csv_url ); ?>"><?php esc_html_e( 'Open CSV Importer', 'ecommerce-saas-manager' ); ?></a>
+				<a class="btn btn-outline-primary" href="<?php echo esc_url( $this->page_url( 'csv', 'connect' ) ); ?>"><?php esc_html_e( 'CSV setup guide', 'ecommerce-saas-manager' ); ?></a>
+			</div>
+		</div></div>
+		<?php
+	}
+
+	/**
+	 * Logs tab: search, type filter, pagination, auto-delete.
+	 * Search/pagination use POST so terms never appear in the
+	 * URL (host WAF safe, same pattern as QuickBooks logs).
+	 *
+	 * @param string $platform Platform key.
+	 */
+	private function render_logs( $platform ) {
+		$search = '';
+		$type   = '';
+		$page   = 1;
+		if ( isset( $_POST['imp_q'] ) && isset( $_POST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'esm_import_logs' ) ) {
+			$search = sanitize_text_field( wp_unslash( $_POST['imp_q'] ) );
+			$type   = isset( $_POST['imp_t'] ) ? sanitize_key( wp_unslash( $_POST['imp_t'] ) ) : '';
+			$page   = isset( $_POST['imp_p'] ) ? max( 1, (int) $_POST['imp_p'] ) : 1;
+		}
+		$log = get_option( self::OPTION_LOG, array() );
+		$log = is_array( $log ) ? $log : array();
+		$entries = array_values(
+			array_filter(
+				$log,
+				function ( $entry ) use ( $platform, $search, $type ) {
+					$entry_platform = isset( $entry['platform'] ) ? $entry['platform'] : 'bigcommerce';
+					if ( $entry_platform !== $platform ) {
+						return false;
+					}
+					if ( '' !== $type && ( ! isset( $entry['type'] ) || $entry['type'] !== $type ) ) {
+						return false;
+					}
+					if ( '' !== $search ) {
+						$haystack = strtolower( ( isset( $entry['message'] ) ? $entry['message'] : '' ) . ' ' . ( isset( $entry['type'] ) ? $entry['type'] : '' ) . ' ' . ( isset( $entry['status'] ) ? $entry['status'] : '' ) );
+						if ( false === strpos( $haystack, strtolower( $search ) ) ) {
+							return false;
+						}
+					}
+					return true;
+				}
+			)
+		);
+		$total       = count( $entries );
+		$total_pages = max( 1, (int) ceil( $total / self::LOG_PAGE_SIZE ) );
+		$page        = min( $page, $total_pages );
+		$rows        = array_slice( $entries, ( $page - 1 ) * self::LOG_PAGE_SIZE, self::LOG_PAGE_SIZE );
+		$types       = array(
+			''           => __( 'All types', 'ecommerce-saas-manager' ),
+			'config'     => __( 'Config', 'ecommerce-saas-manager' ),
+			'connection' => __( 'Connection', 'ecommerce-saas-manager' ),
+			'categories' => __( 'Categories', 'ecommerce-saas-manager' ),
+			'products'   => __( 'Products', 'ecommerce-saas-manager' ),
+		);
+		?>
+		<div class="card shadow-sm"><div class="card-body">
+			<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+				<h2 class="h5 mb-0"><?php esc_html_e( 'Import Logs', 'ecommerce-saas-manager' ); ?></h2>
+				<form method="post" class="esm-import-action-form" data-confirm="<?php esc_attr_e( 'Clear all logs for this platform?', 'ecommerce-saas-manager' ); ?>">
+					<?php wp_nonce_field( 'esm_product_import' ); ?>
+					<input type="hidden" name="esm_import_action" value="clear_logs">
+					<input type="hidden" name="import_platform" value="<?php echo esc_attr( $platform ); ?>">
+					<button type="submit" class="btn btn-outline-danger btn-sm"><?php esc_html_e( 'Clear logs', 'ecommerce-saas-manager' ); ?></button>
+				</form>
+			</div>
+			<form method="post" class="row g-2 align-items-end mb-3">
+				<?php wp_nonce_field( 'esm_import_logs' ); ?>
+				<div class="col-12 col-md-5">
+					<label class="form-label" for="esm-imp-q"><?php esc_html_e( 'Search logs', 'ecommerce-saas-manager' ); ?></label>
+					<input class="form-control" id="esm-imp-q" name="imp_q" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search message, type or status', 'ecommerce-saas-manager' ); ?>">
+				</div>
+				<div class="col-8 col-md-3">
+					<label class="form-label" for="esm-imp-t"><?php esc_html_e( 'Type', 'ecommerce-saas-manager' ); ?></label>
+					<select class="form-select" id="esm-imp-t" name="imp_t">
+						<?php foreach ( $types as $key => $label ) : ?>
+							<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $type, $key ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<div class="col-4 col-md-2"><button type="submit" class="btn btn-primary w-100"><?php esc_html_e( 'Search', 'ecommerce-saas-manager' ); ?></button></div>
+				<div class="col-12 col-md-2"><a class="btn btn-outline-secondary w-100" href="<?php echo esc_url( $this->page_url( $platform, 'logs' ) ); ?>"><?php esc_html_e( 'Reset', 'ecommerce-saas-manager' ); ?></a></div>
+			</form>
+			<form method="post" class="row g-2 align-items-end mb-3">
+				<?php wp_nonce_field( 'esm_product_import' ); ?>
+				<input type="hidden" name="esm_import_action" value="save_log_retention">
+				<input type="hidden" name="import_platform" value="<?php echo esc_attr( $platform ); ?>">
+				<div class="col-8 col-md-4">
+					<label class="form-label" for="esm-imp-days"><?php esc_html_e( 'Auto-delete after (days, 0 = never)', 'ecommerce-saas-manager' ); ?></label>
+					<input class="form-control" type="number" min="0" max="3650" id="esm-imp-days" name="log_retention_days" value="<?php echo esc_attr( $this->retention_days() ); ?>">
+				</div>
+				<div class="col-4 col-md-2"><button type="submit" class="btn btn-outline-primary w-100"><?php esc_html_e( 'Save', 'ecommerce-saas-manager' ); ?></button></div>
+			</form>
+			<?php if ( ! $rows ) : ?>
+				<p class="text-muted mb-0"><?php echo '' !== $search || '' !== $type ? esc_html__( 'No logs match your search.', 'ecommerce-saas-manager' ) : esc_html__( 'No log entries yet.', 'ecommerce-saas-manager' ); ?></p>
+			<?php else : ?>
+				<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+					<thead><tr><th><?php esc_html_e( 'Time', 'ecommerce-saas-manager' ); ?></th><th><?php esc_html_e( 'Type', 'ecommerce-saas-manager' ); ?></th><th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th><th><?php esc_html_e( 'Message', 'ecommerce-saas-manager' ); ?></th></tr></thead>
+					<tbody>
+					<?php foreach ( $rows as $entry ) : ?>
+						<tr>
+							<td><?php echo esc_html( wp_date( 'Y-m-d H:i', (int) $entry['time'] ) ); ?></td>
+							<td><?php echo esc_html( ucfirst( (string) $entry['type'] ) ); ?></td>
+							<td><span class="badge text-bg-<?php echo 'error' === $entry['status'] ? 'danger' : ( 'success' === $entry['status'] ? 'success' : 'secondary' ); ?>"><?php echo esc_html( ucfirst( (string) $entry['status'] ) ); ?></span></td>
+							<td><?php echo esc_html( $entry['message'] ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table></div>
+			<?php endif; ?>
+			<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+				<span class="text-muted"><?php echo esc_html( sprintf( __( '%1$d log(s) · Page %2$d of %3$d', 'ecommerce-saas-manager' ), $total, $page, $total_pages ) ); ?></span>
+				<?php if ( $total_pages > 1 ) : ?>
+					<form method="post" class="d-flex gap-1 esm-import-pagination">
+						<?php wp_nonce_field( 'esm_import_logs' ); ?>
+						<input type="hidden" name="imp_q" value="<?php echo esc_attr( $search ); ?>">
+						<input type="hidden" name="imp_t" value="<?php echo esc_attr( $type ); ?>">
+						<button type="submit" name="imp_p" value="<?php echo esc_attr( max( 1, $page - 1 ) ); ?>" class="btn btn-sm btn-outline-secondary" <?php disabled( $page <= 1 ); ?>><?php esc_html_e( 'Previous', 'ecommerce-saas-manager' ); ?></button>
+						<?php for ( $i = 1; $i <= $total_pages; $i++ ) : ?>
+							<button type="submit" name="imp_p" value="<?php echo esc_attr( $i ); ?>" class="btn btn-sm <?php echo $i === $page ? 'btn-primary' : 'btn-outline-secondary'; ?>"><?php echo esc_html( $i ); ?></button>
+						<?php endfor; ?>
+						<button type="submit" name="imp_p" value="<?php echo esc_attr( min( $total_pages, $page + 1 ) ); ?>" class="btn btn-sm btn-outline-secondary" <?php disabled( $page >= $total_pages ); ?>><?php esc_html_e( 'Next', 'ecommerce-saas-manager' ); ?></button>
+					</form>
+				<?php endif; ?>
+			</div>
+		</div></div>
+		<?php
+	}
+
 }

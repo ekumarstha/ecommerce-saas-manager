@@ -329,6 +329,17 @@ Register/login set the WordPress auth cookie and return a fresh
 `rest_nonce`, so the page can immediately poll
 `GET /saas/v1/provisioning/{job_id}` (owner-scoped) for progress.
 
+## Product imports (v1.20.36)
+
+Store admins use **Products → Import**. CSV, BigCommerce, Shopify,
+Wix, Squarespace and Magento each open their own clean Bootstrap page
+with **Connect / Config**, **Import / Sync** and **Logs** tabs.
+CSV links to the inbuilt WooCommerce importer; BigCommerce saves an
+encrypted per-store API token and imports categories/products with
+duplicate-SKU updates; the other platforms show coming-soon CSV export
+instructions. Import logs support search, type filter, pagination
+(12/page), clear, and auto-delete retention (default 30 days).
+
 ## Requirements
 
 - WordPress 6.0+ running as **Multisite** (subdomain install for

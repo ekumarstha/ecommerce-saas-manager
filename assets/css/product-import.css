@@ -9,3 +9,6 @@
 .esm-import-action-form{margin:0}
 .esm-import-wrap .btn[disabled]{pointer-events:none}
 @media(max-width:782px){.esm-import-wrap .d-flex.gap-2 .btn{width:100%}.esm-import-action-form{flex:1 1 100%}}
+.esm-import-tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}
+.esm-import-tabs .nav-link{white-space:nowrap}
+.esm-import-pagination{flex-wrap:wrap}
