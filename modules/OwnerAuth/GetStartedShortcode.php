@@ -416,24 +416,44 @@ class GetStartedShortcode {
 								<p class="esm-gs-hint" data-gs-subdomain-status aria-live="polite"></p>
 								<p class="esm-gs-error" data-error-for="subdomain" hidden></p>
 							</div>
+							<p class="esm-gs-group-label"><?php esc_html_e( 'Business address', 'ecommerce-saas-manager' ); ?></p>
+							<div class="esm-gs-field">
+								<label for="<?php echo esc_attr( $uid ); ?>-address"><?php esc_html_e( 'Street address', 'ecommerce-saas-manager' ); ?></label>
+								<input type="text" id="<?php echo esc_attr( $uid ); ?>-address" name="address" autocomplete="street-address" placeholder="<?php esc_attr_e( '123 Main Street', 'ecommerce-saas-manager' ); ?>" required>
+								<p class="esm-gs-error" data-error-for="address" hidden></p>
+							</div>
 							<div class="esm-gs-row">
 								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-city"><?php esc_html_e( 'City', 'ecommerce-saas-manager' ); ?></label>
+									<input type="text" id="<?php echo esc_attr( $uid ); ?>-city" name="city" autocomplete="address-level2" required>
+									<p class="esm-gs-error" data-error-for="city" hidden></p>
+								</div>
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-state"><?php esc_html_e( 'State / Province', 'ecommerce-saas-manager' ); ?></label>
+									<input type="text" id="<?php echo esc_attr( $uid ); ?>-state" name="state" autocomplete="address-level1" placeholder="<?php esc_attr_e( 'CA', 'ecommerce-saas-manager' ); ?>" required>
+									<p class="esm-gs-error" data-error-for="state" hidden></p>
+								</div>
+							</div>
+							<div class="esm-gs-row">
+								<div class="esm-gs-field">
+									<label for="<?php echo esc_attr( $uid ); ?>-postcode"><?php esc_html_e( 'ZIP / Postal code', 'ecommerce-saas-manager' ); ?></label>
+									<input type="text" id="<?php echo esc_attr( $uid ); ?>-postcode" name="postcode" autocomplete="postal-code" required>
+									<p class="esm-gs-error" data-error-for="postcode" hidden></p>
+								</div>
+								<div class="esm-gs-field">
 									<label for="<?php echo esc_attr( $uid ); ?>-country"><?php esc_html_e( 'Country', 'ecommerce-saas-manager' ); ?></label>
-									<select id="<?php echo esc_attr( $uid ); ?>-country" name="country">
+									<select id="<?php echo esc_attr( $uid ); ?>-country" name="country" autocomplete="country" required>
 										<?php foreach ( $this->countries() as $code => $label ) : ?>
 											<option value="<?php echo esc_attr( $code ); ?>" <?php selected( 'US', $code ); ?>><?php echo esc_html( $label ); ?></option>
 										<?php endforeach; ?>
 									</select>
 									<p class="esm-gs-error" data-error-for="country" hidden></p>
 								</div>
-								<div class="esm-gs-field">
-									<label for="<?php echo esc_attr( $uid ); ?>-city"><?php esc_html_e( 'City', 'ecommerce-saas-manager' ); ?></label>
-									<input type="text" id="<?php echo esc_attr( $uid ); ?>-city" name="city" autocomplete="address-level2">
-								</div>
 							</div>
 							<div class="esm-gs-field">
-								<label for="<?php echo esc_attr( $uid ); ?>-phone"><?php esc_html_e( 'Phone (optional)', 'ecommerce-saas-manager' ); ?></label>
-								<input type="tel" id="<?php echo esc_attr( $uid ); ?>-phone" name="phone" autocomplete="tel" value="<?php echo esc_attr( $context ? $context['phone'] : '' ); ?>">
+								<label for="<?php echo esc_attr( $uid ); ?>-phone"><?php esc_html_e( 'Phone', 'ecommerce-saas-manager' ); ?></label>
+								<input type="tel" id="<?php echo esc_attr( $uid ); ?>-phone" name="phone" autocomplete="tel" inputmode="tel" placeholder="<?php esc_attr_e( '(626) 555-0100', 'ecommerce-saas-manager' ); ?>" value="<?php echo esc_attr( $context ? $context['phone'] : '' ); ?>" required>
+								<p class="esm-gs-error" data-error-for="phone" hidden></p>
 							</div>
 						</fieldset>
 

@@ -307,6 +307,40 @@ trait StoreSetupTrait {
 	}
 
 	/**
+	 * Normalize a state/province for WooCommerce default country.
+	 * Full US state names become their 2-letter code; other values
+	 * keep a short alphanumeric code. Empty stays empty (old stores).
+	 */
+	private function normalize_state_code( $state, $country = 'US' ) {
+		$state = trim( (string) $state );
+		if ( '' === $state ) {
+			return '';
+		}
+		if ( 'US' === strtoupper( (string) $country ) ) {
+			$names = array(
+				'alabama' => 'AL', 'alaska' => 'AK', 'arizona' => 'AZ', 'arkansas' => 'AR',
+				'california' => 'CA', 'colorado' => 'CO', 'connecticut' => 'CT', 'delaware' => 'DE',
+				'florida' => 'FL', 'georgia' => 'GA', 'hawaii' => 'HI', 'idaho' => 'ID',
+				'illinois' => 'IL', 'indiana' => 'IN', 'iowa' => 'IA', 'kansas' => 'KS',
+				'kentucky' => 'KY', 'louisiana' => 'LA', 'maine' => 'ME', 'maryland' => 'MD',
+				'massachusetts' => 'MA', 'michigan' => 'MI', 'minnesota' => 'MN', 'mississippi' => 'MS',
+				'missouri' => 'MO', 'montana' => 'MT', 'nebraska' => 'NE', 'nevada' => 'NV',
+				'new hampshire' => 'NH', 'new jersey' => 'NJ', 'new mexico' => 'NM', 'new york' => 'NY',
+				'north carolina' => 'NC', 'north dakota' => 'ND', 'ohio' => 'OH', 'oklahoma' => 'OK',
+				'oregon' => 'OR', 'pennsylvania' => 'PA', 'rhode island' => 'RI', 'south carolina' => 'SC',
+				'south dakota' => 'SD', 'tennessee' => 'TN', 'texas' => 'TX', 'utah' => 'UT',
+				'vermont' => 'VT', 'virginia' => 'VA', 'washington' => 'WA', 'west virginia' => 'WV',
+				'wisconsin' => 'WI', 'wyoming' => 'WY', 'district of columbia' => 'DC',
+			);
+			$key = strtolower( preg_replace( '/\s+/', ' ', $state ) );
+			if ( isset( $names[ $key ] ) ) {
+				return $names[ $key ];
+			}
+		}
+		return strtoupper( substr( preg_replace( '/[^A-Za-z0-9]/', '', $state ), 0, 10 ) );
+	}
+
+	/**
 	 * Step: apply business information (spec section 08).
 	 *
 	 * @param array $ctx Provisioning context (by reference).
@@ -362,7 +396,7 @@ trait StoreSetupTrait {
 		update_option( 'saas_business_email', $business['business_email'] );
 		update_option(
 			'saas_business_address',
-			trim( implode( ', ', array_filter( array( $business['business_address'], $business['business_city'], $business['business_state'], $business['business_postcode'] ) ) ) )
+			trim( implode( ', ', array_filter( array( $business['business_address'], $business['business_city'], $business['business_state'], $business['business_postcode'], $business['business_country'] ) ) ) )
 		);
 		if ( is_string( $business['business_hours'] ) && '' !== $business['business_hours'] ) {
 			update_option( 'saas_business_hours', sanitize_textarea_field( $business['business_hours'] ) );
@@ -395,7 +429,7 @@ trait StoreSetupTrait {
 		$settings = isset( $ctx['package_settings'] ) && is_array( $ctx['package_settings'] ) ? $ctx['package_settings'] : array();
 
 		$country = preg_match( '/^[A-Z]{2}$/', $business['business_country'] ) ? $business['business_country'] : 'US';
-		$state   = strtoupper( substr( preg_replace( '/[^A-Za-z]/', '', $business['business_state'] ), 0, 10 ) );
+		$state   = $this->normalize_state_code( $business['business_state'], $country );
 
 		$currency = strtoupper( sanitize_text_field( (string) $this->answer( $ctx, 'store_currency', isset( $settings['currency'] ) ? $settings['currency'] : 'USD' ) ) );
 		if ( ! preg_match( '/^[A-Z]{3}$/', $currency ) ) {
@@ -563,7 +597,7 @@ trait StoreSetupTrait {
 				'type' => 'country',
 			);
 		}
-		$state = strtoupper( substr( preg_replace( '/[^A-Za-z]/', '', $business['business_state'] ), 0, 10 ) );
+		$state = $this->normalize_state_code( $business['business_state'], $country );
 		if ( $state ) {
 			$locations[] = array(
 				'code' => $country . ':' . $state,

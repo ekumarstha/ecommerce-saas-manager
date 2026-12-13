@@ -461,7 +461,7 @@ class OwnerAuthService {
 	 * billing_cycle, website_type_id/slug, business_category_id/slug,
 	 * template_slug (optional, empty = category auto-apply),
 	 * color_pattern (optional preset slug, default Ocean Blue),
-	 * business_name, subdomain, country, city, phone.
+	 * business_name, subdomain, address, city, state, postcode, country, phone.
 	 *
 	 * @param array $input Raw input.
 	 * @return array|WP_Error
@@ -631,7 +631,10 @@ class OwnerAuthService {
 		$phone         = isset( $input['phone'] ) && '' !== trim( (string) $input['phone'] )
 			? sanitize_text_field( (string) $input['phone'] )
 			: ( $existing_user ? (string) get_user_meta( (int) $existing_user->ID, 'ecommerce_saas_manager_phone', true ) : '' );
-		$city          = isset( $input['city'] ) ? sanitize_text_field( (string) $input['city'] ) : '';
+		$address       = sanitize_text_field( (string) ( $input['address'] ?? $input['business_address'] ?? '' ) );
+		$city          = sanitize_text_field( (string) ( $input['city'] ?? $input['business_city'] ?? '' ) );
+		$state         = sanitize_text_field( (string) ( $input['state'] ?? $input['business_state'] ?? '' ) );
+		$postcode      = sanitize_text_field( (string) ( $input['postcode'] ?? $input['business_postcode'] ?? $input['zip_code'] ?? '' ) );
 		$country       = isset( $input['country'] ) ? strtoupper( sanitize_text_field( (string) $input['country'] ) ) : 'US';
 		$billing_cycle = isset( $input['billing_cycle'] ) ? sanitize_key( (string) $input['billing_cycle'] ) : 'monthly';
 		if ( ! in_array( $billing_cycle, array( 'monthly', 'yearly' ), true ) ) {
@@ -744,8 +747,24 @@ class OwnerAuthService {
 		if ( '' === $business_name ) {
 			$fields['business_name'] = __( 'Please enter your business name.', 'ecommerce-saas-manager' );
 		}
+		if ( '' === $address ) {
+			$fields['address'] = __( 'Please enter your street address.', 'ecommerce-saas-manager' );
+		}
+		if ( '' === $city ) {
+			$fields['city'] = __( 'Please enter your city.', 'ecommerce-saas-manager' );
+		}
+		if ( '' === $state ) {
+			$fields['state'] = __( 'Please enter your state or province.', 'ecommerce-saas-manager' );
+		}
+		if ( ! preg_match( '/^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/', $postcode ) ) {
+			$fields['postcode'] = __( 'Please enter a valid ZIP or postal code.', 'ecommerce-saas-manager' );
+		}
 		if ( ! preg_match( '/^[A-Z]{2}$/', $country ) ) {
 			$fields['country'] = __( 'Please choose your country.', 'ecommerce-saas-manager' );
+		}
+		$phone_digits = preg_replace( '/\D+/', '', $phone );
+		if ( ! preg_match( '/^\+?[0-9(). -]+$/', $phone ) || strlen( $phone_digits ) < 7 || strlen( $phone_digits ) > 15 ) {
+			$fields['phone'] = __( 'Please enter a valid phone number.', 'ecommerce-saas-manager' );
 		}
 
 		// Plan must exist, be public and active (never trust the client).
@@ -999,8 +1018,11 @@ class OwnerAuthService {
 			'business_name'           => $business_name,
 			'business_email'          => $email,
 			'business_phone'          => $phone,
+			'business_address'        => $address,
 			'business_country'        => $country,
 			'business_city'           => $city,
+			'business_state'          => $state,
+			'business_postcode'       => $postcode,
 			'color_pattern'           => $color_pattern,
 			'shipping_methods'        => $shipping_methods,
 			'flat_rate_cost'          => $flat_rate_cost,
@@ -1010,7 +1032,7 @@ class OwnerAuthService {
 			'selling_countries'       => $selling_countries,
 			'tax_mode'                => $tax_mode,
 			'tax_rates'               => ( 'manual' === $tax_mode && $tax_rate > 0 )
-				? array( array( 'country' => $country, 'state' => '', 'rate' => $tax_rate, 'name' => 'Tax' ) )
+				? array( array( 'country' => $country, 'state' => preg_match( '/^[A-Za-z]{2,3}$/', $state ) ? strtoupper( $state ) : '', 'rate' => $tax_rate, 'name' => 'Tax' ) )
 				: array(),
 			'prices_include_tax'      => $prices_include_tax,
 			'products_mode'           => $products_mode,

@@ -503,6 +503,15 @@
 				else if (state.subdomainState === 'bad') {
 					fail('subdomain', subdomainStatus.textContent || 'That website address is not available.');
 				}
+				if (!value('address')) { fail('address', 'Please enter your street address.'); }
+				if (!value('city')) { fail('city', 'Please enter your city.'); }
+				if (!value('state')) { fail('state', 'Please enter your state or province.'); }
+				if (!/^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/.test(value('postcode'))) { fail('postcode', 'Please enter a valid ZIP or postal code.'); }
+				if (!value('country')) { fail('country', 'Please choose your country.'); }
+				var phoneDigits = value('phone').replace(/\D/g, '');
+				if (!/^\+?[0-9(). -]+$/.test(value('phone')) || phoneDigits.length < 7 || phoneDigits.length > 15) {
+					fail('phone', 'Please enter a valid phone number.');
+				}
 			}
 			if (step === 3) {
 				if (radioValue('products_mode') === 'create' && !value('first_product_name')) {
@@ -712,7 +721,8 @@
 					return checked ? (checked.getAttribute('data-gs-pattern-name') || checked.value) : 'Ocean Blue';
 				})()],
 				['Store address', subdomainInput.value.trim() + suffix],
-				['Location', [value('city'), value('country')].filter(Boolean).join(', ')],
+				['Address', [value('address'), value('city'), value('state'), value('postcode'), value('country')].filter(Boolean).join(', ')],
+				['Phone', value('phone')],
 				['Products', radioValue('products_mode') === 'import'
 					? ((mappedProducts() || []).length ? ('Import ' + mappedProducts().length + ' products from CSV') : 'Import products later')
 					: radioValue('products_mode') === 'create' ? ('Create first product: ' + value('first_product_name'))
@@ -835,8 +845,11 @@
 					template_slug: value('template_slug'),
 					color_pattern: radioValue('color_pattern') || 'ocean-blue',
 					subdomain: subdomainInput.value.trim(),
+					address: value('address'),
 					country: value('country') || 'US',
 					city: value('city'),
+					state: value('state'),
+					postcode: value('postcode'),
 					phone: value('phone'),
 					shipping_methods: checkedValues('shipping_methods'),
 					flat_rate_cost: value('flat_rate_cost'),

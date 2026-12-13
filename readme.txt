@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.26
+Stable tag: 1.20.27
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,10 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.27 =
+* Onboarding Website step now asks for the full business address: street address, city, state/province, ZIP/postal code, country, and required validated phone, in a clean responsive layout with inline errors and review summary.
+* Address answers are saved with onboarding and provisioning sets WooCommerce store address/city/state/postcode/country plus contact phone/address; full US state names normalize to WooCommerce state codes. Existing stores and pending onboarding without the new fields are unaffected.
 
 = 1.20.26 =
 * My Websites Plan column (and store plan everywhere) now derives from the linked subscription, so a plan change/renewal shows immediately instead of the stale creation-time plan.
