@@ -635,6 +635,8 @@ class OwnerAuthService {
 		$email         = $existing_user ? $existing_user->user_email : ( isset( $input['email'] ) ? sanitize_email( (string) $input['email'] ) : '' );
 		$password      = $existing_user ? '' : ( isset( $input['password'] ) ? (string) $input['password'] : '' );
 		$business_name = isset( $input['business_name'] ) ? sanitize_text_field( (string) $input['business_name'] ) : '';
+		$business_logo_data = isset( $input['business_logo_data'] ) ? trim( (string) $input['business_logo_data'] ) : '';
+		$business_logo_name = isset( $input['business_logo_name'] ) ? sanitize_file_name( (string) $input['business_logo_name'] ) : '';
 		$phone         = isset( $input['phone'] ) && '' !== trim( (string) $input['phone'] )
 			? sanitize_text_field( (string) $input['phone'] )
 			: ( $existing_user ? (string) get_user_meta( (int) $existing_user->ID, 'ecommerce_saas_manager_phone', true ) : '' );
@@ -753,6 +755,18 @@ class OwnerAuthService {
 		}
 		if ( '' === $business_name ) {
 			$fields['business_name'] = __( 'Please enter your business name.', 'ecommerce-saas-manager' );
+		}
+		if ( '' !== $business_logo_data ) {
+			$logo_ok = false;
+			if ( preg_match( '#^data:image/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$#', $business_logo_data, $logo_match ) ) {
+				$logo_bytes = base64_decode( $logo_match[2], true );
+				$logo_info  = false !== $logo_bytes ? @getimagesizefromstring( $logo_bytes ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid uploads rejected below.
+				$logo_ok    = false !== $logo_bytes && strlen( $logo_bytes ) <= 2 * 1024 * 1024 && $logo_info && 'image/' . $logo_match[1] === $logo_info['mime'];
+			}
+			if ( ! $logo_ok ) {
+				$fields['business_logo'] = __( 'Please choose a PNG, JPG, WebP or GIF logo up to 2 MB, or remove it to use a text logo.', 'ecommerce-saas-manager' );
+				$business_logo_data      = '';
+			}
 		}
 		if ( '' === $address ) {
 			$fields['address'] = __( 'Please enter your street address.', 'ecommerce-saas-manager' );
@@ -1057,6 +1071,8 @@ class OwnerAuthService {
 		}
 		$store_answers = array(
 			'business_name'           => $business_name,
+			'business_logo_data'      => $business_logo_data,
+			'business_logo_name'      => $business_logo_name,
 			'business_email'          => $email,
 			'business_phone'          => $phone,
 			'business_address'        => $address,

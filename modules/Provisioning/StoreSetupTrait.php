@@ -420,10 +420,46 @@ trait StoreSetupTrait {
 			update_option( 'saas_business_hours', sanitize_textarea_field( $business['business_hours'] ) );
 		}
 
-		// Logo / favicon attachment IDs when onboarding uploaded media.
-		$logo_id = absint( $this->answer( $ctx, 'business_logo', 0 ) );
+		// Onboarding logo upload (optional): import into this store's
+		// media library, set header logo + Site Logo option, and use as
+		// favicon when square-ish. No logo = business-name text logo
+		// in the header (site title), the theme default.
+		$logo_id   = absint( $this->answer( $ctx, 'business_logo', 0 ) );
+		$logo_data = (string) $this->answer( $ctx, 'business_logo_data', '' );
+		if ( '' !== $logo_data && preg_match( '#^data:image/(png|jpeg|webp|gif);base64,(.+)$#s', $logo_data, $logo_match ) ) {
+			$logo_bytes = base64_decode( $logo_match[2], true );
+			$logo_info  = false !== $logo_bytes ? @getimagesizefromstring( $logo_bytes ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid uploads skipped.
+			if ( false !== $logo_bytes && strlen( $logo_bytes ) <= 2 * 1024 * 1024 && $logo_info && 'image/' . $logo_match[1] === $logo_info['mime'] ) {
+				$ext       = 'jpeg' === $logo_match[1] ? 'jpg' : $logo_match[1];
+				$logo_name = sanitize_file_name( (string) $this->answer( $ctx, 'business_logo_name', '' ) );
+				if ( '' === $logo_name || false === strpos( $logo_name, '.' ) ) {
+					$logo_name = sanitize_title( $business['business_name'] ) . '-logo.' . $ext;
+				}
+				$upload = wp_upload_bits( $logo_name, null, $logo_bytes );
+				if ( empty( $upload['error'] ) && ! empty( $upload['file'] ) ) {
+					$attachment_id = wp_insert_attachment(
+						array(
+							'post_mime_type' => $logo_info['mime'],
+							'post_title'     => $business['business_name'] . ' logo',
+							'post_status'    => 'inherit',
+						),
+						$upload['file']
+					);
+					if ( $attachment_id && ! is_wp_error( $attachment_id ) ) {
+						require_once ABSPATH . 'wp-admin/includes/image.php';
+						wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $upload['file'] ) );
+						$logo_id = (int) $attachment_id;
+						$ratio   = $logo_info[1] > 0 ? $logo_info[0] / $logo_info[1] : 0;
+						if ( $ratio >= 0.8 && $ratio <= 1.25 ) {
+							update_option( 'site_icon', $logo_id );
+						}
+					}
+				}
+			}
+		}
 		if ( $logo_id > 0 && 'attachment' === get_post_type( $logo_id ) ) {
 			set_theme_mod( 'custom_logo', $logo_id );
+			update_option( 'myecommercey_site_logo', $logo_id );
 		}
 		$favicon_id = absint( $this->answer( $ctx, 'business_favicon', 0 ) );
 		if ( $favicon_id > 0 && 'attachment' === get_post_type( $favicon_id ) ) {

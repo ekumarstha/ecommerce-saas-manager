@@ -381,6 +381,16 @@ class GetStartedShortcode {
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-business" name="business_name" autocomplete="organization" required>
 								<p class="esm-gs-error" data-error-for="business_name" hidden></p>
 							</div>
+							<div class="esm-gs-field">
+								<label for="<?php echo esc_attr( $uid ); ?>-logo"><?php esc_html_e( 'Business logo (optional)', 'ecommerce-saas-manager' ); ?></label>
+								<input type="file" id="<?php echo esc_attr( $uid ); ?>-logo" name="business_logo_file" accept="image/png,image/jpeg,image/webp,image/gif" data-gs-logo-file>
+								<input type="hidden" name="business_logo_data" data-gs-logo-data>
+								<input type="hidden" name="business_logo_name" data-gs-logo-name>
+								<p data-gs-logo-preview-wrap hidden><img data-gs-logo-preview alt="" style="max-width:220px;max-height:80px;width:auto;height:auto"></p>
+								<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-gs-logo-remove hidden><?php esc_html_e( 'Remove logo', 'ecommerce-saas-manager' ); ?></button>
+								<p class="esm-gs-hint"><?php esc_html_e( 'PNG, JPG, WebP or GIF up to 2 MB. No logo? We use your business name as a text logo in the header.', 'ecommerce-saas-manager' ); ?></p>
+								<p class="esm-gs-error" data-error-for="business_logo" hidden></p>
+							</div>
 								<div class="esm-gs-field">
 									<label for="<?php echo esc_attr( $uid ); ?>-type"><?php esc_html_e( 'Website type', 'ecommerce-saas-manager' ); ?></label>
 									<select id="<?php echo esc_attr( $uid ); ?>-type" name="website_type_id" data-gs-type required>

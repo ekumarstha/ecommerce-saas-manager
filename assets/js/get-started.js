@@ -206,7 +206,7 @@
 			if (!fields) { return; }
 			var stepFor = {
 				name: 1, email: 1, password: 1, password_confirm: 1,
-				business_name: 2, website_type: 2, website_type_id: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
+				business_name: 2, business_logo: 2, website_type: 2, website_type_id: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
 				template_slug: 2, color_pattern: 2, subdomain: 2, address: 2, business_address: 2,
 				city: 2, state: 2, postcode: 2, business_postcode: 2, country: 2, phone: 2,
 				products_mode: 3, first_product_name: 3, first_product_price: 3, import_products: 3,
@@ -602,7 +602,7 @@
 					}
 				}
 
-				restoreState();
+				restoreState(); if (typeof renderLogoPreview === 'function') { renderLogoPreview(); }
 				renderSubtypes(true);
 				renderTemplates();
 				renderMiniPlans();
@@ -686,6 +686,39 @@
 			clearTimeout(subdomainTimer);
 			subdomainTimer = setTimeout(checkSubdomain, 450);
 		});
+
+		var logoFile = $('[data-gs-logo-file]');
+		function renderLogoPreview() {
+			var data = value('business_logo_data');
+			var wrap = $('[data-gs-logo-preview-wrap]');
+			if (wrap) { wrap.hidden = !data; }
+			var img = $('[data-gs-logo-preview]'); if (img && data) { img.src = data; }
+			var rm = $('[data-gs-logo-remove]'); if (rm) { rm.hidden = !data; }
+		}
+		if (logoFile) {
+			logoFile.addEventListener('change', function () {
+				var file = logoFile.files && logoFile.files[0];
+				if (!file) { return; }
+				if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
+					setFieldError('business_logo', 'Please choose a PNG, JPG, WebP or GIF logo up to 2 MB.');
+					logoFile.value = ''; return;
+				}
+				setFieldError('business_logo', '');
+				var reader = new FileReader();
+				reader.onload = function () {
+					field('business_logo_data').value = String(reader.result || '');
+					field('business_logo_name').value = file.name;
+					renderLogoPreview(); queueSave();
+				};
+				reader.readAsDataURL(file);
+			});
+			var logoRemove = $('[data-gs-logo-remove]');
+			if (logoRemove) { logoRemove.addEventListener('click', function () {
+				field('business_logo_data').value = ''; field('business_logo_name').value = ''; logoFile.value = '';
+				renderLogoPreview(); queueSave();
+			}); }
+			renderLogoPreview();
+		}
 		field('business_name').addEventListener('input', function () {
 			if (state.subdomainTouched) { return; }
 			var slug = value('business_name').toLowerCase()
@@ -984,6 +1017,7 @@
 				['Name', addMode && config.owner ? config.owner.name : value('name')],
 				['Email', addMode && config.owner ? config.owner.email : value('email')],
 				['Business', value('business_name')],
+				['Logo', value('business_logo_data') ? ('Uploaded logo' + (value('business_logo_name') ? ': ' + value('business_logo_name') : '')) : ('Text logo: ' + value('business_name'))],
 				['Type', type ? type.name : ''],
 				['Subtype', currentSubtype() ? currentSubtype().name : ''],
 				['Design', templateLabel + (effectiveTemplate() && effectiveTemplate().is_premium ? ' (Premium)' : '')],
@@ -1011,14 +1045,14 @@
 					(state.startMode === 'paid' ? ' — Pay now with Stripe' : price.trialEnabled ? ' (' + price.trialDays + '-day free trial, no card)' : '') : (plan ? plan.name : '')]
 			];
 			var groups = addMode ? [
-				['Website', 2, rows.slice(2, 10)],
-				['Store setup', 3, rows.slice(10, 16)],
-				['Plan', 4, rows.slice(16)]
+				['Website', 2, rows.slice(2, 11)],
+				['Store setup', 3, rows.slice(11, 17)],
+				['Plan', 4, rows.slice(17)]
 			] : [
 				['Account', 1, rows.slice(0, 2)],
-				['Website', 2, rows.slice(2, 10)],
-				['Store setup', 3, rows.slice(10, 16)],
-				['Plan', 4, rows.slice(16)]
+				['Website', 2, rows.slice(2, 11)],
+				['Store setup', 3, rows.slice(11, 17)],
+				['Plan', 4, rows.slice(17)]
 			];
 			$('[data-gs-review]').innerHTML = groups.map(function (group) {
 				return '<section class="esm-gs-review-group"><div class="esm-gs-review-head"><h4>' + esc(group[0]) + '</h4>' +
@@ -1133,6 +1167,8 @@
 					email: addMode && config.owner ? config.owner.email : value('email'),
 					password: addMode ? '' : field('password').value,
 					business_name: value('business_name'),
+					business_logo_data: value('business_logo_data'),
+					business_logo_name: value('business_logo_name'),
 					website_type_id: Number(value('website_type_id')) || 0,
 					website_subtype_id: Number(value('website_subtype_id')) || 0,
 					website_subtype_slug: currentSubtype() ? currentSubtype().slug : '',
