@@ -421,7 +421,7 @@ class PlatformAdminPages {
 				__( 'Port / encryption', 'ecommerce-saas-manager' ) => $settings['port'] . ' / ' . strtoupper( $settings['encryption'] ),
 				__( 'Username', 'ecommerce-saas-manager' )         => '' !== $settings['username'] ? $settings['username'] : __( 'Not set', 'ecommerce-saas-manager' ),
 				__( 'Password', 'ecommerce-saas-manager' )         => $smtp->has_password() ? __( 'Saved (encrypted)', 'ecommerce-saas-manager' ) : __( 'Not set', 'ecommerce-saas-manager' ),
-				__( 'From', 'ecommerce-saas-manager' )             => trim( $settings['from_name'] . ' <' . $settings['from_email'] . '>' ),
+				__( 'From', 'ecommerce-saas-manager' )             => $smtp->sender_name() . ' <' . $smtp->sender_email() . '>',
 			)
 		);
 		echo '<div class="esm-settings-main">';
@@ -476,10 +476,10 @@ class PlatformAdminPages {
 			'<tr><th scope="row"><label for="esm-smtp-from-name">%s</label></th><td><input class="regular-text" type="text" id="esm-smtp-from-name" name="smtp[from_name]" value="%s" placeholder="%s"></td></tr>',
 			esc_html__( 'From name', 'ecommerce-saas-manager' ),
 			esc_attr( $settings['from_name'] ),
-			esc_attr( get_site_option( 'site_name', 'MyEcommercey' ) )
+			esc_attr( 'MyEcommercey' )
 		);
 		printf(
-			'<tr><th scope="row"><label for="esm-smtp-from-email">%s</label></th><td><input class="regular-text" type="email" id="esm-smtp-from-email" name="smtp[from_email]" value="%s" placeholder="no-reply@yourdomain.com"></td></tr>',
+			'<tr><th scope="row"><label for="esm-smtp-from-email">%s</label></th><td><input class="regular-text" type="email" id="esm-smtp-from-email" name="smtp[from_email]" value="%s" placeholder="info@myecommercey.com"></td></tr>',
 			esc_html__( 'From email', 'ecommerce-saas-manager' ),
 			esc_attr( $settings['from_email'] )
 		);

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.28
+Stable tag: 1.20.29
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.29 =
+* Email sender name changed from WordPress to the platform name MyEcommercey on all platform/wp_mail email network-wide, even before SMTP is configured. The SMTP From name/email settings win when set (default From email is the network admin email, info@myecommercey.com); on stores, a configured WooCommerce sender name/address wins, and explicit custom From headers are preserved.
 
 = 1.20.28 =
 * Onboarding each-step clean flow: every step has a header/description card (address in its own sub-card), stepper shows progress bar and checkmarks, and completed steps are clickable to jump back.

@@ -8,8 +8,9 @@
  * email, plus a test-email button. When enabled and configured,
  * phpmailer_init points every wp_mail() call on the network
  * (main site + every store) at this SMTP server, so the WP Mail
- * SMTP plugin is not needed. When disabled or incomplete,
- * WordPress keeps its default mailer and nothing changes.
+ * SMTP plugin is not needed. Sender name/email defaults are
+ * always applied (v1.20.29), even before SMTP is configured,
+ * so mail never arrives from "WordPress".
  *
  * @package EcommerceSaasManager\Modules\Email
  */
@@ -73,6 +74,8 @@ class SmtpService {
 		// Late priority so these settings win over any other
 		// mailer plugin still active during the switch-over.
 		add_action( 'phpmailer_init', array( $this, 'configure_phpmailer' ), 999 );
+		add_filter( 'wp_mail_from', array( $this, 'filter_from_email' ) );
+		add_filter( 'wp_mail_from_name', array( $this, 'filter_from_name' ) );
 		add_action( 'admin_init', array( $this, 'handle_actions' ), 20 );
 	}
 
@@ -214,15 +217,120 @@ class SmtpService {
 	}
 
 	/**
+	 * Whether current site is a tenant store (not main site).
+	 *
+	 * @return bool
+	 */
+	private function is_store_site() {
+		$main_id = function_exists( 'get_main_site_id' ) ? (int) get_main_site_id() : 0;
+		return $main_id > 0 && get_current_blog_id() !== $main_id;
+	}
+
+	/**
+	 * Effective sender name: a store's configured WooCommerce
+	 * sender name wins on that store; otherwise the SMTP From
+	 * name setting; otherwise the platform name MyEcommercey
+	 * (never the WordPress default).
+	 *
+	 * @return string
+	 */
+	public function sender_name() {
+		if ( $this->is_store_site() ) {
+			$store_name = trim( (string) get_option( 'woocommerce_email_from_name', '' ) );
+			if ( '' !== $store_name && 'wordpress' !== strtolower( $store_name ) ) {
+				return $store_name;
+			}
+		}
+		$settings  = $this->get_settings();
+		$from_name = trim( (string) $settings['from_name'] );
+		return '' !== $from_name ? $from_name : 'MyEcommercey';
+	}
+
+	/**
+	 * Effective sender email: a store's configured WooCommerce
+	 * sender address wins on that store; otherwise the SMTP
+	 * From email setting; otherwise the network admin email
+	 * (info@myecommercey.com on this platform).
+	 *
+	 * @return string
+	 */
+	public function sender_email() {
+		if ( $this->is_store_site() ) {
+			$store_email = sanitize_email( (string) get_option( 'woocommerce_email_from_address', '' ) );
+			if ( '' !== $store_email && is_email( $store_email ) && 0 !== stripos( $store_email, 'wordpress@' ) ) {
+				return $store_email;
+			}
+		}
+		$settings   = $this->get_settings();
+		$from_email = sanitize_email( (string) $settings['from_email'] );
+		if ( '' !== $from_email && is_email( $from_email ) ) {
+			return $from_email;
+		}
+		$admin_email = sanitize_email( (string) get_site_option( 'admin_email', '' ) );
+		return ( '' !== $admin_email && is_email( $admin_email ) ) ? $admin_email : 'info@myecommercey.com';
+	}
+
+	/**
+	 * wp_mail_from_name filter: replace only the WordPress
+	 * default/empty name, so an explicit custom sender set by
+	 * a store or another plugin still wins.
+	 *
+	 * @param string $name Current From name.
+	 * @return string
+	 */
+	public function filter_from_name( $name ) {
+		$name = trim( (string) $name );
+		return ( '' === $name || 'wordpress' === strtolower( $name ) ) ? $this->sender_name() : $name;
+	}
+
+	/**
+	 * wp_mail_from filter: replace only the WordPress default
+	 * wordpress@… address (or an empty/invalid one).
+	 *
+	 * @param string $email Current From email.
+	 * @return string
+	 */
+	public function filter_from_email( $email ) {
+		$email = sanitize_email( (string) $email );
+		return ( '' === $email || ! is_email( $email ) || 0 === stripos( $email, 'wordpress@' ) )
+			? $this->sender_email() : $email;
+	}
+
+	/**
+	 * Apply effective sender to PHPMailer, preserving an
+	 * explicit custom From header (e.g. WooCommerce store
+	 * emails) and replacing only WordPress defaults. Runs
+	 * whether or not SMTP sending is configured.
+	 *
+	 * @param object $phpmailer PHPMailer instance.
+	 */
+	private function apply_sender( $phpmailer ) {
+		$current_name  = isset( $phpmailer->FromName ) ? trim( (string) $phpmailer->FromName ) : ''; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+		$current_email = isset( $phpmailer->From ) ? sanitize_email( (string) $phpmailer->From ) : ''; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+		$name          = ( '' === $current_name || 'wordpress' === strtolower( $current_name ) )
+			? $this->sender_name() : $current_name;
+		$email         = ( '' === $current_email || ! is_email( $current_email ) || 0 === stripos( $current_email, 'wordpress@' ) )
+			? $this->sender_email() : $current_email;
+		try {
+			$phpmailer->setFrom( $email, $name, false );
+		} catch ( \Exception $e ) {
+			// Keep the original From if PHPMailer refuses.
+			unset( $e );
+		}
+	}
+
+	/**
 	 * Point PHPMailer at the network SMTP server.
 	 *
 	 * Hooked to phpmailer_init; runs for every wp_mail() on the
-	 * network. No-op until SMTP is enabled and configured, so
-	 * the default WordPress mailer keeps working meanwhile.
+	 * network. Sender defaults always apply; SMTP transport
+	 * only when enabled and configured, so the default mailer
+	 * keeps working meanwhile (with the platform sender).
 	 *
 	 * @param object $phpmailer PHPMailer instance.
 	 */
 	public function configure_phpmailer( $phpmailer ) {
+		$this->apply_sender( $phpmailer );
 		if ( ! $this->is_configured() ) {
 			return;
 		}
@@ -249,18 +357,6 @@ class SmtpService {
 			$phpmailer->SMTPAuth = false; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
 		}
 
-		$from_email = sanitize_email( (string) $settings['from_email'] );
-		if ( '' !== $from_email && is_email( $from_email ) ) {
-			$from_name = trim( (string) $settings['from_name'] );
-			try {
-				$phpmailer->setFrom( $from_email, '' !== $from_name ? $from_name : $from_email, false );
-			} catch ( \Exception $e ) {
-				// Keep the original From if PHPMailer refuses.
-				unset( $e );
-			}
-		} elseif ( '' !== trim( (string) $settings['from_name'] ) ) {
-			$phpmailer->FromName = trim( (string) $settings['from_name'] ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
-		}
 	}
 
 	/**
