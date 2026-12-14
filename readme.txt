@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.50
+Stable tag: 1.20.51
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.51 =
+* Critical-error fix for store Analytics/Customers: all rendering, aggregation, menu replacement and actions are now wrapped in runtime guards (Throwable caught, clean notice instead of a critical error), request values are scalar-safe, and WooCommerce item/order/product method calls are existence-checked (including removing a call to the non-existent WC_Order_Item_Tax::get_rate_code()). Duplicate Payments/Marketing fixed: native menu items are now matched by every slug spelling (woocommerce-marketing, woocommerce-payments, wc-admin routes) plus title, our own items are de-duplicated, and Payments uses its own slug redirecting to WooCommerce Settings > Payments. Extensions removal strengthened: every submenu parent and the top-level menu are scanned, with CSS/JS visual removal as final guard, on all stores including super admins.
 
 = 1.20.50 =
 * Store Analytics now works: native wc-admin Analytics/Marketing/Payments menu routes (which do not load reliably on stores) are replaced on store subsites with working pages — a Bootstrap Analytics dashboard (sales/orders/products/customers charts) with Overview, Products, Revenue, Orders, Variations, Categories, Coupons, Taxes, Downloads, Stock and Settings tabs, a Marketing page linking Coupons/Products/Customers/Analytics, and Payments opening the classic WooCommerce Settings > Payments screen. Native wc-admin analytics/marketing/payments URLs redirect to the working pages. WooCommerce Extensions removal hardened (max-priority menu strip, menu-order filters, CSS hide, direct-URL redirect) so it no longer shows for super admins on stores.

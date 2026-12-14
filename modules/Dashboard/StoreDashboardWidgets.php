@@ -151,16 +151,32 @@ class StoreDashboardWidgets {
 		}
 
 		remove_submenu_page( 'woocommerce', 'wc-addons' );
+		remove_menu_page( 'wc-addons' );
 
-		// Belt and braces: drop any WooCommerce submenu entry
-		// pointing at Extensions, whatever slug spelling or
-		// late registration WooCommerce used.
-		global $submenu;
-		if ( ! empty( $submenu['woocommerce'] ) && is_array( $submenu['woocommerce'] ) ) {
-			foreach ( $submenu['woocommerce'] as $position => $item ) {
-				$slug = isset( $item[2] ) ? rawurldecode( (string) $item[2] ) : '';
+		// Belt and braces: scan EVERY submenu parent and the
+		// top-level menu — whatever slug spelling, parent or
+		// late registration WooCommerce used, Extensions goes.
+		global $menu, $submenu;
+		if ( is_array( $submenu ) ) {
+			foreach ( $submenu as $parent => $items ) {
+				if ( ! is_array( $items ) ) {
+					continue;
+				}
+				foreach ( $items as $position => $item ) {
+					$slug  = isset( $item[2] ) ? strtolower( rawurldecode( (string) $item[2] ) ) : '';
+					$title = isset( $item[0] ) ? strtolower( trim( wp_strip_all_tags( (string) $item[0] ) ) ) : '';
+					if ( false !== strpos( $slug, 'wc-addons' )
+						|| ( 'extensions' === $title && false !== strpos( $slug, 'addon' ) ) ) {
+						unset( $submenu[ $parent ][ $position ] );
+					}
+				}
+			}
+		}
+		if ( is_array( $menu ) ) {
+			foreach ( $menu as $position => $item ) {
+				$slug = isset( $item[2] ) ? strtolower( rawurldecode( (string) $item[2] ) ) : '';
 				if ( false !== strpos( $slug, 'wc-addons' ) ) {
-					unset( $submenu['woocommerce'][ $position ] );
+					unset( $menu[ $position ] );
 				}
 			}
 		}
@@ -203,7 +219,10 @@ class StoreDashboardWidgets {
 		if ( ! $this->is_store_site() ) {
 			return;
 		}
-		echo '<style>#adminmenu a[href*="wc-addons"]{display:none!important}</style>';
+		echo '<style>#adminmenu a[href*="wc-addons"],#adminmenu li:has(>a[href*="wc-addons"]){display:none!important}</style>';
+		// Final visual guard: remove any Extensions link that
+		// still rendered (late JS-registered menus included).
+		echo '<script>document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll("#adminmenu a").forEach(function(a){var h=a.getAttribute("href")||"";if(h.indexOf("wc-addons")>-1){var li=a.closest("li");if(li){li.remove();}else{a.remove();}}});});</script>';
 	}
 
 	/**
@@ -213,8 +232,7 @@ class StoreDashboardWidgets {
 		if ( ! $this->is_store_site() || ! is_user_logged_in() ) {
 			return;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing check.
-		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$page = isset( $_GET['page'] ) && is_scalar( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing check.
 		if ( 'wc-addons' === $page ) {
 			wp_safe_redirect( admin_url( 'admin.php?page=wc-orders' ) );
 			exit;

@@ -55,6 +55,35 @@ class StoreAnalyticsAdminPage {
 	const PAGE_SLUG    = 'esm-store-analytics';
 	const MARKETING_SLUG = 'esm-store-marketing';
 	const SETTINGS_OPTION = 'esm_store_analytics_settings';
+	const PAYMENTS_SLUG   = 'esm-store-payments';
+
+	/**
+	 * Scalar-safe request value (array input must never fatal).
+	 *
+	 * @param string $key Key.
+	 * @param string $source GET or POST.
+	 * @return string
+	 */
+	private function request_string( $key, $source = 'GET' ) {
+		$data = 'POST' === $source ? $_POST : $_GET; // phpcs:ignore WordPress.Security.NonceVerification -- scalar guard only.
+		if ( ! isset( $data[ $key ] ) || ! is_scalar( $data[ $key ] ) ) {
+			return '';
+		}
+		return sanitize_text_field( wp_unslash( $data[ $key ] ) );
+	}
+
+	/**
+	 * Log a caught error without ever breaking the admin page.
+	 *
+	 * @param \Throwable $e Error.
+	 * @param string    $where Context.
+	 */
+	private function log_error( $e, $where ) {
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- debug only.
+			error_log( '[esm-store-analytics] ' . $where . ': ' . $e->getMessage() );
+		}
+	}
 
 	/**
 	 * Analytics tabs (slug => label). Every tab is a real link.
@@ -136,8 +165,7 @@ class StoreAnalyticsAdminPage {
 		if ( ! $this->applies() ) {
 			return;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
-		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$page = sanitize_key( $this->request_string( 'page' ) );
 		if ( self::PAGE_SLUG !== $page && self::MARKETING_SLUG !== $page ) {
 			return;
 		}
@@ -145,60 +173,116 @@ class StoreAnalyticsAdminPage {
 	}
 
 	/**
+	 * Which native route a top-level menu item belongs to, if any.
+	 * Native slugs vary by WooCommerce version: Analytics is a
+	 * wc-admin route, Marketing is "woocommerce-marketing" and
+	 * Payments may be a wc-admin route or "woocommerce-payments",
+	 * so match slug patterns AND the exact menu title.
+	 *
+	 * @param array $item Menu item.
+	 * @return string analytics|marketing|payments|''
+	 */
+	private function native_route_for_menu_item( $item ) {
+		$slug  = isset( $item[2] ) ? strtolower( rawurldecode( (string) $item[2] ) ) : '';
+		$title = isset( $item[0] ) ? strtolower( trim( wp_strip_all_tags( (string) $item[0] ) ) ) : '';
+		if ( self::PAGE_SLUG === $slug || self::MARKETING_SLUG === $slug || self::PAYMENTS_SLUG === $slug ) {
+			return '';
+		}
+		$patterns = array(
+			'analytics' => array( 'path=/analytics', 'woocommerce-analytics', 'wc-admin&path=/analytics' ),
+			'marketing' => array( 'path=/marketing', 'woocommerce-marketing' ),
+			'payments'  => array( 'path=/payments', 'woocommerce-payments', 'wc-settings&tab=checkout' ),
+		);
+		foreach ( $patterns as $route => $needles ) {
+			foreach ( $needles as $needle ) {
+				if ( false !== strpos( $slug, $needle ) ) {
+					return $route;
+				}
+			}
+			if ( $route === $title && ( false !== strpos( $slug, 'wc-admin' ) || false !== strpos( $slug, 'woocommerce' ) ) ) {
+				return $route;
+			}
+		}
+		return '';
+	}
+
+	/**
 	 * Swap the native wc-admin Analytics / Marketing / Payments
 	 * top-level menu items for working pages, keeping positions.
+	 * Idempotent: native duplicates and our own duplicates are
+	 * both stripped, so Payments/Marketing never appear twice.
 	 */
 	public function replace_wc_admin_menus() {
-		if ( ! $this->applies() || ! $this->current_user_can_view() ) {
-			return;
-		}
-
-		global $menu;
-
-		$positions = array();
-		if ( is_array( $menu ) ) {
-			foreach ( $menu as $position => $item ) {
-				$slug = isset( $item[2] ) ? rawurldecode( (string) $item[2] ) : '';
-				if ( false === strpos( $slug, 'wc-admin' ) ) {
-					continue;
-				}
-				foreach ( array( 'analytics', 'marketing', 'payments' ) as $route ) {
-					if ( false !== strpos( $slug, 'path=/' . $route ) ) {
-						$positions[ $route ] = $position;
+		try {
+			if ( ! $this->applies() || ! $this->current_user_can_view() ) {
+				return;
+			}
+			global $menu, $submenu;
+			$positions = array();
+			$ours      = array( self::PAGE_SLUG, self::MARKETING_SLUG, self::PAYMENTS_SLUG );
+			if ( is_array( $menu ) ) {
+				foreach ( $menu as $position => $item ) {
+					$slug = isset( $item[2] ) ? (string) $item[2] : '';
+					if ( in_array( $slug, $ours, true ) ) {
+						unset( $menu[ $position ] ); // Re-added once below.
+						continue;
+					}
+					$route = $this->native_route_for_menu_item( is_array( $item ) ? $item : array() );
+					if ( '' !== $route ) {
+						if ( ! isset( $positions[ $route ] ) ) {
+							$positions[ $route ] = $position;
+						}
 						unset( $menu[ $position ] );
 					}
 				}
 			}
+			// Drop orphan native submenus so nothing resurfaces.
+			if ( is_array( $submenu ) ) {
+				foreach ( array( 'woocommerce-marketing', 'woocommerce-payments' ) as $parent ) {
+					unset( $submenu[ $parent ] );
+				}
+			}
+			add_menu_page(
+				__( 'Analytics', 'ecommerce-saas-manager' ),
+				__( 'Analytics', 'ecommerce-saas-manager' ),
+				'view_woocommerce_reports',
+				self::PAGE_SLUG,
+				array( $this, 'render' ),
+				'dashicons-chart-bar',
+				isset( $positions['analytics'] ) ? $positions['analytics'] : 58
+			);
+			add_menu_page(
+				__( 'Marketing', 'ecommerce-saas-manager' ),
+				__( 'Marketing', 'ecommerce-saas-manager' ),
+				'manage_woocommerce',
+				self::MARKETING_SLUG,
+				array( $this, 'render_marketing' ),
+				'dashicons-megaphone',
+				isset( $positions['marketing'] ) ? $positions['marketing'] : 59
+			);
+			// Payments: own slug, redirected on admin_init to the
+			// classic WooCommerce Settings > Payments screen.
+			add_menu_page(
+				__( 'Payments', 'ecommerce-saas-manager' ),
+				__( 'Payments', 'ecommerce-saas-manager' ),
+				'manage_woocommerce',
+				self::PAYMENTS_SLUG,
+				array( $this, 'render_payments' ),
+				'dashicons-money-alt',
+				isset( $positions['payments'] ) ? $positions['payments'] : 57
+			);
+		} catch ( \Throwable $e ) {
+			$this->log_error( $e, 'replace_wc_admin_menus' );
 		}
+	}
 
-		add_menu_page(
-			__( 'Analytics', 'ecommerce-saas-manager' ),
-			__( 'Analytics', 'ecommerce-saas-manager' ),
-			'view_woocommerce_reports',
-			self::PAGE_SLUG,
-			array( $this, 'render' ),
-			'dashicons-chart-bar',
-			isset( $positions['analytics'] ) ? $positions['analytics'] : 58
-		);
-		add_menu_page(
-			__( 'Marketing', 'ecommerce-saas-manager' ),
-			__( 'Marketing', 'ecommerce-saas-manager' ),
-			'manage_woocommerce',
-			self::MARKETING_SLUG,
-			array( $this, 'render_marketing' ),
-			'dashicons-megaphone',
-			isset( $positions['marketing'] ) ? $positions['marketing'] : 59
-		);
-		// Payments: classic WooCommerce Settings > Payments screen.
-		add_menu_page(
-			__( 'Payments', 'ecommerce-saas-manager' ),
-			__( 'Payments', 'ecommerce-saas-manager' ),
-			'manage_woocommerce',
-			'admin.php?page=wc-settings&tab=checkout',
-			'',
-			'dashicons-money-alt',
-			isset( $positions['payments'] ) ? $positions['payments'] : 57
-		);
+	/**
+	 * Payments page fallback (normally redirected on admin_init).
+	 */
+	public function render_payments() {
+		echo '<div class="wrap"><h1>' . esc_html__( 'Payments', 'ecommerce-saas-manager' ) . '</h1><p><a class="button button-primary" href="'
+			. esc_url( admin_url( 'admin.php?page=wc-settings&tab=checkout' ) ) . '">'
+			. esc_html__( 'Open Payment Settings', 'ecommerce-saas-manager' ) . '</a></p></div>';
 	}
 
 	/**
@@ -210,11 +294,13 @@ class StoreAnalyticsAdminPage {
 			return;
 		}
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only routing check.
-		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-		$path = isset( $_GET['path'] ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : '';
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$page = sanitize_key( $this->request_string( 'page' ) );
+		$path = $this->request_string( 'path' );
 
+		if ( self::PAYMENTS_SLUG === $page ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=wc-settings&tab=checkout' ) );
+			exit;
+		}
 		if ( 'wc-admin' !== $page ) {
 			return;
 		}
@@ -255,7 +341,7 @@ class StoreAnalyticsAdminPage {
 		}
 		check_admin_referer( 'esm_store_analytics_settings_' . get_current_blog_id() );
 
-		$range = isset( $_POST['esm_default_range'] ) ? absint( $_POST['esm_default_range'] ) : 30;
+		$range = absint( $this->request_string( 'esm_default_range', 'POST' ) );
 		$range = in_array( $range, array( 7, 30, 90, 365 ), true ) ? $range : 30;
 		update_option( self::SETTINGS_OPTION, array( 'default_range' => $range ) );
 
@@ -269,8 +355,7 @@ class StoreAnalyticsAdminPage {
 	 * @return int
 	 */
 	private function range_days() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
-		$range = isset( $_GET['range'] ) ? absint( $_GET['range'] ) : 0;
+		$range = absint( $this->request_string( 'range' ) );
 		if ( ! in_array( $range, array( 7, 30, 90, 365 ), true ) ) {
 			$settings = get_option( self::SETTINGS_OPTION, array() );
 			$range    = isset( $settings['default_range'] ) ? absint( $settings['default_range'] ) : 30;
@@ -286,16 +371,31 @@ class StoreAnalyticsAdminPage {
 	 * @return array WC_Order[]
 	 */
 	private function orders_in_range( $days ) {
-		$orders = wc_get_orders(
-			array(
-				'limit'        => 1000,
-				'orderby'      => 'date',
-				'order'        => 'DESC',
-				'date_created' => '>' . ( time() - $days * DAY_IN_SECONDS ),
-				'return'       => 'objects',
+		try {
+			$orders = wc_get_orders(
+				array(
+					'limit'        => 1000,
+					'orderby'      => 'date',
+					'order'        => 'DESC',
+					'date_created' => '>' . gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ),
+					'return'       => 'objects',
+				)
+			);
+		} catch ( \Throwable $e ) {
+			$this->log_error( $e, 'orders_in_range' );
+			return array();
+		}
+		if ( ! is_array( $orders ) ) {
+			return array();
+		}
+		return array_values(
+			array_filter(
+				$orders,
+				function ( $order ) {
+					return is_object( $order ) && method_exists( $order, 'get_status' ) && method_exists( $order, 'get_total' );
+				}
 			)
 		);
-		return is_array( $orders ) ? $orders : array();
 	}
 
 	/**
@@ -334,6 +434,7 @@ class StoreAnalyticsAdminPage {
 		);
 
 		foreach ( $orders as $order ) {
+			try {
 			$status = (string) $order->get_status();
 			if ( ! isset( $data['by_status'][ $status ] ) ) {
 				$data['by_status'][ $status ] = array( 'count' => 0, 'total' => 0.0 );
@@ -367,10 +468,13 @@ class StoreAnalyticsAdminPage {
 			}
 
 			foreach ( $order->get_items() as $item ) {
-				$product_id   = (int) $item->get_product_id();
-				$variation_id = (int) $item->get_variation_id();
-				$qty          = (int) $item->get_quantity();
-				$line_total   = (float) $item->get_total();
+				if ( ! is_object( $item ) || ! method_exists( $item, 'get_name' ) ) {
+					continue;
+				}
+				$product_id   = method_exists( $item, 'get_product_id' ) ? (int) $item->get_product_id() : 0;
+				$variation_id = method_exists( $item, 'get_variation_id' ) ? (int) $item->get_variation_id() : 0;
+				$qty          = method_exists( $item, 'get_quantity' ) ? (int) $item->get_quantity() : 0;
+				$line_total   = method_exists( $item, 'get_total' ) ? (float) $item->get_total() : 0.0;
 				$name         = (string) $item->get_name();
 
 				if ( ! isset( $data['products'][ $product_id ] ) ) {
@@ -401,24 +505,37 @@ class StoreAnalyticsAdminPage {
 			}
 
 			foreach ( $order->get_items( 'coupon' ) as $coupon_item ) {
-				$code = (string) $coupon_item->get_code();
+				$code = method_exists( $coupon_item, 'get_code' ) ? (string) $coupon_item->get_code() : (string) $coupon_item->get_name();
 				if ( ! isset( $data['coupons'][ $code ] ) ) {
 					$data['coupons'][ $code ] = array( 'uses' => 0, 'discount' => 0.0 );
 				}
 				$data['coupons'][ $code ]['uses']++;
-				$data['coupons'][ $code ]['discount'] += (float) $coupon_item->get_discount();
+				$data['coupons'][ $code ]['discount'] += method_exists( $coupon_item, 'get_discount' ) ? (float) $coupon_item->get_discount() : 0.0;
 			}
 
 			foreach ( $order->get_items( 'tax' ) as $tax_item ) {
-				$label = (string) $tax_item->get_name();
+				// WC_Order_Item_Tax has get_label()/get_rate_percent();
+				// there is no get_rate_code() — calling it was fatal.
+				$label = method_exists( $tax_item, 'get_label' ) ? (string) $tax_item->get_label() : '';
+				if ( '' === $label && method_exists( $tax_item, 'get_name' ) ) {
+					$label = (string) $tax_item->get_name();
+				}
 				if ( '' === $label ) {
-					$label = (string) $tax_item->get_rate_code();
+					$label = __( 'Tax', 'ecommerce-saas-manager' );
 				}
 				if ( ! isset( $data['taxes'][ $label ] ) ) {
-					$data['taxes'][ $label ] = array( 'rate' => (float) $tax_item->get_rate_percent(), 'tax' => 0.0, 'shipping_tax' => 0.0 );
+					$data['taxes'][ $label ] = array(
+						'rate'         => method_exists( $tax_item, 'get_rate_percent' ) ? (float) $tax_item->get_rate_percent() : 0.0,
+						'tax'          => 0.0,
+						'shipping_tax' => 0.0,
+					);
 				}
-				$data['taxes'][ $label ]['tax']          += (float) $tax_item->get_tax_total();
-				$data['taxes'][ $label ]['shipping_tax'] += (float) $tax_item->get_shipping_tax_total();
+				$data['taxes'][ $label ]['tax']          += method_exists( $tax_item, 'get_tax_total' ) ? (float) $tax_item->get_tax_total() : 0.0;
+				$data['taxes'][ $label ]['shipping_tax'] += method_exists( $tax_item, 'get_shipping_tax_total' ) ? (float) $tax_item->get_shipping_tax_total() : 0.0;
+			}
+			} catch ( \Throwable $e ) {
+				$this->log_error( $e, 'aggregate order' );
+				continue;
 			}
 		}
 
@@ -435,6 +552,7 @@ class StoreAnalyticsAdminPage {
 	 */
 	private function customer_counts( $days ) {
 		$counts = array( 'total' => 0, 'new' => 0 );
+		try {
 		$blog_id = get_current_blog_id();
 		if ( ! class_exists( CustomerTables::class ) || ! CustomerTables::is_installed( $blog_id ) ) {
 			return $counts;
@@ -446,6 +564,9 @@ class StoreAnalyticsAdminPage {
 		$since = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
 		$counts['new'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE created_at >= %s", $since ) );
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} catch ( \Throwable $e ) {
+			$this->log_error( $e, 'customer_counts' );
+		}
 		return $counts;
 	}
 
@@ -456,9 +577,13 @@ class StoreAnalyticsAdminPage {
 	 * @return string
 	 */
 	private function money( $amount ) {
-		return function_exists( 'wc_price' )
-			? wp_strip_all_tags( wc_price( (float) $amount ) )
-			: number_format_i18n( (float) $amount, 2 );
+		try {
+			return function_exists( 'wc_price' )
+				? wp_strip_all_tags( wc_price( (float) $amount ) )
+				: number_format_i18n( (float) $amount, 2 );
+		} catch ( \Throwable $e ) {
+			return number_format_i18n( (float) $amount, 2 );
+		}
 	}
 
 	/**
@@ -473,26 +598,32 @@ class StoreAnalyticsAdminPage {
 			);
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
-		$view  = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : 'overview';
+		$view  = sanitize_key( $this->request_string( 'view' ) );
+		$view  = '' !== $view ? $view : 'overview';
 		$views = $this->views();
 		if ( ! isset( $views[ $view ] ) ) {
 			$view = 'overview';
 		}
-		$days      = $this->range_days();
-		$orders    = $this->orders_in_range( $days );
-		$data      = $this->aggregate( $orders );
-		$customers = $this->customer_counts( $days );
-
+		$days = $this->range_days();
 		echo '<div class="wrap esm-store-analytics">';
 		echo '<h1>' . esc_html__( 'Analytics', 'ecommerce-saas-manager' ) . '</h1>';
 		$this->render_styles();
 		$this->render_tabs( $view, $days );
 		$this->render_range_picker( $view, $days );
-
-		$method = 'render_' . $view;
-		if ( method_exists( $this, $method ) ) {
-			$this->$method( $days, $orders, $data, $customers );
+		try {
+			$orders    = $this->orders_in_range( $days );
+			$data      = $this->aggregate( $orders );
+			$customers = $this->customer_counts( $days );
+			$method    = 'render_' . $view;
+			if ( method_exists( $this, $method ) ) {
+				$this->$method( $days, $orders, $data, $customers );
+			}
+		} catch ( \Throwable $e ) {
+			// Never a critical error: show a clean notice instead.
+			$this->log_error( $e, 'render ' . $view );
+			echo '<div class="notice notice-error"><p>'
+				. esc_html__( 'Analytics could not load this view. Please try another tab or date range.', 'ecommerce-saas-manager' )
+				. '</p></div>';
 		}
 		echo '</div>';
 	}
@@ -694,12 +825,14 @@ class StoreAnalyticsAdminPage {
 			echo '<tr><td colspan="5">' . esc_html__( 'No orders in this period yet.', 'ecommerce-saas-manager' ) . '</td></tr>';
 		}
 		foreach ( array_slice( $orders, 0, $limit ) as $order ) {
-			$date = $order->get_date_created();
-			echo '<tr><td><a href="' . esc_url( $order->get_edit_order_url() ) . '"><strong>#'
-				. esc_html( $order->get_order_number() ) . '</strong></a></td>'
+			$date = method_exists( $order, 'get_date_created' ) ? $order->get_date_created() : null;
+			$edit = method_exists( $order, 'get_edit_order_url' ) ? $order->get_edit_order_url() : '';
+			$num  = method_exists( $order, 'get_order_number' ) ? $order->get_order_number() : '';
+			echo '<tr><td><a href="' . esc_url( $edit ) . '"><strong>#'
+				. esc_html( $num ) . '</strong></a></td>'
 				. '<td>' . esc_html( $date ? $date->date_i18n( get_option( 'date_format' ) ) : '—' ) . '</td>'
 				. '<td>' . esc_html( function_exists( 'wc_get_order_status_name' ) ? wc_get_order_status_name( $order->get_status() ) : $order->get_status() ) . '</td>'
-				. '<td>' . esc_html( number_format_i18n( $order->get_item_count() ) ) . '</td>'
+				. '<td>' . esc_html( number_format_i18n( method_exists( $order, 'get_item_count' ) ? $order->get_item_count() : 0 ) ) . '</td>'
 				. '<td>' . esc_html( $this->money( $order->get_total() ) ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
@@ -985,11 +1118,14 @@ class StoreAnalyticsAdminPage {
 		$low      = 0;
 		$out      = 0;
 		$rows     = array();
-		$threshold = function_exists( 'wc_get_low_stock_amount' ) ? (int) wc_get_low_stock_amount( null ) : 2;
+		$threshold = (int) get_option( 'woocommerce_notify_low_stock_amount', 2 );
 
 		foreach ( (array) $products as $product ) {
+			if ( ! is_object( $product ) || ! method_exists( $product, 'get_stock_status' ) ) {
+				continue;
+			}
 			$status = (string) $product->get_stock_status();
-			$qty    = $product->get_stock_quantity();
+			$qty    = method_exists( $product, 'get_stock_quantity' ) ? $product->get_stock_quantity() : null;
 			if ( 'outofstock' === $status ) {
 				$out++;
 			} elseif ( null !== $qty && $qty <= $threshold ) {
@@ -999,8 +1135,8 @@ class StoreAnalyticsAdminPage {
 			}
 			if ( 'outofstock' === $status || ( null !== $qty && $qty <= $threshold ) ) {
 				$rows[] = array(
-					$product->get_name(),
-					$product->get_sku() ? $product->get_sku() : '—',
+					method_exists( $product, 'get_name' ) ? $product->get_name() : '',
+					method_exists( $product, 'get_sku' ) && $product->get_sku() ? $product->get_sku() : '—',
 					null === $qty ? '—' : number_format_i18n( $qty ),
 					function_exists( 'wc_get_product_stock_status_options' ) && isset( wc_get_product_stock_status_options()[ $status ] )
 						? wc_get_product_stock_status_options()[ $status ]
@@ -1036,8 +1172,7 @@ class StoreAnalyticsAdminPage {
 	 * @param array $customers Customer counts.
 	 */
 	private function render_settings( $days, $orders, $data, $customers ) {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
-		if ( isset( $_GET['esm_notice'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) ) {
+		if ( 'saved' === sanitize_key( $this->request_string( 'esm_notice' ) ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Analytics settings saved.', 'ecommerce-saas-manager' ) . '</p></div>';
 		}
 		$settings = get_option( self::SETTINGS_OPTION, array() );

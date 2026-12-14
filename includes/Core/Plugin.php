@@ -470,16 +470,24 @@ final class Plugin {
 		// Customers reads wp_users, so it can never show per-store
 		// SaaS customers; replace it on stores with a page backed
 		// by the current store's own customer tables.
-		$store_customers_admin = new StoreCustomersAdminPage( $this->customer_auth, $this->customer_bridge );
-		$store_customers_admin->register();
+		try {
+			$store_customers_admin = new StoreCustomersAdminPage( $this->customer_auth, $this->customer_bridge );
+			$store_customers_admin->register();
+		} catch ( \Throwable $e ) {
+			$this->logger->error( 'store_customers_admin', 'Register failed: ' . $e->getMessage() );
+		}
 		// Store Analytics (v1.20.50): native wc-admin Analytics /
 		// Marketing / Payments routes do not load reliably on
 		// stores; replace them with working pages (Bootstrap
 		// analytics dashboard with Overview/Products/Revenue/
 		// Orders/Variations/Categories/Coupons/Taxes/Downloads/
 		// Stock/Settings tabs) and redirect the native URLs.
-		$store_analytics_admin = new StoreAnalyticsAdminPage();
-		$store_analytics_admin->register();
+		try {
+			$store_analytics_admin = new StoreAnalyticsAdminPage();
+			$store_analytics_admin->register();
+		} catch ( \Throwable $e ) {
+			$this->logger->error( 'store_analytics_admin', 'Register failed: ' . $e->getMessage() );
+		}
 
 		// Website provisioning engine (v1.5.0): idempotent generation
 		// jobs, preview/publish, Websites admin, stores REST API.

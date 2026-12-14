@@ -34,6 +34,21 @@ class StoreCustomersAdminPage {
 	const PAGE_SLUG = 'esm-store-customers';
 
 	/**
+	 * Scalar-safe request value (array input must never fatal).
+	 *
+	 * @param string $key Key.
+	 * @param string $source GET or POST.
+	 * @return string
+	 */
+	private function request_string( $key, $source = 'GET' ) {
+		$data = 'POST' === $source ? $_POST : $_GET; // phpcs:ignore WordPress.Security.NonceVerification -- scalar guard only.
+		if ( ! isset( $data[ $key ] ) || ! is_scalar( $data[ $key ] ) ) {
+			return '';
+		}
+		return sanitize_text_field( wp_unslash( $data[ $key ] ) );
+	}
+
+	/**
 	 * Auth service.
 	 *
 	 * @var CustomerAuthService
@@ -132,8 +147,11 @@ class StoreCustomersAdminPage {
 		// it as the wc-admin React route; slug spellings vary by
 		// version/encoding, so match on the route, not one string.
 		foreach ( $submenu['woocommerce'] as $position => $item ) {
-			$slug = isset( $item[2] ) ? (string) $item[2] : '';
-			if ( $this->is_native_customers_slug( $slug ) ) {
+			$slug  = isset( $item[2] ) ? (string) $item[2] : '';
+			$title = isset( $item[0] ) ? strtolower( trim( wp_strip_all_tags( (string) $item[0] ) ) ) : '';
+			if ( self::PAGE_SLUG === $slug
+				|| $this->is_native_customers_slug( $slug )
+				|| ( 'customers' === $title && false !== strpos( rawurldecode( $slug ), 'wc-admin' ) ) ) {
 				unset( $submenu['woocommerce'][ $position ] );
 			}
 		}
@@ -216,10 +234,8 @@ class StoreCustomersAdminPage {
 			return;
 		}
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only routing check.
-		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-		$path = isset( $_GET['path'] ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : '';
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$page = sanitize_key( $this->request_string( 'page' ) );
+		$path = $this->request_string( 'path' );
 
 		if ( 'wc-admin' !== $page ) {
 			return;
@@ -249,8 +265,8 @@ class StoreCustomersAdminPage {
 			);
 		}
 
-		$action      = sanitize_key( wp_unslash( $_POST['esm_store_customer_action'] ) );
-		$customer_id = isset( $_POST['customer_id'] ) ? absint( $_POST['customer_id'] ) : 0;
+		$action      = sanitize_key( $this->request_string( 'esm_store_customer_action', 'POST' ) );
+		$customer_id = absint( $this->request_string( 'customer_id', 'POST' ) );
 
 		if ( ! in_array( $action, array( 'deactivate', 'reactivate' ), true ) || $customer_id <= 0 ) {
 			return;
@@ -259,7 +275,11 @@ class StoreCustomersAdminPage {
 		check_admin_referer( 'esm_store_customer_status_' . get_current_blog_id() . '_' . $customer_id );
 
 		$status = 'deactivate' === $action ? 'inactive' : 'active';
-		$result = $this->auth->set_customer_status( get_current_blog_id(), $customer_id, $status );
+		try {
+			$result = $this->auth->set_customer_status( get_current_blog_id(), $customer_id, $status );
+		} catch ( \Throwable $e ) {
+			$result = new \WP_Error( 'esm_customer_status_failed', $e->getMessage() );
+		}
 
 		$back = array( 'customer_id' => $customer_id );
 		$back['esm_notice'] = is_wp_error( $result ) ? 'error' : $status;
@@ -292,13 +312,23 @@ class StoreCustomersAdminPage {
 			return;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
-		$customer_id = isset( $_GET['customer_id'] ) ? absint( $_GET['customer_id'] ) : 0;
+		$customer_id = absint( $this->request_string( 'customer_id' ) );
 
-		if ( $customer_id > 0 ) {
-			$this->render_customer_detail( $blog_id, $customer_id );
-		} else {
-			$this->render_customers_list( $blog_id );
+		try {
+			if ( $customer_id > 0 ) {
+				$this->render_customer_detail( $blog_id, $customer_id );
+			} else {
+				$this->render_customers_list( $blog_id );
+			}
+		} catch ( \Throwable $e ) {
+			// Never a critical error: clean notice instead.
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- debug only.
+				error_log( '[esm-store-customers] render: ' . $e->getMessage() );
+			}
+			echo '<div class="notice notice-error"><p>'
+				. esc_html__( 'Customers could not load. Please refresh or try a different search.', 'ecommerce-saas-manager' )
+				. '</p></div>';
 		}
 
 		echo '</div>';
@@ -308,8 +338,7 @@ class StoreCustomersAdminPage {
 	 * Success/error notice after a status action.
 	 */
 	private function render_notice() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
-		$notice = isset( $_GET['esm_notice'] ) ? sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) : '';
+		$notice = sanitize_key( $this->request_string( 'esm_notice' ) );
 		$messages = array(
 			'inactive' => __( 'Customer deactivated. Their sessions were revoked.', 'ecommerce-saas-manager' ),
 			'active'   => __( 'Customer reactivated.', 'ecommerce-saas-manager' ),
@@ -327,11 +356,9 @@ class StoreCustomersAdminPage {
 	 * @param int $blog_id Current store ID.
 	 */
 	private function render_customers_list( $blog_id ) {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only filters.
-		$search = isset( $_GET['esm_q'] ) ? sanitize_text_field( wp_unslash( $_GET['esm_q'] ) ) : '';
-		$status = isset( $_GET['esm_status'] ) ? sanitize_key( wp_unslash( $_GET['esm_status'] ) ) : '';
-		$paged  = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$search = $this->request_string( 'esm_q' );
+		$status = sanitize_key( $this->request_string( 'esm_status' ) );
+		$paged  = max( 1, absint( $this->request_string( 'paged' ) ) );
 		$status   = in_array( $status, array( 'active', 'inactive' ), true ) ? $status : '';
 		$per_page = 20;
 
@@ -603,11 +630,13 @@ class StoreCustomersAdminPage {
 	 * @return string
 	 */
 	private function customer_name( $customer ) {
-		$name = trim( (string) $customer->first_name . ' ' . (string) $customer->last_name );
+		$first = isset( $customer->first_name ) ? (string) $customer->first_name : '';
+		$last  = isset( $customer->last_name ) ? (string) $customer->last_name : '';
+		$name  = trim( $first . ' ' . $last );
 		if ( '' === $name ) {
-			$name = trim( (string) $customer->display_name );
+			$name = isset( $customer->display_name ) ? trim( (string) $customer->display_name ) : '';
 		}
-		return '' !== $name ? $name : (string) $customer->email;
+		return '' !== $name ? $name : ( isset( $customer->email ) ? (string) $customer->email : '' );
 	}
 
 	/**
