@@ -252,6 +252,35 @@ trait StoreSetupTrait {
 			$activated[] = $basename;
 		}
 
+		// Google for WooCommerce (Google Merchant / Listings & Ads)
+		// cannot be network-activated because WooCommerce is active
+		// per store only, so activate it per new store here, after
+		// WooCommerce above. Optional: a missing/failed Google plugin
+		// must never fail store provisioning; each owner then connects
+		// their own Google Merchant Center account from Marketing.
+		$google_basename = $this->find_plugin_basename( 'google-listings-and-ads' );
+		if ( null !== $google_basename ) {
+			try {
+				if ( is_plugin_active_for_network( $google_basename ) ) {
+					$activated[] = $google_basename . ' (network)';
+				} elseif ( is_plugin_active( $google_basename ) ) {
+					$activated[] = $google_basename;
+				} else {
+					$result = activate_plugin( $google_basename, '', false, false );
+					if ( is_wp_error( $result ) ) {
+						$activated[] = $google_basename . ' (activation failed: ' . $result->get_error_message() . ')';
+					} else {
+						$activated[] = $google_basename;
+					}
+				}
+				if ( is_plugin_active( $google_basename ) || is_plugin_active_for_network( $google_basename ) ) {
+					update_option( 'esm_google_woo_autoactivated', time() );
+				}
+			} catch ( \Throwable $e ) {
+				$activated[] = $google_basename . ' (activation failed: ' . $e->getMessage() . ')';
+			}
+		}
+
 		return array( 'plugins' => $activated );
 	}
 

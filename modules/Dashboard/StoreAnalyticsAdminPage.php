@@ -1,6 +1,6 @@
 <?php
 /**
- * Store Analytics + wc-admin menu-link fixes (v1.20.50; clean compact mobile v1.20.53).
+ * Store Analytics + wc-admin menu-link fixes (v1.20.50; clean compact mobile v1.20.53; Google Merchant per-store v1.20.54).
  *
  * User directives (2026-12-13): "Analytics link make it work",
  * "Check all store admin menu pages links work, fix broken" and
@@ -56,6 +56,8 @@ class StoreAnalyticsAdminPage {
 	const MARKETING_SLUG = 'esm-store-marketing';
 	const SETTINGS_OPTION = 'esm_store_analytics_settings';
 	const PAYMENTS_SLUG   = 'esm-store-payments';
+	const GOOGLE_PLUGIN   = 'google-listings-and-ads/google-listings-and-ads.php';
+	const GOOGLE_OPTION   = 'esm_google_woo_autoactivated';
 
 	/**
 	 * Scalar-safe request value (array input must never fatal).
@@ -114,6 +116,8 @@ class StoreAnalyticsAdminPage {
 		// Analytics / Marketing / Payments items before we swap
 		// them (same lesson as Extensions still showing).
 		add_action( 'admin_menu', array( $this, 'replace_wc_admin_menus' ), PHP_INT_MAX - 10 );
+		add_action( 'admin_init', array( $this, 'handle_google_activation_request' ), 4 );
+		add_action( 'admin_init', array( $this, 'maybe_activate_google_plugin' ), 5 );
 		add_action( 'admin_init', array( $this, 'redirect_native_wc_admin_urls' ), 1 );
 		add_action( 'admin_init', array( $this, 'handle_settings_save' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
@@ -129,6 +133,112 @@ class StoreAnalyticsAdminPage {
 			&& get_current_blog_id() > 1
 			&& class_exists( 'WooCommerce' )
 			&& function_exists( 'wc_get_orders' );
+	}
+
+	/**
+	 * Google for WooCommerce installed on the network?
+	 *
+	 * @return bool
+	 */
+	private function google_plugin_installed() {
+		return defined( 'WP_PLUGIN_DIR' ) && file_exists( WP_PLUGIN_DIR . '/' . self::GOOGLE_PLUGIN );
+	}
+
+	/**
+	 * Google for WooCommerce active on THIS store (or network)?
+	 *
+	 * @return bool
+	 */
+	private function google_plugin_active() {
+		$active = get_option( 'active_plugins', array() );
+		if ( is_array( $active ) && in_array( self::GOOGLE_PLUGIN, $active, true ) ) {
+			return true;
+		}
+		if ( is_multisite() ) {
+			$network = get_site_option( 'active_sitewide_plugins', array() );
+			return is_array( $network ) && isset( $network[ self::GOOGLE_PLUGIN ] );
+		}
+		return false;
+	}
+
+	/**
+	 * Activate Google for WooCommerce on this store only.
+	 *
+	 * The plugin cannot be network-activated because WooCommerce is
+	 * active per store, so every store activates it individually and
+	 * each owner connects their own Google Merchant Center account.
+	 * Auto-activation runs once per store (option flag): if the owner
+	 * later deactivates it, or activation failed, admin loads do not
+	 * keep retrying — the Marketing page offers a manual Activate
+	 * Google button (force) instead. Main site is excluded by
+	 * applies(). A missing plugin sets no flag, so installing it
+	 * later still auto-activates on the next store admin visit.
+	 *
+	 * @param bool $force Manual request: ignore the once-only flag.
+	 * @return string active|missing|attempted|failed|''
+	 */
+	public function maybe_activate_google_plugin( $force = false ) {
+		try {
+			if ( ! $this->applies() || ! is_user_logged_in() ) {
+				return '';
+			}
+			if ( ! is_super_admin() && ! is_user_member_of_blog( get_current_user_id(), get_current_blog_id() ) ) {
+				return '';
+			}
+			if ( $this->google_plugin_active() ) {
+				if ( ! get_option( self::GOOGLE_OPTION ) ) {
+					update_option( self::GOOGLE_OPTION, time() );
+				}
+				return 'active';
+			}
+			if ( ! $this->google_plugin_installed() ) {
+				return 'missing';
+			}
+			if ( ! $force && get_option( self::GOOGLE_OPTION ) ) {
+				return 'attempted';
+			}
+			if ( ! function_exists( 'activate_plugin' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+			// Not silent: run the plugin's own activation setup.
+			// Never network-wide: per store only.
+			$result = activate_plugin( self::GOOGLE_PLUGIN, '', false, false );
+			update_option( self::GOOGLE_OPTION, time() );
+			if ( is_wp_error( $result ) ) {
+				$this->log_error( new \RuntimeException( $result->get_error_message() ), 'google_activate' );
+				return 'failed';
+			}
+			return $this->google_plugin_active() ? 'active' : 'failed';
+		} catch ( \Throwable $e ) {
+			$this->log_error( $e, 'maybe_activate_google_plugin' );
+			// Mark attempted so a fataling activation is not retried
+			// on every admin load; manual button can force a retry.
+			try {
+				update_option( self::GOOGLE_OPTION, time() );
+			} catch ( \Throwable $ignored ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+			}
+			return 'failed';
+		}
+	}
+
+	/**
+	 * Manual "Activate Google" button on the Marketing page.
+	 */
+	public function handle_google_activation_request() {
+		if ( empty( $_POST['esm_activate_google'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked below.
+			return;
+		}
+		if ( ! $this->applies() || ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die(
+				esc_html__( 'Sorry, you are not allowed to activate Google for this store.', 'ecommerce-saas-manager' ),
+				esc_html__( 'Access denied', 'ecommerce-saas-manager' ),
+				array( 'response' => 403 )
+			);
+		}
+		check_admin_referer( 'esm_activate_google_' . get_current_blog_id() );
+		$status = $this->maybe_activate_google_plugin( true );
+		wp_safe_redirect( admin_url( 'admin.php?page=' . self::MARKETING_SLUG . '&esm_google_notice=' . sanitize_key( $status ) ) );
+		exit;
 	}
 
 	/**
@@ -1255,7 +1365,32 @@ class StoreAnalyticsAdminPage {
 		}
 		echo '<div class="wrap esm-store-analytics">';
 		echo '<h1>' . esc_html__( 'Marketing', 'ecommerce-saas-manager' ) . '</h1>';
+		$google_notice = sanitize_key( $this->request_string( 'esm_google_notice' ) );
+		if ( 'active' === $google_notice ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Google for WooCommerce is active for this store. Connect your Google Merchant Center account below.', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'failed' === $google_notice || 'missing' === $google_notice ) {
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Google for WooCommerce could not be activated for this store. Please try again or contact support.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
 		echo '<div class="row g-3 mt-1">';
+		// Google Merchant card first: per-store plugin, each owner
+		// connects their own Google Merchant Center account and
+		// syncs this store's products to Google.
+		echo '<div class="col-md-4"><div class="card h-100"><div class="card-body">'
+			. '<h2 class="h5">' . esc_html__( 'Google Merchant', 'ecommerce-saas-manager' ) . '</h2>'
+			. '<p class="text-muted">' . esc_html__( 'Connect your own Google Merchant Center account and sync this store\'s products to Google Shopping and free listings.', 'ecommerce-saas-manager' ) . '</p>';
+		if ( $this->google_plugin_active() ) {
+			echo '<a class="btn btn-primary" href="' . esc_url( admin_url( 'admin.php?page=wc-admin&path=/google/start' ) ) . '">'
+				. esc_html__( 'Connect Google Merchant', 'ecommerce-saas-manager' ) . '</a>';
+		} elseif ( $this->google_plugin_installed() ) {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=' . self::MARKETING_SLUG ) ) . '">';
+			wp_nonce_field( 'esm_activate_google_' . get_current_blog_id() );
+			echo '<button type="submit" name="esm_activate_google" value="1" class="btn btn-primary">'
+				. esc_html__( 'Activate Google', 'ecommerce-saas-manager' ) . '</button></form>';
+		} else {
+			echo '<button type="button" class="btn btn-secondary" disabled>'
+				. esc_html__( 'Google plugin not installed yet', 'ecommerce-saas-manager' ) . '</button>';
+		}
+		echo '</div></div></div>';
 		$cards = array(
 			array( __( 'Coupons', 'ecommerce-saas-manager' ), __( 'Create and manage discount coupons for your store.', 'ecommerce-saas-manager' ), admin_url( 'edit.php?post_type=shop_coupon' ) ),
 			array( __( 'Coupon Performance', 'ecommerce-saas-manager' ), __( 'See which coupons customers used and the discount given.', 'ecommerce-saas-manager' ), self::url( array( 'view' => 'coupons' ) ) ),
