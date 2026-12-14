@@ -96,6 +96,10 @@ class StoreDashboardWidgets {
 		add_action( 'load-my-sites.php', array( $this, 'redirect_my_sites_to_dashboard' ) );
 		// Late priority so WooCommerce has registered its submenu.
 		add_action( 'admin_menu', array( $this, 'remove_woocommerce_status_settings_menu' ), 999 );
+		// wc-admin is the router for Google Merchant and other Woo pages.
+		// Leave it registered while WordPress resolves access; hide Home
+		// only when the admin header renders, as WooCommerce itself does.
+		add_action( 'admin_head', array( $this, 'hide_woocommerce_home_menu' ), 21 );
 		// Extensions removed on all stores, super admins included.
 		// Root fix (v1.20.52): the visible item is WooCommerce's
 		// Marketplace React route (wc-admin&path=/extensions),
@@ -129,19 +133,26 @@ class StoreDashboardWidgets {
 	}
 
 	/**
-	 * Hide WooCommerce Home, Status and Settings submenu items
-	 * from store owners (non-super-admins on subsites). Menu
-	 * only — direct URL access still works. Super admins keep
-	 * all three.
+	 * Hide WooCommerce Status and Settings for store owners.
+	 * Leave the wc-admin router alone during menu registration.
 	 */
 	public function remove_woocommerce_status_settings_menu() {
 		if ( ! $this->applies() ) {
 			return;
 		}
 
-		remove_submenu_page( 'woocommerce', 'wc-admin' );
 		remove_submenu_page( 'woocommerce', 'wc-status' );
 		remove_submenu_page( 'woocommerce', 'wc-settings' );
+	}
+
+	/**
+	 * Hide the Home menu only after WordPress dispatches the admin page.
+	 * This keeps the wc-admin entry available for route and access checks.
+	 */
+	public function hide_woocommerce_home_menu() {
+		if ( $this->applies() ) {
+			remove_submenu_page( 'woocommerce', 'wc-admin' );
+		}
 	}
 
 	/**
