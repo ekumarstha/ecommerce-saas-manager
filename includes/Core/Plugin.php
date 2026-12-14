@@ -17,6 +17,7 @@ use EcommerceSaasManager\Modules\Customers\CustomerAuthService;
 use EcommerceSaasManager\Modules\Customers\CustomerRestController;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
 use EcommerceSaasManager\Modules\Customers\TenantLoginGuard;
+use EcommerceSaasManager\Modules\Customize\ProductCustomizer;
 use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
 use EcommerceSaasManager\Modules\Dashboard\NetworkListColumns;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
@@ -455,6 +456,8 @@ final class Plugin {
 		// store is a guest on this storefront (network cookie).
 		$tenant_login_guard = new TenantLoginGuard();
 		$tenant_login_guard->register();
+		$product_customizer = new ProductCustomizer();
+		$product_customizer->register();
 		$this->customer_rest   = new CustomerRestController( $this->customer_auth, $this->customer_bridge, $this->tenant );
 		$this->customers_admin = new CustomersAdminPage( $this->customer_auth, $this->capabilities );
 
