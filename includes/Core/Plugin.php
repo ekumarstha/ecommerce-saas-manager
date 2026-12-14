@@ -16,6 +16,7 @@ use EcommerceSaasManager\Modules\Coupons\CouponsAdminPage;
 use EcommerceSaasManager\Modules\Customers\CustomerAuthService;
 use EcommerceSaasManager\Modules\Customers\CustomerRestController;
 use EcommerceSaasManager\Modules\Customers\CustomersAdminPage;
+use EcommerceSaasManager\Modules\Customers\StoreCustomersAdminPage;
 use EcommerceSaasManager\Modules\Customers\TenantLoginGuard;
 use EcommerceSaasManager\Modules\Customize\ProductCustomizer;
 use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
@@ -464,6 +465,12 @@ final class Plugin {
 		}
 		$this->customer_rest   = new CustomerRestController( $this->customer_auth, $this->customer_bridge, $this->tenant );
 		$this->customers_admin = new CustomersAdminPage( $this->customer_auth, $this->capabilities );
+		// Store WooCommerce > Customers (v1.20.49): native wc-admin
+		// Customers reads wp_users, so it can never show per-store
+		// SaaS customers; replace it on stores with a page backed
+		// by the current store's own customer tables.
+		$store_customers_admin = new StoreCustomersAdminPage( $this->customer_auth, $this->customer_bridge );
+		$store_customers_admin->register();
 
 		// Website provisioning engine (v1.5.0): idempotent generation
 		// jobs, preview/publish, Websites admin, stores REST API.

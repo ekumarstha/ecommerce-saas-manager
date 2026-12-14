@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.37
+Stable tag: 1.20.49
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.49 =
+* Store WooCommerce > Customers now works: the native wc-admin Customers screen (backed by wp_users) is replaced on store subsites with a per-store Customers page listing that store's SaaS customers with search, status filter, pagination, customer detail/addresses, their orders and deactivate/reactivate. Native wc-admin customers URLs redirect to the new page. No wp_users data is queried or exposed.
 
 = 1.20.37 =
 * Products Import moved to standalone MyEcommercey Product Import plugin; Manager hides its duplicate Import menu when that plugin is active.
