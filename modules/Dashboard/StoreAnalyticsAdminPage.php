@@ -23,8 +23,11 @@
  *                 Products, Revenue, Orders, Variations,
  *                 Categories, Coupons, Taxes, Downloads, Stock
  *                 and Settings tabs, every tab a working link).
- *   Marketing  -> a working Marketing page linking Coupons,
- *                 Products, Customers and Analytics.
+ *   Marketing  -> a clean Marketing page with only marketing
+ *                 cards: Google Merchant, Coupons and Coupon
+ *                 Performance (v1.20.59; Products / Customers /
+ *                 Analytics / Emails cards removed per user —
+ *                 those features stay in their own menus).
  *   Payments   -> the classic WooCommerce Settings > Payments
  *                 (checkout) screen, which loads and lets the
  *                 owner configure gateways.
@@ -1411,10 +1414,6 @@ class StoreAnalyticsAdminPage {
 		$cards = array(
 			array( __( 'Coupons', 'ecommerce-saas-manager' ), __( 'Create and manage discount coupons for your store.', 'ecommerce-saas-manager' ), admin_url( 'edit.php?post_type=shop_coupon' ) ),
 			array( __( 'Coupon Performance', 'ecommerce-saas-manager' ), __( 'See which coupons customers used and the discount given.', 'ecommerce-saas-manager' ), self::url( array( 'view' => 'coupons' ) ) ),
-			array( __( 'Products', 'ecommerce-saas-manager' ), __( 'Manage products, sale prices and featured items.', 'ecommerce-saas-manager' ), admin_url( 'edit.php?post_type=product' ) ),
-			array( __( 'Customers', 'ecommerce-saas-manager' ), __( 'View this store\'s customers and their orders.', 'ecommerce-saas-manager' ), admin_url( 'admin.php?page=esm-store-customers' ) ),
-			array( __( 'Analytics', 'ecommerce-saas-manager' ), __( 'Sales, orders, products and revenue for this store.', 'ecommerce-saas-manager' ), self::url() ),
-			array( __( 'Emails', 'ecommerce-saas-manager' ), __( 'WooCommerce email settings for order notifications.', 'ecommerce-saas-manager' ), admin_url( 'admin.php?page=wc-settings&tab=email' ) ),
 		);
 		foreach ( $cards as $card ) {
 			echo '<div class="col-md-4"><div class="card h-100"><div class="card-body">'
