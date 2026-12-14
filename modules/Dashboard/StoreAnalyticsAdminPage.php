@@ -1,6 +1,6 @@
 <?php
 /**
- * Store Analytics + wc-admin menu-link fixes (v1.20.50; clean compact mobile v1.20.53; Google Merchant per-store v1.20.54).
+ * Store Analytics + wc-admin menu-link fixes (v1.20.50; clean compact mobile v1.20.53; Google Merchant per-store v1.20.54; Connect tap fix v1.20.55).
  *
  * User directives (2026-12-13): "Analytics link make it work",
  * "Check all store admin menu pages links work, fix broken" and
@@ -754,7 +754,12 @@ class StoreAnalyticsAdminPage {
 			. '.esm-store-analytics .esm-range .btn{flex:1 1 0;padding:6px 4px;font-size:13px;white-space:nowrap}'
 			. '.esm-store-analytics .esm-stat-label{font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
 			. '.esm-store-analytics .esm-stat{font-size:24px;font-weight:700;line-height:1.15;margin-top:2px;white-space:nowrap}'
-			. '.esm-store-analytics .card{border-radius:12px}'
+			. '.esm-store-analytics .card{border-radius:12px;position:relative}'
+			// Connect/Open buttons must always receive the tap on
+			// mobile: above card layers, pointer events on, no
+			// double-tap-zoom delay swallowing the click.
+			. '.esm-store-analytics a.btn,.esm-store-analytics button.btn{position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}'
+			. '.esm-store-analytics .esm-connect-btn{display:inline-flex;align-items:center;min-height:44px}'
 			. '.esm-store-analytics .esm-bar-row{display:flex;align-items:center;gap:10px;margin:4px 0}'
 			. '.esm-store-analytics .esm-bar-label{width:110px;flex:0 0 110px;font-size:12px;color:#555}'
 			. '.esm-store-analytics .esm-bar-track{flex:1;background:#eef2f7;border-radius:6px;height:18px;overflow:hidden}'
@@ -1364,6 +1369,7 @@ class StoreAnalyticsAdminPage {
 			);
 		}
 		echo '<div class="wrap esm-store-analytics">';
+		$this->render_styles();
 		echo '<h1>' . esc_html__( 'Marketing', 'ecommerce-saas-manager' ) . '</h1>';
 		$google_notice = sanitize_key( $this->request_string( 'esm_google_notice' ) );
 		if ( 'active' === $google_notice ) {
@@ -1379,7 +1385,18 @@ class StoreAnalyticsAdminPage {
 			. '<h2 class="h5">' . esc_html__( 'Google Merchant', 'ecommerce-saas-manager' ) . '</h2>'
 			. '<p class="text-muted">' . esc_html__( 'Connect your own Google Merchant Center account and sync this store\'s products to Google Shopping and free listings.', 'ecommerce-saas-manager' ) . '</p>';
 		if ( $this->google_plugin_active() ) {
-			echo '<a class="btn btn-primary" href="' . esc_url( admin_url( 'admin.php?page=wc-admin&path=/google/start' ) ) . '">'
+			// Encoded path (path=%2Fgoogle%2Fstart, as WooCommerce
+			// itself generates): the raw path=/google/start form can
+			// be stripped/blocked by server WAF rules, making the
+			// tap appear to do nothing on mobile.
+			$google_url = add_query_arg(
+				array(
+					'page' => 'wc-admin',
+					'path' => '/google/start',
+				),
+				admin_url( 'admin.php' )
+			);
+			echo '<a class="btn btn-primary esm-connect-btn" href="' . esc_url( $google_url ) . '">'
 				. esc_html__( 'Connect Google Merchant', 'ecommerce-saas-manager' ) . '</a>';
 		} elseif ( $this->google_plugin_installed() ) {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=' . self::MARKETING_SLUG ) ) . '">';
