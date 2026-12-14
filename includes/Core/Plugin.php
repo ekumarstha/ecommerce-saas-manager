@@ -456,8 +456,12 @@ final class Plugin {
 		// store is a guest on this storefront (network cookie).
 		$tenant_login_guard = new TenantLoginGuard();
 		$tenant_login_guard->register();
-		$product_customizer = new ProductCustomizer();
-		$product_customizer->register();
+		// Separate MyEcommercey Product Customizer plugin owns the builder
+		// when active; Manager copy is fallback only (no duplicate UI).
+		if ( ! defined( 'MPC_VERSION' ) ) {
+			$product_customizer = new ProductCustomizer();
+			$product_customizer->register();
+		}
 		$this->customer_rest   = new CustomerRestController( $this->customer_auth, $this->customer_bridge, $this->tenant );
 		$this->customers_admin = new CustomersAdminPage( $this->customer_auth, $this->capabilities );
 
