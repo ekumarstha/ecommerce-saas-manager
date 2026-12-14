@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.52
+Stable tag: 1.20.53
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.53 =
+* Analytics nice clean mobile: tabs are one compact horizontal-scroll row (active tab auto-scrolled into view, no 4-row wrap), date-range picker stays on one line with short "7 Days / 30 Days / 90 Days / 365 Days" labels, and stat cards are compact 2-column with smaller padding/numbers and single-line labels. Desktop tabs wrap cleanly with pill styling.
 
 = 1.20.52 =
 * Extensions removal root fix: current WooCommerce builds the visible WooCommerce > Extensions item from its Marketplace class as a wc-admin React route (admin.php?page=wc-admin&path=/extensions), not the legacy wc-addons slug, so every wc-addons-only removal missed it live. The canonical woocommerce_show_addons_page filter now returns false on every store subsite and is registered at plugin-load time (before plugins_loaded, when WC_Admin_Menus evaluates it), so Extensions/Marketplace never registers on stores, super admins included; main site keeps it. Menu scan, menu-order filters, CSS/JS visual guard and direct-URL redirect now also match the Marketplace route and the Extensions title under WooCommerce. Matcher covered by a new unit test.

@@ -1,6 +1,6 @@
 <?php
 /**
- * Store Analytics + wc-admin menu-link fixes (v1.20.50).
+ * Store Analytics + wc-admin menu-link fixes (v1.20.50; clean compact mobile v1.20.53).
  *
  * User directives (2026-12-13): "Analytics link make it work",
  * "Check all store admin menu pages links work, fix broken" and
@@ -632,14 +632,39 @@ class StoreAnalyticsAdminPage {
 	 * Scoped styles (Bootstrap does layout; bars are CSS).
 	 */
 	private function render_styles() {
+		// Clean compact layout (user 2026-12-13 "Make nice clean"):
+		// tabs one horizontal-scroll row on mobile (never wrap into
+		// 4 rows), range picker one line, stat cards compact 2-col.
 		echo '<style>'
-			. '.esm-store-analytics .esm-stat{font-size:28px;font-weight:700;line-height:1.2}'
+			. '.esm-store-analytics{max-width:1240px}'
+			. '.esm-store-analytics h1{font-size:24px;margin:8px 0 4px}'
+			. '.esm-store-analytics .esm-tabs{flex-wrap:wrap;gap:4px;margin:10px 0}'
+			. '.esm-store-analytics .esm-tabs .nav-link{padding:6px 12px;font-size:14px;border-radius:999px;white-space:nowrap}'
+			. '.esm-store-analytics .esm-range{display:flex;width:100%;max-width:520px;margin:0 0 12px}'
+			. '.esm-store-analytics .esm-range .btn{flex:1 1 0;padding:6px 4px;font-size:13px;white-space:nowrap}'
+			. '.esm-store-analytics .esm-stat-label{font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+			. '.esm-store-analytics .esm-stat{font-size:24px;font-weight:700;line-height:1.15;margin-top:2px;white-space:nowrap}'
+			. '.esm-store-analytics .card{border-radius:12px}'
 			. '.esm-store-analytics .esm-bar-row{display:flex;align-items:center;gap:10px;margin:4px 0}'
 			. '.esm-store-analytics .esm-bar-label{width:110px;flex:0 0 110px;font-size:12px;color:#555}'
 			. '.esm-store-analytics .esm-bar-track{flex:1;background:#eef2f7;border-radius:6px;height:18px;overflow:hidden}'
 			. '.esm-store-analytics .esm-bar-fill{background:#0a7a2f;height:100%;border-radius:6px;min-width:2px}'
 			. '.esm-store-analytics .esm-bar-value{width:130px;flex:0 0 130px;font-size:12px;text-align:right}'
-			. '@media(max-width:782px){.esm-store-analytics .esm-bar-label{width:76px;flex-basis:76px}.esm-store-analytics .esm-bar-value{width:92px;flex-basis:92px}}'
+			. '@media(max-width:782px){'
+			. '.esm-store-analytics h1{font-size:20px}'
+			. '.esm-store-analytics .esm-tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:8px -10px 10px;padding:2px 10px}'
+			. '.esm-store-analytics .esm-tabs::-webkit-scrollbar{display:none}'
+			. '.esm-store-analytics .esm-tabs .nav-item{flex:0 0 auto}'
+			. '.esm-store-analytics .esm-tabs .nav-link{padding:6px 11px;font-size:13px}'
+			. '.esm-store-analytics .esm-range{max-width:none;margin-bottom:10px}'
+			. '.esm-store-analytics .esm-range .btn{font-size:12px;padding:7px 2px}'
+			. '.esm-store-analytics .esm-stat{font-size:20px}'
+			. '.esm-store-analytics .esm-stat-card .card-body{padding:10px 12px}'
+			. '.esm-store-analytics h2.h5{font-size:16px;margin:14px 0 8px}'
+			. '.esm-store-analytics .table{font-size:13px}'
+			. '.esm-store-analytics .table td,.esm-store-analytics .table th{padding:8px}'
+			. '.esm-store-analytics .esm-bar-label{width:76px;flex-basis:76px}.esm-store-analytics .esm-bar-value{width:92px;flex-basis:92px}'
+			. '}'
 			. '</style>';
 	}
 
@@ -650,13 +675,14 @@ class StoreAnalyticsAdminPage {
 	 * @param int    $days Range.
 	 */
 	private function render_tabs( $view, $days ) {
-		echo '<ul class="nav nav-pills flex-wrap gap-1 my-3">';
+		echo '<ul class="nav nav-pills esm-tabs">';
 		foreach ( $this->views() as $slug => $label ) {
 			$url = self::url( array( 'view' => $slug, 'range' => $days ) );
 			echo '<li class="nav-item"><a class="nav-link' . ( $slug === $view ? ' active' : '' ) . '" href="' . esc_url( $url ) . '">'
 				. esc_html( $label ) . '</a></li>';
 		}
 		echo '</ul>';
+		echo '<script>(function(){var a=document.querySelector(".esm-store-analytics .esm-tabs .nav-link.active");if(a&&a.scrollIntoView){a.scrollIntoView({block:"nearest",inline:"center"});}})();</script>';
 	}
 
 	/**
@@ -669,12 +695,15 @@ class StoreAnalyticsAdminPage {
 		if ( 'settings' === $view || 'stock' === $view ) {
 			return;
 		}
-		echo '<div class="btn-group mb-3" role="group">';
+		echo '<div class="btn-group esm-range" role="group">';
 		foreach ( array( 7, 30, 90, 365 ) as $range ) {
 			$url = self::url( array( 'view' => $view, 'range' => $range ) );
-			echo '<a class="btn btn-sm ' . ( $range === $days ? 'btn-primary' : 'btn-outline-primary' ) . '" href="' . esc_url( $url ) . '">'
-				/* translators: %d: number of days. */
-				. esc_html( sprintf( __( 'Last %d days', 'ecommerce-saas-manager' ), $range ) ) . '</a>';
+			/* translators: %d: number of days. */
+			$full_label = sprintf( __( 'Last %d days', 'ecommerce-saas-manager' ), $range );
+			echo '<a class="btn btn-sm ' . ( $range === $days ? 'btn-primary' : 'btn-outline-primary' ) . '" href="' . esc_url( $url ) . '"'
+				. ' title="' . esc_attr( $full_label ) . '" aria-label="' . esc_attr( $full_label ) . '">'
+				/* translators: %d: number of days, short range label. */
+				. esc_html( sprintf( __( '%d Days', 'ecommerce-saas-manager' ), $range ) ) . '</a>';
 		}
 		echo '</div>';
 	}
@@ -685,10 +714,10 @@ class StoreAnalyticsAdminPage {
 	 * @param array $cards label => value.
 	 */
 	private function stat_cards( $cards ) {
-		echo '<div class="row g-3 mb-3">';
+		echo '<div class="row g-2 g-md-3 mb-3">';
 		foreach ( $cards as $label => $value ) {
-			echo '<div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">'
-				. '<div class="text-muted small">' . esc_html( $label ) . '</div>'
+			echo '<div class="col-6 col-md-3"><div class="card h-100 esm-stat-card"><div class="card-body">'
+				. '<div class="text-muted esm-stat-label" title="' . esc_attr( $label ) . '">' . esc_html( $label ) . '</div>'
 				. '<div class="esm-stat">' . esc_html( $value ) . '</div>'
 				. '</div></div></div>';
 		}
