@@ -78,7 +78,7 @@ class StoreDashboardWidgets {
 	public function register() {
 		// Late priority so every plugin/theme widget is already
 		// registered before we strip them.
-		add_action( 'wp_dashboard_setup', array( $this, 'setup' ), 999 );
+		add_action( 'wp_dashboard_setup', array( $this, 'setup' ), PHP_INT_MAX );
 		// Remove the Welcome panel before the dashboard renders.
 		add_action( 'admin_init', array( $this, 'remove_welcome_panel' ) );
 		// Late priority: core adds "My Sites" at priority 20, so
@@ -94,6 +94,10 @@ class StoreDashboardWidgets {
 		add_action( 'admin_footer', array( $this, 'hide_admin_footer_bar' ) );
 		// My Sites page: owners go to the owner dashboard instead.
 		add_action( 'load-my-sites.php', array( $this, 'redirect_my_sites_to_dashboard' ) );
+		// Owners landing on main-site wp-admin see only
+		// Dashboard/Profile + Activity (subscriber there);
+		// send them to their own store admin instead.
+		add_action( 'load-index.php', array( $this, 'redirect_main_dashboard_to_store' ) );
 		// Late priority so WooCommerce has registered its submenu.
 		add_action( 'admin_menu', array( $this, 'remove_woocommerce_status_settings_menu' ), 999 );
 		// wc-admin is the router for Google Merchant and other Woo pages.
@@ -308,6 +312,39 @@ class StoreDashboardWidgets {
 		}
 
 		wp_safe_redirect( network_site_url( '/dashboard/' ) );
+		exit;
+	}
+
+
+	/**
+	 * Main-site wp-admin dashboard for a store owner: they are a
+	 * subscriber on blog 1, so the menu is Dashboard/Profile
+	 * only and widgets are Activity/Comments — the screenshot
+	 * regression. Redirect to their first owned store's
+	 * wp-admin (full Products/WooCommerce/Marketing menu), or
+	 * the owner dashboard when they have no store yet.
+	 */
+	public function redirect_main_dashboard_to_store() {
+		if ( ! is_multisite() || ! is_user_logged_in() || is_super_admin()
+			|| get_current_blog_id() !== get_main_site_id() ) {
+			return;
+		}
+		// Only redirect users who cannot administer the main site.
+		if ( current_user_can( 'edit_posts' ) ) {
+			return;
+		}
+		global $wpdb;
+		$blog_id = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- owner store lookup.
+			$wpdb->prepare(
+				"SELECT blog_id FROM {$wpdb->base_prefix}saas_stores WHERE owner_id = %d AND blog_id > 1 ORDER BY id ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from base_prefix.
+				get_current_user_id()
+			)
+		);
+		if ( $blog_id > 1 && get_site( $blog_id ) ) {
+			wp_safe_redirect( get_admin_url( $blog_id ) );
+		} else {
+			wp_safe_redirect( network_site_url( '/dashboard/' ) );
+		}
 		exit;
 	}
 

@@ -38,6 +38,16 @@ class StoreOwnerPermissionsTest extends TestCase {
 		}
 	}
 
+	public function test_core_caps_restore_full_admin_menu() {
+		$caps = StoreOwnerPermissions::core_capabilities();
+		foreach ( array( 'edit_posts', 'edit_pages', 'upload_files', 'switch_themes', 'list_users', 'manage_options', 'moderate_comments' ) as $cap ) {
+			$this->assertContains( $cap, $caps );
+		}
+		foreach ( array( 'manage_network', 'install_plugins', 'activate_plugins', 'update_core', 'edit_files', 'unfiltered_html' ) as $cap ) {
+			$this->assertNotContains( $cap, $caps );
+		}
+	}
+
 	public function test_caps_are_unique_strings() {
 		$caps = StoreOwnerPermissions::owner_capabilities();
 		$this->assertSame( $caps, array_values( array_unique( $caps ) ) );

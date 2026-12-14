@@ -45,7 +45,41 @@ class StoreOwnerPermissions {
 
 	const OPTION        = 'esm_owner_caps_version';
 	const SWEEP_OPTION  = 'esm_owner_caps_sweep_version';
-	const REPAIR_VERSION = '1.20.56';
+	const REPAIR_VERSION = '1.20.60';
+
+	/**
+	 * Core WordPress capabilities a store administrator must hold
+	 * for the full wp-admin menu (Posts/Pages/Media/Products/
+	 * WooCommerce/Marketing/Appearance/Users/Settings) to render.
+	 * Screenshot regression (2026-12-14): owner saw only
+	 * Dashboard + Profile — the subscriber menu — because the
+	 * store administrator role/user had lost core caps; the old
+	 * repair only restored WooCommerce caps and its fast path
+	 * only checked manage_woocommerce, so it never healed.
+	 *
+	 * @return string[]
+	 */
+	public static function core_capabilities() {
+		return array(
+			'read', 'level_10', 'level_9', 'level_8', 'level_7', 'level_6',
+			'level_5', 'level_4', 'level_3', 'level_2', 'level_1', 'level_0',
+			'edit_posts', 'edit_others_posts', 'edit_published_posts',
+			'edit_private_posts', 'publish_posts', 'delete_posts',
+			'delete_others_posts', 'delete_published_posts',
+			'delete_private_posts', 'read_private_posts',
+			'edit_pages', 'edit_others_pages', 'edit_published_pages',
+			'edit_private_pages', 'publish_pages', 'delete_pages',
+			'delete_others_pages', 'delete_published_pages',
+			'delete_private_pages', 'read_private_pages',
+			'upload_files', 'moderate_comments',
+			'edit_comment', 'approve_comments', 'delete_comments',
+			'switch_themes', 'edit_theme_options', 'customize',
+			'edit_users', 'create_users',
+			'list_users', 'remove_users', 'promote_users', 'delete_users',
+			'manage_options', 'import', 'edit_dashboard',
+			'remove_users', 'manage_links', 'edit_others_pages',
+		);
+	}
 
 	/**
 	 * WooCommerce capabilities a store owner/admin must hold.
@@ -195,16 +229,17 @@ class StoreOwnerPermissions {
 			return;
 		}
 
-		$caps = self::owner_capabilities();
+		$caps = array_values( array_unique( array_merge( self::core_capabilities(), self::owner_capabilities() ) ) );
 
 		// Roles: administrator + shop_manager hold every Woo cap.
 		foreach ( array( 'administrator', 'shop_manager' ) as $role_name ) {
+			$role_caps = 'administrator' === $role_name ? $caps : self::owner_capabilities();
 			$role = get_role( $role_name );
 			if ( ! $role && 'shop_manager' === $role_name ) {
 				$role = add_role( 'shop_manager', __( 'Shop Manager', 'ecommerce-saas-manager' ), array( 'read' => true, 'level_9' => true ) );
 			}
 			if ( $role ) {
-				foreach ( $caps as $cap ) {
+				foreach ( $role_caps as $cap ) {
 					if ( empty( $role->capabilities[ $cap ] ) ) {
 						$role->add_cap( $cap );
 					}
@@ -238,6 +273,27 @@ class StoreOwnerPermissions {
 			}
 		}
 
+		// Current user: an administrator/shop_manager member whose
+		// caps were stripped gets them back directly, even when
+		// saas_stores.owner_id points at another user (manually
+		// created stores) — otherwise their menu stays
+		// Dashboard/Profile only.
+		$current_id = get_current_user_id();
+		if ( $current_id > 0 && $current_id !== $owner_id && ! is_super_admin( $current_id )
+			&& is_user_member_of_blog( $current_id, $blog_id ) ) {
+			$current = new \WP_User( $current_id );
+			if ( in_array( 'administrator', (array) $current->roles, true )
+				|| in_array( 'shop_manager', (array) $current->roles, true ) ) {
+				$grant = in_array( 'administrator', (array) $current->roles, true ) ? $caps : self::owner_capabilities();
+				foreach ( $grant as $cap ) {
+					if ( empty( $current->caps[ $cap ] ) ) {
+						$current->add_cap( $cap );
+					}
+				}
+				wp_set_current_user( $current_id );
+			}
+		}
+
 		update_option( self::OPTION, self::REPAIR_VERSION );
 	}
 
@@ -249,14 +305,54 @@ class StoreOwnerPermissions {
 	 * @return bool
 	 */
 	private function owner_already_ok( $owner_id ) {
-		if ( $owner_id <= 0 || is_super_admin( $owner_id ) ) {
+		if ( is_super_admin( $owner_id ) && $owner_id > 0 ) {
+			// Still check current user below via role caps.
+		} elseif ( $owner_id <= 0 ) {
+			$role = get_role( 'administrator' );
+			if ( $role && ( empty( $role->capabilities['edit_posts'] ) || empty( $role->capabilities['manage_woocommerce'] ) ) ) {
+				return false;
+			}
+			$current_id = get_current_user_id();
+			if ( $current_id > 0 && ! is_super_admin( $current_id ) && is_user_member_of_blog( $current_id, get_current_blog_id() ) ) {
+				$current = new \WP_User( $current_id );
+				if ( ( in_array( 'administrator', (array) $current->roles, true ) || in_array( 'shop_manager', (array) $current->roles, true ) )
+					&& ( empty( $current->allcaps['edit_posts'] ) || empty( $current->allcaps['manage_woocommerce'] ) ) ) {
+					return false;
+				}
+			}
 			return true;
 		}
 		if ( ! is_user_member_of_blog( $owner_id, get_current_blog_id() ) ) {
 			return false;
 		}
 		$user = new \WP_User( $owner_id );
-		return in_array( 'administrator', (array) $user->roles, true )
-			&& ! empty( $user->allcaps['manage_woocommerce'] );
+		if ( ! in_array( 'administrator', (array) $user->roles, true ) ) {
+			return false;
+		}
+		foreach ( array( 'manage_woocommerce', 'manage_options', 'edit_posts', 'edit_pages', 'upload_files', 'edit_products', 'switch_themes', 'list_users' ) as $cap ) {
+			if ( empty( $user->allcaps[ $cap ] ) ) {
+				return false;
+			}
+		}
+		$role = get_role( 'administrator' );
+		if ( $role ) {
+			foreach ( array( 'edit_posts', 'manage_options', 'manage_woocommerce' ) as $cap ) {
+				if ( empty( $role->capabilities[ $cap ] ) ) {
+					return false;
+				}
+			}
+		}
+		// A stripped current admin/shop_manager must also heal.
+		$current_id = get_current_user_id();
+		if ( $current_id > 0 && $current_id !== $owner_id && ! is_super_admin( $current_id )
+			&& is_user_member_of_blog( $current_id, get_current_blog_id() ) ) {
+			$current = new \WP_User( $current_id );
+			if ( ( in_array( 'administrator', (array) $current->roles, true )
+				|| in_array( 'shop_manager', (array) $current->roles, true ) )
+				&& ( empty( $current->allcaps['edit_posts'] ) || empty( $current->allcaps['manage_woocommerce'] ) ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.59
+Stable tag: 1.20.60
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.60 =
+* Store admin menu root fix: owner saw only Dashboard/Profile + Activity/Comments. Store administrator role/user core capabilities (edit_posts/pages, upload_files, switch_themes, list_users, manage_options etc.) are now repaired alongside WooCommerce caps, current stripped admin/shop_manager healed even when owner record differs, repair version bumped to re-sweep all stores, and owners landing on main-site wp-admin (subscriber there) redirect to their own store admin with full Products/WooCommerce/Marketing menu. Store dashboard keeps only WooCommerce Status widget.
 
 = 1.20.59 =
 * Marketing page clean: removed Products, Customers, Analytics and Emails cards (orders etc. is not marketing). Only Google Merchant, Coupons and Coupon Performance cards remain; those features stay in their own menus/pages.
