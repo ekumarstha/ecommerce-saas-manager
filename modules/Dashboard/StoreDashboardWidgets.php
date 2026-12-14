@@ -34,7 +34,11 @@
  *
  * User directive (v1.15.9): "Remove home also in woocommerce"
  * — hide the WooCommerce Home (wc-admin) submenu item from
- * store owners too. Orders/Customers/Coupons/Extensions stay.
+ * store owners too. Orders/Customers/Coupons stay.
+ *
+ * User directive (2026-12-13): "Remove extension" — remove
+ * WooCommerce Extensions (wc-addons) on every store site,
+ * super admins included; the main site keeps it if needed.
  *
  * User directive (v1.15.10): "Add there menu user dashboard /
  * Link" — add a "User Dashboard" link in the admin-bar
@@ -92,6 +96,8 @@ class StoreDashboardWidgets {
 		add_action( 'load-my-sites.php', array( $this, 'redirect_my_sites_to_dashboard' ) );
 		// Late priority so WooCommerce has registered its submenu.
 		add_action( 'admin_menu', array( $this, 'remove_woocommerce_status_settings_menu' ), 999 );
+		// Extensions removed on all stores, super admins included.
+		add_action( 'admin_menu', array( $this, 'remove_woocommerce_extensions_menu' ), 999 );
 		// Late priority so core has registered Dashboard > My Sites.
 		add_action( 'admin_menu', array( $this, 'remove_dashboard_my_sites_submenu' ), 999 );
 	}
@@ -125,6 +131,19 @@ class StoreDashboardWidgets {
 		remove_submenu_page( 'woocommerce', 'wc-admin' );
 		remove_submenu_page( 'woocommerce', 'wc-status' );
 		remove_submenu_page( 'woocommerce', 'wc-settings' );
+	}
+
+	/**
+	 * Remove WooCommerce > Extensions on every store subsite
+	 * for everyone, super admins included (user directive
+	 * 2026-12-13). The main site (blog_id 1) keeps it.
+	 */
+	public function remove_woocommerce_extensions_menu() {
+		if ( ! is_multisite() || get_current_blog_id() <= 1 ) {
+			return;
+		}
+
+		remove_submenu_page( 'woocommerce', 'wc-addons' );
 	}
 
 	/**
