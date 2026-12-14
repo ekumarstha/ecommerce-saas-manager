@@ -97,9 +97,13 @@ class StoreDashboardWidgets {
 		// Late priority so WooCommerce has registered its submenu.
 		add_action( 'admin_menu', array( $this, 'remove_woocommerce_status_settings_menu' ), 999 );
 		// Extensions removed on all stores, super admins included.
-		// Strongest priority + menu-order filters + CSS hide +
-		// direct-URL redirect (v1.20.50): it still showed for a
-		// super admin live, so no single removal is trusted.
+		// Root fix (v1.20.52): the visible item is WooCommerce's
+		// Marketplace React route (wc-admin&path=/extensions),
+		// not legacy wc-addons — the canonical
+		// woocommerce_show_addons_page filter (registered early
+		// in the plugin bootstrap, repeated here) stops it
+		// registering; the scans below match route + title too.
+		add_filter( 'woocommerce_show_addons_page', array( $this, 'show_addons_page' ), PHP_INT_MAX );
 		add_action( 'admin_menu', array( $this, 'remove_woocommerce_extensions_menu' ), PHP_INT_MAX );
 		add_filter( 'custom_menu_order', array( $this, 'strip_extensions_from_menu_order' ), PHP_INT_MAX );
 		add_filter( 'menu_order', array( $this, 'strip_extensions_from_menu_order' ), PHP_INT_MAX );
@@ -141,6 +145,43 @@ class StoreDashboardWidgets {
 	}
 
 	/**
+	 * WooCommerce's own switch for the Extensions/Marketplace
+	 * menu: false on every store subsite, untouched on main.
+	 *
+	 * @param bool $show Whether WooCommerce would show it.
+	 * @return bool
+	 */
+	public function show_addons_page( $show ) {
+		return $this->is_store_site() ? false : $show;
+	}
+
+	/**
+	 * Whether a menu item is WooCommerce Extensions, in any
+	 * spelling WooCommerce has used: legacy wc-addons slug,
+	 * Marketplace React route (wc-admin&path=/extensions or
+	 * tab=extensions), or an "Extensions" title under the
+	 * WooCommerce parent (count badge stripped by caller
+	 * normalization here). Pure logic, unit-tested.
+	 *
+	 * @param string $parent Parent menu slug ('' for top level).
+	 * @param string $title  Menu title, tags already stripped.
+	 * @param string $slug   Menu slug / route.
+	 * @return bool
+	 */
+	public static function is_extensions_menu_item( $parent, $title, $slug ) {
+		$slug  = strtolower( rawurldecode( (string) $slug ) );
+		$title = strtolower( trim( preg_replace( '/\s+/', ' ', (string) $title ) ) );
+		if ( false !== strpos( $slug, 'wc-addons' )
+			|| false !== strpos( $slug, 'path=/extensions' )
+			|| false !== strpos( $slug, 'tab=extensions' )
+			|| false !== strpos( $slug, 'woocommerce-marketplace' ) ) {
+			return true;
+		}
+		return 'woocommerce' === (string) $parent
+			&& ( 'extensions' === $title || 0 === strpos( $title, 'extensions ' ) );
+	}
+
+	/**
 	 * Remove WooCommerce > Extensions on every store subsite
 	 * for everyone, super admins included (user directive
 	 * 2026-12-13). The main site (blog_id 1) keeps it.
@@ -151,6 +192,7 @@ class StoreDashboardWidgets {
 		}
 
 		remove_submenu_page( 'woocommerce', 'wc-addons' );
+		remove_submenu_page( 'woocommerce', 'wc-admin&path=/extensions' );
 		remove_menu_page( 'wc-addons' );
 
 		// Belt and braces: scan EVERY submenu parent and the
@@ -163,10 +205,9 @@ class StoreDashboardWidgets {
 					continue;
 				}
 				foreach ( $items as $position => $item ) {
-					$slug  = isset( $item[2] ) ? strtolower( rawurldecode( (string) $item[2] ) ) : '';
-					$title = isset( $item[0] ) ? strtolower( trim( wp_strip_all_tags( (string) $item[0] ) ) ) : '';
-					if ( false !== strpos( $slug, 'wc-addons' )
-						|| ( 'extensions' === $title && false !== strpos( $slug, 'addon' ) ) ) {
+					$slug  = isset( $item[2] ) ? (string) $item[2] : '';
+					$title = isset( $item[0] ) ? wp_strip_all_tags( (string) $item[0] ) : '';
+					if ( self::is_extensions_menu_item( (string) $parent, $title, $slug ) ) {
 						unset( $submenu[ $parent ][ $position ] );
 					}
 				}
@@ -174,8 +215,9 @@ class StoreDashboardWidgets {
 		}
 		if ( is_array( $menu ) ) {
 			foreach ( $menu as $position => $item ) {
-				$slug = isset( $item[2] ) ? strtolower( rawurldecode( (string) $item[2] ) ) : '';
-				if ( false !== strpos( $slug, 'wc-addons' ) ) {
+				$slug  = isset( $item[2] ) ? (string) $item[2] : '';
+				$title = isset( $item[0] ) ? wp_strip_all_tags( (string) $item[0] ) : '';
+				if ( self::is_extensions_menu_item( '', $title, $slug ) ) {
 					unset( $menu[ $position ] );
 				}
 			}
@@ -205,7 +247,7 @@ class StoreDashboardWidgets {
 			array_filter(
 				$menu_order,
 				function ( $slug ) {
-					return false === strpos( rawurldecode( (string) $slug ), 'wc-addons' );
+					return ! StoreDashboardWidgets::is_extensions_menu_item( 'woocommerce', '', (string) $slug );
 				}
 			)
 		);
@@ -219,10 +261,11 @@ class StoreDashboardWidgets {
 		if ( ! $this->is_store_site() ) {
 			return;
 		}
-		echo '<style>#adminmenu a[href*="wc-addons"],#adminmenu li:has(>a[href*="wc-addons"]){display:none!important}</style>';
+		echo '<style>#adminmenu a[href*="wc-addons"],#adminmenu a[href*="path=%2Fextensions"],#adminmenu a[href*="path=/extensions"],#adminmenu a[href*="tab=extensions"]{display:none!important}</style>';
 		// Final visual guard: remove any Extensions link that
-		// still rendered (late JS-registered menus included).
-		echo '<script>document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll("#adminmenu a").forEach(function(a){var h=a.getAttribute("href")||"";if(h.indexOf("wc-addons")>-1){var li=a.closest("li");if(li){li.remove();}else{a.remove();}}});});</script>';
+		// still rendered (Marketplace route or title match
+		// inside the WooCommerce submenu).
+		echo '<script>document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll("#adminmenu a").forEach(function(a){var h="";try{h=decodeURIComponent(a.getAttribute("href")||"");}catch(e){h=a.getAttribute("href")||"";}var t=(a.textContent||"").trim().toLowerCase();var top=a.closest("li.menu-top");var inWoo=!!(top&&top.querySelector("a.menu-top")&&(top.querySelector("a.menu-top").textContent||"").trim().toLowerCase().indexOf("woocommerce")===0);if(h.indexOf("wc-addons")>-1||h.indexOf("path=/extensions")>-1||h.indexOf("tab=extensions")>-1||(inWoo&&(t==="extensions"||t.indexOf("extensions ")===0))){var li=a.closest("li");if(li){li.remove();}else{a.remove();}}});});</script>';
 	}
 
 	/**
@@ -233,7 +276,10 @@ class StoreDashboardWidgets {
 			return;
 		}
 		$page = isset( $_GET['page'] ) && is_scalar( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing check.
-		if ( 'wc-addons' === $page ) {
+		$path = isset( $_GET['path'] ) && is_scalar( $_GET['path'] ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing check.
+		$tab  = isset( $_GET['tab'] ) && is_scalar( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing check.
+		if ( 'wc-addons' === $page
+			|| ( 'wc-admin' === $page && ( 0 === strpos( $path, '/extensions' ) || 'extensions' === $tab ) ) ) {
 			wp_safe_redirect( admin_url( 'admin.php?page=wc-orders' ) );
 			exit;
 		}

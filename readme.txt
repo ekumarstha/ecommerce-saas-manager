@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.51
+Stable tag: 1.20.52
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.52 =
+* Extensions removal root fix: current WooCommerce builds the visible WooCommerce > Extensions item from its Marketplace class as a wc-admin React route (admin.php?page=wc-admin&path=/extensions), not the legacy wc-addons slug, so every wc-addons-only removal missed it live. The canonical woocommerce_show_addons_page filter now returns false on every store subsite and is registered at plugin-load time (before plugins_loaded, when WC_Admin_Menus evaluates it), so Extensions/Marketplace never registers on stores, super admins included; main site keeps it. Menu scan, menu-order filters, CSS/JS visual guard and direct-URL redirect now also match the Marketplace route and the Extensions title under WooCommerce. Matcher covered by a new unit test.
 
 = 1.20.51 =
 * Critical-error fix for store Analytics/Customers: all rendering, aggregation, menu replacement and actions are now wrapped in runtime guards (Throwable caught, clean notice instead of a critical error), request values are scalar-safe, and WooCommerce item/order/product method calls are existence-checked (including removing a call to the non-existent WC_Order_Item_Tax::get_rate_code()). Duplicate Payments/Marketing fixed: native menu items are now matched by every slug spelling (woocommerce-marketing, woocommerce-payments, wc-admin routes) plus title, our own items are de-duplicated, and Payments uses its own slug redirecting to WooCommerce Settings > Payments. Extensions removal strengthened: every submenu parent and the top-level menu are scanned, with CSS/JS visual removal as final guard, on all stores including super admins.

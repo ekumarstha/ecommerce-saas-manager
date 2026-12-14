@@ -3,7 +3,7 @@
  * Plugin Name: eCommerce SaaS Manager
  * Plugin URI: https://myecommercey.com/
  * Description: Network-activated SaaS manager for the MyEcommercey WordPress Multisite + WooCommerce platform. Central plans, subscriptions, websites, tenants, payments, domains and platform administration.
- * Version: 1.20.51
+ * Version: 1.20.52
  * Author: MyEcommercey
  * Author URI: https://myecommercey.com/
  * Text Domain: ecommerce-saas-manager
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.51' );
+define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.52' );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_FILE', __FILE__ );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -68,6 +68,33 @@ function ecommerce_saas_manager() {
 }
 
 add_action( 'plugins_loaded', array( ecommerce_saas_manager(), 'init' ) );
+
+/*
+ * WooCommerce Extensions must never register on a store site
+ * (user directive 2026-12-13, root fix v1.20.52). Current
+ * WooCommerce builds the visible "Extensions" item from its
+ * Marketplace class as a wc-admin React route
+ * (admin.php?page=wc-admin&path=/extensions), NOT the legacy
+ * wc-addons slug — so every wc-addons-only menu removal missed
+ * it live. WooCommerce's own switch is the
+ * woocommerce_show_addons_page filter, evaluated when
+ * WC_Admin_Menus is constructed; it must be registered at
+ * plugin-load time, before plugins_loaded, or it is too late.
+ * Returning false also stops the Marketplace class (and the
+ * hidden wc-addons subscriptions page) from registering at
+ * all. Main site keeps Extensions; stores never get it,
+ * super admins included.
+ */
+add_filter(
+	'woocommerce_show_addons_page',
+	function ( $show ) {
+		return ( function_exists( 'is_multisite' ) && is_multisite()
+			&& function_exists( 'get_current_blog_id' ) && get_current_blog_id() > 1 )
+			? false
+			: $show;
+	},
+	PHP_INT_MAX
+);
 
 /**
  * Default platform favicon (bundled square logo crop) for the main
