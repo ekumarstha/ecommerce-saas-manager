@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.60
+Stable tag: 1.20.61
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.61 =
+* Main wp-admin owner redirect loop fix (ERR_TOO_MANY_REDIRECTS after login): wp_safe_redirect() rejected the store-subdomain target host and silently fell back to main-site admin_url(), re-firing the 1.20.60 main-dashboard redirect forever. The store host is now explicitly allowed for that single trusted internal redirect, with host guard (target equal to current host+path refused), site guard (store must exist, be active, non-main, owner must be a member), and once guard (marker arg + 30s network transient, cleared when a store dashboard loads; a bounce-back renders instead of looping).
 
 = 1.20.60 =
 * Store admin menu root fix: owner saw only Dashboard/Profile + Activity/Comments. Store administrator role/user core capabilities (edit_posts/pages, upload_files, switch_themes, list_users, manage_options etc.) are now repaired alongside WooCommerce caps, current stripped admin/shop_manager healed even when owner record differs, repair version bumped to re-sweep all stores, and owners landing on main-site wp-admin (subscriber there) redirect to their own store admin with full Products/WooCommerce/Marketing menu. Store dashboard keeps only WooCommerce Status widget.

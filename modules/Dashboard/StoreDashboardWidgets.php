@@ -317,33 +317,166 @@ class StoreDashboardWidgets {
 
 
 	/**
+	 * Normalize a host for comparison: lowercase, no port,
+	 * no trailing dot. Pure logic, unit-tested.
+	 *
+	 * @param string $host Raw host (may include :port).
+	 * @return string
+	 */
+	public static function normalize_host( $host ) {
+		$host = strtolower( trim( (string) $host ) );
+		$host = preg_replace( '/:\d+$/', '', $host );
+		return rtrim( (string) $host, '.' );
+	}
+
+	/**
+	 * Would redirecting to $target_url bounce straight back to
+	 * the page being served? True when the target has no host,
+	 * a non-http(s) scheme, or the same host AND same path as
+	 * the current request — the ERR_TOO_MANY_REDIRECTS shape.
+	 * Pure logic, unit-tested.
+	 *
+	 * @param string $target_url   Candidate redirect target.
+	 * @param string $current_host Current request host.
+	 * @param string $current_path Current request path.
+	 * @return bool
+	 */
+	public static function is_redirect_loop_target( $target_url, $current_host, $current_path ) {
+		$parts = parse_url( (string) $target_url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- pure helper, no WP dependency.
+		if ( ! is_array( $parts ) || empty( $parts['host'] )
+			|| ! in_array( isset( $parts['scheme'] ) ? strtolower( $parts['scheme'] ) : '', array( 'http', 'https' ), true ) ) {
+			return true;
+		}
+		if ( self::normalize_host( $parts['host'] ) !== self::normalize_host( $current_host ) ) {
+			return false;
+		}
+		$target_path  = '/' . trim( isset( $parts['path'] ) ? $parts['path'] : '/', '/' ) . '/';
+		$current_path = '/' . trim( (string) $current_path, '/' ) . '/';
+		// /wp-admin/ and /wp-admin/index.php are the same screen.
+		$target_path  = str_replace( '/index.php/', '/', $target_path );
+		$current_path = str_replace( '/index.php/', '/', $current_path );
+		return $target_path === $current_path;
+	}
+
+	/**
 	 * Main-site wp-admin dashboard for a store owner: they are a
 	 * subscriber on blog 1, so the menu is Dashboard/Profile
 	 * only and widgets are Activity/Comments — the screenshot
 	 * regression. Redirect to their first owned store's
 	 * wp-admin (full Products/WooCommerce/Marketing menu), or
 	 * the owner dashboard when they have no store yet.
+	 *
+	 * Loop guards (ERR_TOO_MANY_REDIRECTS after login,
+	 * 2026-12-14): wp_safe_redirect() only allows the current
+	 * host by default, so a store-subdomain target was rejected
+	 * and silently fell back to main-site admin_url() — this
+	 * same screen — forever. Now: (host) the target host is
+	 * explicitly allowed for this one redirect and a target
+	 * equal to the current host+path is refused; (site) the
+	 * store must exist, be active, not be the main site, and
+	 * the owner must be a member of it (a non-member store
+	 * admin bounces back to the main site); (once) a marker
+	 * arg plus a short network transient mean a bounce-back
+	 * renders the dashboard instead of redirecting again. The
+	 * transient clears when a store dashboard actually loads.
 	 */
 	public function redirect_main_dashboard_to_store() {
-		if ( ! is_multisite() || ! is_user_logged_in() || is_super_admin()
-			|| get_current_blog_id() !== get_main_site_id() ) {
+		static $done = false;
+		if ( $done || ! is_multisite() || ! is_user_logged_in() || is_super_admin() ) {
+			return;
+		}
+		$user_id    = get_current_user_id();
+		$once_key   = 'esm_main_rd_' . $user_id;
+		$main_id    = get_main_site_id();
+		$current_id = get_current_blog_id();
+
+		if ( $current_id !== $main_id ) {
+			// A store dashboard loaded: the redirect worked,
+			// clear the once-guard for the next main visit.
+			delete_site_transient( $once_key );
 			return;
 		}
 		// Only redirect users who cannot administer the main site.
 		if ( current_user_can( 'edit_posts' ) ) {
 			return;
 		}
+		// Once-guard: already redirected (marker survived) or a
+		// redirect was attempted seconds ago and bounced back.
+		if ( isset( $_GET['esm_main_rd'] ) || get_site_transient( $once_key ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only loop marker.
+			return;
+		}
+		if ( isset( $_SERVER['REQUEST_METHOD'] )
+			&& 'GET' !== strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) ) {
+			return;
+		}
+
+		$current_host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+		$current_path = isset( $_SERVER['REQUEST_URI'] )
+			? (string) parse_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- path only.
+			: '/wp-admin/';
+
 		global $wpdb;
-		$blog_id = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- owner store lookup.
+		$blog_ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- owner store lookup.
 			$wpdb->prepare(
-				"SELECT blog_id FROM {$wpdb->base_prefix}saas_stores WHERE owner_id = %d AND blog_id > 1 ORDER BY id ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from base_prefix.
-				get_current_user_id()
+				"SELECT blog_id FROM {$wpdb->base_prefix}saas_stores WHERE owner_id = %d AND blog_id > 1 ORDER BY id ASC LIMIT 20", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from base_prefix.
+				$user_id
 			)
 		);
-		if ( $blog_id > 1 && get_site( $blog_id ) ) {
-			wp_safe_redirect( get_admin_url( $blog_id ) );
-		} else {
-			wp_safe_redirect( network_site_url( '/dashboard/' ) );
+
+		$target = '';
+		foreach ( (array) $blog_ids as $candidate ) {
+			$blog_id = (int) $candidate;
+			// Site guard: real, active, non-main store the
+			// owner actually belongs to.
+			if ( $blog_id <= 1 || $blog_id === $main_id ) {
+				continue;
+			}
+			$site = get_site( $blog_id );
+			if ( ! $site || empty( $site->domain )
+				|| ! empty( $site->archived ) || ! empty( $site->deleted ) || ! empty( $site->spam ) ) {
+				continue;
+			}
+			if ( ! is_user_member_of_blog( $user_id, $blog_id ) ) {
+				continue;
+			}
+			$url = get_admin_url( $blog_id );
+			// Host guard: never redirect onto this same screen
+			// (misconfigured store domain = main domain).
+			if ( self::is_redirect_loop_target( $url, $current_host, $current_path ) ) {
+				continue;
+			}
+			$target = $url;
+			break;
+		}
+		if ( '' === $target ) {
+			$target = network_site_url( '/dashboard/' );
+			if ( self::is_redirect_loop_target( $target, $current_host, $current_path ) ) {
+				return;
+			}
+		}
+
+		$done   = true;
+		$target = add_query_arg( 'esm_main_rd', 1, $target );
+		set_site_transient( $once_key, 1, 30 );
+
+		// Host guard (root cause): allow the store subdomain
+		// for this single trusted internal redirect, otherwise
+		// wp_safe_redirect() falls back to main admin_url()
+		// and this hook loops.
+		$target_host = self::normalize_host( (string) parse_url( $target, PHP_URL_HOST ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- host only.
+		$allow_host  = function ( $hosts ) use ( $target_host ) {
+			if ( '' !== $target_host && ! in_array( $target_host, (array) $hosts, true ) ) {
+				$hosts[] = $target_host;
+			}
+			return $hosts;
+		};
+		add_filter( 'allowed_redirect_hosts', $allow_host );
+		$redirected = wp_safe_redirect( $target );
+		remove_filter( 'allowed_redirect_hosts', $allow_host );
+		if ( ! $redirected ) {
+			// Render the dashboard rather than loop/exit blank.
+			delete_site_transient( $once_key );
+			return;
 		}
 		exit;
 	}
