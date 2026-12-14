@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.57
+Stable tag: 1.20.58
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,7 +210,7 @@ Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
 
-= 1.20.57 =
+= 1.20.58 =
 * Owner Google sign-in root fix: wp-login.php now shows "Continue with Google" on the main site and every store. A store owner signing in with Google gets a real WordPress admin session on that store (auth cookie set on the store host via the one-time completion token) and lands in wp-admin, honoring a same-host wp-admin redirect_to. Previously Google sign-in on a store subdomain only created a per-store customer session, so wp-admin and Google Merchant Connect could not work as the owner. The store My Account Google button now also establishes the WP session when the verified Google account is the store owner / administrator / shop manager. Super admins still sign in through Network Admin. Pair with MyEcommercey Google Merchant 1.1.0, which re-registers the Google wc-admin pages the Marketing menu cleanup had unregistered ("The requested page does not exist." for owners).
 
 = 1.20.56 =

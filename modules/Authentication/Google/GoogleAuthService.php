@@ -116,7 +116,7 @@ class GoogleAuthService {
 			'context'          => 'customer' === $context ? 'customer' : 'owner',
 		);
 		if ( '' !== $return_url ) {
-			$args['return'] = $return_url;
+			$args['rt'] = rtrim(strtr(base64_encode($return_url), '+/', '-_'), '=');
 		}
 		return add_query_arg( $args, home_url( '/' ) );
 	}
@@ -157,7 +157,7 @@ class GoogleAuthService {
 			'esm-google-auth',
 			'.esm-google-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;'
 			. 'padding:12px 16px;margin:0 0 14px;background:#fff;border:1.5px solid #d9e2f0;border-radius:12px;'
-			. 'color:#102344;font-weight:700;font-size:15px;line-height:1.2;text-decoration:none;cursor:pointer}'
+			. 'color:#102344;font-weight:700;font-size:15px;line-height:1.2;text-decoration:none;cursor:pointer;position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;min-height:48px}'
 			. '.esm-google-btn:hover{background:#f4f7fc;color:#102344;text-decoration:none}'
 			. '.esm-google-btn:focus-visible{outline:3px solid rgba(8,102,245,.35);outline-offset:2px}'
 			. '.esm-google-divider{display:flex;align-items:center;gap:12px;margin:4px 0 16px;color:#5b6b84;font-size:13px}'
@@ -337,6 +337,7 @@ class GoogleAuthService {
 	private function handle_start() {
 		$context = isset( $_GET['context'] ) ? sanitize_key( wp_unslash( $_GET['context'] ) ) : 'owner'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flow selector.
 		$context = 'customer' === $context ? 'customer' : 'owner';
+		if (!isset($_GET['return']) && isset($_GET['rt'])) { $d=base64_decode(strtr(sanitize_text_field(wp_unslash($_GET['rt'])), '-_', '+/')); if(false!==$d) $_GET['return']=$d; }
 
 		if ( ! $this->settings->is_configured() ) {
 			$this->fail_redirect( $context, get_current_blog_id(), 'not_configured' );
@@ -366,7 +367,7 @@ class GoogleAuthService {
 							'esm_google_start' => 1,
 							'context'          => 'customer',
 							'blog_id'          => $blog_id,
-							'return'           => $return,
+							'rt' => rtrim(strtr(base64_encode($return), '+/', '-_'), '='),
 						),
 						$main
 					)
@@ -399,7 +400,7 @@ class GoogleAuthService {
 							'esm_google_start' => 1,
 							'context'          => 'owner',
 							'blog_id'          => get_current_blog_id(),
-							'return'           => $return,
+							'rt' => rtrim(strtr(base64_encode($return), '+/', '-_'), '='),
 						),
 						network_home_url( '/' )
 					)
