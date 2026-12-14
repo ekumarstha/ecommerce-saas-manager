@@ -92,6 +92,10 @@ class GoogleAuthService {
 		add_action( 'init', array( $this, 'maybe_handle_request' ), 0 );
 		add_action( 'admin_init', array( $this, 'maybe_save_settings' ), 20 );
 		add_action( 'woocommerce_before_customer_login_form', array( $this, 'render_customer_button' ) );
+		// wp-login.php (main site + every store): owners sign in
+		// with Google and land in wp-admin with a real WP session.
+		add_action( 'login_form', array( $this, 'render_login_form_button' ) );
+		add_action( 'login_enqueue_scripts', array( $this, 'queue_css' ) );
 		add_shortcode( 'saas_google_signin', array( $this, 'shortcode' ) );
 	}
 
@@ -142,7 +146,7 @@ class GoogleAuthService {
 	/**
 	 * Queue the small button stylesheet once per request.
 	 */
-	private function queue_css() {
+	public function queue_css() {
 		if ( $this->css_queued ) {
 			return;
 		}
@@ -185,7 +189,10 @@ class GoogleAuthService {
 			return '';
 		}
 		if ( 'owner' === $context && ! is_main_site() ) {
-			return '';
+			// Store owner Google sign-in: WP admin session on
+			// this store, landing in wp-admin (not a customer
+			// session). See handle_start()/handle_callback().
+			return $this->button_html( 'owner', admin_url() );
 		}
 		return $this->button_html( $context );
 	}
@@ -204,6 +211,38 @@ class GoogleAuthService {
 		$return = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text.
 		echo $this->button_html( 'customer', $return ? $return : '' );
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- divider_html escapes its text.
+		echo $this->divider_html();
+	}
+
+	/**
+	 * wp-login.php: "Continue with Google" on the main site and
+	 * every store. Owner context always: a store owner signing in
+	 * with Google gets a WordPress admin session on that store
+	 * and lands in wp-admin — never only a per-store customer
+	 * session (2026-12-13 root cause: owner ekumarinusa Google
+	 * login on the store subdomain created a customer session,
+	 * so wp-admin / Google Merchant Connect could not work as
+	 * the owner). Honors redirect_to when it points at this
+	 * site's wp-admin, else wp-admin home.
+	 */
+	public function render_login_form_button() {
+		if ( ! $this->settings->is_configured() ) {
+			return;
+		}
+		$return = admin_url();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only redirect target, validated below.
+		$redirect_to = isset( $_REQUEST['redirect_to'] ) ? esc_url_raw( wp_unslash( $_REQUEST['redirect_to'] ) ) : '';
+		if ( '' !== $redirect_to ) {
+			$validated = $this->validate_return_url( get_current_blog_id(), $redirect_to );
+			// validate_return_url falls back to My Account on a
+			// foreign host; only honor same-host wp-admin targets.
+			if ( false !== strpos( $validated, '/wp-admin' ) ) {
+				$return = $validated;
+			}
+		}
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text.
+		echo $this->button_html( 'owner', $return );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- divider_html escapes its text.
 		echo $this->divider_html();
 	}
@@ -335,12 +374,42 @@ class GoogleAuthService {
 				exit;
 			}
 		} else {
-			if ( ! is_main_site() ) {
-				wp_redirect( add_query_arg( array( 'esm_google_start' => 1, 'context' => 'owner' ), network_home_url( '/' ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- network main site URL.
+			if ( is_main_site() && isset( $_GET['blog_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- validated below.
+				// Main-site hop from a store wp-login.php: carry
+				// the store + wp-admin return through the flow so
+				// the callback can mint a store completion token
+				// and the WP session cookie is set on the store
+				// host (owner lands in that store's wp-admin).
+				$blog_id = absint( $_GET['blog_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- validated below.
+				$return  = isset( $_GET['return'] ) ? esc_url_raw( wp_unslash( $_GET['return'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- validated below.
+				if ( $blog_id <= 0 || ! get_site( $blog_id ) || (int) get_main_site_id() === $blog_id ) {
+					$blog_id = get_main_site_id();
+					$return  = '';
+				} else {
+					$return = $this->validate_admin_return_url( $blog_id, $return );
+				}
+			} elseif ( ! is_main_site() ) {
+				// Store hop: hand off to the main site start
+				// endpoint (single OAuth callback host), carrying
+				// this store + the wp-admin return URL.
+				$return = isset( $_GET['return'] ) ? esc_url_raw( wp_unslash( $_GET['return'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- validated on the main site.
+				wp_redirect( // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- network main site URL.
+					add_query_arg(
+						array(
+							'esm_google_start' => 1,
+							'context'          => 'owner',
+							'blog_id'          => get_current_blog_id(),
+							'return'           => $return,
+						),
+						network_home_url( '/' )
+					)
+				);
 				exit;
+			} else {
+				$blog_id = get_main_site_id();
+				$return  = isset( $_GET['return'] ) ? esc_url_raw( wp_unslash( $_GET['return'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- validated below.
+				$return  = '' !== $return ? $this->validate_admin_return_url( $blog_id, $return ) : '';
 			}
-			$blog_id = get_main_site_id();
-			$return  = '';
 		}
 
 		$state    = self::base64url( random_bytes( 32 ) );
@@ -449,7 +518,35 @@ class GoogleAuthService {
 				$this->log( 'google.owner_failed', $context, $blog_id, $result->get_error_code() );
 				$this->fail_redirect( 'owner', $blog_id, 'failed' );
 			}
-			wp_safe_redirect( $result['redirect_url'] );
+			$store_user_id = isset( $result['user']['id'] ) ? (int) $result['user']['id'] : get_current_user_id();
+			if ( (int) get_main_site_id() !== $blog_id && $this->user_can_admin_store( $store_user_id, $blog_id ) ) {
+				// Started on a store wp-login.php: hand a one-time
+				// completion token to the store so the WP auth
+				// cookie is set on the store host and the owner
+				// lands in that store's wp-admin as themselves.
+				$user_id = $store_user_id;
+				$token   = self::base64url( random_bytes( 32 ) );
+				$payload = $this->security->encrypt(
+					wp_json_encode(
+						array(
+							'context'    => 'owner_store',
+							'blog_id'    => $blog_id,
+							'return_url' => isset( $flow['return_url'] ) ? (string) $flow['return_url'] : '',
+							'user_id'    => $user_id,
+							'profile'    => $profile,
+							'created'    => time(),
+						)
+					)
+				);
+				if ( false === $payload ) {
+					$this->fail_redirect( 'owner', $blog_id, 'failed' );
+				}
+				set_site_transient( $this->transient_key( 'complete', $token ), $payload, self::COMPLETE_TTL );
+				wp_redirect( add_query_arg( 'esm_google_complete', $token, get_home_url( $blog_id, '/' ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- the store's own home URL.
+				exit;
+			}
+			$return = isset( $flow['return_url'] ) ? (string) $flow['return_url'] : '';
+			wp_safe_redirect( '' !== $return ? $return : $result['redirect_url'] );
 			exit;
 		}
 
@@ -498,7 +595,25 @@ class GoogleAuthService {
 			$this->fail_redirect( 'customer', $blog_id, 'failed' );
 		}
 
-		$profile  = (array) $flow['profile'];
+		$profile = (array) $flow['profile'];
+
+		// Owner completion (store wp-login.php Google sign-in):
+		// establish the WordPress session on this store host and
+		// land in wp-admin. Membership/ownership is verified
+		// here, on the store, before any session is set.
+		if ( 'owner_store' === ( $flow['context'] ?? '' ) ) {
+			$user_id = isset( $flow['user_id'] ) ? (int) $flow['user_id'] : 0;
+			if ( $user_id <= 0 || ! $this->user_can_admin_store( $user_id, $blog_id ) ) {
+				$this->log( 'google.owner_store_denied', 'owner', $blog_id, 'not_member' );
+				$this->fail_redirect( 'owner', $blog_id, 'failed' );
+			}
+			$this->establish_wp_session( $user_id );
+			$this->log( 'google.owner_store_login', 'owner', $blog_id, 'ok' );
+			$return = $this->validate_admin_return_url( $blog_id, isset( $flow['return_url'] ) ? (string) $flow['return_url'] : '' );
+			wp_safe_redirect( $return );
+			exit;
+		}
+
 		$customer = $this->customer_auth->resolve_social_customer(
 			$blog_id,
 			'google',
@@ -517,6 +632,19 @@ class GoogleAuthService {
 
 		$this->customer_auth->start_session( $blog_id, $customer, true, 'Google sign-in' );
 		$this->log( 'google.customer_login', 'customer', $blog_id, 'ok' );
+
+		// Store owner / shop manager signing in with Google on
+		// their own store (My Account button): also establish
+		// the WordPress admin session, so wp-admin and Google
+		// Merchant Connect work as the owner instead of leaving
+		// them with only a customer session. Matched by Google
+		// subject or verified email against wp_users, and only
+		// when that user actually admins this store.
+		$wp_user = $this->wp_user_for_profile( $profile );
+		if ( $wp_user && $this->user_can_admin_store( (int) $wp_user->ID, $blog_id ) ) {
+			$this->establish_wp_session( (int) $wp_user->ID );
+			$this->log( 'google.owner_wp_session', 'customer', $blog_id, 'ok' );
+		}
 
 		$return = $this->validate_return_url( $blog_id, isset( $flow['return_url'] ) ? (string) $flow['return_url'] : '' );
 		wp_safe_redirect( $return );
@@ -619,6 +747,143 @@ class GoogleAuthService {
 	// -----------------------------------------------------------------
 	// Helpers
 	// -----------------------------------------------------------------
+
+	/**
+	 * Validate a wp-admin return URL against a site's own host.
+	 * Anything else falls back to that site's wp-admin home.
+	 *
+	 * @param int    $blog_id Site ID.
+	 * @param string $return Candidate return URL.
+	 * @return string Safe absolute wp-admin URL on the site host.
+	 */
+	private function validate_admin_return_url( $blog_id, $return ) {
+		$default = get_admin_url( $blog_id );
+		$return  = trim( (string) $return );
+		if ( '' === $return ) {
+			return $default;
+		}
+		$home_parts   = wp_parse_url( get_home_url( $blog_id, '/' ) );
+		$return_parts = wp_parse_url( $return );
+		if ( empty( $home_parts['host'] ) || empty( $return_parts['host'] )
+			|| strtolower( $home_parts['host'] ) !== strtolower( $return_parts['host'] ) ) {
+			return $default;
+		}
+		$path = isset( $return_parts['path'] ) ? $return_parts['path'] : '/wp-admin/';
+		if ( false === strpos( $path, '/wp-admin' ) ) {
+			return $default;
+		}
+		$url = $home_parts['scheme'] . '://' . $home_parts['host']
+			. ( ! empty( $home_parts['port'] ) ? ':' . (int) $home_parts['port'] : '' )
+			. $path;
+		if ( ! empty( $return_parts['query'] ) ) {
+			$url .= '?' . $return_parts['query'];
+		}
+		return $url;
+	}
+
+	/**
+	 * WP user matching a verified Google profile (subject link
+	 * first, then verified email), or null.
+	 *
+	 * @param array $profile Verified Google profile.
+	 * @return \WP_User|null
+	 */
+	private function wp_user_for_profile( $profile ) {
+		$sub = isset( $profile['sub'] ) ? sanitize_text_field( (string) $profile['sub'] ) : '';
+		if ( '' !== $sub ) {
+			$linked = get_users(
+				array(
+					'meta_key'   => 'ecommerce_saas_manager_google_sub', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one-row lookup by unique subject.
+					'meta_value' => $sub, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one-row lookup by unique subject.
+					'number'     => 1,
+					'fields'     => 'all',
+				)
+			);
+			if ( $linked ) {
+				return $linked[0];
+			}
+		}
+		$email = isset( $profile['email'] ) ? sanitize_email( (string) $profile['email'] ) : '';
+		if ( '' !== $email && is_email( $email ) ) {
+			$user = get_user_by( 'email', $email );
+			if ( $user ) {
+				$existing_sub = (string) get_user_meta( (int) $user->ID, 'ecommerce_saas_manager_google_sub', true );
+				if ( '' === $existing_sub || $existing_sub === $sub ) {
+					return $user;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * May this WP user administer this store? Store owner
+	 * (saas_stores.owner_id) or a member holding administrator /
+	 * shop_manager / manage_woocommerce on the store. Super
+	 * admins are excluded: they sign in through Network Admin,
+	 * matching login_with_google().
+	 *
+	 * @param int $user_id WP user ID.
+	 * @param int $blog_id Store site ID.
+	 * @return bool
+	 */
+	private function user_can_admin_store( $user_id, $blog_id ) {
+		$user_id = (int) $user_id;
+		$blog_id = (int) $blog_id;
+		if ( $user_id <= 0 || $blog_id <= 0 || ! get_userdata( $user_id ) || is_super_admin( $user_id ) ) {
+			return false;
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- owner lookup.
+		$owner_id = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT owner_id FROM {$wpdb->base_prefix}saas_stores WHERE blog_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from base_prefix.
+				$blog_id
+			)
+		);
+		if ( $owner_id === $user_id ) {
+			// Owner of record: ensure membership + administrator
+			// so the session actually opens wp-admin (repair in
+			// the Google Merchant plugin / StoreOwnerPermissions
+			// also grants the WooCommerce caps).
+			if ( ! is_user_member_of_blog( $user_id, $blog_id ) ) {
+				add_user_to_blog( $blog_id, $user_id, 'administrator' );
+			}
+			return true;
+		}
+		if ( ! is_user_member_of_blog( $user_id, $blog_id ) ) {
+			return false;
+		}
+		$switched = false;
+		if ( get_current_blog_id() !== $blog_id ) {
+			switch_to_blog( $blog_id );
+			$switched = true;
+		}
+		$user = new \WP_User( $user_id );
+		$can  = in_array( 'administrator', (array) $user->roles, true )
+			|| in_array( 'shop_manager', (array) $user->roles, true )
+			|| ! empty( $user->allcaps['manage_woocommerce'] );
+		if ( $switched ) {
+			restore_current_blog();
+		}
+		return $can;
+	}
+
+	/**
+	 * Establish a WordPress session (auth cookie on this host).
+	 *
+	 * @param int $user_id WP user ID.
+	 */
+	private function establish_wp_session( $user_id ) {
+		$user_id = (int) $user_id;
+		wp_set_current_user( $user_id );
+		wp_set_auth_cookie( $user_id, true );
+		$user = get_userdata( $user_id );
+		if ( $user ) {
+			/** This action is documented in wp-includes/user.php */
+			do_action( 'wp_login', $user->user_login, $user );
+		}
+	}
 
 	/**
 	 * Validate a customer return URL against the store's own host.

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.56
+Stable tag: 1.20.57
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.57 =
+* Owner Google sign-in root fix: wp-login.php now shows "Continue with Google" on the main site and every store. A store owner signing in with Google gets a real WordPress admin session on that store (auth cookie set on the store host via the one-time completion token) and lands in wp-admin, honoring a same-host wp-admin redirect_to. Previously Google sign-in on a store subdomain only created a per-store customer session, so wp-admin and Google Merchant Connect could not work as the owner. The store My Account Google button now also establishes the WP session when the verified Google account is the store owner / administrator / shop manager. Super admins still sign in through Network Admin. Pair with MyEcommercey Google Merchant 1.1.0, which re-registers the Google wc-admin pages the Marketing menu cleanup had unregistered ("The requested page does not exist." for owners).
 
 = 1.20.56 =
 * Store owner permissions root fix: Google Merchant worked for the super admin but was "not allowed" for the store owner (Google login) — super admins bypass capability checks, so missing WooCommerce capabilities on a store only break owners. A self-healing repair now runs on init (wp-admin and REST, so the Google setup screen's endpoints pass) for every store: administrator and shop_manager roles get the full WooCommerce capability set (manage_woocommerce, view_woocommerce_reports, orders, products, coupons, product terms, manage_options), and the store owner is ensured as a member with the administrator role plus the same caps granted directly on the user, so a stripped role can never lock an owner out again. A one-time sweep repairs all existing stores on super admin visit, provisioning grants the caps up front for new stores, and the current-user object is refreshed so the repair applies without re-login. No network capabilities are granted; main site untouched.
