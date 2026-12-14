@@ -24,6 +24,7 @@ use EcommerceSaasManager\Modules\Dashboard\NetworkListColumns;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
 use EcommerceSaasManager\Modules\Dashboard\StoreAnalyticsAdminPage;
 use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
+use EcommerceSaasManager\Modules\Dashboard\StoreOwnerPermissions;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
 use EcommerceSaasManager\Modules\Email\BillingNotifier;
 use EcommerceSaasManager\Modules\Email\EmailWrapper;
@@ -487,6 +488,19 @@ final class Plugin {
 			$store_analytics_admin->register();
 		} catch ( \Throwable $e ) {
 			$this->logger->error( 'store_analytics_admin', 'Register failed: ' . $e->getMessage() );
+		}
+		// Store owner permissions (v1.20.56): Google Merchant worked
+		// for the super admin but "not allowed" for the owner —
+		// super admins bypass capability checks, so missing
+		// manage_woocommerce etc. on the store administrator/
+		// shop_manager roles or the owner user only breaks owners.
+		// Self-healing repair on init (admin + REST) per store,
+		// one-time sweep of all stores on super admin visit.
+		try {
+			$store_owner_permissions = new StoreOwnerPermissions();
+			$store_owner_permissions->register();
+		} catch ( \Throwable $e ) {
+			$this->logger->error( 'store_owner_permissions', 'Register failed: ' . $e->getMessage() );
 		}
 
 		// Website provisioning engine (v1.5.0): idempotent generation

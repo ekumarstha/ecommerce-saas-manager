@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.55
+Stable tag: 1.20.56
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.56 =
+* Store owner permissions root fix: Google Merchant worked for the super admin but was "not allowed" for the store owner (Google login) — super admins bypass capability checks, so missing WooCommerce capabilities on a store only break owners. A self-healing repair now runs on init (wp-admin and REST, so the Google setup screen's endpoints pass) for every store: administrator and shop_manager roles get the full WooCommerce capability set (manage_woocommerce, view_woocommerce_reports, orders, products, coupons, product terms, manage_options), and the store owner is ensured as a member with the administrator role plus the same caps granted directly on the user, so a stripped role can never lock an owner out again. A one-time sweep repairs all existing stores on super admin visit, provisioning grants the caps up front for new stores, and the current-user object is refreshed so the repair applies without re-login. No network capabilities are granted; main site untouched.
 
 = 1.20.53 =
 * Analytics nice clean mobile: tabs are one compact horizontal-scroll row (active tab auto-scrolled into view, no 4-row wrap), date-range picker stays on one line with short "7 Days / 30 Days / 90 Days / 365 Days" labels, and stat cards are compact 2-column with smaller padding/numbers and single-line labels. Desktop tabs wrap cleanly with pill styling.

@@ -16,6 +16,7 @@
 namespace EcommerceSaasManager\Modules\Provisioning;
 
 use EcommerceSaasManager\Modules\Customers\CustomerTables;
+use EcommerceSaasManager\Modules\Dashboard\StoreOwnerPermissions;
 use EcommerceSaasManager\Permissions\Capabilities;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -993,6 +994,15 @@ trait ContentSetupTrait {
 
 		$user = new \WP_User( $owner_id );
 		$user->add_cap( Capabilities::MANAGE_OWN_STORES );
+
+		// Full WooCommerce caps on roles + owner user up front
+		// (v1.20.56): without manage_woocommerce the owner gets
+		// "not allowed" in Google Merchant / Woo settings while
+		// the super admin (capability bypass) sees it working.
+		try {
+			( new StoreOwnerPermissions() )->repair_store( (int) $ctx['blog_id'], $owner_id );
+		} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- init repair retries on first owner visit.
+		}
 
 		return array( 'owner_id' => $owner_id, 'role' => 'administrator' );
 	}
