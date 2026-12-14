@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.61
+Stable tag: 1.20.62
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.62 =
+* Hide WordPress admin toolbar on store frontends (mobile top no longer clipped); wp-admin unchanged, html margin removed.
 
 = 1.20.61 =
 * Main wp-admin owner redirect loop fix (ERR_TOO_MANY_REDIRECTS after login): wp_safe_redirect() rejected the store-subdomain target host and silently fell back to main-site admin_url(), re-firing the 1.20.60 main-dashboard redirect forever. The store host is now explicitly allowed for that single trusted internal redirect, with host guard (target equal to current host+path refused), site guard (store must exist, be active, non-main, owner must be a member), and once guard (marker arg + 30s network transient, cleared when a store dashboard loads; a bounce-back renders instead of looping).

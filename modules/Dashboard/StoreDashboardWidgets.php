@@ -119,6 +119,26 @@ class StoreDashboardWidgets {
 		add_action( 'admin_init', array( $this, 'redirect_extensions_page' ), 1 );
 		// Late priority so core has registered Dashboard > My Sites.
 		add_action( 'admin_menu', array( $this, 'remove_dashboard_my_sites_submenu' ), 999 );
+		// No WordPress admin toolbar on store frontends (mobile top
+		// clipped under it); wp-admin keeps its toolbar.
+		add_filter( 'show_admin_bar', array( $this, 'hide_frontend_admin_bar' ), PHP_INT_MAX );
+		add_action( 'wp_head', array( $this, 'frontend_admin_bar_css' ), PHP_INT_MAX );
+	}
+
+	/** Store frontend only: hide WP toolbar, keep wp-admin. */
+	public function hide_frontend_admin_bar( $show ) {
+		if ( is_admin() || ! is_multisite() || is_main_site() ) {
+			return $show;
+		}
+		return false;
+	}
+
+	/** Kill core html margin-top the toolbar would have added. */
+	public function frontend_admin_bar_css() {
+		if ( is_admin() || ! is_multisite() || is_main_site() ) {
+			return;
+		}
+		echo '<style id="esm-no-frontend-admin-bar">html{margin-top:0!important}#wpadminbar{display:none!important}body.admin-bar{margin-top:0!important}</style>' . "\n";
 	}
 
 	/**
