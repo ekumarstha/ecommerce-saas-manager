@@ -97,7 +97,14 @@ class StoreDashboardWidgets {
 		// Late priority so WooCommerce has registered its submenu.
 		add_action( 'admin_menu', array( $this, 'remove_woocommerce_status_settings_menu' ), 999 );
 		// Extensions removed on all stores, super admins included.
-		add_action( 'admin_menu', array( $this, 'remove_woocommerce_extensions_menu' ), 999 );
+		// Strongest priority + menu-order filters + CSS hide +
+		// direct-URL redirect (v1.20.50): it still showed for a
+		// super admin live, so no single removal is trusted.
+		add_action( 'admin_menu', array( $this, 'remove_woocommerce_extensions_menu' ), PHP_INT_MAX );
+		add_filter( 'custom_menu_order', array( $this, 'strip_extensions_from_menu_order' ), PHP_INT_MAX );
+		add_filter( 'menu_order', array( $this, 'strip_extensions_from_menu_order' ), PHP_INT_MAX );
+		add_action( 'admin_head', array( $this, 'hide_extensions_menu_css' ), PHP_INT_MAX );
+		add_action( 'admin_init', array( $this, 'redirect_extensions_page' ), 1 );
 		// Late priority so core has registered Dashboard > My Sites.
 		add_action( 'admin_menu', array( $this, 'remove_dashboard_my_sites_submenu' ), 999 );
 	}
@@ -139,11 +146,79 @@ class StoreDashboardWidgets {
 	 * 2026-12-13). The main site (blog_id 1) keeps it.
 	 */
 	public function remove_woocommerce_extensions_menu() {
-		if ( ! is_multisite() || get_current_blog_id() <= 1 ) {
+		if ( ! $this->is_store_site() ) {
 			return;
 		}
 
 		remove_submenu_page( 'woocommerce', 'wc-addons' );
+
+		// Belt and braces: drop any WooCommerce submenu entry
+		// pointing at Extensions, whatever slug spelling or
+		// late registration WooCommerce used.
+		global $submenu;
+		if ( ! empty( $submenu['woocommerce'] ) && is_array( $submenu['woocommerce'] ) ) {
+			foreach ( $submenu['woocommerce'] as $position => $item ) {
+				$slug = isset( $item[2] ) ? rawurldecode( (string) $item[2] ) : '';
+				if ( false !== strpos( $slug, 'wc-addons' ) ) {
+					unset( $submenu['woocommerce'][ $position ] );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Whether the current site is a store subsite.
+	 *
+	 * @return bool
+	 */
+	private function is_store_site() {
+		return is_multisite() && get_current_blog_id() > 1;
+	}
+
+	/**
+	 * Strip Extensions from any custom menu order on stores.
+	 *
+	 * @param array|bool $menu_order Menu order list.
+	 * @return array|bool
+	 */
+	public function strip_extensions_from_menu_order( $menu_order ) {
+		if ( ! $this->is_store_site() || ! is_array( $menu_order ) ) {
+			return $menu_order;
+		}
+		return array_values(
+			array_filter(
+				$menu_order,
+				function ( $slug ) {
+					return false === strpos( rawurldecode( (string) $slug ), 'wc-addons' );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Last-resort CSS hide for the Extensions menu link on
+	 * stores (everyone, super admins included).
+	 */
+	public function hide_extensions_menu_css() {
+		if ( ! $this->is_store_site() ) {
+			return;
+		}
+		echo '<style>#adminmenu a[href*="wc-addons"]{display:none!important}</style>';
+	}
+
+	/**
+	 * Direct Extensions URL on a store redirects to Orders.
+	 */
+	public function redirect_extensions_page() {
+		if ( ! $this->is_store_site() || ! is_user_logged_in() ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing check.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		if ( 'wc-addons' === $page ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=wc-orders' ) );
+			exit;
+		}
 	}
 
 	/**
