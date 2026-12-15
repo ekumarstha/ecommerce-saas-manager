@@ -77,6 +77,19 @@ class MainRedirectGuardTest extends TestCase {
 		);
 	}
 
+	public function test_main_my_account_goes_to_owner_dashboard_or_login() {
+		// Logged-in owner (incl. after QuickBooks Connect):
+		// owner dashboard, never main WooCommerce My Account.
+		$this->assertSame(
+			'/dashboard/?section=websites',
+			StoreDashboardWidgets::main_my_account_redirect_path( true )
+		);
+		$this->assertSame(
+			'/get-started/#login',
+			StoreDashboardWidgets::main_my_account_redirect_path( false )
+		);
+	}
+
 	public function test_normalize_host_strips_port_case_and_dot() {
 		$this->assertSame( 'shopeyai.com', StoreDashboardWidgets::normalize_host( 'Shopeyai.com:443' ) );
 		$this->assertSame( 'arriba.myecommercey.com', StoreDashboardWidgets::normalize_host( 'arriba.myecommercey.com.' ) );

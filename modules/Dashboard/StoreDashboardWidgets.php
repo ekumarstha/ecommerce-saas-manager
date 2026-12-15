@@ -106,6 +106,11 @@ class StoreDashboardWidgets {
 		// Dashboard/Profile + Activity (subscriber there);
 		// send them to their own store admin instead.
 		add_action( 'load-index.php', array( $this, 'redirect_main_dashboard_to_store' ) );
+		// Main site is the platform, not a store: its WooCommerce
+		// My Account page must never be the landing page (e.g.
+		// after QuickBooks Connect). Owners go to the owner
+		// dashboard to open their store; guests to Get Started.
+		add_action( 'template_redirect', array( $this, 'redirect_main_my_account_to_dashboard' ), 2 );
 		// Late priority so WooCommerce has registered its submenu.
 		add_action( 'admin_menu', array( $this, 'remove_woocommerce_status_settings_menu' ), 999 );
 		// wc-admin is the router for Google Merchant and other Woo pages.
@@ -337,6 +342,49 @@ class StoreDashboardWidgets {
 			wp_safe_redirect( admin_url( 'admin.php?page=wc-orders' ) );
 			exit;
 		}
+	}
+
+	/**
+	 * Where main-site My Account sends people (pure logic).
+	 *
+	 * @param bool $logged_in Whether a user is signed in.
+	 * @return string Path on the main site.
+	 */
+	public static function main_my_account_redirect_path( $logged_in ) {
+		return $logged_in ? '/dashboard/?section=websites' : '/get-started/#login';
+	}
+
+	/**
+	 * Main-site My Account -> owner dashboard (logged in) or
+	 * Get Started login (guest). Store My Account pages are
+	 * untouched — customers/owners use those normally, and
+	 * QuickBooks Connect returns to the store's own QuickBooks
+	 * Sync page. Super admins included: the main site is not a
+	 * store. Escape hatch ?esm_my_account=1 for debugging.
+	 */
+	public function redirect_main_my_account_to_dashboard() {
+		if ( ! is_multisite() || ! is_main_site() || is_admin() ) {
+			return;
+		}
+		if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( defined( 'DOING_CRON' ) && DOING_CRON ) || ( defined( 'DOING_AJAX' ) && DOING_AJAX ) ) {
+			return;
+		}
+		if ( isset( $_GET['esm_my_account'] ) || isset( $_GET['mqbs_oauth_callback'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing guards.
+			return;
+		}
+		if ( isset( $_SERVER['REQUEST_METHOD'] )
+			&& 'GET' !== strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) ) {
+			return;
+		}
+		$is_account = function_exists( 'is_account_page' ) && is_account_page();
+		if ( ! $is_account && function_exists( 'is_page' ) ) {
+			$is_account = is_page( 'my-account' );
+		}
+		if ( ! $is_account ) {
+			return;
+		}
+		wp_safe_redirect( network_site_url( self::main_my_account_redirect_path( is_user_logged_in() ) ) );
+		exit;
 	}
 
 	/**
