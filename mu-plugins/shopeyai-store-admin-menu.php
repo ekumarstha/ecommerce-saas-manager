@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.9
+ * Version: 1.0.10
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -740,6 +740,7 @@ function shopeyai_admin_color_css() {
 	.wp-core-ui .button-primary:hover,.wp-core-ui .button-primary:focus{background:' . $p['navy'] . ';border-color:' . $p['navy'] . ';color:#fff}
 	a{color:' . $p['blue'] . '}
 	a:hover,a:focus{color:' . $p['navy'] . '}
+	#contextual-help-link-wrap{display:none!important}
 	#adminmenu li.esm-menu-group{margin:14px 0 4px;pointer-events:none}
 	#adminmenu li.esm-menu-group>a{padding:4px 12px;cursor:default;background:transparent!important;text-align:left!important}
 	#adminmenu li.esm-menu-group .wp-menu-name{font-size:13px;font-weight:700;letter-spacing:.08em;text-align:left;color:' . $p['muted'] . ';text-transform:uppercase;padding:0}
@@ -787,6 +788,21 @@ function shopeyai_admin_color_css() {
 		. '});</script>' . "\n";
 }
 add_action( 'admin_head', 'shopeyai_admin_color_css', PHP_INT_MAX );
+
+/**
+ * Remove the top Help (?) icon/tab from wp-admin: no
+ * contextual help tabs are registered, and the link wrap
+ * is hidden in the admin CSS above as a belt-and-braces
+ * guard for screens that add help late. Screen Options
+ * is untouched. Help & Support menu stays.
+ */
+function shopeyai_remove_admin_help_icon( $screen ) {
+	if ( $screen && method_exists( $screen, 'remove_help_tabs' ) ) {
+		$screen->remove_help_tabs();
+	}
+}
+add_action( 'current_screen', 'shopeyai_remove_admin_help_icon', PHP_INT_MAX );
+add_filter( 'contextual_help', '__return_empty_string', PHP_INT_MAX );
 
 /**
  * Same palette on the login screen.

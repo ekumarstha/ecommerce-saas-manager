@@ -145,4 +145,13 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$this->assertStringContainsString( 'a.setAttribute("target","_blank")', $src );
 		$this->assertStringContainsString( 'noopener noreferrer', $src );
 	}
+
+	public function test_admin_help_icon_removed() {
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-store-admin-menu.php' );
+		$this->assertStringContainsString( 'remove_help_tabs', $src );
+		$this->assertStringContainsString( "'contextual_help', '__return_empty_string'", $src );
+		$this->assertStringContainsString( '#contextual-help-link-wrap{display:none!important}', $src );
+		// Help & Support menu item itself stays.
+		$this->assertContains( 'esm-help-support', shopeyai_store_menu_order_slugs() );
+	}
 }
