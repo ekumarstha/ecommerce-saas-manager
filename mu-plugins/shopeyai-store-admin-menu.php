@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.2
+ * Version: 1.0.3
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -14,18 +14,18 @@
  * and the main site keep the default menu):
  *   Dashboard
  *   SHOP MANAGEMENT: Orders, Products, Customers, Analytics,
- *     Marketing, Coupons, Settings (WooCommerce Settings)
- *   WEBSITE MANAGEMENT: Appearance, Pages, Posts, Media,
- *     Comments
+ *     Marketing, Coupons, Shop Settings (WooCommerce Settings)
+ *   WEBSITE MANAGEMENT: Pages, Posts, Media, Comments
  *   ADMINISTRATION: Users, Subscription, Billing & Invoices,
- *     Settings, Tools, Help & Support
+ *     Settings (Appearance is the last item in its submenu),
+ *     Tools, Help & Support
  *   View site
  * Existing pages/submenus keep working: Orders/Customers/
  * Coupons are promoted from the WooCommerce submenu (same
- * slugs), Products/Appearance/Pages/Posts/Media/Comments/
- * Users/Tools/Settings keep their submenus, WooCommerce
- * Settings is Shop Management > Settings; Payments moves
- * under Administration Settings. Unknown top-level
+ * slugs), Products/Pages/Posts/Media/Comments/Users/Tools/
+ * Settings keep their submenus, WooCommerce Settings is
+ * Shop Management > Shop Settings; Payments and Appearance
+ * (last) sit inside the Administration Settings submenu. Unknown top-level
  * items from other plugins are kept after Help & Support so
  * nothing becomes unreachable.
  */
@@ -52,7 +52,6 @@ function shopeyai_store_menu_order_slugs() {
 		'edit.php?post_type=shop_coupon',
 		'wc-settings',
 		'esm-group-website',
-		'themes.php',
 		'edit.php?post_type=page',
 		'edit.php',
 		'upload.php',
@@ -202,7 +201,7 @@ function shopeyai_store_menu_reorder() {
 		'wc-orders'                     => array( __( 'Orders', 'ecommerce-saas-manager' ), 'edit_shop_orders', 'dashicons-cart' ),
 		'esm-store-customers'           => array( __( 'Customers', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'dashicons-groups' ),
 		'edit.php?post_type=shop_coupon' => array( __( 'Coupons', 'ecommerce-saas-manager' ), 'edit_shop_coupons', 'dashicons-tickets-alt' ),
-		'wc-settings'                    => array( __( 'Settings', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'dashicons-store' ),
+		'wc-settings'                    => array( __( 'Shop Settings', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'dashicons-store' ),
 	);
 	foreach ( $promote as $slug => $spec ) {
 		if ( isset( $top[ $slug ] ) ) {
@@ -232,11 +231,11 @@ function shopeyai_store_menu_reorder() {
 		}
 	}
 
-	// Shop Settings title is exactly "Settings" (WooCommerce
-	// Settings screen, wc-settings).
+	// WooCommerce Settings is renamed "Shop Settings" so it is
+	// never confused with Administration Settings.
 	if ( isset( $top['wc-settings'] ) ) {
-		$top['wc-settings'][0] = __( 'Settings', 'ecommerce-saas-manager' );
-		$top['wc-settings'][3] = __( 'Settings', 'ecommerce-saas-manager' );
+		$top['wc-settings'][0] = __( 'Shop Settings', 'ecommerce-saas-manager' );
+		$top['wc-settings'][3] = __( 'Shop Settings', 'ecommerce-saas-manager' );
 	}
 
 	// Payments lives under Administration Settings.
@@ -259,6 +258,27 @@ function shopeyai_store_menu_reorder() {
 				);
 			}
 		}
+	}
+
+	// Appearance moves inside the last Settings submenu
+	// (Administration > Settings), as its final item.
+	if ( is_array( $submenu ) && current_user_can( 'switch_themes' ) ) {
+		if ( ! isset( $submenu['options-general.php'] ) || ! is_array( $submenu['options-general.php'] ) ) {
+			$submenu['options-general.php'] = array();
+		}
+		$submenu['options-general.php'] = array_values(
+			array_filter(
+				$submenu['options-general.php'],
+				function ( $sub_item ) {
+					return ! ( is_array( $sub_item ) && isset( $sub_item[2] ) && 'themes.php' === (string) $sub_item[2] );
+				}
+			)
+		);
+		$submenu['options-general.php'][] = array(
+			__( 'Appearance', 'ecommerce-saas-manager' ),
+			'switch_themes',
+			'themes.php',
+		);
 	}
 
 	// Working submenus for promoted/single screens, so clicking
@@ -300,6 +320,7 @@ function shopeyai_store_menu_reorder() {
 		'wc-settings'                    => array(
 			'manage_woocommerce',
 			array(
+				array( __( 'Shop Settings', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'wc-settings' ),
 				array( __( 'General', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=general' ),
 				array( __( 'Products', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=products' ),
 				array( __( 'Shipping', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=shipping' ),
@@ -350,7 +371,7 @@ function shopeyai_store_menu_reorder() {
 	$known = shopeyai_store_menu_order_slugs();
 	// WooCommerce parent and Payments top-level are folded in
 	// above; separators are replaced by group headings.
-	$folded = array( 'woocommerce', 'esm-store-payments' );
+	$folded = array( 'woocommerce', 'esm-store-payments', 'themes.php' );
 
 	$ordered = array();
 	$position = 1;
@@ -401,7 +422,7 @@ function shopeyai_store_menu_order_filter( $menu_order ) {
 		return $menu_order;
 	}
 	$known   = shopeyai_store_menu_order_slugs();
-	$unknown = array_values( array_diff( $menu_order, $known, array( 'woocommerce', 'esm-store-payments' ) ) );
+	$unknown = array_values( array_diff( $menu_order, $known, array( 'woocommerce', 'esm-store-payments', 'themes.php' ) ) );
 	$unknown = array_values(
 		array_filter(
 			$unknown,
@@ -449,6 +470,9 @@ function shopeyai_store_menu_parent_file( $parent_file ) {
 		return 'wc-settings';
 	}
 	if ( 'esm-store-payments' === $page ) {
+		return 'options-general.php';
+	}
+	if ( 'themes.php' === $parent_file ) {
 		return 'options-general.php';
 	}
 	return $parent_file;
@@ -503,7 +527,7 @@ function shopeyai_admin_color_css() {
 	#adminmenu li.esm-submenu-open>.wp-submenu li a{padding:7px 12px 7px 36px}
 	.folded #adminmenu li.esm-submenu-open>.wp-submenu,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu{position:absolute!important;left:36px;top:0;width:180px!important;z-index:9999;box-shadow:2px 2px 8px rgba(0,0,0,.35)!important}
 	.folded #adminmenu li.esm-submenu-open>.wp-submenu li a,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu li a{padding-left:14px}
-	@media only screen and (max-width:782px){#adminmenu li.esm-submenu-open>.wp-submenu{position:static!important;width:auto!important}#adminmenu li.esm-submenu-open>.wp-submenu li a{padding-left:36px}}
+	@media only screen and (max-width:782px){#adminmenu li.esm-submenu-open>.wp-submenu,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu,.folded #adminmenu li.esm-submenu-open>.wp-submenu{position:static!important;left:auto!important;width:auto!important;box-shadow:none!important}#adminmenu li.esm-submenu-open>.wp-submenu li a{padding-left:36px}}
 	';
 	echo '<style id="shopeyai-admin-colors">' . $css . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static palette CSS.
 	// Group headings are labels, never links. Clicking a menu
