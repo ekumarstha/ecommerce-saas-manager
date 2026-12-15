@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -107,7 +107,6 @@ function shopeyai_store_menu_links() {
 	return array(
 		'esm-subscription'     => network_site_url( '/dashboard/?section=subscriptions' ),
 		'esm-billing-invoices' => network_site_url( '/dashboard/?section=billing' ),
-		'esm-help-support'     => network_site_url( '/contact/' ),
 		'esm-view-site'        => home_url( '/' ),
 	);
 }
@@ -287,6 +286,15 @@ function shopeyai_store_menu_promote_item( $item, $icon ) {
 }
 
 /**
+ * Fallback when Manager is absent: Help goes to the public
+ * contact page instead of a dead menu item.
+ */
+function shopeyai_help_support_fallback() {
+	wp_safe_redirect( network_site_url( '/contact/' ) );
+	exit;
+}
+
+/**
  * Rebuild the store-owner top-level menu in the exact grouped
  * order. Runs at the very end of admin_menu so WooCommerce,
  * Manager (Analytics/Marketing/Payments/Customers) and every
@@ -307,11 +315,33 @@ function shopeyai_store_menu_reorder() {
 	$link_items = array(
 		'esm-subscription'     => array( __( 'Subscription', 'ecommerce-saas-manager' ), 'dashicons-update' ),
 		'esm-billing-invoices' => array( __( 'Billing & Invoices', 'ecommerce-saas-manager' ), 'dashicons-media-spreadsheet' ),
-		'esm-help-support'     => array( __( 'Help & Support', 'ecommerce-saas-manager' ), 'dashicons-sos' ),
 		'esm-view-site'        => array( __( 'View site', 'ecommerce-saas-manager' ), 'dashicons-external' ),
 	);
 	foreach ( $link_items as $slug => $link ) {
 		add_menu_page( $link[0], $link[0], 'read', $slug, '__return_null', $link[1] );
+	}
+	// Help & Support is a real Manager page (contact form on
+	// the right, My Requests tab). Only register a fallback
+	// redirect when the Manager page is absent, so the menu
+	// item never duplicates or overrides the form.
+	$help_registered = false;
+	if ( is_array( $menu ) ) {
+		foreach ( $menu as $existing_item ) {
+			if ( is_array( $existing_item ) && isset( $existing_item[2] ) && 'esm-help-support' === (string) $existing_item[2] ) {
+				$help_registered = true;
+				break;
+			}
+		}
+	}
+	if ( ! $help_registered ) {
+		add_menu_page(
+			__( 'Help & Support', 'ecommerce-saas-manager' ),
+			__( 'Help & Support', 'ecommerce-saas-manager' ),
+			'read',
+			'esm-help-support',
+			'shopeyai_help_support_fallback',
+			'dashicons-sos'
+		);
 	}
 
 	// Index current top-level items by slug (first wins).

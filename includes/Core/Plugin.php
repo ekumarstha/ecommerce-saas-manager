@@ -34,6 +34,7 @@ use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
 use EcommerceSaasManager\Modules\Security\RegisterGuard;
+use EcommerceSaasManager\Modules\Support\HelpRequests;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -641,12 +642,18 @@ final class Plugin {
 		// Appearance > Editor opens the front-page template.
 		$font_settings = new FontSettings();
 		$font_settings->register();
+		// Help & Support (v1.20.97): store contact form (info
+		// left, form right) saves requests + emails support;
+		// Network System Manager > Help Requests lists them
+		// with status tabs, search and pagination.
+		$help_requests = new HelpRequests();
+		$help_requests->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
 		// bundled templates with preview image + demo store URL.
 		add_filter( 'shopeyai_template_catalog', array( DemoSitesAdminPage::class, 'catalog' ) );
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin, $newsletter );
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin, $newsletter, $help_requests );
 		$this->rest       = new RestController( $this );
 
 		// Color pattern enforcement for already-provisioned stores:

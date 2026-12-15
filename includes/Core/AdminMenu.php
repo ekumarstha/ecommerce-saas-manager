@@ -94,6 +94,7 @@ use EcommerceSaasManager\Modules\Provisioning\WebsitesAdminPage;
 use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
 use EcommerceSaasManager\Modules\Onboarding\OnboardingAdminPage;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionsAdminPage;
+use EcommerceSaasManager\Modules\Support\HelpRequests;
 use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypesAdminPage;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -154,6 +155,7 @@ class AdminMenu {
 		'saas-email-smtp'            => 'Email & SMTP',
 		'saas-email-templates'       => 'Email Templates',
 		'saas-newsletter'            => 'Newsletter',
+		'saas-help-requests'         => 'Help Requests',
 		'saas-notifications'         => 'Notifications',
 		'saas-notification-templates' => 'Notification Templates',
 		'saas-api'                   => 'API Settings',
@@ -246,6 +248,13 @@ class AdminMenu {
 	private $newsletter;
 
 	/**
+	 * Help requests service (platform page, v1.20.97).
+	 *
+	 * @var HelpRequests|null
+	 */
+	private $help_requests;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin             $plugin      Plugin instance.
@@ -255,7 +264,7 @@ class AdminMenu {
 	 * @param CustomersAdminPage|null $customers_admin Customers admin page.
 	 * @param WebsitesAdminPage|null  $websites_admin Websites admin page.
 	 */
-	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null, $email_templates_admin = null, $logs_admin = null, $demo_sites_admin = null, $newsletter = null ) {
+	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null, $email_templates_admin = null, $logs_admin = null, $demo_sites_admin = null, $newsletter = null, $help_requests = null ) {
 		$this->plugin              = $plugin;
 		$this->plans_admin         = $plans_admin;
 		$this->billing_admin_pages = $billing_admin_pages;
@@ -266,6 +275,7 @@ class AdminMenu {
 		$this->logs_admin            = $logs_admin;
 		$this->demo_sites_admin      = $demo_sites_admin;
 		$this->newsletter            = $newsletter;
+		$this->help_requests         = $help_requests;
 	}
 
 	/**
@@ -322,6 +332,8 @@ class AdminMenu {
 				$callback = array( $this->demo_sites_admin, 'render' );
 			} elseif ( NewsletterService::PAGE_SLUG === $slug && $this->newsletter ) {
 				$callback = array( $this->newsletter, 'render_platform_page' );
+			} elseif ( HelpRequests::PAGE_SLUG === $slug && $this->help_requests ) {
+				$callback = array( $this->help_requests, 'render_network_page' );
 			}
 
 			// Hidden pages get a null parent: no sidebar entry, but the
@@ -410,7 +422,7 @@ class AdminMenu {
 			'saas-reports'   => 'admin.php?page=ecommerce-saas-manager',
 			'saas-email-smtp' => 'admin.php?page=saas-settings&tab=email-smtp',
 			'saas-api'       => 'admin.php?page=saas-settings&tab=api',
-			'saas-support'   => 'admin.php?page=ecommerce-saas-manager',
+			'saas-support'   => 'admin.php?page=saas-help-requests',
 			'saas-security'  => 'admin.php?page=saas-settings',
 			'saas-status'    => 'admin.php?page=saas-settings',
 			'saas-jobs'      => 'admin.php?page=ecommerce-saas-manager',
