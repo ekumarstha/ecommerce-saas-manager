@@ -51,6 +51,7 @@ use EcommerceSaasManager\Modules\Payments\PaymentRepository;
 use EcommerceSaasManager\Modules\Payments\PaymentService;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Payments\Stripe\StripeClient;
+use EcommerceSaasManager\Modules\Payments\Stripe\StripeEmailVerification;
 use EcommerceSaasManager\Modules\Payments\Stripe\StripeService;
 use EcommerceSaasManager\Modules\Payments\Stripe\StripeSettings;
 use EcommerceSaasManager\Modules\Payments\Stripe\StripeWebhookController;
@@ -660,6 +661,12 @@ final class Plugin {
 		// to R2 and serve from the CDN URL.
 		$cloud_storage = new CloudStorage( $this->security );
 		$cloud_storage->register();
+		// Sensitive settings email verification (v1.20.101): saving
+		// or changing Stripe setup, REST API keys, or Webhooks asks
+		// for a code
+		// emailed to the owner (popup); each change re-verifies.
+		$stripe_email_verification = new StripeEmailVerification();
+		$stripe_email_verification->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
