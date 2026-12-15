@@ -607,6 +607,42 @@ class CustomerAuthService {
 		return '' !== $token ? $this->validate_session( $blog_id, $token ) : null;
 	}
 
+	/**
+	 * Whether a customer has a linked social (Google) account.
+	 * A linked social account means the provider verified the
+	 * email at link/sign-in time, even when older rows never
+	 * recorded email_verified_at.
+	 *
+	 * @param int $blog_id Site ID.
+	 * @param int $customer_id Customer ID.
+	 * @return bool
+	 */
+	public function customer_has_social_account( $blog_id, $customer_id ) {
+		try {
+			$accounts = $this->repository( $blog_id )->list_social_accounts( (int) $customer_id );
+			return ! empty( $accounts );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Record email verification for a customer (provider-verified).
+	 *
+	 * @param int $blog_id Site ID.
+	 * @param int $customer_id Customer ID.
+	 */
+	public function mark_customer_email_verified( $blog_id, $customer_id ) {
+		try {
+			$this->repository( $blog_id )->update_customer(
+				(int) $customer_id,
+				array( 'email_verified_at' => current_time( 'mysql' ) )
+			);
+		} catch ( \Throwable $e ) {
+			return;
+		}
+	}
+
 	// -----------------------------------------------------------------
 	// Email verification / password reset
 	// -----------------------------------------------------------------
@@ -1095,6 +1131,16 @@ class CustomerAuthService {
 		if ( $existing ) {
 			$customer = $repository->get_customer( $existing->customer_id );
 			if ( $customer && 'active' === $customer->status ) {
+				// ROOT CAUSE (2026-12-15): customers linked to Google
+				// before v1.20.73 kept email_verified_at = NULL, so the
+				// WP/Woo session bridge self-heal skipped them forever:
+				// header showed the SaaS avatar, My Account showed the
+				// login form. The provider verified this email in the
+				// callback; backfill the flag on every social sign-in.
+				if ( $email_verified && empty( $customer->email_verified_at ) ) {
+					$repository->update_customer( $customer->id, array( 'email_verified_at' => current_time( 'mysql' ) ) );
+					$customer = $repository->get_customer( $customer->id );
+				}
 				return $customer;
 			}
 			return $this->invalid_credentials_error();

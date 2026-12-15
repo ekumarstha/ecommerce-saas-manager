@@ -68,6 +68,12 @@ class GoogleAuthService {
 	/** @var bool Button CSS already queued this request. */
 	private $css_queued = false;
 
+	/** @var bool WP session bridged during this request. */
+	private $bridged_this_request = false;
+
+	/** @var string Last bridge failure code (diagnostics only). */
+	private $bridge_error = '';
+
 	/**
 	 * Constructor.
 	 *
@@ -94,6 +100,11 @@ class GoogleAuthService {
 		// customer session (e.g. Google) must also become a WP/Woo
 		// session, or Woo My Account keeps showing the login form.
 		add_action( 'init', array( $this, 'maybe_bridge_customer_session' ), 2 );
+		// Second chance + cache-busting redirect on My Account:
+		// if the shopper holds a SaaS session but Woo still sees a
+		// guest (bridge missed at init, or a cached login page),
+		// bridge here and reload the dashboard once.
+		add_action( 'template_redirect', array( $this, 'maybe_bridge_on_account_page' ), 1 );
 		add_action( 'admin_init', array( $this, 'maybe_save_settings' ), 20 );
 		add_action( 'woocommerce_before_customer_login_form', array( $this, 'render_customer_button' ) );
 		// wp-login.php (main site + every store): owners sign in
@@ -654,6 +665,11 @@ class GoogleAuthService {
 		nocache_headers();
 
 		$return = $this->validate_return_url( $blog_id, isset( $flow['return_url'] ) ? (string) $flow['return_url'] : '' );
+		if ( $bridged ) {
+			// Unique URL so no page cache can serve the stale
+			// guest login form after Google sign-in.
+			$return = add_query_arg( 'esm_wp', '1', $return );
+		}
 		wp_safe_redirect( $return );
 		exit;
 	}
@@ -772,10 +788,21 @@ class GoogleAuthService {
 			}
 			$blog_id  = get_current_blog_id();
 			$customer = $this->customer_auth->current_customer( $blog_id );
-			// Only verified emails may claim/create a WP identity;
-			// Google customers are verified in the callback.
-			if ( ! $customer || empty( $customer->email_verified_at ) ) {
+			if ( ! $customer ) {
 				return;
+			}
+			// Only verified emails may claim/create a WP identity.
+			// A linked Google account IS provider verification, even
+			// when pre-v1.20.73 rows never recorded
+			// email_verified_at (the still-showing-login bug:
+			// header avatar from the SaaS session, Woo guest).
+			// Backfill the flag and bridge.
+			if ( empty( $customer->email_verified_at ) ) {
+				if ( ! $this->customer_auth->customer_has_social_account( $blog_id, (int) $customer->id ) ) {
+					return;
+				}
+				$this->customer_auth->mark_customer_email_verified( $blog_id, (int) $customer->id );
+				$customer->email_verified_at = current_time( 'mysql' );
 			}
 			$this->bridge_wp_customer_session(
 				$blog_id,
@@ -793,6 +820,67 @@ class GoogleAuthService {
 	}
 
 	/**
+	 * My Account safety net (template_redirect): SaaS session
+	 * present but Woo sees a guest -> bridge now, then reload
+	 * the dashboard once with a cache-busting flag. The flag
+	 * prevents any redirect loop if the auth cookie cannot
+	 * stick; the in-request WP user still renders the
+	 * dashboard instead of the login form.
+	 */
+	public function maybe_bridge_on_account_page() {
+		try {
+			if ( ! is_multisite() || is_main_site() || is_admin() ) {
+				return;
+			}
+			$is_account = function_exists( 'is_account_page' ) && is_account_page();
+			if ( ! $is_account && function_exists( 'is_page' ) ) {
+				$is_account = is_page( 'my-account' );
+			}
+			if ( ! $is_account ) {
+				return;
+			}
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+			nocache_headers();
+			$flagged = isset( $_GET['esm_wp'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only loop guard.
+			if ( is_user_logged_in() ) {
+				// Bridged at init this request: reload once so Woo
+				// session/notices and any cached guest HTML agree.
+				if ( $this->bridged_this_request && ! $flagged ) {
+					wp_safe_redirect( add_query_arg( 'esm_wp', '1', remove_query_arg( 'esm_google_error' ) ) );
+					exit;
+				}
+				return;
+			}
+			// Still guest: second-chance bridge.
+			$this->maybe_bridge_customer_session();
+			if ( is_user_logged_in() ) {
+				if ( ! $flagged ) {
+					wp_safe_redirect( add_query_arg( 'esm_wp', '1', remove_query_arg( 'esm_google_error' ) ) );
+					exit;
+				}
+				return;
+			}
+			// Diagnostic-safe fallback: signed-in SaaS customer
+			// whose bridge is blocked gets a clear notice (never
+			// a silent login-form loop) and a logged reason code.
+			$customer = $this->customer_auth->current_customer( get_current_blog_id() );
+			if ( $customer && '' !== $this->bridge_error ) {
+				$this->log( 'google.wp_session_bridge_blocked', 'customer', get_current_blog_id(), $this->bridge_error );
+				if ( function_exists( 'wc_add_notice' ) && function_exists( 'wc_has_notice' ) ) {
+					$message = __( 'You are signed in, but we could not open your account dashboard automatically. Please sign in below with your store password, or contact the store for help.', 'ecommerce-saas-manager' );
+					if ( ! wc_has_notice( $message, 'notice' ) ) {
+						wc_add_notice( $message, 'notice' );
+					}
+				}
+			}
+		} catch ( \Throwable $e ) {
+			return;
+		}
+	}
+
+	/**
 	 * Find or create the WP user for a verified store customer,
 	 * make them a member of this store (customer role when new;
 	 * existing owner/admin/staff roles untouched), and set the
@@ -806,6 +894,7 @@ class GoogleAuthService {
 	private function bridge_wp_customer_session( $blog_id, $profile, $customer = null ) {
 		$email = isset( $profile['email'] ) ? sanitize_email( (string) $profile['email'] ) : '';
 		if ( '' === $email || ! is_email( $email ) ) {
+			$this->bridge_error = 'bad_email';
 			return false;
 		}
 		$user = $this->wp_user_for_profile( $profile );
@@ -813,6 +902,7 @@ class GoogleAuthService {
 			if ( get_user_by( 'email', $email ) ) {
 				// Email belongs to a WP user linked to a different
 				// Google subject: never hijack that account.
+				$this->bridge_error = 'email_linked_other_google';
 				return false;
 			}
 			$base = sanitize_user( (string) strstr( $email, '@', true ), true );
@@ -859,7 +949,14 @@ class GoogleAuthService {
 			update_user_meta( $user_id, 'esm_saas_customer_id_' . (int) $blog_id, (int) $customer->id );
 		}
 		$this->establish_wp_session( $user_id );
-		return is_user_logged_in() && get_current_user_id() === $user_id;
+		$ok = is_user_logged_in() && get_current_user_id() === $user_id;
+		if ( $ok ) {
+			$this->bridged_this_request = true;
+			$this->bridge_error         = '';
+		} else {
+			$this->bridge_error = 'session_not_established';
+		}
+		return $ok;
 	}
 
 	/**

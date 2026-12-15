@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.73
+Stable tag: 1.20.74
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.74 =
+* Google login still-showing-login fix: customers linked to Google before 1.20.73 had email_verified_at NULL, so the bridge self-heal skipped them (header avatar, My Account login form). Social sign-in now backfills verification, the bridge treats a linked Google account as provider-verified, and My Account gets a second-chance bridge at template_redirect with a one-time cache-busting redirect to the dashboard (loop-guarded) plus a clear notice/logged reason if bridging is ever blocked.
 
 = 1.20.73 =
 * Google sign-in on store My Account fixed: SaaS customer session now bridges to a WP/Woo session on that store (existing user by Google subject/verified email, owner/admin role kept; otherwise WP customer created), so My Account shows the dashboard instead of bouncing back to the login form. Verified customer sessions self-heal on page load.
