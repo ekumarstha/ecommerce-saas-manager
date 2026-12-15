@@ -133,6 +133,9 @@ class DemoSitesAdminPage {
 				'type_slug'     => self::type_slug_for( isset( $template['website_type'] ) ? $template['website_type'] : '' ),
 				'subdomain'     => self::subdomain_for( $slug ),
 				'business_name' => self::business_name_for( $slug ),
+				'description'   => isset( $template['description'] ) ? (string) $template['description'] : '',
+				'categories'    => isset( $template['categories'] ) && is_array( $template['categories'] ) ? array_map( 'strval', $template['categories'] ) : array(),
+				'premium'       => ! empty( $template['plan']['premium'] ),
 			);
 		}
 		return $definitions;
@@ -171,6 +174,73 @@ class DemoSitesAdminPage {
 			'template_slug'        => $definition['template_slug'],
 			'demo_template'        => $definition['template_slug'],
 		);
+	}
+
+	/**
+	 * Public template catalog for the main site /templates/ page
+	 * (filter: shopeyai_template_catalog). One entry per bundled
+	 * template: name, type, preview banner image (the template's
+	 * own homepage hero image), and its live demo store URL
+	 * (<slug-no-hyphens>.shopeyai.com).
+	 *
+	 * @param mixed $ignored Filter input, unused.
+	 * @return array[]
+	 */
+	public static function catalog( $ignored = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature.
+		$network = function_exists( 'get_network' ) ? get_network() : null;
+		$domain  = $network && ! empty( $network->domain ) ? $network->domain : 'shopeyai.com';
+		$labels  = array(
+			'general'    => 'General Store',
+			'restaurant' => 'Restaurant',
+			'fashion'    => 'Fashion',
+			'grocery'    => 'Grocery',
+			'digital'    => 'Digital Products',
+			'sports'     => 'Sports',
+		);
+		$catalog = array();
+		foreach ( self::definitions() as $definition ) {
+			$type      = $definition['website_type'];
+			$catalog[] = array(
+				'slug'        => $definition['template_slug'],
+				'name'        => $definition['business_name'],
+				'registry_name' => $definition['registry_name'],
+				'type'        => $type,
+				'type_label'  => isset( $labels[ $type ] ) ? $labels[ $type ] : ucfirst( $type ),
+				'categories'  => $definition['categories'],
+				'description' => $definition['description'],
+				'premium'     => $definition['premium'],
+				'preview_image' => self::preview_image_for( $definition['template_slug'] ),
+				'demo_url'    => 'https://' . $definition['subdomain'] . '.' . $domain . '/',
+			);
+		}
+		return $catalog;
+	}
+
+	/**
+	 * Preview banner image for a template: the hero imageUrl from
+	 * its bundled homepage pattern ('' when none).
+	 *
+	 * @param string $template_slug Template slug.
+	 * @return string
+	 */
+	public static function preview_image_for( $template_slug ) {
+		$dir = TemplatePackage::package_dir( $template_slug );
+		if ( null === $dir ) {
+			return '';
+		}
+		$homepage = $dir . 'patterns/homepage.html';
+		if ( ! is_file( $homepage ) ) {
+			return '';
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local bundled file.
+		$html = (string) file_get_contents( $homepage );
+		if ( preg_match( '/"imageUrl"\s*:\s*"(https:[^"]+)"/', $html, $m ) ) {
+			return html_entity_decode( $m[1], ENT_QUOTES );
+		}
+		if ( preg_match( '/"backgroundImage"\s*:\s*"(https:[^"]+)"/', $html, $m ) ) {
+			return html_entity_decode( $m[1], ENT_QUOTES );
+		}
+		return '';
 	}
 
 	// -----------------------------------------------------------------

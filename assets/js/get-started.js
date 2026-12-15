@@ -569,6 +569,11 @@
 			if (current && matching.some(function (t) { return t.slug === current; })) {
 				select.value = current;
 			}
+			// /templates/ "Use Template" deep link: preselect once.
+			if (state.wantedTemplate && matching.some(function (t) { return t.slug === state.wantedTemplate; })) {
+				select.value = state.wantedTemplate;
+				state.wantedTemplate = '';
+			}
 			renderTemplateNotice();
 		}
 
@@ -602,7 +607,16 @@
 					}
 				}
 
+				// /templates/ "Use Template" deep link (?template=slug):
+				// preselect its website type so the design is offered.
+				var wantedTemplate = (params.get('template') || '').toLowerCase();
+				var wantedTpl = (data.templates || []).filter(function (t) { return t.slug === wantedTemplate; })[0];
+				if (wantedTpl) { state.wantedTemplate = wantedTemplate; }
 				restoreState(); if (typeof renderLogoPreview === 'function') { renderLogoPreview(); }
+				if (wantedTpl) {
+					var wantedType = (data.website_types || []).filter(function (t) { return t.slug === wantedTpl.website_type_slug; })[0];
+					if (wantedType) { typeSelect.value = String(wantedType.id); }
+				}
 				renderSubtypes(true);
 				renderTemplates();
 				renderMiniPlans();

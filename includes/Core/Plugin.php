@@ -626,6 +626,9 @@ final class Plugin {
 		$email_templates_admin = new EmailTemplatesAdminPage();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
+		// Public catalog for the main site /templates/ page: all 16
+		// bundled templates with preview image + demo store URL.
+		add_filter( 'shopeyai_template_catalog', array( DemoSitesAdminPage::class, 'catalog' ) );
 		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin );
 		$this->rest       = new RestController( $this );
 
