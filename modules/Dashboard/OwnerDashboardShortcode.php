@@ -1248,6 +1248,7 @@ class OwnerDashboardShortcode {
 				<?php echo esc_html( $subscription['plan_name'] ); ?>
 				(<?php echo esc_html( $this->money( $subscription['amount'], $subscription['currency'] ) ); ?>/<?php echo esc_html( 'yearly' === $cycle ? __( 'year', 'ecommerce-saas-manager' ) : __( 'month', 'ecommerce-saas-manager' ) ); ?>)
 			</p>
+			<p class="esm-dash-muted"><?php esc_html_e( '6 months free trial for new customers — no permanent free plan. No payment required during the trial, and no automatic charge without your authorization. Upgrade or downgrade anytime. Each product or variant SKU counts as one Product SKU.', 'ecommerce-saas-manager' ); ?></p>
 			<div class="esm-renew-toggle" role="tablist" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
 				<button type="button" class="<?php echo 'monthly' === $cycle ? 'is-active' : ''; ?>" data-esm-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
 				<button type="button" class="<?php echo 'yearly' === $cycle ? 'is-active' : ''; ?>" data-esm-cycle="yearly"><?php esc_html_e( 'Yearly', 'ecommerce-saas-manager' ); ?></button>

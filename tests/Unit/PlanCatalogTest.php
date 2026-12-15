@@ -133,4 +133,11 @@ class PlanCatalogTest extends TestCase {
 		$this->assertFalse( PlanCatalog::template_eligible( $plans['business']['features'], array( 'general-modern' ), $slug, true ) );
 		$this->assertTrue( PlanCatalog::template_eligible( $plans['starter']['features'], array(), 'general-modern', false ) );
 	}
+
+	public function test_subscribe_area_shows_trial_policy(): void {
+		$dash = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Dashboard/OwnerDashboardShortcode.php' );
+		$this->assertStringContainsString( '6 months free trial for new customers', $dash );
+		$this->assertStringContainsString( 'no permanent free plan', $dash );
+		$this->assertStringContainsString( 'Each product or variant SKU counts as one Product SKU', $dash );
+	}
 }
