@@ -2200,13 +2200,15 @@ class WebsiteProvisioningService {
 	}
 
 	/**
-	 * Checkout UI on a demo site: hide/remove Place Order (Blocks +
-	 * classic) and show the demo notice with the build CTA. The
+	 * Cart/checkout UI on a demo site: hide/remove Place Order (Blocks +
+	 * classic, checkout only) and show the demo notice with the build CTA. The
 	 * server blocks above enforce it; this only presents it.
 	 */
 	public function render_demo_checkout_notice() {
-		if ( is_admin() || ! function_exists( 'is_checkout' ) || ! is_checkout()
-			|| ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) ) {
+		$on_cart     = function_exists( 'is_cart' ) && is_cart();
+		$on_checkout = function_exists( 'is_checkout' ) && is_checkout()
+			&& ! ( function_exists( 'is_order_received_page' ) && is_order_received_page() );
+		if ( is_admin() || ( ! $on_cart && ! $on_checkout ) ) {
 			return;
 		}
 		$template_slug = $this->current_demo_template_slug();
@@ -2231,7 +2233,7 @@ class WebsiteProvisioningService {
 				var box=document.createElement('div');box.className='esm-demo-checkout-notice';box.setAttribute('role','alert');
 				box.appendChild(document.createTextNode(notice));box.appendChild(document.createElement('br'));
 				var a=document.createElement('a');a.href=url;a.textContent=cta;box.appendChild(a);
-				var target=document.querySelector('.wp-block-woocommerce-checkout,form.checkout,.woocommerce-checkout');
+				var target=document.querySelector('.wp-block-woocommerce-checkout,form.checkout,.woocommerce-checkout,.wp-block-woocommerce-cart,form.woocommerce-cart-form,.woocommerce-cart-form');
 				if(target&&target.parentNode){target.parentNode.insertBefore(box,target);}
 			}
 			apply();
