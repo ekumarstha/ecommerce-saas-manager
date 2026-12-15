@@ -106,11 +106,15 @@ class PlansAdminPage {
 				);
 			}
 
+			// Land on the plan's own settings page (v1.20.104):
+			// Edit shows that plan's settings, not the list/popup.
+			$saved_id = $plan_id > 0 ? $plan_id : (int) $result;
 			$this->redirect_with_notice(
 				$plan_id > 0 ? 'updated' : 'created',
 				$plan_id > 0
-					? __( 'Plan updated. A new plan version was recorded if the terms changed.', 'ecommerce-saas-manager' )
-					: __( 'Plan created.', 'ecommerce-saas-manager' )
+					? __( 'Plan settings saved. A new plan version was recorded if the terms changed.', 'ecommerce-saas-manager' )
+					: __( 'Plan created. You are now editing its settings.', 'ecommerce-saas-manager' ),
+				array( 'action' => 'edit', 'plan_id' => $saved_id )
 			);
 		}
 	}
@@ -143,7 +147,9 @@ class PlansAdminPage {
 	private function render_list() {
 		$plans = array();
 		foreach ( $this->service->repository()->get_plans() as $plan ) {
-			$plans[] = $this->service->get_plan_aggregate( $plan->id );
+			$aggregate          = $this->service->get_plan_aggregate( $plan->id );
+			$aggregate['usage'] = $this->service->get_plan_usage( $plan->id );
+			$plans[]            = $aggregate;
 		}
 
 		$notice = $this->notice_from_query();
@@ -167,6 +173,7 @@ class PlansAdminPage {
 			);
 		}
 
+		$plan_usage      = $plan_id > 0 ? $this->service->get_plan_usage( $plan_id ) : array( 'subscriptions' => 0, 'stores' => 0, 'in_use' => false );
 		$feature_catalog = $this->service->repository()->get_features();
 		$limit_catalog   = PlanCatalog::limits();
 		$billing_cycles  = PlanCatalog::billing_cycles();

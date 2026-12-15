@@ -2,7 +2,8 @@
 /**
  * All Plans list template.
  *
- * Variables in scope: $plans (array of plan aggregates), $notice.
+ * Variables in scope: $plans (array of plan aggregates with
+ * usage counts), $notice.
  *
  * @package EcommerceSaasManager
  */
@@ -103,7 +104,7 @@ $esm_format_storage = function ( $limit ) use ( $esm_format_limit ) {
 				<tr>
 					<td>
 						<strong>
-							<a href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url( array( 'action' => 'edit', 'plan_id' => (int) $plan->id ) ) ); ?>">
+							<a data-esm-no-popup href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url( array( 'action' => 'edit', 'plan_id' => (int) $plan->id ) ) ); ?>">
 								<?php echo esc_html( $plan->name ); ?>
 							</a>
 						</strong>
@@ -114,6 +115,23 @@ $esm_format_storage = function ( $limit ) use ( $esm_format_limit ) {
 						<?php if ( empty( $plan->is_public ) ) : ?>
 							<span class="description"><?php esc_html_e( '(private)', 'ecommerce-saas-manager' ); ?></span>
 						<?php endif; ?>
+						<?php $usage = isset( $aggregate['usage'] ) ? $aggregate['usage'] : array( 'subscriptions' => 0, 'stores' => 0, 'in_use' => false ); ?>
+						<br><span class="description">
+						<?php
+						if ( $usage['in_use'] ) {
+							echo esc_html(
+								sprintf(
+									/* translators: 1: subscription count, 2: website count. */
+									__( 'In use: %1$d subscription(s) · %2$d website(s)', 'ecommerce-saas-manager' ),
+									$usage['subscriptions'],
+									$usage['stores']
+								)
+							);
+						} else {
+							esc_html_e( 'Not in use', 'ecommerce-saas-manager' );
+						}
+						?>
+						</span>
 					</td>
 					<td><?php echo esc_html( $esm_format_price( $monthly ) ); ?></td>
 					<td><?php echo esc_html( $esm_format_price( $yearly ) ); ?></td>
@@ -136,18 +154,26 @@ $esm_format_storage = function ( $limit ) use ( $esm_format_limit ) {
 					<td><?php echo esc_html( ucfirst( $plan->status ) ); ?></td>
 					<td><?php echo esc_html( number_format_i18n( (int) $plan->display_order ) ); ?></td>
 					<td>
-						<a class="button button-small" href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url( array( 'action' => 'edit', 'plan_id' => (int) $plan->id ) ) ); ?>">
+						<a class="button button-small" data-esm-no-popup href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url( array( 'action' => 'edit', 'plan_id' => (int) $plan->id ) ) ); ?>">
 							<?php esc_html_e( 'Edit', 'ecommerce-saas-manager' ); ?>
 						</a>
-						<form method="post" action="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>" class="esm-inline-form">
-							<?php wp_nonce_field( 'esm_delete_plan_' . (int) $plan->id ); ?>
-							<input type="hidden" name="esm_plan_action" value="delete">
-							<input type="hidden" name="plan_id" value="<?php echo esc_attr( (int) $plan->id ); ?>">
-							<button type="submit" class="button button-small button-link-delete"
-								data-confirm="<?php echo esc_attr__( 'Delete this plan? Plans with subscriptions cannot be deleted.', 'ecommerce-saas-manager' ); ?>">
+						<?php if ( $usage['in_use'] ) : ?>
+							<button type="button" class="button button-small" disabled aria-disabled="true"
+								title="<?php esc_attr_e( 'This plan is already in use and cannot be deleted. Set it inactive instead.', 'ecommerce-saas-manager' ); ?>">
 								<?php esc_html_e( 'Delete', 'ecommerce-saas-manager' ); ?>
 							</button>
-						</form>
+							<br><span class="description"><?php esc_html_e( 'In use — cannot delete', 'ecommerce-saas-manager' ); ?></span>
+						<?php else : ?>
+							<form method="post" action="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>" class="esm-inline-form">
+								<?php wp_nonce_field( 'esm_delete_plan_' . (int) $plan->id ); ?>
+								<input type="hidden" name="esm_plan_action" value="delete">
+								<input type="hidden" name="plan_id" value="<?php echo esc_attr( (int) $plan->id ); ?>">
+								<button type="submit" class="button button-small button-link-delete"
+									data-confirm="<?php echo esc_attr__( 'Delete this plan? This cannot be undone.', 'ecommerce-saas-manager' ); ?>">
+									<?php esc_html_e( 'Delete', 'ecommerce-saas-manager' ); ?>
+								</button>
+							</form>
+						<?php endif; ?>
 					</td>
 				</tr>
 			<?php endforeach; ?>

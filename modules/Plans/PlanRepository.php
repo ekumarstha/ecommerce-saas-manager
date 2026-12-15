@@ -176,6 +176,37 @@ class PlanRepository {
 		);
 	}
 
+	/**
+	 * Count websites assigned to a plan (creation-time plan_id).
+	 *
+	 * @param int $plan_id Plan ID.
+	 * @return int
+	 */
+	public function count_stores_for_plan( $plan_id ) {
+		global $wpdb;
+
+		return (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT COUNT(*) FROM {$this->table( 'stores' )} WHERE plan_id = %d", absint( $plan_id ) )
+		);
+	}
+
+	/**
+	 * Plan usage: subscriptions + websites already on this plan.
+	 * A plan in use must never be deleted (v1.20.104).
+	 *
+	 * @param int $plan_id Plan ID.
+	 * @return array{subscriptions:int,stores:int,in_use:bool}
+	 */
+	public function get_plan_usage( $plan_id ) {
+		$subscriptions = $this->count_subscriptions_for_plan( $plan_id );
+		$stores        = $this->count_stores_for_plan( $plan_id );
+		return array(
+			'subscriptions' => $subscriptions,
+			'stores'        => $stores,
+			'in_use'        => $subscriptions > 0 || $stores > 0,
+		);
+	}
+
 	// -----------------------------------------------------------------
 	// Prices.
 	// -----------------------------------------------------------------

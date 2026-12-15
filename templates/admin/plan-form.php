@@ -3,7 +3,8 @@
  * Create / Edit plan form template.
  *
  * Variables in scope: $aggregate (plan aggregate or null for new),
- * $feature_catalog, $limit_catalog, $billing_cycles, $notice.
+ * $plan_usage, $feature_catalog, $limit_catalog, $billing_cycles,
+ * $notice. Edit opens this plan's own settings page (v1.20.104).
  *
  * @package EcommerceSaasManager
  */
@@ -35,11 +36,31 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 <div class="wrap esm-plan-form" data-esm-noun="plans">
 	<h1>
 		<?php
-		echo $plan_id
-			? esc_html__( 'Edit Plan', 'ecommerce-saas-manager' )
-			: esc_html__( 'Create Plan', 'ecommerce-saas-manager' );
+		if ( $plan_id && $plan ) {
+			printf(
+				/* translators: %s: plan name. */
+				esc_html__( '%s Plan Settings', 'ecommerce-saas-manager' ),
+				esc_html( $plan->name )
+			);
+		} else {
+			esc_html_e( 'Create Plan', 'ecommerce-saas-manager' );
+		}
 		?>
 	</h1>
+	<?php if ( $plan_id && $plan ) : ?>
+		<p class="esm-plan-settings-meta">
+			<?php
+			printf(
+				/* translators: 1: plan slug, 2: subscription count, 3: website count. */
+				esc_html__( 'Settings for this plan only (slug: %1$s). In use by %2$d subscription(s) and %3$d website(s).', 'ecommerce-saas-manager' ),
+				esc_html( $plan->slug ),
+				(int) $plan_usage['subscriptions'],
+				(int) $plan_usage['stores']
+			);
+			?>
+			<a href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>"><?php esc_html_e( '← Back to all plans', 'ecommerce-saas-manager' ); ?></a>
+		</p>
+	<?php endif; ?>
 
 	<?php if ( $notice && '' !== $notice['message'] ) : ?>
 		<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
@@ -249,7 +270,35 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 			</tr>
 		</table>
 
-		<?php submit_button( $plan_id ? __( 'Update Plan', 'ecommerce-saas-manager' ) : __( 'Create Plan', 'ecommerce-saas-manager' ) ); ?>
+		<?php submit_button( $plan_id ? __( 'Save Plan Settings', 'ecommerce-saas-manager' ) : __( 'Create Plan', 'ecommerce-saas-manager' ) ); ?>
 		<p><a href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>"><?php esc_html_e( '← Back to all plans', 'ecommerce-saas-manager' ); ?></a></p>
 	</form>
+
+	<?php if ( $plan_id && $plan ) : ?>
+		<h2><?php esc_html_e( 'Delete this plan', 'ecommerce-saas-manager' ); ?></h2>
+		<?php if ( $plan_usage['in_use'] ) : ?>
+			<p>
+				<?php
+				printf(
+					/* translators: 1: subscription count, 2: website count. */
+					esc_html__( 'This plan is already in use (%1$d subscription(s), %2$d website(s)), so it cannot be deleted. Set Status to Inactive above if you no longer want to offer it.', 'ecommerce-saas-manager' ),
+					(int) $plan_usage['subscriptions'],
+					(int) $plan_usage['stores']
+				);
+				?>
+			</p>
+			<button type="button" class="button" disabled aria-disabled="true"><?php esc_html_e( 'Delete Plan', 'ecommerce-saas-manager' ); ?></button>
+		<?php else : ?>
+			<p><?php esc_html_e( 'This plan is not in use. Deleting it removes its prices, limits and features permanently.', 'ecommerce-saas-manager' ); ?></p>
+			<form method="post" action="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>">
+				<?php wp_nonce_field( 'esm_delete_plan_' . $plan_id ); ?>
+				<input type="hidden" name="esm_plan_action" value="delete">
+				<input type="hidden" name="plan_id" value="<?php echo esc_attr( $plan_id ); ?>">
+				<button type="submit" class="button button-link-delete"
+					data-confirm="<?php echo esc_attr__( 'Delete this plan? This cannot be undone.', 'ecommerce-saas-manager' ); ?>">
+					<?php esc_html_e( 'Delete Plan', 'ecommerce-saas-manager' ); ?>
+				</button>
+			</form>
+		<?php endif; ?>
+	<?php endif; ?>
 </div>

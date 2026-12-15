@@ -112,6 +112,16 @@ class PlanService {
 	}
 
 	/**
+	 * Usage counts for a plan (subscriptions + websites on it).
+	 *
+	 * @param int $plan_id Plan ID.
+	 * @return array{subscriptions:int,stores:int,in_use:bool}
+	 */
+	public function get_plan_usage( $plan_id ) {
+		return $this->repository->get_plan_usage( $plan_id );
+	}
+
+	/**
 	 * Public REST representation of a plan aggregate. No internal IDs
 	 * of related records, no provider references, no secrets.
 	 *
@@ -241,8 +251,9 @@ class PlanService {
 	}
 
 	/**
-	 * Delete a plan. Refused while subscriptions reference it —
-	 * deactivate the plan instead so historical terms survive.
+	 * Delete a plan. Refused while it is already in use (any
+	 * subscription or website on the plan) — deactivate the plan
+	 * instead so historical terms survive.
 	 *
 	 * @param int $plan_id Plan ID.
 	 * @return bool|\WP_Error
@@ -257,10 +268,16 @@ class PlanService {
 			return new \WP_Error( 'esm_plan_not_found', __( 'Plan not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
 		}
 
-		if ( $this->repository->count_subscriptions_for_plan( $plan_id ) > 0 ) {
+		$usage = $this->repository->get_plan_usage( $plan_id );
+		if ( $usage['in_use'] ) {
 			return new \WP_Error(
 				'esm_plan_in_use',
-				__( 'This plan has subscriptions and cannot be deleted. Set it inactive instead.', 'ecommerce-saas-manager' )
+				sprintf(
+					/* translators: 1: subscription count, 2: website count. */
+					__( 'This plan is already in use (%1$d subscription(s), %2$d website(s)) and cannot be deleted. Set it inactive instead.', 'ecommerce-saas-manager' ),
+					$usage['subscriptions'],
+					$usage['stores']
+				)
 			);
 		}
 
