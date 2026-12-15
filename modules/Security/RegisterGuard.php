@@ -43,6 +43,11 @@ class RegisterGuard {
 		add_action( 'woocommerce_checkout_process', array( $this, 'validate_checkout_account' ) );
 		// Contact forms ask Manager whether the sender looks spam.
 		add_filter( 'saas_contact_spam_check', array( $this, 'contact_spam_filter' ), 10, 3 );
+		// Security popup (v1.20.88): math hidden by default; clicking
+		// Join / Send / Register opens the popup, matching answer
+		// submits; same popup shows thank-you after valid subscribe.
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_popup' ) );
+		add_action( 'login_enqueue_scripts', array( $this, 'enqueue_popup' ) );
 	}
 
 	/* ---------------------------------------------------------------
@@ -162,7 +167,17 @@ class RegisterGuard {
 	}
 
 	/**
+	 * Enqueue the shared security popup (all templates + main site).
+	 */
+	public function enqueue_popup() {
+		$base = defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL' ) ? ECOMMERCE_SAAS_MANAGER_PLUGIN_URL : plugin_dir_url( dirname( __DIR__, 2 ) . '/ecommerce-saas-manager.php' );
+		wp_enqueue_style( 'esm-security-popup', $base . 'assets/css/security-popup.css', array(), ECOMMERCE_SAAS_MANAGER_VERSION );
+		wp_enqueue_script( 'esm-security-popup', $base . 'assets/js/security-popup.js', array(), ECOMMERCE_SAAS_MANAGER_VERSION, true );
+	}
+
+	/**
 	 * Render math question + honeypot inside a register form.
+	 * Hidden by default: the popup asks it after Register is clicked.
 	 */
 	public function render_fields() {
 		// Honeypot: humans never see/fill this.
@@ -171,9 +186,9 @@ class RegisterGuard {
 			return;
 		}
 		$challenge = NewsletterService::fresh_challenge();
-		echo '<p class="form-row form-row-wide esm-register-math">';
+		echo '<p class="form-row form-row-wide esm-register-math" hidden style="display:none">';
 		echo '<label for="esm_math_answer">' . esc_html__( 'Security question:', 'ecommerce-saas-manager' ) . ' ' . esc_html( $challenge['question'] ) . ' = ? <span class="required">*</span></label>';
-		echo '<input type="number" inputmode="numeric" class="input-text" name="esm_math_answer" id="esm_math_answer" autocomplete="off" required />';
+		echo '<input type="number" inputmode="numeric" class="input-text" name="esm_math_answer" id="esm_math_answer" autocomplete="off" />';
 		echo '<input type="hidden" name="esm_math_token" value="' . esc_attr( $challenge['token'] ) . '" />';
 		echo '</p>';
 	}

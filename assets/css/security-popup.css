@@ -1,0 +1,16 @@
+.esm-register-math{display:none!important}
+.esm-sec-overlay{position:fixed;inset:0;z-index:999999;background:rgba(9,20,40,.62);display:flex;align-items:center;justify-content:center;padding:18px}
+.esm-sec-overlay[hidden]{display:none!important}
+.esm-sec-card{position:relative;background:#fff;color:#102344;width:100%;max-width:380px;border-radius:18px;padding:28px 24px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:inherit}
+.esm-sec-close{position:absolute;top:8px;right:12px;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:#64748b}
+.esm-sec-icon{width:56px;height:56px;margin:0 auto 10px;border-radius:50%;background:#e8f7ee;color:#16a34a;font-size:28px;display:flex;align-items:center;justify-content:center}
+.esm-sec-title{margin:0 0 6px;font-size:22px}
+.esm-sec-text{margin:0 0 14px;color:#475569}
+.esm-sec-q{display:block;font-size:20px;font-weight:700;margin-bottom:10px}
+.esm-sec-input{width:140px;max-width:100%;height:52px;text-align:center;font-size:20px;border:2px solid #cbd5e1;border-radius:12px;outline:none}
+.esm-sec-input:focus{border-color:#16a34a}
+.esm-sec-error{min-height:20px;margin:8px 0 0;color:#dc2626;font-size:14px}
+.esm-sec-actions{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.esm-sec-cancel,.esm-sec-confirm{border:0;border-radius:999px;padding:12px 22px;font-size:16px;font-weight:700;cursor:pointer}
+.esm-sec-cancel{background:#eef2f7;color:#334155}
+.esm-sec-confirm{background:#16a34a;color:#fff}
