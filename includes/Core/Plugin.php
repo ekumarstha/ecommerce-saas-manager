@@ -26,6 +26,7 @@ use EcommerceSaasManager\Modules\Dashboard\StoreAnalyticsAdminPage;
 use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
 use EcommerceSaasManager\Modules\Dashboard\StoreOwnerPermissions;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
+use EcommerceSaasManager\Modules\Design\FontSettings;
 use EcommerceSaasManager\Modules\Email\BillingNotifier;
 use EcommerceSaasManager\Modules\Email\EmailWrapper;
 use EcommerceSaasManager\Modules\Email\SmtpService;
@@ -635,6 +636,11 @@ final class Plugin {
 		// username block on all register pages.
 		$register_guard = new RegisterGuard();
 		$register_guard->register();
+		// Store fonts (v1.20.96): Appearance > Fonts opens a
+		// settings form that applies to the store theme;
+		// Appearance > Editor opens the front-page template.
+		$font_settings = new FontSettings();
+		$font_settings->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16

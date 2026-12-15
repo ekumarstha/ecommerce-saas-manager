@@ -1,0 +1,406 @@
+<?php
+/**
+ * Store font settings (v1.20.96): Appearance > Fonts opens a
+ * simple settings form (heading font, body font, base size,
+ * heading weight, live preview) instead of the WordPress font
+ * library, and saving applies the fonts to the store theme
+ * frontend + block editor. Appearance > Editor opens the
+ * front-page template directly in the site editor.
+ *
+ * Store subsites only; the main site and Network Admin keep the
+ * stock WordPress menus.
+ *
+ * @package EcommerceSaasManager\Modules\Design
+ */
+
+namespace EcommerceSaasManager\Modules\Design;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Font settings form + theme application for store owners.
+ */
+final class FontSettings {
+
+	const PAGE_SLUG = 'esm-fonts';
+	const OPTION    = 'esm_store_fonts';
+
+	/**
+	 * Curated font catalog: key => [label, CSS stack, Google family or ''].
+	 * 'theme' = keep the theme default (no override).
+	 *
+	 * @return array<string,array{0:string,1:string,2:string}>
+	 */
+	public static function catalog() {
+		return array(
+			'theme'            => array( 'Theme default', '', '' ),
+			'inter'            => array( 'Inter', "'Inter', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", 'Inter:wght@400;500;600;700;800' ),
+			'poppins'          => array( 'Poppins', "'Poppins', 'Segoe UI', Arial, sans-serif", 'Poppins:wght@400;500;600;700;800' ),
+			'montserrat'       => array( 'Montserrat', "'Montserrat', 'Segoe UI', Arial, sans-serif", 'Montserrat:wght@400;500;600;700;800' ),
+			'roboto'           => array( 'Roboto', "'Roboto', 'Segoe UI', Arial, sans-serif", 'Roboto:wght@400;500;700' ),
+			'open-sans'        => array( 'Open Sans', "'Open Sans', 'Segoe UI', Arial, sans-serif", 'Open+Sans:wght@400;500;600;700;800' ),
+			'lato'             => array( 'Lato', "'Lato', 'Segoe UI', Arial, sans-serif", 'Lato:wght@400;700;900' ),
+			'raleway'          => array( 'Raleway', "'Raleway', 'Segoe UI', Arial, sans-serif", 'Raleway:wght@400;500;600;700;800' ),
+			'oswald'           => array( 'Oswald', "'Oswald', 'Arial Narrow', Arial, sans-serif", 'Oswald:wght@400;500;600;700' ),
+			'bebas-neue'       => array( 'Bebas Neue', "'Bebas Neue', 'Arial Narrow', Arial, sans-serif", 'Bebas+Neue' ),
+			'playfair-display' => array( 'Playfair Display', "'Playfair Display', Georgia, 'Times New Roman', serif", 'Playfair+Display:wght@400;500;600;700;800' ),
+			'merriweather'     => array( 'Merriweather', "'Merriweather', Georgia, serif", 'Merriweather:wght@400;700;900' ),
+			'lora'             => array( 'Lora', "'Lora', Georgia, serif", 'Lora:wght@400;500;600;700' ),
+			'dm-sans'          => array( 'DM Sans', "'DM Sans', 'Segoe UI', Arial, sans-serif", 'DM+Sans:wght@400;500;700' ),
+			'work-sans'        => array( 'Work Sans', "'Work Sans', 'Segoe UI', Arial, sans-serif", 'Work+Sans:wght@400;500;600;700;800' ),
+			'nunito'           => array( 'Nunito', "'Nunito', 'Segoe UI', Arial, sans-serif", 'Nunito:wght@400;600;700;800' ),
+			'quicksand'        => array( 'Quicksand', "'Quicksand', 'Segoe UI', Arial, sans-serif", 'Quicksand:wght@400;500;600;700' ),
+			'barlow'           => array( 'Barlow', "'Barlow', 'Segoe UI', Arial, sans-serif", 'Barlow:wght@400;500;600;700;800' ),
+			'archivo'          => array( 'Archivo', "'Archivo', 'Segoe UI', Arial, sans-serif", 'Archivo:wght@400;500;600;700;800' ),
+			'system'           => array( 'System Sans', "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif", '' ),
+			'georgia'          => array( 'Georgia', "Georgia, 'Times New Roman', serif", '' ),
+		);
+	}
+
+	/**
+	 * Sanitize a settings array against the catalog.
+	 *
+	 * @param mixed $raw Raw input.
+	 * @return array{heading:string,body:string,size:int,weight:int}
+	 */
+	public static function sanitize( $raw ) {
+		$raw     = is_array( $raw ) ? $raw : array();
+		$catalog = self::catalog();
+		$heading = isset( $raw['heading'] ) && isset( $catalog[ $raw['heading'] ] ) ? (string) $raw['heading'] : 'theme';
+		$body    = isset( $raw['body'] ) && isset( $catalog[ $raw['body'] ] ) ? (string) $raw['body'] : 'theme';
+		$size    = isset( $raw['size'] ) ? (int) $raw['size'] : 16;
+		$size    = max( 14, min( 20, $size ) );
+		$weight  = isset( $raw['weight'] ) ? (int) $raw['weight'] : 700;
+		if ( ! in_array( $weight, array( 400, 500, 600, 700, 800 ), true ) ) {
+			$weight = 700;
+		}
+		return array(
+			'heading' => $heading,
+			'body'    => $body,
+			'size'    => $size,
+			'weight'  => $weight,
+		);
+	}
+
+	/**
+	 * Current saved settings.
+	 *
+	 * @return array{heading:string,body:string,size:int,weight:int}
+	 */
+	public static function settings() {
+		return self::sanitize( get_option( self::OPTION, array() ) );
+	}
+
+	/**
+	 * Site-editor URL that opens the front-page template directly.
+	 *
+	 * @param string $stylesheet Active theme stylesheet slug.
+	 * @return string Relative admin URL.
+	 */
+	public static function front_page_editor_url( $stylesheet ) {
+		$stylesheet = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $stylesheet );
+		return 'site-editor.php?postType=wp_template&postId=' . $stylesheet . '%2F%2Ffront-page&canvas=edit';
+	}
+
+	/**
+	 * Google Fonts CSS URL for the chosen fonts, or '' when none needed.
+	 *
+	 * @param array $settings Sanitized settings.
+	 * @return string
+	 */
+	public static function google_fonts_url( $settings ) {
+		$catalog  = self::catalog();
+		$families = array();
+		foreach ( array( $settings['heading'], $settings['body'] ) as $key ) {
+			if ( isset( $catalog[ $key ] ) && '' !== $catalog[ $key ][2] ) {
+				$families[ $catalog[ $key ][2] ] = true;
+			}
+		}
+		if ( ! $families ) {
+			return '';
+		}
+		return 'https://fonts.googleapis.com/css2?family=' . implode( '&family=', array_keys( $families ) ) . '&display=swap';
+	}
+
+	/**
+	 * CSS that applies the chosen fonts to the theme.
+	 *
+	 * @param array $settings Sanitized settings.
+	 * @return string
+	 */
+	public static function theme_css( $settings ) {
+		$catalog = self::catalog();
+		$css     = '';
+		$vars    = '';
+		if ( 'theme' !== $settings['body'] && isset( $catalog[ $settings['body'] ] ) ) {
+			$vars .= '--wp--preset--font-family--body:' . $catalog[ $settings['body'] ][1] . ';';
+		}
+		if ( 'theme' !== $settings['heading'] && isset( $catalog[ $settings['heading'] ] ) ) {
+			$vars .= '--wp--preset--font-family--heading:' . $catalog[ $settings['heading'] ][1] . ';';
+		}
+		if ( '' !== $vars ) {
+			$css .= ':root{' . $vars . '}';
+		}
+		if ( 'theme' !== $settings['body'] && isset( $catalog[ $settings['body'] ] ) ) {
+			$stack = $catalog[ $settings['body'] ][1];
+			$css  .= 'body{font-family:' . $stack . '!important;font-size:' . (int) $settings['size'] . 'px}'
+				. 'body button,body input,body select,body textarea{font-family:inherit}';
+		} elseif ( 16 !== (int) $settings['size'] ) {
+			$css .= 'body{font-size:' . (int) $settings['size'] . 'px}';
+		}
+		if ( 'theme' !== $settings['heading'] && isset( $catalog[ $settings['heading'] ] ) ) {
+			$stack = $catalog[ $settings['heading'] ][1];
+			$css  .= 'h1,h2,h3,h4,h5,h6,.wp-block-heading,.wp-block-site-title,'
+				. '.woocommerce-loop-product__title,.product_title{font-family:' . $stack . '!important;'
+				. 'font-weight:' . (int) $settings['weight'] . '}';
+		}
+		return $css;
+	}
+
+	/**
+	 * Register hooks.
+	 */
+	public function register() {
+		add_action( 'admin_menu', array( $this, 'register_menu' ), 999 );
+		add_action( 'admin_init', array( $this, 'handle_actions' ) );
+		add_action( 'admin_init', array( $this, 'maybe_redirect_font_library' ) );
+		// Frontend + block-editor canvas, late so it wins over
+		// theme/template CSS printed earlier.
+		add_action( 'enqueue_block_assets', array( $this, 'apply_to_theme' ), 999 );
+	}
+
+	/**
+	 * True on store subsites (not main site / network admin).
+	 *
+	 * @return bool
+	 */
+	private function is_store() {
+		return ! is_network_admin() && ! is_main_site();
+	}
+
+	/**
+	 * Appearance > Fonts = this form; Appearance > Editor opens
+	 * the front-page template in the site editor.
+	 */
+	public function register_menu() {
+		if ( ! $this->is_store() ) {
+			return;
+		}
+		add_submenu_page(
+			'themes.php',
+			__( 'Fonts', 'ecommerce-saas-manager' ),
+			__( 'Fonts', 'ecommerce-saas-manager' ),
+			'edit_theme_options',
+			self::PAGE_SLUG,
+			array( $this, 'render_page' )
+		);
+		global $submenu;
+		if ( ! isset( $submenu['themes.php'] ) || ! is_array( $submenu['themes.php'] ) ) {
+			return;
+		}
+		$editor_url = self::front_page_editor_url( get_stylesheet() );
+		foreach ( $submenu['themes.php'] as $position => $item ) {
+			if ( ! is_array( $item ) || ! isset( $item[2] ) ) {
+				continue;
+			}
+			if ( 'font-library.php' === $item[2] ) {
+				// Replaced by the Fonts settings form above.
+				unset( $submenu['themes.php'][ $position ] );
+			} elseif ( 'site-editor.php' === $item[2] ) {
+				// Editor click = edit the front page directly.
+				$submenu['themes.php'][ $position ][2] = $editor_url;
+			}
+		}
+	}
+
+	/**
+	 * Direct font-library.php visits land on the Fonts form.
+	 */
+	public function maybe_redirect_font_library() {
+		global $pagenow;
+		if ( ! $this->is_store() || 'font-library.php' !== $pagenow ) {
+			return;
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) );
+		exit;
+	}
+
+	/**
+	 * Save / reset handler.
+	 */
+	public function handle_actions() {
+		if ( empty( $_POST['esm_fonts_action'] ) || ! $this->is_store() ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_theme_options' ) ) {
+			return;
+		}
+		check_admin_referer( 'esm_fonts' );
+		$action = sanitize_key( wp_unslash( $_POST['esm_fonts_action'] ) );
+		if ( 'save' === $action ) {
+			$raw = array(
+				'heading' => isset( $_POST['heading'] ) ? sanitize_key( wp_unslash( $_POST['heading'] ) ) : 'theme',
+				'body'    => isset( $_POST['body'] ) ? sanitize_key( wp_unslash( $_POST['body'] ) ) : 'theme',
+				'size'    => isset( $_POST['size'] ) ? (int) $_POST['size'] : 16,
+				'weight'  => isset( $_POST['weight'] ) ? (int) $_POST['weight'] : 700,
+			);
+			update_option( self::OPTION, self::sanitize( $raw ) );
+			$flag = 'saved';
+		} elseif ( 'reset' === $action ) {
+			delete_option( self::OPTION );
+			$flag = 'reset';
+		} else {
+			return;
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&esm_fonts=' . $flag ) );
+		exit;
+	}
+
+	/**
+	 * Enqueue the chosen Google fonts + override CSS on the
+	 * store frontend and in the block editor canvas.
+	 */
+	public function apply_to_theme() {
+		if ( is_main_site() ) {
+			return;
+		}
+		$settings = self::settings();
+		$css      = self::theme_css( $settings );
+		if ( '' === $css ) {
+			return;
+		}
+		$google = self::google_fonts_url( $settings );
+		if ( '' !== $google ) {
+			wp_enqueue_style( 'esm-store-fonts', $google, array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Google Fonts CSS is versionless.
+		}
+		wp_register_style( 'esm-store-fonts-apply', false, array(), ECOMMERCE_SAAS_MANAGER_VERSION );
+		wp_enqueue_style( 'esm-store-fonts-apply' );
+		wp_add_inline_style( 'esm-store-fonts-apply', $css );
+	}
+
+	/**
+	 * Render the Fonts settings form with live preview.
+	 */
+	public function render_page() {
+		if ( ! current_user_can( 'edit_theme_options' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'ecommerce-saas-manager' ) );
+		}
+		$settings = self::settings();
+		$catalog  = self::catalog();
+		$flag     = isset( $_GET['esm_fonts'] ) ? sanitize_key( wp_unslash( $_GET['esm_fonts'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+		?>
+		<div class="wrap esm-fonts-wrap">
+			<h1><?php esc_html_e( 'Fonts', 'ecommerce-saas-manager' ); ?></h1>
+			<p class="description"><?php esc_html_e( 'Choose fonts for your store. Saving applies them to your theme right away — headings, product titles, menus and body text.', 'ecommerce-saas-manager' ); ?></p>
+			<?php if ( 'saved' === $flag ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Fonts saved and applied to your theme.', 'ecommerce-saas-manager' ); ?></p></div>
+			<?php elseif ( 'reset' === $flag ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Fonts reset to the theme default.', 'ecommerce-saas-manager' ); ?></p></div>
+			<?php endif; ?>
+			<form method="post" class="esm-fonts-form">
+				<?php wp_nonce_field( 'esm_fonts' ); ?>
+				<input type="hidden" name="esm_fonts_action" value="save">
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="esm-font-heading"><?php esc_html_e( 'Heading font', 'ecommerce-saas-manager' ); ?></label></th>
+						<td>
+							<select id="esm-font-heading" name="heading">
+								<?php foreach ( $catalog as $key => $font ) : ?>
+									<option value="<?php echo esc_attr( $key ); ?>" data-stack="<?php echo esc_attr( $font[1] ); ?>" data-google="<?php echo esc_attr( $font[2] ); ?>" <?php selected( $settings['heading'], $key ); ?>><?php echo esc_html( $font[0] ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php esc_html_e( 'Used for page titles, section headings and product names.', 'ecommerce-saas-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="esm-font-body"><?php esc_html_e( 'Body font', 'ecommerce-saas-manager' ); ?></label></th>
+						<td>
+							<select id="esm-font-body" name="body">
+								<?php foreach ( $catalog as $key => $font ) : ?>
+									<option value="<?php echo esc_attr( $key ); ?>" data-stack="<?php echo esc_attr( $font[1] ); ?>" data-google="<?php echo esc_attr( $font[2] ); ?>" <?php selected( $settings['body'], $key ); ?>><?php echo esc_html( $font[0] ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php esc_html_e( 'Used for descriptions, menus, buttons and all other text.', 'ecommerce-saas-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="esm-font-size"><?php esc_html_e( 'Base text size', 'ecommerce-saas-manager' ); ?></label></th>
+						<td>
+							<select id="esm-font-size" name="size">
+								<?php for ( $size = 14; $size <= 20; $size++ ) : ?>
+									<option value="<?php echo esc_attr( $size ); ?>" <?php selected( $settings['size'], $size ); ?>><?php echo esc_html( $size . 'px' ); ?></option>
+								<?php endfor; ?>
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="esm-font-weight"><?php esc_html_e( 'Heading weight', 'ecommerce-saas-manager' ); ?></label></th>
+						<td>
+							<select id="esm-font-weight" name="weight">
+								<?php
+								$weights = array(
+									400 => __( 'Regular', 'ecommerce-saas-manager' ),
+									500 => __( 'Medium', 'ecommerce-saas-manager' ),
+									600 => __( 'Semi Bold', 'ecommerce-saas-manager' ),
+									700 => __( 'Bold', 'ecommerce-saas-manager' ),
+									800 => __( 'Extra Bold', 'ecommerce-saas-manager' ),
+								);
+								foreach ( $weights as $weight => $label ) :
+									?>
+									<option value="<?php echo esc_attr( $weight ); ?>" <?php selected( $settings['weight'], $weight ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</td>
+					</tr>
+				</table>
+				<div class="esm-fonts-preview" id="esm-fonts-preview">
+					<div class="esm-fonts-preview-heading" id="esm-fonts-preview-heading"><?php esc_html_e( 'Your Store Headline', 'ecommerce-saas-manager' ); ?></div>
+					<p id="esm-fonts-preview-body"><?php esc_html_e( 'This is how your product descriptions and page text will look. Quality products, fast delivery and friendly support — shop with confidence every day.', 'ecommerce-saas-manager' ); ?></p>
+					<span class="esm-fonts-preview-price">$29.99</span>
+					<span class="esm-fonts-preview-button"><?php esc_html_e( 'Add to cart', 'ecommerce-saas-manager' ); ?></span>
+				</div>
+				<p class="submit">
+					<button type="submit" class="button button-primary button-hero"><?php esc_html_e( 'Save &amp; Apply to Theme', 'ecommerce-saas-manager' ); ?></button>
+				</p>
+			</form>
+			<form method="post" onsubmit="return confirm('<?php echo esc_js( __( 'Reset fonts to the theme default?', 'ecommerce-saas-manager' ) ); ?>');">
+				<?php wp_nonce_field( 'esm_fonts' ); ?>
+				<input type="hidden" name="esm_fonts_action" value="reset">
+				<button type="submit" class="button button-link-delete"><?php esc_html_e( 'Reset to theme default', 'ecommerce-saas-manager' ); ?></button>
+			</form>
+		</div>
+		<style>
+		.esm-fonts-wrap{max-width:760px}
+		.esm-fonts-form select{min-width:240px;max-width:100%}
+		.esm-fonts-preview{background:#fff;border:1px solid #dbe2ee;border-radius:12px;padding:26px;margin:18px 0 4px;box-shadow:0 2px 10px rgba(9,40,93,.06)}
+		.esm-fonts-preview-heading{font-size:32px;line-height:1.2;color:#09285d;margin-bottom:10px}
+		.esm-fonts-preview p{margin:0 0 14px;color:#102344;line-height:1.6}
+		.esm-fonts-preview-price{font-weight:700;color:#0866f5;margin-right:14px}
+		.esm-fonts-preview-button{display:inline-block;background:#16a34a;color:#fff;font-weight:600;padding:9px 18px;border-radius:8px}
+		@media(max-width:782px){.esm-fonts-form select{width:100%}.esm-fonts-preview-heading{font-size:26px}}
+		</style>
+		<script>
+		(function(){
+			var heading=document.getElementById('esm-font-heading'),body=document.getElementById('esm-font-body'),
+				size=document.getElementById('esm-font-size'),weight=document.getElementById('esm-font-weight'),
+				pHeading=document.getElementById('esm-fonts-preview-heading'),pBody=document.getElementById('esm-fonts-preview-body'),
+				link=document.createElement('link');link.rel='stylesheet';document.head.appendChild(link);
+			function opt(el){return el.options[el.selectedIndex];}
+			function update(){
+				var families=[];
+				[heading,body].forEach(function(el){var g=opt(el).getAttribute('data-google');if(g&&families.indexOf(g)<0){families.push(g);}});
+				link.href=families.length?'https://fonts.googleapis.com/css2?family='+families.join('&family=')+'&display=swap':'';
+				pHeading.style.fontFamily=opt(heading).getAttribute('data-stack')||'';
+				pHeading.style.fontWeight=weight.value;
+				pBody.style.fontFamily=opt(body).getAttribute('data-stack')||'';
+				pBody.style.fontSize=size.value+'px';
+			}
+			[heading,body,size,weight].forEach(function(el){el.addEventListener('change',update);});
+			update();
+		})();
+		</script>
+		<?php
+	}
+}
