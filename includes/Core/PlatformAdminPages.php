@@ -816,7 +816,7 @@ class PlatformAdminPages {
 				return array(
 					'description' => 'Platform add-on features owners can unlock by plan. Toggle each feature per plan on the Plans page.',
 					'noun'        => 'add-ons',
-					'add'         => array( '+ Plan', network_admin_url( 'admin.php?page=saas-plans&action=new' ) ),
+					'add'         => array( '+ Plan', network_admin_url( 'admin.php?page=saas-subscriptions&tab=plans&action=new' ) ),
 					'table'       => array( array( 'Add-on', 'Category', 'Key', 'Description' ), $rows ),
 				);
 

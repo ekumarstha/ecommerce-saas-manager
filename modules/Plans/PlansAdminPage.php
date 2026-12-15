@@ -1,6 +1,8 @@
 <?php
 /**
- * Plans admin page (Network Admin > eCommerce SaaS Manager > Plans).
+ * Plans admin page (Network Admin > System Manager >
+ * Subscriptions > Plans tab, v1.20.112; removed from the
+ * left menu, old saas-plans URLs redirect to the tab).
  *
  * All Plans list plus Create/Edit plan form covering general
  * settings, pricing, limits and feature toggles (spec section 11).
@@ -46,8 +48,17 @@ class PlansAdminPage {
 	 * @return string
 	 */
 	public static function url( $args = array() ) {
+		// Plans is a tab on the Subscriptions page, not a
+		// left-menu page (v1.20.112); every link/form/redirect
+		// lands on that tab (action/plan_id ride along).
 		return add_query_arg(
-			array_merge( array( 'page' => self::PAGE_SLUG ), $args ),
+			array_merge(
+				array(
+					'page' => 'saas-subscriptions',
+					'tab'  => 'plans',
+				),
+				$args
+			),
 			network_admin_url( 'admin.php' )
 		);
 	}
@@ -57,7 +68,11 @@ class PlansAdminPage {
 	 * migrations/seeding, so the redirect happens before any output.
 	 */
 	public function handle_actions() {
-		if ( ! isset( $_REQUEST['page'] ) || self::PAGE_SLUG !== sanitize_key( wp_unslash( $_REQUEST['page'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only; nonce verified below.
+		$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only; nonce verified below.
+		// Forms post to the Subscriptions > Plans tab
+		// (v1.20.112); stale forms may still post to the old
+		// saas-plans page URL. Both reach this handler.
+		if ( self::PAGE_SLUG !== $page && 'saas-subscriptions' !== $page ) {
 			return;
 		}
 		if ( empty( $_POST['esm_plan_action'] ) ) {
@@ -120,9 +135,21 @@ class PlansAdminPage {
 	}
 
 	/**
-	 * Render the Plans page (list, or create/edit form).
+	 * Render inside the Subscriptions > Plans tab
+	 * (v1.20.112): the tab page already printed the wrap,
+	 * heading, tab row and notice, so templates render
+	 * without their own wrap/heading/notice.
 	 */
-	public function render() {
+	public function render_tab() {
+		$this->render( true );
+	}
+
+	/**
+	 * Render the Plans page (list, or create/edit form).
+	 *
+	 * @param bool $in_tab True when rendering as a Subscriptions tab.
+	 */
+	public function render( $in_tab = false ) {
 		if ( ! $this->service->current_user_can_manage_plans() ) {
 			wp_die(
 				esc_html__( 'Sorry, you are not allowed to manage plans.', 'ecommerce-saas-manager' ),
@@ -134,17 +161,19 @@ class PlansAdminPage {
 		$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
 
 		if ( 'new' === $action || 'edit' === $action ) {
-			$this->render_form( 'edit' === $action && isset( $_GET['plan_id'] ) ? absint( $_GET['plan_id'] ) : 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+			$this->render_form( 'edit' === $action && isset( $_GET['plan_id'] ) ? absint( $_GET['plan_id'] ) : 0, $in_tab ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
 			return;
 		}
 
-		$this->render_list();
+		$this->render_list( $in_tab );
 	}
 
 	/**
 	 * Render the All Plans list.
+	 *
+	 * @param bool $in_tab True when rendering as a Subscriptions tab.
 	 */
-	private function render_list() {
+	private function render_list( $in_tab = false ) {
 		$plans = array();
 		foreach ( $this->service->repository()->get_plans() as $plan ) {
 			$aggregate          = $this->service->get_plan_aggregate( $plan->id );
@@ -160,9 +189,10 @@ class PlansAdminPage {
 	/**
 	 * Render the create/edit form.
 	 *
-	 * @param int $plan_id Plan ID, 0 for a new plan.
+	 * @param int  $plan_id Plan ID, 0 for a new plan.
+	 * @param bool $in_tab  True when rendering as a Subscriptions tab.
 	 */
-	private function render_form( $plan_id ) {
+	private function render_form( $plan_id, $in_tab = false ) {
 		$aggregate = $plan_id > 0 ? $this->service->get_plan_aggregate( $plan_id ) : null;
 
 		if ( $plan_id > 0 && ! $aggregate ) {

@@ -3,7 +3,10 @@
  * All Plans list template.
  *
  * Variables in scope: $plans (array of plan aggregates with
- * usage counts), $notice.
+ * usage counts), $notice, $in_tab (true inside the
+ * Subscriptions > Plans tab, v1.20.112: the tab page already
+ * printed the wrap, heading and notice, so the title action
+ * and table render as its direct children for admin.js).
  *
  * @package EcommerceSaasManager
  */
@@ -55,13 +58,18 @@ $esm_format_storage = function ( $limit ) use ( $esm_format_limit ) {
 	}
 	return $esm_format_limit( $limit ) . ' MB';
 };
+$esm_in_tab = ! empty( $in_tab );
 ?>
+<?php if ( ! $esm_in_tab ) : ?>
 <div class="wrap esm-plans" data-esm-noun="plans" data-esm-add-label="+ Plan">
 	<h1 class="wp-heading-inline"><?php esc_html_e( 'Plans', 'ecommerce-saas-manager' ); ?></h1>
+<?php endif; ?>
 	<a href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url( array( 'action' => 'new' ) ) ); ?>" class="page-title-action"><?php esc_html_e( 'Create Plan', 'ecommerce-saas-manager' ); ?></a>
+<?php if ( ! $esm_in_tab ) : ?>
 	<hr class="wp-header-end">
+<?php endif; ?>
 
-	<?php if ( $notice && '' !== $notice['message'] ) : ?>
+	<?php if ( ! $esm_in_tab && $notice && '' !== $notice['message'] ) : ?>
 		<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
 			<p><?php echo esc_html( $notice['message'] ); ?></p>
 		</div>
@@ -179,4 +187,6 @@ $esm_format_storage = function ( $limit ) use ( $esm_format_limit ) {
 			<?php endforeach; ?>
 		</tbody>
 	</table>
+<?php if ( ! $esm_in_tab ) : ?>
 </div>
+<?php endif; ?>

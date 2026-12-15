@@ -17,6 +17,7 @@ use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Payments\BillingAdminTrait;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlanCatalog;
+use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -68,6 +69,13 @@ class SubscriptionsAdminPage {
 	private $invoices;
 
 	/**
+	 * Plans page (tab, v1.20.112).
+	 *
+	 * @var PlansAdminPage|null
+	 */
+	private $plans_admin;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param SubscriptionService $service Subscription service.
@@ -75,13 +83,15 @@ class SubscriptionsAdminPage {
 	 * @param object|null         $stripe Stripe service.
 	 * @param PaymentsAdminPage|null $payments Payments tab page.
 	 * @param InvoicesAdminPage|null $invoices Invoices tab page.
+	 * @param PlansAdminPage|null    $plans_admin Plans tab page.
 	 */
-	public function __construct( SubscriptionService $service, PlanRepository $plans, $stripe = null, $payments = null, $invoices = null ) {
-		$this->service  = $service;
-		$this->plans    = $plans;
-		$this->stripe   = $stripe;
-		$this->payments = $payments;
-		$this->invoices = $invoices;
+	public function __construct( SubscriptionService $service, PlanRepository $plans, $stripe = null, $payments = null, $invoices = null, $plans_admin = null ) {
+		$this->service     = $service;
+		$this->plans       = $plans;
+		$this->stripe      = $stripe;
+		$this->payments    = $payments;
+		$this->invoices    = $invoices;
+		$this->plans_admin = $plans_admin;
 	}
 
 	/**
@@ -204,10 +214,11 @@ class SubscriptionsAdminPage {
 	public function render() {
 		$this->require_billing_manager();
 
-		// Payments and Invoices are tabs here, not left-menu
-		// pages (v1.20.108): Subscriptions | Payments | Invoices.
+		// Payments, Invoices and Plans are tabs here, not
+		// left-menu pages (v1.20.108/v1.20.112):
+		// Subscriptions | Payments | Invoices | Plans.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'subscriptions'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-		if ( ! in_array( $tab, array( 'subscriptions', 'payments', 'invoices' ), true ) ) {
+		if ( ! in_array( $tab, array( 'subscriptions', 'payments', 'invoices', 'plans' ), true ) ) {
 			$tab = 'subscriptions';
 		}
 		$subscription_id = isset( $_GET['subscription_id'] ) ? absint( $_GET['subscription_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
@@ -225,6 +236,7 @@ class SubscriptionsAdminPage {
 			'subscriptions' => array( 'subscriptions', '+ Sub' ),
 			'payments'      => array( 'payments', '+ Pay' ),
 			'invoices'      => array( 'invoices', '' ),
+			'plans'         => array( 'plans', '+ Plan' ),
 		);
 		printf(
 			'<div class="wrap esm-%s" data-esm-noun="%s"%s>',
@@ -248,6 +260,12 @@ class SubscriptionsAdminPage {
 			} else {
 				echo '<p>' . esc_html__( 'Invoices are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
 			}
+		} elseif ( 'plans' === $tab ) {
+			if ( $this->plans_admin ) {
+				$this->plans_admin->render_tab();
+			} else {
+				echo '<p>' . esc_html__( 'Plans are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
+			}
 		} else {
 			$this->render_list();
 		}
@@ -255,7 +273,7 @@ class SubscriptionsAdminPage {
 	}
 
 	/**
-	 * Tab row: Subscriptions | Payments | Invoices.
+	 * Tab row: Subscriptions | Payments | Invoices | Plans.
 	 *
 	 * @param string $tab Active tab key.
 	 */
@@ -264,6 +282,7 @@ class SubscriptionsAdminPage {
 			'subscriptions' => __( 'Subscriptions', 'ecommerce-saas-manager' ),
 			'payments'      => __( 'Payments', 'ecommerce-saas-manager' ),
 			'invoices'      => __( 'Invoices', 'ecommerce-saas-manager' ),
+			'plans'         => __( 'Plans', 'ecommerce-saas-manager' ),
 		);
 		echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Subscriptions tabs', 'ecommerce-saas-manager' ) . '">';
 		foreach ( $tabs as $tab_key => $tab_label ) {

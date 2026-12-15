@@ -1106,9 +1106,12 @@
 			.then( function ( response ) { return response.text(); } )
 			.then( function ( html ) {
 				var doc = new DOMParser().parseFromString( html, 'text/html' );
-				var source = doc.querySelector( '.wrap' );
+				/* Plans create/edit renders inside the Subscriptions
+				   tab wrap (v1.20.112): the popup gets the plan form
+				   itself, not the whole tab page around it. */
+				var source = doc.querySelector( '.wrap.esm-plan-form' ) || doc.querySelector( '.wrap' );
 				if ( ! source ) { window.location.href = url; return; }
-				var heading = source.querySelector( 'h1' );
+				var heading = source.querySelector( 'h1' ) || source.querySelector( ':scope > h2' );
 				var title = heading ? heading.textContent.trim() : fallbackTitle;
 				if ( heading ) { heading.remove(); }
 				source.querySelectorAll( '.notice, hr.wp-header-end' ).forEach( function ( node ) { node.remove(); } );

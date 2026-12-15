@@ -447,9 +447,10 @@ final class Plugin {
 		$payments_admin = new PaymentsAdminPage( $this->payment_service, $this->stripe_settings );
 		$invoices_admin = new InvoicesAdminPage( $this->invoice_service, $this->subscription_service );
 		$this->billing_admin_pages = array(
-			// Payments/Invoices render as tabs on Subscriptions
-			// (v1.20.108), so the page gets both tab pages.
-			'subscriptions' => new SubscriptionsAdminPage( $this->subscription_service, $plan_repository, $this->stripe_service, $payments_admin, $invoices_admin ),
+			// Payments/Invoices/Plans render as tabs on
+			// Subscriptions (v1.20.108/v1.20.112), so the page
+			// gets all three tab pages.
+			'subscriptions' => new SubscriptionsAdminPage( $this->subscription_service, $plan_repository, $this->stripe_service, $payments_admin, $invoices_admin, $this->plans_admin ),
 			'payments'      => $payments_admin,
 			'invoices'      => $invoices_admin,
 			'coupons'       => new CouponsAdminPage( $this->coupon_service, $plan_repository ),

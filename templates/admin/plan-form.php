@@ -4,7 +4,10 @@
  *
  * Variables in scope: $aggregate (plan aggregate or null for new),
  * $plan_usage, $feature_catalog, $limit_catalog, $billing_cycles,
- * $notice. Edit opens this plan's own settings page (v1.20.104);
+ * $notice, $in_tab (true inside the Subscriptions > Plans tab,
+ * v1.20.112: heading drops to h2 and the tab page's notice is
+ * the only one; the wrap stays for the plan-settings tabs JS).
+ * Edit opens this plan's own settings page (v1.20.104);
  * each settings section is its own tab (v1.20.105) and each
  * pricing billing cycle is its own subtab (v1.20.106).
  *
@@ -45,9 +48,11 @@ $esm_plan_tabs = array(
 if ( $plan_id && $plan ) {
 	$esm_plan_tabs['delete'] = __( 'Delete', 'ecommerce-saas-manager' );
 }
+$esm_in_tab    = ! empty( $in_tab );
+$esm_heading   = $esm_in_tab ? 'h2' : 'h1';
 ?>
 <div class="wrap esm-plan-form" data-esm-noun="plans">
-	<h1>
+	<<?php echo esc_html( $esm_heading ); ?>>
 		<?php
 		if ( $plan_id && $plan ) {
 			printf(
@@ -59,7 +64,7 @@ if ( $plan_id && $plan ) {
 			esc_html_e( 'Create Plan', 'ecommerce-saas-manager' );
 		}
 		?>
-	</h1>
+	</<?php echo esc_html( $esm_heading ); ?>>
 	<?php if ( $plan_id && $plan ) : ?>
 		<p class="esm-plan-settings-meta">
 			<?php
@@ -75,7 +80,7 @@ if ( $plan_id && $plan ) {
 		</p>
 	<?php endif; ?>
 
-	<?php if ( $notice && '' !== $notice['message'] ) : ?>
+	<?php if ( ! $esm_in_tab && $notice && '' !== $notice['message'] ) : ?>
 		<div class="notice notice-<?php echo esc_attr( $notice['type'] ); ?> is-dismissible">
 			<p><?php echo esc_html( $notice['message'] ); ?></p>
 		</div>
