@@ -14,35 +14,61 @@
 	} );
 })();
 
-/* Native Network Sites: status filter tabs become a select
-   dropdown inline with the core search box. */
+/* Native Network Sites: status + owner filters and search in
+   one clean inline toolbar row (v1.20.67). Status tabs become a
+   select; the owner select + core Filter button move up from the
+   table-nav row into the core search box. Everything stays inside
+   the same core GET form, so saas_status / saas_owner_id / s and
+   pagination params are preserved exactly. */
 (function () {
 	'use strict';
 	if ( ! document.body.classList.contains( 'sites-php' ) ) { return; }
-	var filters = document.querySelector( '.wrap > ul.subsubsub' );
 	var searchBox = document.querySelector( '.wrap .search-box' );
-	if ( ! filters || ! searchBox ) { return; }
-	var label = document.createElement( 'label' );
-	label.className = 'esm-design-filter-select esm-sites-filter-select';
-	var select = document.createElement( 'select' );
-	select.id = 'esm-site-status-filter';
-	select.setAttribute( 'aria-label', 'Filter sites by status' );
-	filters.querySelectorAll( 'li > a' ).forEach( function ( link ) {
-		var option = document.createElement( 'option' );
-		option.value = link.href;
-		option.textContent = link.textContent.replace( /\s+/g, ' ' ).trim();
-		option.selected = link.classList.contains( 'current' );
-		select.appendChild( option );
-	} );
-	if ( ! select.options.length ) { return; }
-	label.appendChild( select );
-	searchBox.insertBefore( label, searchBox.firstChild );
-	filters.remove();
-	var clear = document.querySelector( '.wrap > br.clear' );
-	if ( clear ) { clear.remove(); }
-	select.addEventListener( 'change', function () {
-		if ( this.value ) { window.location.href = this.value; }
-	} );
+	if ( ! searchBox ) { return; }
+	searchBox.classList.add( 'esm-sites-toolbar' );
+	var searchInput = searchBox.querySelector( 'input[type="search"], input[name="s"]' );
+	if ( searchInput && ! searchInput.getAttribute( 'placeholder' ) ) {
+		searchInput.setAttribute( 'placeholder', 'Search sites\u2026' );
+	}
+	/* Owner filter (restrict_manage_sites) + core Filter button. */
+	var owner = document.getElementById( 'saas-owner-filter' );
+	if ( owner && searchInput ) {
+		var ownerLabel = document.querySelector( 'label[for="saas-owner-filter"]' );
+		var filterButton = document.getElementById( 'post-query-submit' );
+		owner.classList.add( 'esm-sites-owner-select' );
+		if ( ownerLabel ) { searchBox.insertBefore( ownerLabel, searchInput ); }
+		searchBox.insertBefore( owner, searchInput );
+		if ( filterButton ) {
+			filterButton.classList.add( 'esm-sites-filter-button' );
+			searchBox.insertBefore( filterButton, searchInput );
+		}
+	}
+	/* Status filter tabs become a select at the start of the row. */
+	var filters = document.querySelector( '.wrap > ul.subsubsub' );
+	if ( filters ) {
+		var label = document.createElement( 'label' );
+		label.className = 'esm-design-filter-select esm-sites-filter-select';
+		var select = document.createElement( 'select' );
+		select.id = 'esm-site-status-filter';
+		select.setAttribute( 'aria-label', 'Filter sites by status' );
+		filters.querySelectorAll( 'li > a' ).forEach( function ( link ) {
+			var option = document.createElement( 'option' );
+			option.value = link.href;
+			option.textContent = link.textContent.replace( /\s+/g, ' ' ).trim();
+			option.selected = link.classList.contains( 'current' );
+			select.appendChild( option );
+		} );
+		if ( select.options.length ) {
+			label.appendChild( select );
+			searchBox.insertBefore( label, searchBox.firstChild );
+			filters.remove();
+			var clear = document.querySelector( '.wrap > br.clear' );
+			if ( clear ) { clear.remove(); }
+			select.addEventListener( 'change', function () {
+				if ( this.value ) { window.location.href = this.value; }
+			} );
+		}
+	}
 })();
 
 /* Website Types table search/filter + pagination (12/page). */

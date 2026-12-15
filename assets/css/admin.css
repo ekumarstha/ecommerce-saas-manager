@@ -589,14 +589,35 @@ table.esm-design-table td:before{content:none!important;display:none!important}
 body.themes-php .wp-list-table .theme-description,
 body.plugins-php .wp-list-table .plugin-description{display:none!important}
 
-/* v1.20.21: native Network Sites status filter is a select
-   dropdown inline with the core search box (admin.js). */
-body.sites-php .search-box{display:flex;align-items:center;gap:8px;float:right}
-body.sites-php .esm-sites-filter-select{flex:0 1 200px;min-width:150px}
-body.sites-php .esm-sites-filter-select select{width:100%;min-height:32px;border-radius:8px;font-weight:700;color:#102e63}
+/* v1.20.67: native Network Sites toolbar — status select,
+   owner select, Filter button, search input + Search Sites
+   button in one clean inline row, same height/alignment.
+   Bulk actions + pagination stay in the table-nav row below. */
+body.sites-php .search-box.esm-sites-toolbar{float:none;display:flex;align-items:center;flex-wrap:nowrap;gap:8px;width:100%;box-sizing:border-box;margin:12px 0 4px;padding:10px 12px;background:#fff;border:1px solid #dcdcde;border-radius:10px}
+body.sites-php .esm-sites-toolbar .esm-sites-filter-select{flex:0 1 190px;min-width:140px;margin:0}
+body.sites-php .esm-sites-toolbar select.esm-sites-owner-select{flex:1 1 240px;min-width:170px;max-width:340px}
+body.sites-php .esm-sites-toolbar input[type=search]{flex:1 1 220px;min-width:150px;margin:0}
+body.sites-php .esm-sites-toolbar select,
+body.sites-php .esm-sites-toolbar input[type=search],
+body.sites-php .esm-sites-toolbar .button{height:36px;min-height:36px;box-sizing:border-box;margin:0;border-radius:8px;font-size:14px;line-height:1.4;vertical-align:middle}
+body.sites-php .esm-sites-toolbar select{width:100%;max-width:none;padding:0 28px 0 10px;color:#102e63}
+body.sites-php .esm-sites-toolbar .esm-sites-filter-select select{font-weight:700}
+body.sites-php .esm-sites-toolbar input[type=search]{padding:0 10px}
+body.sites-php .esm-sites-toolbar .button{flex:0 0 auto;padding:0 16px;display:inline-flex;align-items:center;justify-content:center}
+body.sites-php .tablenav.top{height:auto;min-height:36px;margin:6px 0 4px;padding-top:2px}
+body.sites-php .tablenav.top .actions{display:flex;align-items:center;gap:8px;padding:0}
+body.sites-php .tablenav.top .actions select,
+body.sites-php .tablenav.top .actions .button{height:36px;min-height:36px;box-sizing:border-box;margin:0;border-radius:8px}
+@media(max-width:960px){
+body.sites-php .search-box.esm-sites-toolbar{flex-wrap:wrap}
+body.sites-php .esm-sites-toolbar .esm-sites-filter-select{flex:1 1 42%;min-width:0}
+body.sites-php .esm-sites-toolbar select.esm-sites-owner-select{flex:1 1 42%;min-width:0;max-width:none}
+body.sites-php .esm-sites-toolbar input[type=search]{flex:1 1 200px;min-width:0}
+}
 @media(max-width:782px){
-body.sites-php .search-box{float:none;width:100%}
-body.sites-php .search-box input[type=search]{flex:1 1 auto;min-width:0}
-body.sites-php .esm-sites-filter-select{flex:0 1 42%;min-width:0}
-body.sites-php .esm-sites-filter-select select{min-height:40px}
+body.sites-php .search-box.esm-sites-toolbar{padding:10px}
+body.sites-php .esm-sites-toolbar select,
+body.sites-php .esm-sites-toolbar input[type=search],
+body.sites-php .esm-sites-toolbar .button{height:40px;min-height:40px}
+body.sites-php .esm-sites-toolbar input[type=search]{flex:1 1 calc(100% - 140px)}
 }

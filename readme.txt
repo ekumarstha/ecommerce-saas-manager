@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.66
+Stable tag: 1.20.67
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.67 =
+* Network Admin Sites: status filter, owner filter, Filter button and search now one clean inline toolbar row (same height/alignment, responsive wrap on mobile). Filtering, search and pagination params unchanged.
 
 = 1.20.66 =
 * All block names/categories and template names/descriptions now Shopeyai; slugs unchanged.
