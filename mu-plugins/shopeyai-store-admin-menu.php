@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.10
+ * Version: 1.0.11
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -339,6 +339,69 @@ function shopeyai_shop_label_js() {
 	echo '<script>(function(){var re=/WooCommerce(?!\\.com)/g;function fix(n){if(n.nodeType===3){if(n.nodeValue.indexOf("WooCommerce")>-1){n.nodeValue=n.nodeValue.replace(re,"Shop");}return;}if(n.nodeType!==1){return;}var t=n.tagName;if(t==="SCRIPT"||t==="STYLE"||t==="TEXTAREA"||t==="INPUT"||t==="CODE"){return;}for(var i=0;i<n.childNodes.length;i++){fix(n.childNodes[i]);}}function run(){if(document.title.indexOf("WooCommerce")>-1){document.title=document.title.replace(re,"Shop");}if(document.body){fix(document.body);}}var pending=false;function queue(){if(pending){return;}pending=true;setTimeout(function(){pending=false;run();},150);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run);}else{run();}new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true,characterData:true});})();</script>';
 }
 add_action( 'admin_footer', 'shopeyai_shop_label_js', PHP_INT_MAX );
+
+/**
+ * Shop Settings > Advanced sections hidden from store owners:
+ * WooCommerce.com, Blueprint (beta) and Features are platform
+ * controls, not shop settings. Page setup, REST API keys and
+ * Webhooks stay. Super admins keep every section for support.
+ * Pure logic, unit-tested.
+ *
+ * @return string[] WooCommerce Advanced section keys.
+ */
+function shopeyai_hidden_advanced_sections() {
+	return array( 'woocommerce_com', 'blueprint', 'features' );
+}
+
+/**
+ * Remove the hidden Advanced section links for store owners.
+ * Key match first; label match as a guard if a WooCommerce
+ * update renames a section key.
+ *
+ * @param array $sections Section key => label.
+ * @return array
+ */
+function shopeyai_remove_advanced_section_links( $sections ) {
+	if ( ! is_array( $sections ) || ! shopeyai_store_menu_applies() ) {
+		return $sections;
+	}
+	foreach ( shopeyai_hidden_advanced_sections() as $key ) {
+		unset( $sections[ $key ] );
+	}
+	foreach ( $sections as $key => $label ) {
+		$label = is_string( $label ) ? wp_strip_all_tags( $label ) : '';
+		if ( 'WooCommerce.com' === $label
+			|| 0 === stripos( $label, 'Blueprint' )
+			|| 'Features' === $label ) {
+			unset( $sections[ $key ] );
+		}
+	}
+	return $sections;
+}
+add_filter( 'woocommerce_get_sections_advanced', 'shopeyai_remove_advanced_section_links', PHP_INT_MAX );
+
+/**
+ * Direct links to a hidden Advanced section (typed URL,
+ * bookmark, save POST) bounce back to Advanced > Page setup
+ * for store owners, so removing the links also closes them.
+ */
+function shopeyai_block_hidden_advanced_sections() {
+	if ( ! shopeyai_store_menu_applies() ) {
+		return;
+	}
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+	$page = isset( $_GET['page'] ) && is_scalar( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+	$tab = isset( $_GET['tab'] ) && is_scalar( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+	$section = isset( $_GET['section'] ) && is_scalar( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : '';
+	if ( 'wc-settings' === $page && 'advanced' === $tab
+		&& in_array( $section, shopeyai_hidden_advanced_sections(), true ) ) {
+		wp_safe_redirect( admin_url( 'admin.php?page=wc-settings&tab=advanced' ) );
+		exit;
+	}
+}
+add_action( 'admin_init', 'shopeyai_block_hidden_advanced_sections', 1 );
 
 add_action( 'admin_init', 'shopeyai_store_menu_redirect_links', 1 );
 

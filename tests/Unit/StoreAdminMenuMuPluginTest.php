@@ -146,6 +146,23 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$this->assertStringContainsString( 'noopener noreferrer', $src );
 	}
 
+	public function test_advanced_section_links_removed_for_owner() {
+		// WooCommerce.com / Blueprint / Features hidden;
+		// Page setup / REST API keys / Webhooks stay.
+		$hidden = shopeyai_hidden_advanced_sections();
+		$this->assertSame( array( 'woocommerce_com', 'blueprint', 'features' ), $hidden );
+		$this->assertNotContains( '', $hidden );
+		$this->assertNotContains( 'keys', $hidden );
+		$this->assertNotContains( 'webhooks', $hidden );
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-store-admin-menu.php' );
+		$this->assertStringContainsString( "'woocommerce_get_sections_advanced', 'shopeyai_remove_advanced_section_links'", $src );
+		// Owner-only: gated on the store-owner check, and a
+		// direct hidden-section URL bounces to Page setup.
+		$this->assertStringContainsString( 'shopeyai_store_menu_applies()', $src );
+		$this->assertStringContainsString( "'admin_init', 'shopeyai_block_hidden_advanced_sections', 1", $src );
+		$this->assertStringContainsString( 'admin.php?page=wc-settings&tab=advanced', $src );
+	}
+
 	public function test_admin_help_icon_removed() {
 		$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-store-admin-menu.php' );
 		$this->assertStringContainsString( 'remove_help_tabs', $src );
