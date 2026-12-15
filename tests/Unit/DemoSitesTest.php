@@ -92,4 +92,19 @@ class DemoSitesTest extends TestCase {
 		$this->assertFalse( WebsiteProvisioningService::job_lock_is_stale( $mk( 'completed', 'tok', '2026-12-15 17:00:00' ), $now ) );
 		$this->assertFalse( WebsiteProvisioningService::job_lock_is_stale( null, $now ) );
 	}
+
+	public function test_demo_checkout_block_detection() {
+		// Marker option alone identifies a demo; metadata alone too.
+		$this->assertSame( 'sports-modern', WebsiteProvisioningService::demo_template_slug_from( 'sports-modern' ) );
+		$this->assertSame( 'fashion-modern', WebsiteProvisioningService::demo_template_slug_from( '', '{"demo_template":"fashion-modern"}' ) );
+		// Real stores: no marker, no demo metadata -> never blocked.
+		$this->assertSame( '', WebsiteProvisioningService::demo_template_slug_from( '' ) );
+		$this->assertSame( '', WebsiteProvisioningService::demo_template_slug_from( '', '{"other":true}' ) );
+		$this->assertSame( '', WebsiteProvisioningService::demo_template_slug_from( '', 'not-json' ) );
+		// Store API checkout POSTs (Blocks) are the blocked route.
+		$this->assertTrue( WebsiteProvisioningService::is_store_api_checkout_request( 'POST', '/wc/store/v1/checkout' ) );
+		$this->assertTrue( WebsiteProvisioningService::is_store_api_checkout_request( 'POST', '/wc/store/checkout' ) );
+		$this->assertFalse( WebsiteProvisioningService::is_store_api_checkout_request( 'GET', '/wc/store/v1/checkout' ) );
+		$this->assertFalse( WebsiteProvisioningService::is_store_api_checkout_request( 'POST', '/wc/store/v1/cart/add-item' ) );
+	}
 }

@@ -118,6 +118,11 @@ class WebsiteProvisioningService {
 		add_filter( 'wp_robots', array( $this, 'filter_robots' ) );
 		add_filter( 'woocommerce_is_purchasable', array( $this, 'filter_purchasable' ), 20, 2 );
 		add_action( 'woocommerce_checkout_process', array( $this, 'block_preview_checkout' ) );
+		// Template demo sites: browsing/cart stay open, ordering is blocked.
+		add_action( 'woocommerce_checkout_process', array( $this, 'block_demo_checkout' ), 1 );
+		add_filter( 'rest_pre_dispatch', array( $this, 'block_demo_store_api_checkout' ), 10, 3 );
+		add_filter( 'woocommerce_available_payment_gateways', array( $this, 'disable_demo_payment_gateways' ) );
+		add_action( 'wp_footer', array( $this, 'render_demo_checkout_notice' ), 20 );
 	}
 
 	// -----------------------------------------------------------------
@@ -792,6 +797,42 @@ class WebsiteProvisioningService {
 		}
 		$metadata = json_decode( (string) $store->metadata_json, true );
 		return is_array( $metadata ) && ! empty( $metadata['demo_template'] );
+	}
+
+	/**
+	 * Demo template slug from the per-site marker option and/or the
+	 * store metadata (pure). Either marker alone is enough, so demos
+	 * seeded before one of them existed are still recognised.
+	 *
+	 * @param string      $marker        saas_demo_template option value.
+	 * @param string|null $metadata_json Store metadata JSON.
+	 * @return string Template slug, or '' for a real store.
+	 */
+	public static function demo_template_slug_from( $marker, $metadata_json = null ) {
+		$marker = trim( (string) $marker );
+		if ( '' !== $marker ) {
+			return $marker;
+		}
+		$metadata = $metadata_json ? json_decode( (string) $metadata_json, true ) : null;
+		return is_array( $metadata ) && ! empty( $metadata['demo_template'] )
+			? trim( (string) $metadata['demo_template'] )
+			: '';
+	}
+
+	/**
+	 * Whether a REST route is a WooCommerce Store API checkout
+	 * submission (Blocks checkout). Pure logic for tests.
+	 *
+	 * @param string $method HTTP method.
+	 * @param string $route  REST route.
+	 * @return bool
+	 */
+	public static function is_store_api_checkout_request( $method, $route ) {
+		if ( 'POST' !== strtoupper( (string) $method ) ) {
+			return false;
+		}
+		$route = '/' . trim( (string) $route, '/' );
+		return (bool) preg_match( '#^/wc/store(?:/v\d+)?/checkout(?:/|$)#', $route );
 	}
 
 	/**
@@ -2078,6 +2119,126 @@ class WebsiteProvisioningService {
 				'error'
 			);
 		}
+	}
+
+	/**
+	 * Template slug when the current site is a template demo site,
+	 * else ''. Real stores (no marker) are never affected.
+	 *
+	 * @return string
+	 */
+	private function current_demo_template_slug() {
+		if ( ! is_multisite() || is_main_site() ) {
+			return '';
+		}
+		$marker = (string) get_option( 'saas_demo_template', '' );
+		if ( '' !== trim( $marker ) ) {
+			return self::demo_template_slug_from( $marker );
+		}
+		$store = $this->repository->get_store_by_blog_id( get_current_blog_id() );
+		return self::demo_template_slug_from( '', $store ? $store->metadata_json : null );
+	}
+
+	/**
+	 * Build-with-this-template CTA URL for a demo site.
+	 *
+	 * @param string $template_slug Demo template slug.
+	 * @return string
+	 */
+	private function demo_build_url( $template_slug ) {
+		$url = network_site_url( '/get-started/' );
+		return '' !== $template_slug ? add_query_arg( 'template', $template_slug, $url ) : $url;
+	}
+
+	/**
+	 * Server block: classic checkout submission on a demo site.
+	 */
+	public function block_demo_checkout() {
+		if ( '' !== $this->current_demo_template_slug() && function_exists( 'wc_add_notice' ) ) {
+			wc_add_notice(
+				__( 'This is a demo site. Orders cannot be placed.', 'ecommerce-saas-manager' ),
+				'error'
+			);
+		}
+	}
+
+	/**
+	 * Server block: WooCommerce Blocks / Store API checkout POST on
+	 * a demo site, rejected before any order is created.
+	 *
+	 * @param mixed            $result  Short-circuit result.
+	 * @param \WP_REST_Server  $server  REST server (unused).
+	 * @param \WP_REST_Request $request REST request.
+	 * @return mixed WP_Error on a demo checkout, else $result.
+	 */
+	public function block_demo_store_api_checkout( $result, $server, $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature.
+		if ( null !== $result || ! $request || ! self::is_store_api_checkout_request( $request->get_method(), $request->get_route() ) ) {
+			return $result;
+		}
+		if ( '' === $this->current_demo_template_slug() ) {
+			return $result;
+		}
+		return new \WP_Error(
+			'esm_demo_checkout_blocked',
+			__( 'This is a demo site. Orders cannot be placed.', 'ecommerce-saas-manager' ),
+			array( 'status' => 403 )
+		);
+	}
+
+	/**
+	 * No payment methods on a demo site, so Place Order can never
+	 * complete even if the button is re-enabled in the browser.
+	 *
+	 * @param array $gateways Available gateways.
+	 * @return array
+	 */
+	public function disable_demo_payment_gateways( $gateways ) {
+		if ( is_admin() ) {
+			return $gateways;
+		}
+		return '' !== $this->current_demo_template_slug() ? array() : $gateways;
+	}
+
+	/**
+	 * Checkout UI on a demo site: hide/remove Place Order (Blocks +
+	 * classic) and show the demo notice with the build CTA. The
+	 * server blocks above enforce it; this only presents it.
+	 */
+	public function render_demo_checkout_notice() {
+		if ( is_admin() || ! function_exists( 'is_checkout' ) || ! is_checkout()
+			|| ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) ) {
+			return;
+		}
+		$template_slug = $this->current_demo_template_slug();
+		if ( '' === $template_slug ) {
+			return;
+		}
+		$notice = __( 'This is a demo site. Orders cannot be placed.', 'ecommerce-saas-manager' );
+		$cta    = __( 'Build website with this template', 'ecommerce-saas-manager' );
+		$url    = $this->demo_build_url( $template_slug );
+		?>
+		<style id="esm-demo-checkout-style">
+		.wc-block-components-checkout-place-order-button,#place_order{display:none!important}
+		.esm-demo-checkout-notice{max-width:1200px;margin:16px auto;padding:16px 20px;border:1px solid #f3c2cb;background:#fff5f7;color:#102344;border-radius:12px;text-align:center;font-weight:600}
+		.esm-demo-checkout-notice a{display:inline-block;margin-top:10px;padding:10px 18px;border-radius:999px;background:#ef233c;color:#fff!important;text-decoration:none;font-weight:700}
+		</style>
+		<script id="esm-demo-checkout-script">
+		(function(){
+			var notice=<?php echo wp_json_encode( $notice ); ?>,cta=<?php echo wp_json_encode( $cta ); ?>,url=<?php echo wp_json_encode( $url ); ?>;
+			function apply(){
+				document.querySelectorAll('.wc-block-components-checkout-place-order-button,#place_order').forEach(function(b){b.remove();});
+				if(document.querySelector('.esm-demo-checkout-notice')){return;}
+				var box=document.createElement('div');box.className='esm-demo-checkout-notice';box.setAttribute('role','alert');
+				box.appendChild(document.createTextNode(notice));box.appendChild(document.createElement('br'));
+				var a=document.createElement('a');a.href=url;a.textContent=cta;box.appendChild(a);
+				var target=document.querySelector('.wp-block-woocommerce-checkout,form.checkout,.woocommerce-checkout');
+				if(target&&target.parentNode){target.parentNode.insertBefore(box,target);}
+			}
+			apply();
+			new MutationObserver(apply).observe(document.body,{childList:true,subtree:true});
+		})();
+		</script>
+		<?php
 	}
 
 	// -----------------------------------------------------------------
