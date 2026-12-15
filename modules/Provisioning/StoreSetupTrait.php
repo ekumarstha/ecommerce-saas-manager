@@ -61,6 +61,20 @@ trait StoreSetupTrait {
 	}
 
 	/**
+	 * Registration for the store being provisioned: live user
+	 * stores on (captcha popup), template demo sites off.
+	 *
+	 * @param array $ctx Provisioning context.
+	 * @return bool
+	 */
+	private function registration_allowed_ctx( $ctx ) {
+		if ( '' !== trim( (string) $this->answer( $ctx, 'demo_template', '' ) ) ) {
+			return false;
+		}
+		return $this->bool_answer( $ctx, 'allow_registration', true );
+	}
+
+	/**
 	 * List onboarding answer (array, JSON string, or CSV string).
 	 *
 	 * @param array  $ctx Provisioning context.
@@ -550,8 +564,8 @@ trait StoreSetupTrait {
 			'woocommerce_enable_coupons'                       => $this->bool_answer( $ctx, 'enable_coupons', true ) ? 'yes' : 'no',
 			'woocommerce_enable_reviews'                       => $this->bool_answer( $ctx, 'enable_reviews', true ) ? 'yes' : 'no',
 			'woocommerce_enable_guest_checkout'                => $this->bool_answer( $ctx, 'allow_guest_checkout', true ) ? 'yes' : 'no',
-			'woocommerce_enable_signup_and_login_from_checkout' => $this->bool_answer( $ctx, 'allow_registration', true ) ? 'yes' : 'no',
-			'woocommerce_enable_myaccount_registration'         => $this->bool_answer( $ctx, 'allow_registration', true ) ? 'yes' : 'no',
+			'woocommerce_enable_signup_and_login_from_checkout' => $this->registration_allowed_ctx( $ctx ) ? 'yes' : 'no',
+			'woocommerce_enable_myaccount_registration'         => $this->registration_allowed_ctx( $ctx ) ? 'yes' : 'no',
 			// Customers choose their own username + password at
 			// registration. WooCommerce defaults generate both and
 			// email the password, which locks customers out after
@@ -1042,7 +1056,7 @@ trait StoreSetupTrait {
 		$settings = CustomerSettings::update(
 			(int) $ctx['blog_id'],
 			array(
-				'allow_registration'         => $this->bool_answer( $ctx, 'allow_registration', true ),
+				'allow_registration'         => $this->registration_allowed_ctx( $ctx ),
 				'guest_checkout'             => $this->bool_answer( $ctx, 'allow_guest_checkout', true ),
 				'require_email_verification' => $this->bool_answer( $ctx, 'require_email_verification' ),
 				'google_login'               => $this->bool_answer( $ctx, 'allow_google_login' ),

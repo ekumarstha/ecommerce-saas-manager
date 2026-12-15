@@ -21,6 +21,7 @@
 namespace EcommerceSaasManager\Modules\Newsletter;
 
 use EcommerceSaasManager\Modules\Email\EmailWrapper;
+use EcommerceSaasManager\Modules\Provisioning\DemoSite;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -140,16 +141,30 @@ class NewsletterService {
 	 */
 	public function form_settings_filter( $settings ) {
 		$store = self::store_settings();
+		// Template demo sites show the form (template showcase) but
+		// submissions are disabled; live stores are unaffected.
+		$demo = DemoSite::is_demo_blog( get_current_blog_id() );
 		return array_merge(
 			is_array( $settings ) ? $settings : array(),
 			array(
-				'enabled'      => self::is_enabled(),
-				'heading'      => $store['heading'],
-				'description'  => $store['description'],
-				'button_text'  => $store['button_text'],
-				'math_enabled' => ! empty( self::platform_settings()['math_enabled'] ),
+				'enabled'       => self::is_enabled(),
+				'demo_disabled' => $demo,
+				'demo_message'  => $demo ? self::demo_message() : '',
+				'heading'       => $store['heading'],
+				'description'   => $store['description'],
+				'button_text'   => $store['button_text'],
+				'math_enabled'  => ! empty( self::platform_settings()['math_enabled'] ),
 			)
 		);
+	}
+
+	/**
+	 * Submission refused message for template demo sites.
+	 *
+	 * @return string
+	 */
+	public static function demo_message() {
+		return __( 'This is a demo site. Newsletter signup and contact messages are disabled.', 'ecommerce-saas-manager' );
 	}
 
 	/* ---------------------------------------------------------------
@@ -256,6 +271,18 @@ class NewsletterService {
 	}
 
 	/**
+	 * Register captcha verification: always required on live user
+	 * stores, independent of the newsletter/contact math setting.
+	 *
+	 * @param string $token  Submitted token.
+	 * @param mixed  $answer Submitted answer.
+	 * @return bool
+	 */
+	public static function verify_register_challenge( $token, $answer ) {
+		return self::verify_challenge( (string) $token, $answer, get_current_blog_id(), time(), self::secret() );
+	}
+
+	/**
 	 * Contact-form math verification.
 	 *
 	 * @param mixed  $result Incoming value (null = no provider yet).
@@ -277,6 +304,9 @@ class NewsletterService {
 	 * @param int   $blog_id    Site ID.
 	 */
 	public function handle_contact_submission( $submission, $blog_id ) {
+		if ( DemoSite::is_demo_blog( (int) $blog_id ) ) {
+			return; // Demo sites: contact submissions disabled, no email.
+		}
 		$to = sanitize_email( (string) get_option( 'saas_business_email', '' ) );
 		if ( ! is_email( $to ) ) {
 			$to = get_option( 'admin_email' );
@@ -337,6 +367,9 @@ class NewsletterService {
 	 * @return array|WP_Error
 	 */
 	public function subscribe_email( $email, $token, $answer, $source = 'footer' ) {
+		if ( DemoSite::is_demo_blog( get_current_blog_id() ) ) {
+			return new \WP_Error( 'esm_demo_form_disabled', self::demo_message(), array( 'status' => 403 ) );
+		}
 		$ip0 = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		$key0 = 'esm_nl_try_' . md5( $ip0 . '|' . get_current_blog_id() );
 		$hits0 = (int) get_transient( $key0 );

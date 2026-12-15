@@ -16,6 +16,8 @@
 
 namespace EcommerceSaasManager\Modules\Customers;
 
+use EcommerceSaasManager\Modules\Provisioning\DemoSite;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -132,9 +134,22 @@ class CustomerSettings {
 			$blog_id = get_current_blog_id();
 		}
 
-		$stored = get_blog_option( $blog_id, self::OPTION, array() );
+		$stored   = get_blog_option( $blog_id, self::OPTION, array() );
+		$settings = self::sanitize( is_array( $stored ) ? $stored : array() );
 
-		return self::sanitize( is_array( $stored ) ? $stored : array() );
+		// Registration policy (v1.20.111): live user stores keep
+		// customer registration (captcha popup), template demo
+		// sites have it disabled — whatever was stored before.
+		$main_blog_id = function_exists( 'get_main_site_id' ) ? (int) get_main_site_id() : 1;
+		if ( $blog_id !== $main_blog_id ) {
+			$settings['allow_registration'] = DemoSite::registration_allowed_for_blog(
+				$blog_id,
+				$main_blog_id,
+				DemoSite::is_demo_blog( $blog_id )
+			);
+		}
+
+		return $settings;
 	}
 
 	/**

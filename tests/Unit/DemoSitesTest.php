@@ -7,6 +7,7 @@
  * @package EcommerceSaasManager\Tests
  */
 
+use EcommerceSaasManager\Modules\Provisioning\DemoSite;
 use EcommerceSaasManager\Modules\Provisioning\DemoSitesAdminPage;
 use EcommerceSaasManager\Modules\Provisioning\TemplatePackage;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
@@ -107,6 +108,21 @@ class DemoSitesTest extends TestCase {
 		$this->assertFalse( WebsiteProvisioningService::is_store_api_checkout_request( 'GET', '/wc/store/v1/checkout' ) );
 		$this->assertFalse( WebsiteProvisioningService::is_store_api_checkout_request( 'POST', '/wc/store/v1/cart/add-item' ) );
 	}
+	public function test_demo_registration_and_forms_disabled_live_allowed() {
+		// Live user store: registration allowed (captcha popup).
+		$this->assertTrue( DemoSite::registration_allowed_for_blog( 23, 1, false ) );
+		// Template demo site: registration disabled.
+		$this->assertFalse( DemoSite::registration_allowed_for_blog( 24, 1, true ) );
+		// Main platform site is not a store.
+		$this->assertFalse( DemoSite::registration_allowed_for_blog( 1, 1, false ) );
+		// Newsletter + contact submissions are the blocked demo routes.
+		$this->assertTrue( DemoSite::is_form_submission_request( 'POST', '/saas/v1/newsletter/subscribe' ) );
+		$this->assertTrue( DemoSite::is_form_submission_request( 'POST', '/saas/v1/contact/submit' ) );
+		$this->assertFalse( DemoSite::is_form_submission_request( 'GET', '/saas/v1/newsletter/subscribe' ) );
+		$this->assertFalse( DemoSite::is_form_submission_request( 'POST', '/saas/v1/newsletter/challenge' ) );
+		$this->assertFalse( DemoSite::is_form_submission_request( 'POST', '/wc/store/v1/cart/add-item' ) );
+	}
+
 	public function test_block_styles_unique_per_template() {
 		$slugs = array( 'general-modern', 'general-classic', 'general-bold', 'restaurant-modern', 'restaurant-traditional', 'indian-restaurant', 'pizza-restaurant', 'restaurant-elegant', 'fashion-modern', 'fashion-luxury', 'fashion-minimal', 'grocery-modern', 'grocery-fresh', 'digital-modern', 'digital-creator', 'sports-modern' );
 		$combos = array();

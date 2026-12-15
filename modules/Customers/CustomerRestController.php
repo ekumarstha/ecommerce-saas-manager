@@ -20,6 +20,9 @@
 
 namespace EcommerceSaasManager\Modules\Customers;
 
+use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
+use EcommerceSaasManager\Modules\Provisioning\DemoSite;
+use EcommerceSaasManager\Modules\Security\RegisterGuard;
 use EcommerceSaasManager\Tenant\TenantContext;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -216,9 +219,36 @@ class CustomerRestController {
 	 */
 	public function register( $request ) {
 		$blog_id = get_current_blog_id();
+		if ( DemoSite::is_demo_blog( $blog_id ) ) {
+			return new \WP_Error(
+				'esm_customer_registration_closed',
+				__( 'This is a demo site. Registration is disabled.', 'ecommerce-saas-manager' ),
+				array( 'status' => 403 )
+			);
+		}
 		$limited = $this->rate_limited( $blog_id, 'register', $this->auth->client_ip(), 5, HOUR_IN_SECONDS );
 		if ( $limited ) {
 			return $limited;
+		}
+		// Live user stores: captcha popup answer + spam identity
+		// check, same as the WooCommerce register form.
+		$email = sanitize_email( (string) $request->get_param( 'email' ) );
+		$name  = trim( sanitize_text_field( (string) $request->get_param( 'first_name' ) ) . ' ' . sanitize_text_field( (string) $request->get_param( 'last_name' ) ) );
+		if ( RegisterGuard::is_spam_identity( '', $email, $name ) ) {
+			return new \WP_Error(
+				'esm_customer_registration_spam',
+				RegisterGuard::spam_message(),
+				array( 'status' => 422 )
+			);
+		}
+		if ( ! NewsletterService::verify_register_challenge( (string) $request->get_param( 'math_token' ), $request->get_param( 'math_answer' ) ) ) {
+			$error = new \WP_Error(
+				'esm_customer_registration_math',
+				RegisterGuard::math_message(),
+				array( 'status' => 422 )
+			);
+			$error->add_data( array( 'status' => 422, 'challenge' => NewsletterService::fresh_challenge() ), 'esm_customer_registration_math' );
+			return $error;
 		}
 
 		$result = $this->auth->register(

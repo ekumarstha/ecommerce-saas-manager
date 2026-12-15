@@ -123,6 +123,11 @@ class WebsiteProvisioningService {
 		add_filter( 'rest_pre_dispatch', array( $this, 'block_demo_store_api_checkout' ), 10, 3 );
 		add_filter( 'woocommerce_available_payment_gateways', array( $this, 'disable_demo_payment_gateways' ) );
 		add_action( 'wp_footer', array( $this, 'render_demo_checkout_notice' ), 20 );
+		// Template demo sites (v1.20.111): registration, newsletter
+		// and contact submissions disabled. Forms stay visible for
+		// the template showcase; the server refuses every submit.
+		add_filter( 'rest_pre_dispatch', array( $this, 'block_demo_form_submissions' ), 10, 3 );
+		add_action( 'wp_footer', array( $this, 'render_demo_disabled_forms' ), 20 );
 	}
 
 	// -----------------------------------------------------------------
@@ -2251,15 +2256,7 @@ class WebsiteProvisioningService {
 	 * @return string
 	 */
 	private function current_demo_template_slug() {
-		if ( ! is_multisite() || is_main_site() ) {
-			return '';
-		}
-		$marker = (string) get_option( 'saas_demo_template', '' );
-		if ( '' !== trim( $marker ) ) {
-			return self::demo_template_slug_from( $marker );
-		}
-		$store = $this->repository->get_store_by_blog_id( get_current_blog_id() );
-		return self::demo_template_slug_from( '', $store ? $store->metadata_json : null );
+		return DemoSite::slug_for_blog( get_current_blog_id() );
 	}
 
 	/**
@@ -2359,6 +2356,71 @@ class WebsiteProvisioningService {
 				var target=document.querySelector('.wp-block-woocommerce-checkout,form.checkout,.woocommerce-checkout,.wp-block-woocommerce-cart,form.woocommerce-cart-form,.woocommerce-cart-form');
 				if(target&&target.parentNode){target.parentNode.insertBefore(box,target);}
 			}
+			apply();
+			new MutationObserver(apply).observe(document.body,{childList:true,subtree:true});
+		})();
+		</script>
+		<?php
+	}
+
+	/**
+	 * Server block: newsletter / contact submissions on a template
+	 * demo site, rejected before anything is saved or emailed.
+	 * Live user stores and the main site are never affected.
+	 *
+	 * @param mixed            $result  Short-circuit result.
+	 * @param \WP_REST_Server  $server  REST server (unused).
+	 * @param \WP_REST_Request $request REST request.
+	 * @return mixed WP_Error on a demo form submission, else $result.
+	 */
+	public function block_demo_form_submissions( $result, $server, $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature.
+		if ( null !== $result || ! $request || ! DemoSite::is_form_submission_request( $request->get_method(), $request->get_route() ) ) {
+			return $result;
+		}
+		if ( '' === $this->current_demo_template_slug() ) {
+			return $result;
+		}
+		return new \WP_Error(
+			'esm_demo_form_disabled',
+			__( 'This is a demo site. Newsletter signup and contact messages are disabled.', 'ecommerce-saas-manager' ),
+			array( 'status' => 403 )
+		);
+	}
+
+	/**
+	 * Demo-site form UI: register form/switch removed (login stays),
+	 * newsletter + contact forms visible but disabled with a demo
+	 * notice. The server blocks above enforce it; this presents it.
+	 */
+	public function render_demo_disabled_forms() {
+		if ( is_admin() || '' === $this->current_demo_template_slug() ) {
+			return;
+		}
+		$notice = __( 'This is a demo site. Newsletter signup and contact messages are disabled.', 'ecommerce-saas-manager' );
+		?>
+		<style id="esm-demo-forms-style">
+		#customer_login .u-column2,#customer_login form.woocommerce-form-register,#customer_login form.register,.saas-customer-register,[data-saas-auth-show="register"]{display:none!important}
+		#customer_login .u-column1,#customer_login.saas-auth-show-register .u-column1{display:block!important}
+		.saas-newsletter__form[data-esm-demo-disabled] .saas-newsletter__message,.saas-contact-form__form[data-esm-demo-disabled] .saas-contact-form__message{display:block;margin-top:10px;font-weight:600}
+		</style>
+		<script id="esm-demo-forms-script">
+		(function(){
+			var notice=<?php echo wp_json_encode( $notice ); ?>;
+			function apply(){
+				document.querySelectorAll('#customer_login .u-column2,#customer_login form.woocommerce-form-register,#customer_login form.register,.saas-customer-register,[data-saas-auth-show="register"]').forEach(function(el){el.remove();});
+				document.querySelectorAll('#customer_login .u-column1,.saas-customer-login').forEach(function(el){el.hidden=false;el.removeAttribute('aria-hidden');});
+				document.querySelectorAll('.saas-newsletter__form,.saas-contact-form__form').forEach(function(form){
+					if(form.dataset.esmDemoDisabled)return;
+					form.dataset.esmDemoDisabled='1';
+					form.setAttribute('aria-disabled','true');
+					form.querySelectorAll('input,textarea,select,button').forEach(function(el){el.disabled=true;});
+					var msg=form.querySelector('.saas-newsletter__message,.saas-contact-form__message');
+					if(msg){msg.textContent=notice;}
+				});
+			}
+			document.addEventListener('submit',function(e){
+				if(e.target&&e.target.matches&&e.target.matches('.saas-newsletter__form,.saas-contact-form__form,form.woocommerce-form-register,form.register')){e.preventDefault();e.stopPropagation();}
+			},true);
 			apply();
 			new MutationObserver(apply).observe(document.body,{childList:true,subtree:true});
 		})();

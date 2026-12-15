@@ -142,6 +142,32 @@ document.addEventListener('DOMContentLoaded',function(){
 document.addEventListener('submit',function(e){
  var form=e.target;if(!form||!form.querySelector)return;
  var math=form.querySelector('.esm-register-math');
+ /* SaaS customer-register block (live stores): no math fields in
+    the block markup — inject hidden ones, popup, then merge the
+    answer into the block's REST register call. */
+ if(!math&&form.closest&&form.closest('.saas-customer-register')&&!form.dataset.esmSecOk){
+  e.preventDefault();e.stopPropagation();saveInputs(form);
+  fetch(location.origin+'/wp-json/saas/v1/newsletter/challenge?_='+Date.now(),{cache:'no-store',credentials:'same-origin'})
+   .then(function(r){return r.ok?r.json():null;})
+   .then(function(ch){
+    if(!ch||!ch.question||!ch.token){errorPopup('Security check is not available right now. Please try again.');return;}
+    ask('Security question: '+ch.question+' = ?',function(v){
+     form.dataset.esmSecOk='1';saveInputs(form);
+     if(window.SaaS&&window.SaaS.auth&&window.SaaS.auth.register){
+      var original=window.SaaS.auth.register;
+      window.SaaS.auth.register=function(data){
+       window.SaaS.auth.register=original;
+       data=data||{};data.math_token=ch.token;data.math_answer=v;
+       var result=original(data);
+       if(result&&result.fail)result.fail(function(){delete form.dataset.esmSecOk;});
+       return result;
+      };
+     }
+     if(form.requestSubmit)form.requestSubmit();else form.submit();
+    });
+   }).catch(function(){errorPopup('Security check is not available right now. Please try again.');});
+  return;
+ }
  if(!math||form.dataset.esmSecOk)return;
  var create=form.querySelector('input[name="createaccount"]');
  if(create&&!create.checked)return;

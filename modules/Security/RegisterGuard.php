@@ -1,14 +1,21 @@
 <?php
 /**
- * Register guard (v1.20.87): math captcha + spam block on every
- * register page — WooCommerce My Account register, wp-login.php
- * register, multisite signup and classic checkout account creation.
- * The same spam check also guards newsletter join and contact forms.
+ * Register guard (v1.20.87): math captcha popup + spam block on
+ * every register page — WooCommerce My Account register,
+ * wp-login.php register, multisite signup and classic checkout
+ * account creation. The same spam check also guards newsletter
+ * join and contact forms.
+ *
+ * Registration policy (v1.20.111): live user stores keep customer
+ * registration, always behind the security captcha popup (clicking
+ * Register opens it; a matching answer submits). Template demo
+ * sites have registration disabled entirely — no register form,
+ * and every server-side registration path is refused. Existing
+ * accounts can still sign in everywhere.
  *
  * Spam-like email/username (disposable domain, gibberish, digit-heavy)
  * is refused with: "Please try again with your real name and a real
- * email address." Math captcha follows the platform Newsletter
- * security-math on/off setting.
+ * email address."
  *
  * @package EcommerceSaasManager\Modules\Security
  */
@@ -16,6 +23,7 @@
 namespace EcommerceSaasManager\Modules\Security;
 
 use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
+use EcommerceSaasManager\Modules\Provisioning\DemoSite;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -30,6 +38,12 @@ class RegisterGuard {
 	 * Register hooks.
 	 */
 	public function register() {
+		// Registration policy: live user stores ON, template demo
+		// sites OFF — forced over whatever the stored options say,
+		// so existing demos close and existing live stores stay open.
+		add_filter( 'pre_option_users_can_register', array( $this, 'filter_users_can_register' ), PHP_INT_MAX );
+		add_filter( 'pre_option_woocommerce_enable_myaccount_registration', array( $this, 'filter_woo_registration' ), PHP_INT_MAX );
+		add_filter( 'pre_option_woocommerce_enable_signup_and_login_from_checkout', array( $this, 'filter_woo_registration' ), PHP_INT_MAX );
 		// WooCommerce My Account register form.
 		add_action( 'woocommerce_register_form', array( $this, 'render_fields' ) );
 		add_action( 'woocommerce_register_post', array( $this, 'validate_woo_register' ), 10, 3 );
@@ -52,6 +66,65 @@ class RegisterGuard {
 		add_action( 'login_enqueue_scripts', array( $this, 'login_logo_css' ), PHP_INT_MAX );
 		add_filter( 'login_headerurl', array( $this, 'login_header_url' ) );
 		add_filter( 'login_headertext', array( $this, 'login_header_text' ) );
+	}
+
+	/**
+	 * Whether the current site is a store subsite (not main site).
+	 *
+	 * @return bool
+	 */
+	public static function is_store_site() {
+		if ( ! function_exists( 'is_multisite' ) || ! is_multisite() ) {
+			return false;
+		}
+		$main_blog_id = function_exists( 'get_main_site_id' ) ? (int) get_main_site_id() : 1;
+		return get_current_blog_id() !== $main_blog_id;
+	}
+
+	/**
+	 * Whether the current site is a template demo site.
+	 *
+	 * @return bool
+	 */
+	public static function is_demo_site() {
+		return self::is_store_site() && DemoSite::is_demo_blog( get_current_blog_id() );
+	}
+
+	/**
+	 * Registration refused message for template demo sites.
+	 *
+	 * @return string
+	 */
+	public static function demo_message() {
+		return __( 'This is a demo site. Registration is disabled.', 'ecommerce-saas-manager' );
+	}
+
+	/**
+	 * Force `users_can_register`: live stores 1, demos 0, main site
+	 * untouched.
+	 *
+	 * @param mixed $value Stored option value (false = not stored).
+	 * @return mixed
+	 */
+	public function filter_users_can_register( $value ) {
+		if ( ! self::is_store_site() ) {
+			return $value;
+		}
+		return self::is_demo_site() ? 0 : 1;
+	}
+
+	/**
+	 * Force WooCommerce registration switches: live stores "yes",
+	 * demos "no", main site untouched.
+	 *
+	 * @param mixed $value Stored option value (false = not stored).
+	 * @return mixed
+	 */
+	public function filter_woo_registration( $value ) {
+		if ( ! self::is_store_site() ) {
+			return $value;
+		}
+		return self::is_demo_site() ? 'no' : 'yes';
 	}
 
 	/* ---------------------------------------------------------------
@@ -162,12 +235,14 @@ class RegisterGuard {
 	 * ------------------------------------------------------------- */
 
 	/**
-	 * Math captcha on? Follows platform security-math setting.
+	 * Register captcha on? Always: live user sites register behind
+	 * the security captcha popup, independent of the newsletter /
+	 * contact security-math platform setting.
 	 *
 	 * @return bool
 	 */
 	public static function math_enabled() {
-		return ! empty( NewsletterService::platform_settings()['math_enabled'] );
+		return true;
 	}
 
 	/**
@@ -193,7 +268,9 @@ class RegisterGuard {
 	}
 	public function login_logo_css() {
 		$url = esc_url( $this->login_logo_url() );
-		echo '<style id="esm-login-logo">.login h1 a{background-image:url("' . $url . '")!important;background-size:contain!important;background-position:center!important;width:min(320px,86vw)!important;height:96px!important;max-width:86vw}.login form label,.login form .forgetmenot label{color:#102344!important}.login input[type=text],.login input[type=password],.login input[type=email]{color:#102344!important;background:#fff!important}.login #login_error,.login .message,.login .success{color:#102344!important;background:#fff!important;border-left-color:#ef233c}.login .success{border-left-color:#16a34a}.login #nav a,.login #backtoblog a{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)}.login .privacy-policy-page-link a{color:#fff!important}.login .button.wp-hide-pw{color:#102344!important}</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_url above.
+		// Template demo sites: no Register link on wp-login.php.
+		$demo = self::is_demo_site() ? '.login #nav a[href*="action=register"]{display:none!important}' : '';
+		echo '<style id="esm-login-logo">.login h1 a{background-image:url("' . $url . '")!important;background-size:contain!important;background-position:center!important;width:min(320px,86vw)!important;height:96px!important;max-width:86vw}.login form label,.login form .forgetmenot label{color:#102344!important}.login input[type=text],.login input[type=password],.login input[type=email]{color:#102344!important;background:#fff!important}.login #login_error,.login .message,.login .success{color:#102344!important;background:#fff!important;border-left-color:#ef233c}.login .success{border-left-color:#16a34a}.login #nav a,.login #backtoblog a{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)}.login .privacy-policy-page-link a{color:#fff!important}.login .button.wp-hide-pw{color:#102344!important}' . $demo . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_url above, static CSS.
 	}
 	public function login_header_url() { return home_url( '/' ); }
 	public function login_header_text() { return get_bloginfo( 'name' ); }
@@ -203,11 +280,11 @@ class RegisterGuard {
 	 * Hidden by default: the popup asks it after Register is clicked.
 	 */
 	public function render_fields() {
+		if ( self::is_demo_site() ) {
+			return; // Registration disabled on template demo sites.
+		}
 		// Honeypot: humans never see/fill this.
 		echo '<p class="esm-register-hp" style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true"><label>Website<input type="text" name="esm_website" tabindex="-1" autocomplete="off" /></label></p>';
-		if ( ! self::math_enabled() ) {
-			return;
-		}
 		$challenge = NewsletterService::fresh_challenge();
 		echo '<p class="form-row form-row-wide esm-register-math" hidden style="display:none">';
 		echo '<label for="esm_math_answer">' . esc_html__( 'Security question:', 'ecommerce-saas-manager' ) . ' ' . esc_html( $challenge['question'] ) . ' = ? <span class="required">*</span></label>';
@@ -233,6 +310,9 @@ class RegisterGuard {
 	}
 
 	private function validation_error( $username, $email ) {
+		if ( self::is_demo_site() ) {
+			return self::demo_message();
+		}
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		$key = 'esm_register_' . md5( $ip . '|' . get_current_blog_id() );
 		$hits = (int) get_transient( $key );

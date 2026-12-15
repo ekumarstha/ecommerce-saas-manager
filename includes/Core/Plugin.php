@@ -646,7 +646,9 @@ final class Plugin {
 		// motivational thank-you email.
 		$newsletter = new NewsletterService();
 		$newsletter->register();
-		// Register guard (v1.20.87): math captcha + spam email/
+		// Register guard (v1.20.87, policy v1.20.111): live user
+		// stores register behind the math captcha popup; template
+		// demo sites have registration disabled. Spam email/
 		// username block on all register pages.
 		$register_guard = new RegisterGuard();
 		$register_guard->register();
