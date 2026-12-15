@@ -48,6 +48,8 @@ class CloudStorageTest extends TestCase {
 		$this->assertStringContainsString( "'google-merchant'", $pages );
 		$this->assertStringContainsString( 'esm_settings_cloud_r2_tab', $pages );
 		$this->assertStringContainsString( 'esm_settings_google_merchant_tab', $pages );
+		$this->assertStringContainsString( "'quickbooks'", $pages );
+		$this->assertStringContainsString( 'esm_settings_quickbooks_tab', $pages );
 		$plugin = file_get_contents( dirname( __DIR__, 2 ) . '/includes/Core/Plugin.php' );
 		$this->assertStringContainsString( 'new CloudStorage', $plugin );
 	}

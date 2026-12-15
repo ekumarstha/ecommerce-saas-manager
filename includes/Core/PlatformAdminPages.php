@@ -38,7 +38,7 @@ class PlatformAdminPages {
 	 */
 	public static function render( $slug, $title ) {
 		// Settings page tabs: General | Payments | Email & SMTP |
-		// API | Authentication | Cloud R2 | Google Merchant
+		// API | Authentication | Cloud R2 | Google Merchant | QuickBooks
 		// (v1.19.10/v1.19.15/v1.20.1/v1.20.103). Those pages
 		// live here as tabs; their old menu URLs redirect to
 		// the matching tab. Email Templates is its own
@@ -46,7 +46,7 @@ class PlatformAdminPages {
 		$settings_tab = '';
 		if ( 'saas-settings' === $slug ) {
 			$requested = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant' ), true ) ? $requested : 'general';
+			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant', 'quickbooks' ), true ) ? $requested : 'general';
 			if ( 'payments' === $settings_tab ) {
 				$slug = 'saas-payments-settings';
 			} elseif ( 'email-smtp' === $settings_tab ) {
@@ -59,6 +59,8 @@ class PlatformAdminPages {
 				$slug = 'saas-cloud-settings';
 			} elseif ( 'google-merchant' === $settings_tab ) {
 				$slug = 'saas-google-merchant';
+			} elseif ( 'quickbooks' === $settings_tab ) {
+				$slug = 'saas-quickbooks';
 			}
 		}
 
@@ -76,6 +78,7 @@ class PlatformAdminPages {
 				'authentication'  => 'Authentication',
 				'cloud-r2'        => 'Cloud R2',
 				'google-merchant' => 'Google Merchant',
+				'quickbooks'      => 'QuickBooks',
 			);
 			echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Settings tabs', 'ecommerce-saas-manager' ) . '">';
 			foreach ( $tabs as $tab_key => $tab_label ) {
@@ -124,6 +127,20 @@ class PlatformAdminPages {
 				do_action( 'esm_settings_google_merchant_tab' );
 			} else {
 				echo '<p>' . esc_html__( 'Activate the Shopeyai Google Merchant plugin to manage Google Merchant API settings here.', 'ecommerce-saas-manager' ) . '</p>';
+			}
+			echo '</div>';
+			return;
+		}
+
+		if ( 'saas-quickbooks' === $slug ) {
+			// QuickBooks tab: platform Intuit app keys rendered by
+			// the separate Shopeyai QuickBooks Sync plugin via hook.
+			// Platform keys here; each store owner connects their
+			// own QuickBooks company from their store.
+			if ( has_action( 'esm_settings_quickbooks_tab' ) ) {
+				do_action( 'esm_settings_quickbooks_tab' );
+			} else {
+				echo '<p>' . esc_html__( 'Activate the Shopeyai QuickBooks Sync plugin to manage platform QuickBooks keys here.', 'ecommerce-saas-manager' ) . '</p>';
 			}
 			echo '</div>';
 			return;
