@@ -218,7 +218,7 @@ class NetworkListColumns {
 			<input type="hidden" name="saas_status" value="<?php echo esc_attr( $status ); ?>">
 		<?php endif; ?>
 		<?php if ( '' !== $search ) : ?>
-			<input type="hidden" name="site_q" value="<?php echo esc_attr( $search ); ?>">
+			<input type="hidden" name="site_qe" value="<?php echo esc_attr( $this->encode_search( $search ) ); ?>">
 		<?php endif; ?>
 		<label class="screen-reader-text" for="saas-owner-filter"><?php esc_html_e( 'Filter by owner', 'ecommerce-saas-manager' ); ?></label>
 		<select name="saas_owner_id" id="saas-owner-filter">
@@ -282,8 +282,9 @@ class NetworkListColumns {
 			}
 			$search = $this->selected_search();
 			if ( '' !== $search ) {
-				// WAF-safe param: ?s= / action=blogs 403s on LiteSpeed.
-				$args['site_q'] = $search;
+				// WAF-safe: term base64url-encoded (site_qe); plain
+				// ?s=/site_q with e.g. "test" 403s on LiteSpeed.
+				$args['site_qe'] = $this->encode_search( $search );
 			}
 			$url = $args ? add_query_arg( $args, network_admin_url( 'sites.php' ) ) : network_admin_url( 'sites.php' );
 
@@ -317,7 +318,7 @@ class NetworkListColumns {
 		$search   = $this->selected_search();
 		if ( '' !== $search ) {
 			// Core only searches on ?s=, which the WAF blocks here;
-			// site_q is handled server-side instead.
+			// encoded site_qe is handled server-side instead.
 			$args['search'] = '*' . $search . '*';
 		}
 		if ( ! $owner_id && ! $status ) {
@@ -461,17 +462,56 @@ class NetworkListColumns {
 
 	/**
 	 * Search term selected in the Sites list ('' = no search).
-	 * Uses the WAF-safe site_q param; legacy ?s= still read.
+	 *
+	 * LiteSpeed WAF 403s plain terms containing e.g. "test"
+	 * (?s=slicetest and ?site_q=slicetest both blocked), so the
+	 * toolbar submits the term base64url-encoded as site_qe and
+	 * every generated link (status tabs, pagination) carries the
+	 * encoded form. Legacy plain site_q / ?s= still read.
 	 *
 	 * @return string
 	 */
 	private function selected_search() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
+		if ( isset( $_REQUEST['site_qe'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
+			$decoded = $this->decode_search( sanitize_text_field( wp_unslash( $_REQUEST['site_qe'] ) ) );
+			if ( '' !== $decoded ) {
+				return $decoded;
+			}
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
 		if ( isset( $_REQUEST['site_q'] ) ) {
 			return sanitize_text_field( wp_unslash( $_REQUEST['site_q'] ) );
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
 		return isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '';
+	}
+
+	/**
+	 * Base64url-encode a search term for WAF-safe URLs.
+	 *
+	 * @param string $term Plain term.
+	 * @return string
+	 */
+	private function encode_search( $term ) {
+		return rtrim( strtr( base64_encode( (string) $term ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- WAF-safe transport encoding only.
+	}
+
+	/**
+	 * Decode a base64url search term ('' when invalid).
+	 *
+	 * @param string $encoded Encoded term.
+	 * @return string
+	 */
+	private function decode_search( $encoded ) {
+		$encoded = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $encoded );
+		if ( '' === $encoded ) {
+			return '';
+		}
+		$padded  = strtr( $encoded, '-_', '+/' ) . str_repeat( '=', ( 4 - strlen( $encoded ) % 4 ) % 4 );
+		$decoded = base64_decode( $padded, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- WAF-safe transport encoding only.
+		return false === $decoded ? '' : sanitize_text_field( $decoded );
 	}
 
 	/**

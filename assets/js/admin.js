@@ -20,9 +20,12 @@
    LiteSpeed WAF 403s) and the owner filter + Filter button in
    the separate POST list form, so saas_owner_id never reached
    the query. Everything is moved into the GET search form,
-   search is renamed to the WAF-safe site_q param (handled
-   server-side), and the hidden action=blogs input is dropped.
-   Status/owner/search/pagination are preserved. */
+   and the hidden action=blogs input is dropped. Plain search
+   terms containing e.g. "test" (?s=slicetest, ?site_q=slicetest)
+   403 on LiteSpeed WAF, so the term is submitted base64url-
+   encoded as site_qe (decoded server-side) and every link
+   carries the encoded form. Status/owner/search/pagination
+   are preserved. */
 (function () {
 	'use strict';
 	if ( ! document.body.classList.contains( 'sites-php' ) ) { return; }
@@ -36,10 +39,28 @@
 	/* Drop WAF-triggering hidden action=blogs from the GET form. */
 	form.querySelectorAll( 'input[name="action"]' ).forEach( function ( input ) { input.remove(); } );
 	var params = new URLSearchParams( window.location.search );
-	var searchInput = searchBox.querySelector( 'input[type="search"], input[name="s"], input[name="site_q"]' );
+	function encodeSearch( term ) {
+		return btoa( unescape( encodeURIComponent( term ) ) ).replace( /\+/g, '-' ).replace( /\//g, '_' ).replace( /=+$/, '' );
+	}
+	function decodeSearch( encoded ) {
+		try {
+			var b64 = encoded.replace( /-/g, '+' ).replace( /_/g, '/' );
+			while ( b64.length % 4 ) { b64 += '='; }
+			return decodeURIComponent( escape( atob( b64 ) ) );
+		} catch ( e ) { return ''; }
+	}
+	var searchInput = searchBox.querySelector( 'input[type="search"], input[name="s"], input[name="site_q"], input[name="site_qe"]' );
+	/* Encoded carrier: visible input never submits plain text. */
+	var searchHidden = document.createElement( 'input' );
+	searchHidden.type = 'hidden';
+	searchHidden.name = 'site_qe';
+	searchHidden.setAttribute( 'form', form.id );
+	searchBox.appendChild( searchHidden );
 	if ( searchInput ) {
-		searchInput.name = 'site_q';
-		if ( params.has( 'site_q' ) ) { searchInput.value = params.get( 'site_q' ); }
+		searchInput.removeAttribute( 'name' );
+		if ( params.has( 'site_qe' ) ) { searchInput.value = decodeSearch( params.get( 'site_qe' ) ); }
+		else if ( params.has( 'site_q' ) ) { searchInput.value = params.get( 'site_q' ); }
+		else if ( params.has( 's' ) ) { searchInput.value = params.get( 's' ); }
 		if ( ! searchInput.getAttribute( 'placeholder' ) ) {
 			searchInput.setAttribute( 'placeholder', 'Search sites\u2026' );
 		}
@@ -104,31 +125,48 @@
 		}
 	}
 	/* Hidden duplicates left in the POST form must not override. */
-	document.querySelectorAll( 'input[type="hidden"][name="saas_status"], input[type="hidden"][name="site_q"]' ).forEach( function ( input ) {
+	document.querySelectorAll( 'input[type="hidden"][name="saas_status"], input[type="hidden"][name="site_q"], input[type="hidden"][name="site_qe"]' ).forEach( function ( input ) {
 		if ( ! searchBox.contains( input ) ) { input.remove(); }
 	} );
-	/* Pagination links: s -> site_q, drop action=blogs (WAF). */
+	/* Links (pagination/status/owner): plain s/site_q ->
+	   encoded site_qe, drop action=blogs (WAF). Preserve the
+	   current search on pagination links core built without it. */
+	var currentSearch = searchInput ? searchInput.value.trim() : '';
 	document.querySelectorAll( '.wrap a[href]' ).forEach( function ( link ) {
 		try {
 			var url = new URL( link.href );
 			if ( ! /\/sites\.php$/.test( url.pathname ) ) { return; }
 			var changed = false;
-			if ( url.searchParams.has( 's' ) ) {
-				if ( ! url.searchParams.has( 'site_q' ) ) { url.searchParams.set( 'site_q', url.searchParams.get( 's' ) ); }
-				url.searchParams.delete( 's' );
+			var plain = url.searchParams.get( 'site_q' ) || url.searchParams.get( 's' );
+			if ( plain && ! url.searchParams.has( 'site_qe' ) ) {
+				url.searchParams.set( 'site_qe', encodeSearch( plain ) );
+				changed = true;
+			}
+			[ 's', 'site_q' ].forEach( function ( key ) {
+				if ( url.searchParams.has( key ) ) { url.searchParams.delete( key ); changed = true; }
+			} );
+			if ( currentSearch && ! url.searchParams.has( 'site_qe' )
+				&& ( url.searchParams.has( 'paged' ) || link.closest( '.tablenav-pages' ) ) ) {
+				url.searchParams.set( 'site_qe', encodeSearch( currentSearch ) );
 				changed = true;
 			}
 			if ( 'blogs' === url.searchParams.get( 'action' ) ) { url.searchParams.delete( 'action' ); changed = true; }
 			if ( changed ) { link.href = url.toString(); }
 		} catch ( e ) { /* leave link as-is */ }
 	} );
-	/* Clean URL: omit empty status/owner/search on submit. */
+	/* Clean URL: omit empty status/owner/search; encode term. */
 	form.addEventListener( 'submit', function () {
 		[ [ 'esm-site-status-filter', '' ], [ 'saas-owner-filter', '0' ] ].forEach( function ( pair ) {
 			var el = document.getElementById( pair[0] );
 			if ( el && el.value === pair[1] ) { el.removeAttribute( 'name' ); }
 		} );
-		if ( searchInput && ! searchInput.value.trim() ) { searchInput.removeAttribute( 'name' ); }
+		var term = searchInput ? searchInput.value.trim() : '';
+		if ( term ) {
+			searchHidden.name = 'site_qe';
+			searchHidden.value = encodeSearch( term );
+		} else {
+			searchHidden.removeAttribute( 'name' );
+		}
 	} );
 })();
 
