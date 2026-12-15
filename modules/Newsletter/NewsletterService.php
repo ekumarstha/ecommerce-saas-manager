@@ -1,6 +1,6 @@
 <?php
 /**
- * Newsletter system (v1.20.85).
+ * Newsletter system (v1.20.86).
  *
  * Platform setting (Network Admin > System Manager > Newsletter):
  * master on/off, security math question on/off, thank-you email
@@ -50,6 +50,15 @@ class NewsletterService {
 		// Blocks render asks for the math challenge through this filter.
 		add_filter( 'saas_newsletter_math_challenge', array( $this, 'math_challenge_filter' ) );
 		add_filter( 'saas_newsletter_form_settings', array( $this, 'form_settings_filter' ) );
+		// Main-site footer newsletter (theme form) delegates here:
+		// math validation + platform subscriber save + thank-you.
+		add_filter( 'esm_newsletter_subscribe_email', array( $this, 'subscribe_email_filter' ), 10, 5 );
+		// Contact forms (all templates + main site) math captcha:
+		// challenge supply + server-side verification.
+		add_filter( 'saas_contact_math_challenge', array( $this, 'contact_challenge_filter' ) );
+		add_filter( 'saas_contact_math_verify', array( $this, 'contact_verify_filter' ), 10, 3 );
+		// Valid contact submissions email the store owner.
+		add_action( 'saas_blocks_contact_submission', array( $this, 'handle_contact_submission' ), 10, 2 );
 	}
 
 	/* ---------------------------------------------------------------
@@ -233,6 +242,132 @@ class NewsletterService {
 		return self::fresh_challenge();
 	}
 
+	/**
+	 * Contact-form math challenge (empty array = captcha off).
+	 *
+	 * @param mixed $challenge Incoming value (null = no provider yet).
+	 * @return array
+	 */
+	public function contact_challenge_filter( $challenge ) {
+		if ( empty( self::platform_settings()['math_enabled'] ) ) {
+			return array();
+		}
+		return self::fresh_challenge();
+	}
+
+	/**
+	 * Contact-form math verification.
+	 *
+	 * @param mixed  $result Incoming value (null = no provider yet).
+	 * @param string $token  Submitted token.
+	 * @param mixed  $answer Submitted answer.
+	 * @return bool
+	 */
+	public function contact_verify_filter( $result, $token, $answer ) {
+		if ( empty( self::platform_settings()['math_enabled'] ) ) {
+			return true;
+		}
+		return self::verify_challenge( (string) $token, $answer, get_current_blog_id(), time(), self::secret() );
+	}
+
+	/**
+	 * Email a valid contact-form submission to the store owner.
+	 *
+	 * @param array $submission Sanitized name/email/phone/message.
+	 * @param int   $blog_id    Site ID.
+	 */
+	public function handle_contact_submission( $submission, $blog_id ) {
+		$to = sanitize_email( (string) get_option( 'saas_business_email', '' ) );
+		if ( ! is_email( $to ) ) {
+			$to = get_option( 'admin_email' );
+		}
+		if ( ! is_email( $to ) ) {
+			return;
+		}
+		$name    = sanitize_text_field( $submission['name'] ?? '' );
+		$email   = sanitize_email( $submission['email'] ?? '' );
+		$phone   = sanitize_text_field( $submission['phone'] ?? '' );
+		$message = sanitize_textarea_field( $submission['message'] ?? '' );
+		$body    = sprintf(
+			"Name: %s\nEmail: %s\nPhone: %s\nWebsite: %s\n\n%s",
+			$name,
+			$email,
+			$phone,
+			home_url( '/' ),
+			$message
+		);
+		$headers = is_email( $email ) ? array( 'Reply-To: ' . $name . ' <' . $email . '>' ) : array();
+		wp_mail(
+			$to,
+			sprintf( /* translators: %s: sender name */ __( '[%1$s] New contact message from %2$s', 'ecommerce-saas-manager' ), get_bloginfo( 'name' ), $name ),
+			$body,
+			$headers
+		);
+	}
+
+	/**
+	 * Main-site footer newsletter subscribe (theme delegates here).
+	 *
+	 * Validates the security math answer, saves the email as a
+	 * platform subscriber (main site list) and sends the thank-you
+	 * motivational email. Returns array{success:bool,message:string}.
+	 *
+	 * @param mixed  $result Incoming value (null = not handled yet).
+	 * @param string $email  Subscriber email.
+	 * @param string $token  Math token.
+	 * @param mixed  $answer Math answer.
+	 * @param string $source Join source.
+	 * @return array
+	 */
+	public function subscribe_email_filter( $result, $email, $token, $answer, $source = 'main-footer' ) {
+		$outcome = $this->subscribe_email( sanitize_email( (string) $email ), (string) $token, $answer, sanitize_key( (string) $source ) );
+		if ( is_wp_error( $outcome ) ) {
+			return array( 'success' => false, 'message' => $outcome->get_error_message() );
+		}
+		return $outcome;
+	}
+
+	/**
+	 * Shared subscribe core: math check, save, thank-you, notify.
+	 *
+	 * @param string $email  Subscriber email.
+	 * @param string $token  Math token.
+	 * @param mixed  $answer Math answer.
+	 * @param string $source Join source.
+	 * @return array|WP_Error
+	 */
+	public function subscribe_email( $email, $token, $answer, $source = 'footer' ) {
+		if ( ! self::is_enabled() ) {
+			return new \WP_Error( 'esm_newsletter_off', __( 'Newsletter signup is not available right now.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+		if ( ! is_email( $email ) ) {
+			return $this->error_with_challenge( 'esm_invalid_email', __( 'Please enter a valid email address.', 'ecommerce-saas-manager' ) );
+		}
+		if ( ! empty( self::platform_settings()['math_enabled'] )
+			&& ! self::verify_challenge( (string) $token, $answer, get_current_blog_id(), time(), self::secret() ) ) {
+			return $this->error_with_challenge( 'esm_math_wrong', __( 'Security answer is not correct. Please try the new question.', 'ecommerce-saas-manager' ) );
+		}
+		$ip   = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized above.
+		$key  = 'esm_nl_' . md5( $ip . '|' . get_current_blog_id() );
+		$hits = (int) get_transient( $key );
+		if ( $hits >= 20 ) {
+			return new \WP_Error( 'esm_rate_limited', __( 'Too many attempts. Please try again later.', 'ecommerce-saas-manager' ), array( 'status' => 429 ) );
+		}
+		set_transient( $key, $hits + 1, HOUR_IN_SECONDS );
+		$saved = self::save_subscriber( $email, $source );
+		if ( 'existing' !== $saved ) {
+			$this->send_thankyou( $email );
+			$this->maybe_notify_owner( $email );
+		}
+		do_action( 'saas_blocks_newsletter_subscribe', $email, get_current_blog_id() );
+		return array(
+			'success' => true,
+			'message' => 'existing' === $saved
+				? __( 'You are already subscribed — thank you!', 'ecommerce-saas-manager' )
+				: __( 'Thank you for joining our newsletter! Please check your email.', 'ecommerce-saas-manager' ),
+		);
+	}
+
 	/* ---------------------------------------------------------------
 	 * Subscriber storage (per-store table)
 	 * ------------------------------------------------------------- */
@@ -375,54 +510,17 @@ class NewsletterService {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function rest_subscribe( $request ) {
-		if ( ! self::is_enabled() ) {
-			return new \WP_Error( 'esm_newsletter_off', __( 'Newsletter signup is not available right now.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
-		}
 		// Honeypot: bots fill the hidden field; pretend success.
 		if ( '' !== trim( (string) $request->get_param( 'website' ) ) ) {
 			return rest_ensure_response( array( 'success' => true, 'message' => __( 'Thank you for joining our newsletter!', 'ecommerce-saas-manager' ) ) );
 		}
-		$email = sanitize_email( (string) $request->get_param( 'email' ) );
-		if ( ! is_email( $email ) ) {
-			return $this->error_with_challenge( 'esm_invalid_email', __( 'Please enter a valid email address.', 'ecommerce-saas-manager' ) );
-		}
-		$platform = self::platform_settings();
-		if ( ! empty( $platform['math_enabled'] ) ) {
-			$ok = self::verify_challenge(
-				(string) $request->get_param( 'math_token' ),
-				$request->get_param( 'math_answer' ),
-				get_current_blog_id(),
-				time(),
-				self::secret()
-			);
-			if ( ! $ok ) {
-				return $this->error_with_challenge( 'esm_math_wrong', __( 'Security answer is not correct. Please try the new question.', 'ecommerce-saas-manager' ) );
-			}
-		}
-		// Light rate limit per IP.
-		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$key = 'esm_nl_' . md5( $ip . '|' . get_current_blog_id() );
-		$hits = (int) get_transient( $key );
-		if ( $hits >= 20 ) {
-			return new \WP_Error( 'esm_rate_limited', __( 'Too many attempts. Please try again later.', 'ecommerce-saas-manager' ), array( 'status' => 429 ) );
-		}
-		set_transient( $key, $hits + 1, HOUR_IN_SECONDS );
-
-		$result = self::save_subscriber( $email, 'footer' );
-		if ( 'existing' !== $result ) {
-			$this->send_thankyou( $email );
-			$this->maybe_notify_owner( $email );
-		}
-		do_action( 'saas_blocks_newsletter_subscribe', $email, get_current_blog_id() );
-
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'message' => 'existing' === $result
-					? __( 'You are already subscribed — thank you!', 'ecommerce-saas-manager' )
-					: __( 'Thank you for joining our newsletter! Please check your email.', 'ecommerce-saas-manager' ),
-			)
+		$outcome = $this->subscribe_email(
+			sanitize_email( (string) $request->get_param( 'email' ) ),
+			(string) $request->get_param( 'math_token' ),
+			$request->get_param( 'math_answer' ),
+			'footer'
 		);
+		return is_wp_error( $outcome ) ? $outcome : rest_ensure_response( $outcome );
 	}
 
 	/**
