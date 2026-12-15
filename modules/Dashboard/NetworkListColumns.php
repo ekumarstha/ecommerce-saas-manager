@@ -154,9 +154,13 @@ class NetworkListColumns {
 
 		$selected = $this->selected_owner_id();
 		$status   = $this->selected_status();
+		$search   = $this->selected_search();
 		?>
 		<?php if ( $status ) : ?>
 			<input type="hidden" name="saas_status" value="<?php echo esc_attr( $status ); ?>">
+		<?php endif; ?>
+		<?php if ( '' !== $search ) : ?>
+			<input type="hidden" name="site_q" value="<?php echo esc_attr( $search ); ?>">
 		<?php endif; ?>
 		<label class="screen-reader-text" for="saas-owner-filter"><?php esc_html_e( 'Filter by owner', 'ecommerce-saas-manager' ); ?></label>
 		<select name="saas_owner_id" id="saas-owner-filter">
@@ -218,10 +222,10 @@ class NetworkListColumns {
 			if ( $owner_id ) {
 				$args['saas_owner_id'] = $owner_id;
 			}
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter.
-			if ( ! empty( $_GET['s'] ) ) {
-				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter.
-				$args['s'] = sanitize_text_field( wp_unslash( $_GET['s'] ) );
+			$search = $this->selected_search();
+			if ( '' !== $search ) {
+				// WAF-safe param: ?s= / action=blogs 403s on LiteSpeed.
+				$args['site_q'] = $search;
 			}
 			$url = $args ? add_query_arg( $args, network_admin_url( 'sites.php' ) ) : network_admin_url( 'sites.php' );
 
@@ -252,6 +256,12 @@ class NetworkListColumns {
 
 		$owner_id = $this->selected_owner_id();
 		$status   = $this->selected_status();
+		$search   = $this->selected_search();
+		if ( '' !== $search ) {
+			// Core only searches on ?s=, which the WAF blocks here;
+			// site_q is handled server-side instead.
+			$args['search'] = '*' . $search . '*';
+		}
 		if ( ! $owner_id && ! $status ) {
 			return $args;
 		}
@@ -288,7 +298,7 @@ class NetworkListColumns {
 	 */
 	private function selected_status() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
-		$status = isset( $_GET['saas_status'] ) ? sanitize_key( wp_unslash( $_GET['saas_status'] ) ) : '';
+		$status = isset( $_REQUEST['saas_status'] ) ? sanitize_key( wp_unslash( $_REQUEST['saas_status'] ) ) : '';
 		return in_array( $status, array( 'active', 'draft', 'pending', 'suspended' ), true ) ? $status : '';
 	}
 
@@ -388,7 +398,22 @@ class NetworkListColumns {
 	 */
 	private function selected_owner_id() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
-		return isset( $_GET['saas_owner_id'] ) ? absint( wp_unslash( $_GET['saas_owner_id'] ) ) : 0;
+		return isset( $_REQUEST['saas_owner_id'] ) ? absint( wp_unslash( $_REQUEST['saas_owner_id'] ) ) : 0;
+	}
+
+	/**
+	 * Search term selected in the Sites list ('' = no search).
+	 * Uses the WAF-safe site_q param; legacy ?s= still read.
+	 *
+	 * @return string
+	 */
+	private function selected_search() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
+		if ( isset( $_REQUEST['site_q'] ) ) {
+			return sanitize_text_field( wp_unslash( $_REQUEST['site_q'] ) );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, capability checked by callers.
+		return isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '';
 	}
 
 	/**

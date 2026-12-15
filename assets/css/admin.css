@@ -595,8 +595,9 @@ body.plugins-php .wp-list-table .plugin-description{display:none!important}
    Bulk actions + pagination stay in the table-nav row below. */
 body.sites-php .search-box.esm-sites-toolbar{float:none;display:flex;align-items:center;flex-wrap:nowrap;gap:8px;width:100%;box-sizing:border-box;margin:12px 0 4px;padding:10px 12px;background:#fff;border:1px solid #dcdcde;border-radius:10px}
 body.sites-php .esm-sites-toolbar .esm-sites-filter-select{flex:0 1 190px;min-width:140px;margin:0}
-body.sites-php .esm-sites-toolbar select.esm-sites-owner-select{flex:1 1 240px;min-width:170px;max-width:340px}
-body.sites-php .esm-sites-toolbar input[type=search]{flex:1 1 220px;min-width:150px;margin:0}
+body.sites-php .esm-sites-toolbar select.esm-sites-owner-select{flex:1 1 220px;min-width:150px;max-width:340px}
+body.sites-php .esm-sites-toolbar input[type=search]{flex:1 1 200px;min-width:130px;margin:0}
+body.sites-php .esm-sites-toolbar .esm-sites-filter-button{flex:0 0 auto;order:0}
 body.sites-php .esm-sites-toolbar select,
 body.sites-php .esm-sites-toolbar input[type=search],
 body.sites-php .esm-sites-toolbar .button{height:36px;min-height:36px;box-sizing:border-box;margin:0;border-radius:8px;font-size:14px;line-height:1.4;vertical-align:middle}

@@ -14,46 +14,80 @@
 	} );
 })();
 
-/* Native Network Sites: status + owner filters and search in
-   one clean inline toolbar row (v1.20.67). Status tabs become a
-   select; the owner select + core Filter button move up from the
-   table-nav row into the core search box. Everything stays inside
-   the same core GET form, so saas_status / saas_owner_id / s and
-   pagination params are preserved exactly. */
+/* Native Network Sites: status + owner + Filter + search in
+   one clean inline toolbar row (v1.20.67, fixed v1.20.69).
+   Core puts search in its own GET form (?s=&action=blogs, which
+   LiteSpeed WAF 403s) and the owner filter + Filter button in
+   the separate POST list form, so saas_owner_id never reached
+   the query. Everything is moved into the GET search form,
+   search is renamed to the WAF-safe site_q param (handled
+   server-side), and the hidden action=blogs input is dropped.
+   Status/owner/search/pagination are preserved. */
 (function () {
 	'use strict';
 	if ( ! document.body.classList.contains( 'sites-php' ) ) { return; }
 	var searchBox = document.querySelector( '.wrap .search-box' );
 	if ( ! searchBox ) { return; }
+	var form = searchBox.closest( 'form' );
+	if ( ! form ) { return; }
+	form.method = 'get';
+	if ( ! form.id ) { form.id = 'esm-sites-toolbar-form'; }
 	searchBox.classList.add( 'esm-sites-toolbar' );
-	var searchInput = searchBox.querySelector( 'input[type="search"], input[name="s"]' );
-	if ( searchInput && ! searchInput.getAttribute( 'placeholder' ) ) {
-		searchInput.setAttribute( 'placeholder', 'Search sites\u2026' );
-	}
-	/* Owner filter (restrict_manage_sites) + core Filter button. */
-	var owner = document.getElementById( 'saas-owner-filter' );
-	if ( owner && searchInput ) {
-		var ownerLabel = document.querySelector( 'label[for="saas-owner-filter"]' );
-		var filterButton = document.getElementById( 'post-query-submit' );
-		owner.classList.add( 'esm-sites-owner-select' );
-		if ( ownerLabel ) { searchBox.insertBefore( ownerLabel, searchInput ); }
-		searchBox.insertBefore( owner, searchInput );
-		if ( filterButton ) {
-			filterButton.classList.add( 'esm-sites-filter-button' );
-			searchBox.insertBefore( filterButton, searchInput );
+	/* Drop WAF-triggering hidden action=blogs from the GET form. */
+	form.querySelectorAll( 'input[name="action"]' ).forEach( function ( input ) { input.remove(); } );
+	var params = new URLSearchParams( window.location.search );
+	var searchInput = searchBox.querySelector( 'input[type="search"], input[name="s"], input[name="site_q"]' );
+	if ( searchInput ) {
+		searchInput.name = 'site_q';
+		if ( params.has( 'site_q' ) ) { searchInput.value = params.get( 'site_q' ); }
+		if ( ! searchInput.getAttribute( 'placeholder' ) ) {
+			searchInput.setAttribute( 'placeholder', 'Search sites\u2026' );
 		}
+		searchInput.setAttribute( 'form', form.id );
 	}
-	/* Status filter tabs become a select at the start of the row. */
+	var searchButton = searchBox.querySelector( '#search-submit, input[type="submit"], button[type="submit"]' );
+	if ( searchButton ) { searchButton.setAttribute( 'form', form.id ); }
+	/* Owner select moves from the POST list form into this GET
+	   form, so Filter/Search submit saas_owner_id. */
+	var owner = document.getElementById( 'saas-owner-filter' );
+	if ( owner ) {
+		var ownerLabel = document.querySelector( 'label[for="saas-owner-filter"]' );
+		owner.classList.add( 'esm-sites-owner-select' );
+		owner.setAttribute( 'form', form.id );
+		if ( ownerLabel && searchInput ) { searchBox.insertBefore( ownerLabel, searchInput ); }
+		if ( searchInput ) { searchBox.insertBefore( owner, searchInput ); } else { searchBox.appendChild( owner ); }
+	}
+	/* Filter button inline in the same row, after owner, before
+	   search. Move core's button; create one if core rendered
+	   none (e.g. no owners yet). */
+	var filterButton = document.getElementById( 'post-query-submit' );
+	if ( ! filterButton ) {
+		filterButton = document.createElement( 'input' );
+		filterButton.type = 'submit';
+		filterButton.id = 'post-query-submit';
+		filterButton.value = 'Filter';
+	}
+	filterButton.type = 'submit';
+	filterButton.removeAttribute( 'name' );
+	filterButton.classList.add( 'button', 'esm-sites-filter-button' );
+	filterButton.setAttribute( 'form', form.id );
+	if ( searchInput ) { searchBox.insertBefore( filterButton, searchInput ); } else { searchBox.appendChild( filterButton ); }
+	/* Status tabs become a named select at the start of the row;
+	   changing it submits the whole toolbar (owner+search kept). */
 	var filters = document.querySelector( '.wrap > ul.subsubsub' );
 	if ( filters ) {
 		var label = document.createElement( 'label' );
 		label.className = 'esm-design-filter-select esm-sites-filter-select';
 		var select = document.createElement( 'select' );
 		select.id = 'esm-site-status-filter';
+		select.name = 'saas_status';
 		select.setAttribute( 'aria-label', 'Filter sites by status' );
+		select.setAttribute( 'form', form.id );
 		filters.querySelectorAll( 'li > a' ).forEach( function ( link ) {
 			var option = document.createElement( 'option' );
-			option.value = link.href;
+			try {
+				option.value = new URL( link.href ).searchParams.get( 'saas_status' ) || '';
+			} catch ( e ) { option.value = ''; }
 			option.textContent = link.textContent.replace( /\s+/g, ' ' ).trim();
 			option.selected = link.classList.contains( 'current' );
 			select.appendChild( option );
@@ -65,10 +99,37 @@
 			var clear = document.querySelector( '.wrap > br.clear' );
 			if ( clear ) { clear.remove(); }
 			select.addEventListener( 'change', function () {
-				if ( this.value ) { window.location.href = this.value; }
+				if ( form.requestSubmit ) { form.requestSubmit( filterButton ); } else { form.submit(); }
 			} );
 		}
 	}
+	/* Hidden duplicates left in the POST form must not override. */
+	document.querySelectorAll( 'input[type="hidden"][name="saas_status"], input[type="hidden"][name="site_q"]' ).forEach( function ( input ) {
+		if ( ! searchBox.contains( input ) ) { input.remove(); }
+	} );
+	/* Pagination links: s -> site_q, drop action=blogs (WAF). */
+	document.querySelectorAll( '.wrap a[href]' ).forEach( function ( link ) {
+		try {
+			var url = new URL( link.href );
+			if ( ! /\/sites\.php$/.test( url.pathname ) ) { return; }
+			var changed = false;
+			if ( url.searchParams.has( 's' ) ) {
+				if ( ! url.searchParams.has( 'site_q' ) ) { url.searchParams.set( 'site_q', url.searchParams.get( 's' ) ); }
+				url.searchParams.delete( 's' );
+				changed = true;
+			}
+			if ( 'blogs' === url.searchParams.get( 'action' ) ) { url.searchParams.delete( 'action' ); changed = true; }
+			if ( changed ) { link.href = url.toString(); }
+		} catch ( e ) { /* leave link as-is */ }
+	} );
+	/* Clean URL: omit empty status/owner/search on submit. */
+	form.addEventListener( 'submit', function () {
+		[ [ 'esm-site-status-filter', '' ], [ 'saas-owner-filter', '0' ] ].forEach( function ( pair ) {
+			var el = document.getElementById( pair[0] );
+			if ( el && el.value === pair[1] ) { el.removeAttribute( 'name' ); }
+		} );
+		if ( searchInput && ! searchInput.value.trim() ) { searchInput.removeAttribute( 'name' ); }
+	} );
 })();
 
 /* Website Types table search/filter + pagination (12/page). */

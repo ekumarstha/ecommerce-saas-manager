@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.68
+Stable tag: 1.20.69
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.69 =
+* Network Admin Sites toolbar fixed: Filter button inline in the same row as status + owner + search; owner filter now submits (moved into the GET toolbar form); search renamed to WAF-safe site_q param handled server-side (no more LiteSpeed 403 on ?s=/action=blogs). Status/owner/search/pagination preserved.
 
 = 1.20.68 =
 * Bundled Sports template top bar: Login | Register removed, Free Shipping text only.
