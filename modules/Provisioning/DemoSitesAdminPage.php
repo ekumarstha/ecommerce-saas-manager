@@ -463,6 +463,7 @@ class DemoSitesAdminPage {
 			update_option( 'woocommerce_store_postcode', $answers['business_postcode'] );
 			update_option( 'woocommerce_default_country', 'US:CA' );
 			$this->refresh_footer_copyright( $definition );
+			$this->refresh_homepage_products();
 		} finally {
 			restore_current_blog();
 		}
@@ -510,6 +511,72 @@ class DemoSitesAdminPage {
 				'post_content' => wp_slash( $updated ),
 			)
 		);
+	}
+
+	/**
+	 * Homepage Latest/Featured sections must show the demo's shop
+	 * products (generalbold showed "Products will appear here"
+	 * while its shop was live): publish + make visible every
+	 * sample product, feature the first 8 so Featured is full,
+	 * touch the homepage, and purge page cache. Demo site context.
+	 */
+	private function refresh_homepage_products() {
+		if ( ! function_exists( 'wc_get_product' ) ) {
+			return;
+		}
+		$ids = get_posts(
+			array(
+				'post_type'      => 'product',
+				'post_status'    => array( 'publish', 'draft', 'pending' ),
+				'posts_per_page' => -1,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				'fields'         => 'ids',
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Demo refresh only.
+					array(
+						'key'   => '_saas_sample_product',
+						'value' => 'yes',
+					),
+				),
+			)
+		);
+		$featured = 0;
+		foreach ( (array) $ids as $id ) {
+			$product = wc_get_product( (int) $id );
+			if ( ! $product ) {
+				continue;
+			}
+			$changed = false;
+			if ( 'publish' !== $product->get_status() ) {
+				$product->set_status( 'publish' );
+				$changed = true;
+			}
+			if ( 'visible' !== $product->get_catalog_visibility() ) {
+				$product->set_catalog_visibility( 'visible' );
+				$changed = true;
+			}
+			if ( $featured < 8 && ! $product->get_featured() ) {
+				$product->set_featured( true );
+				$changed = true;
+			}
+			if ( $product->get_featured() ) {
+				$featured++;
+			}
+			if ( $changed ) {
+				$product->save();
+			}
+		}
+		$front = (int) get_option( 'page_on_front' );
+		if ( $front ) {
+			wp_update_post( array( 'ID' => $front ) );
+			clean_post_cache( $front );
+		}
+		if ( function_exists( 'wp_cache_flush' ) ) {
+			wp_cache_flush();
+		}
+		// LiteSpeed / generic page-cache purge hooks, if present.
+		do_action( 'litespeed_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed hook.
+		do_action( 'saas_purge_page_cache' );
 	}
 
 	// -----------------------------------------------------------------
