@@ -38,14 +38,15 @@ class PlatformAdminPages {
 	 */
 	public static function render( $slug, $title ) {
 		// Settings page tabs: General | Payments | Email & SMTP |
-		// API | Authentication (v1.19.10/v1.19.15/v1.20.1). Those pages
+		// API | Authentication | Cloud R2 | Google Merchant
+		// (v1.19.10/v1.19.15/v1.20.1/v1.20.103). Those pages
 		// live here as tabs; their old menu URLs redirect to
 		// the matching tab. Email Templates is its own
 		// left-menu page again (v1.19.19), not a Settings tab.
 		$settings_tab = '';
 		if ( 'saas-settings' === $slug ) {
 			$requested = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication' ), true ) ? $requested : 'general';
+			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant' ), true ) ? $requested : 'general';
 			if ( 'payments' === $settings_tab ) {
 				$slug = 'saas-payments-settings';
 			} elseif ( 'email-smtp' === $settings_tab ) {
@@ -54,6 +55,10 @@ class PlatformAdminPages {
 				$slug = 'saas-api';
 			} elseif ( 'authentication' === $settings_tab ) {
 				$slug = 'saas-authentication';
+			} elseif ( 'cloud-r2' === $settings_tab ) {
+				$slug = 'saas-cloud-settings';
+			} elseif ( 'google-merchant' === $settings_tab ) {
+				$slug = 'saas-google-merchant';
 			}
 		}
 
@@ -69,6 +74,8 @@ class PlatformAdminPages {
 				'email-smtp'      => 'Email & SMTP',
 				'api'             => 'API',
 				'authentication'  => 'Authentication',
+				'cloud-r2'        => 'Cloud R2',
+				'google-merchant' => 'Google Merchant',
 			);
 			echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Settings tabs', 'ecommerce-saas-manager' ) . '">';
 			foreach ( $tabs as $tab_key => $tab_label ) {
@@ -95,6 +102,29 @@ class PlatformAdminPages {
 		}
 		if ( 'saas-email-smtp' === $slug ) {
 			self::render_smtp_settings();
+			echo '</div>';
+			return;
+		}
+		if ( 'saas-cloud-settings' === $slug ) {
+			// Cloud R2 tab (v1.20.103): rendered by CloudStorage
+			// via hook so its form/handlers stay in one module.
+			if ( has_action( 'esm_settings_cloud_r2_tab' ) ) {
+				do_action( 'esm_settings_cloud_r2_tab' );
+			} else {
+				echo '<p>' . esc_html__( 'Cloud R2 settings are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
+			}
+			echo '</div>';
+			return;
+		}
+		if ( 'saas-google-merchant' === $slug ) {
+			// Google Merchant tab (v1.20.103): rendered by the
+			// separate Shopeyai Google Merchant plugin via hook;
+			// its API settings no longer sit in the left menu.
+			if ( has_action( 'esm_settings_google_merchant_tab' ) ) {
+				do_action( 'esm_settings_google_merchant_tab' );
+			} else {
+				echo '<p>' . esc_html__( 'Activate the Shopeyai Google Merchant plugin to manage Google Merchant API settings here.', 'ecommerce-saas-manager' ) . '</p>';
+			}
 			echo '</div>';
 			return;
 		}

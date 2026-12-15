@@ -40,7 +40,14 @@ class CloudStorageTest extends TestCase {
 		$this->assertSame( 'saas-cloud-settings', CloudStorage::PAGE_SLUG );
 		$menu = file_get_contents( dirname( __DIR__, 2 ) . '/includes/Core/AdminMenu.php' );
 		$this->assertStringContainsString( "'saas-cloud-settings'", $menu );
-		$this->assertStringContainsString( "'Cloud Settings'", $menu );
+		// v1.20.103: Cloud R2 is a Settings tab, hidden from
+		// the left menu; old page URL redirects to the tab.
+		$this->assertStringContainsString( 'saas-settings&tab=cloud-r2', $menu );
+		$pages = file_get_contents( dirname( __DIR__, 2 ) . '/includes/Core/PlatformAdminPages.php' );
+		$this->assertStringContainsString( "'cloud-r2'", $pages );
+		$this->assertStringContainsString( "'google-merchant'", $pages );
+		$this->assertStringContainsString( 'esm_settings_cloud_r2_tab', $pages );
+		$this->assertStringContainsString( 'esm_settings_google_merchant_tab', $pages );
 		$plugin = file_get_contents( dirname( __DIR__, 2 ) . '/includes/Core/Plugin.php' );
 		$this->assertStringContainsString( 'new CloudStorage', $plugin );
 	}

@@ -55,6 +55,8 @@ class CloudStorage {
 	 */
 	public function register() {
 		add_action( 'admin_init', array( $this, 'handle_actions' ), 20 );
+		// Settings > Cloud R2 tab (v1.20.103): no left-menu page.
+		add_action( 'esm_settings_cloud_r2_tab', array( $this, 'render_settings_tab' ) );
 		// Copy to R2 after sizes are generated (covers Media Library,
 		// block editor, WooCommerce product images, logos, imports
 		// that create attachments with metadata).
@@ -422,7 +424,7 @@ class CloudStorage {
 		}
 		check_admin_referer( 'esm_cloud_settings' );
 		$action   = sanitize_key( wp_unslash( $_POST['esm_cloud_action'] ) );
-		$redirect = network_admin_url( 'admin.php?page=' . self::PAGE_SLUG );
+		$redirect = network_admin_url( 'admin.php?page=saas-settings&tab=cloud-r2' );
 
 		if ( 'save' === $action ) {
 			$in      = isset( $_POST['cloud'] ) && is_array( $_POST['cloud'] ) ? wp_unslash( $_POST['cloud'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each field sanitized below.
@@ -470,17 +472,31 @@ class CloudStorage {
 	}
 
 	/**
-	 * Render Network Admin > System Manager > Cloud Settings.
+	 * Render inside Settings > Cloud R2 tab (v1.20.103).
 	 */
-	public function render_network_page() {
+	public function render_settings_tab() {
+		$this->render_network_page( true );
+	}
+
+	/**
+	 * Render Cloud R2 settings (Settings tab; old page URL
+	 * redirects to the tab).
+	 *
+	 * @param bool $embedded True inside the Settings tab shell.
+	 */
+	public function render_network_page( $embedded = false ) {
 		if ( ! current_user_can( 'manage_network' ) ) {
 			wp_die( esc_html__( 'You do not have permission to view this page.', 'ecommerce-saas-manager' ) );
 		}
 		$s      = $this->stored();
 		$active = $this->is_active();
 		$notice = isset( $_GET['esm_cloud'] ) ? sanitize_key( wp_unslash( $_GET['esm_cloud'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
-		echo '<div class="wrap esm-design-page">';
-		echo '<h1>' . esc_html__( 'Cloud Settings', 'ecommerce-saas-manager' ) . '</h1>';
+		if ( ! $embedded ) {
+			echo '<div class="wrap esm-design-page">';
+			echo '<h1>' . esc_html__( 'Cloud R2', 'ecommerce-saas-manager' ) . '</h1>';
+		} else {
+			echo '<h2>' . esc_html__( 'Cloud R2', 'ecommerce-saas-manager' ) . '</h2>';
+		}
 		if ( 'saved' === $notice ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Cloud settings saved.', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'test-ok' === $notice ) {
@@ -501,7 +517,7 @@ class CloudStorage {
 			esc_html( $active ? __( 'Active — images go to R2', 'ecommerce-saas-manager' ) : __( 'Not active', 'ecommerce-saas-manager' ) )
 		);
 
-		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '" autocomplete="off">';
+		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=cloud-r2' ) ) . '" autocomplete="off">';
 		wp_nonce_field( 'esm_cloud_settings' );
 		echo '<input type="hidden" name="esm_cloud_action" value="save" />';
 		echo '<table class="form-table" role="presentation"><tbody>';
@@ -518,12 +534,14 @@ class CloudStorage {
 		submit_button( __( 'Save Cloud Settings', 'ecommerce-saas-manager' ) );
 		echo '</form>';
 
-		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '">';
+		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=cloud-r2' ) ) . '">';
 		wp_nonce_field( 'esm_cloud_settings' );
 		echo '<input type="hidden" name="esm_cloud_action" value="test" />';
 		submit_button( __( 'Test Connection', 'ecommerce-saas-manager' ), 'secondary' );
 		echo '</form>';
-		echo '</div>';
+		if ( ! $embedded ) {
+			echo '</div>';
+		}
 	}
 
 	/**

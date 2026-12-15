@@ -184,7 +184,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-jobs', 'saas-authentication', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping', 'saas-webhooks' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-jobs', 'saas-authentication', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping', 'saas-webhooks', 'saas-cloud-settings' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -443,9 +443,16 @@ class AdminMenu {
 			'saas-onboarding-type-mapping' => 'admin.php?page=saas-onboarding-settings&section=type-mapping',
 			'saas-onboarding-woo-mapping' => 'admin.php?page=saas-onboarding-settings&section=woo-mapping',
 			'saas-webhooks'  => 'admin.php?page=saas-settings&tab=api',
+			'saas-cloud-settings' => 'admin.php?page=saas-settings&tab=cloud-r2',
 		);
 		if ( isset( $native[ $page ] ) ) {
-			wp_safe_redirect( network_admin_url( $native[ $page ] ) );
+			$target = $native[ $page ];
+			// Keep the Cloud R2 save/test notice across the move
+			// from the old page URL to the Settings tab.
+			if ( 'saas-cloud-settings' === $page && isset( $_GET['esm_cloud'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+				$target = add_query_arg( 'esm_cloud', sanitize_key( wp_unslash( $_GET['esm_cloud'] ) ), $target );
+			}
+			wp_safe_redirect( network_admin_url( $target ) );
 			exit;
 		}
 	}
