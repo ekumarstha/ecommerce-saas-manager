@@ -415,7 +415,7 @@ class OwnerAuthService {
 				'mode'       => $this->stripe_settings ? $this->stripe_settings->mode() : 'test',
 			),
 			'subdomain_suffix'  => $network ? '.' . $network->domain : '',
-			'site_name'         => get_bloginfo( 'name' ),
+			'site_name'         => ( in_array( strtolower( trim( (string) get_bloginfo( 'name' ) ) ), array( 'myecommercey', 'myecommercey.com', '' ), true ) ? 'Shopeyai' : get_bloginfo( 'name' ) ),
 		);
 	}
 

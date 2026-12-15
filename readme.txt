@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.62
+Stable tag: 1.20.63
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,10 @@ Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
 
+= 1.20.63 =
+* Rebrand: visible name and logo now Shopeyai (shopeyai.com) across platform, dashboard, emails and plugin/theme display names. Slugs, options, data and functional URLs unchanged.
+
+
 = 1.20.62 =
 * Hide WordPress admin toolbar on store frontends (mobile top no longer clipped); wp-admin unchanged, html margin removed.
 
@@ -223,7 +227,7 @@ Invoices are managed in Network Admin > System Manager.
 * Marketing page clean: removed Products, Customers, Analytics and Emails cards (orders etc. is not marketing). Only Google Merchant, Coupons and Coupon Performance cards remain; those features stay in their own menus/pages.
 
 = 1.20.58 =
-* Owner Google sign-in root fix: wp-login.php now shows "Continue with Google" on the main site and every store. A store owner signing in with Google gets a real WordPress admin session on that store (auth cookie set on the store host via the one-time completion token) and lands in wp-admin, honoring a same-host wp-admin redirect_to. Previously Google sign-in on a store subdomain only created a per-store customer session, so wp-admin and Google Merchant Connect could not work as the owner. The store My Account Google button now also establishes the WP session when the verified Google account is the store owner / administrator / shop manager. Super admins still sign in through Network Admin. Pair with MyEcommercey Google Merchant 1.1.0, which re-registers the Google wc-admin pages the Marketing menu cleanup had unregistered ("The requested page does not exist." for owners).
+* Owner Google sign-in root fix: wp-login.php now shows "Continue with Google" on the main site and every store. A store owner signing in with Google gets a real WordPress admin session on that store (auth cookie set on the store host via the one-time completion token) and lands in wp-admin, honoring a same-host wp-admin redirect_to. Previously Google sign-in on a store subdomain only created a per-store customer session, so wp-admin and Google Merchant Connect could not work as the owner. The store My Account Google button now also establishes the WP session when the verified Google account is the store owner / administrator / shop manager. Super admins still sign in through Network Admin. Pair with Shopeyai Google Merchant 1.1.0, which re-registers the Google wc-admin pages the Marketing menu cleanup had unregistered ("The requested page does not exist." for owners).
 
 = 1.20.56 =
 * Store owner permissions root fix: Google Merchant worked for the super admin but was "not allowed" for the store owner (Google login) — super admins bypass capability checks, so missing WooCommerce capabilities on a store only break owners. A self-healing repair now runs on init (wp-admin and REST, so the Google setup screen's endpoints pass) for every store: administrator and shop_manager roles get the full WooCommerce capability set (manage_woocommerce, view_woocommerce_reports, orders, products, coupons, product terms, manage_options), and the store owner is ensured as a member with the administrator role plus the same caps granted directly on the user, so a stripped role can never lock an owner out again. A one-time sweep repairs all existing stores on super admin visit, provisioning grants the caps up front for new stores, and the current-user object is refreshed so the repair applies without re-login. No network capabilities are granted; main site untouched.
@@ -244,13 +248,13 @@ Invoices are managed in Network Admin > System Manager.
 * Store WooCommerce > Customers now works: the native wc-admin Customers screen (backed by wp_users) is replaced on store subsites with a per-store Customers page listing that store's SaaS customers with search, status filter, pagination, customer detail/addresses, their orders and deactivate/reactivate. Native wc-admin customers URLs redirect to the new page. No wp_users data is queried or exposed.
 
 = 1.20.37 =
-* Products Import moved to standalone MyEcommercey Product Import plugin; Manager hides its duplicate Import menu when that plugin is active.
+* Products Import moved to standalone Shopeyai Product Import plugin; Manager hides its duplicate Import menu when that plugin is active.
 
 = 1.20.35 =
 * Store-admin Products > Import menu: Bootstrap cards for CSV (inbuilt WooCommerce importer), BigCommerce API import (per-store encrypted Store Hash + Access Token, test connection, categories + products with images/stock, duplicate SKU updates, batch progress/result/log), and Shopify/Wix/Squarespace/Magento listed as coming soon.
 
 = 1.20.29 =
-* Email sender name changed from WordPress to the platform name MyEcommercey on all platform/wp_mail email network-wide, even before SMTP is configured. The SMTP From name/email settings win when set (default From email is the network admin email, info@myecommercey.com); on stores, a configured WooCommerce sender name/address wins, and explicit custom From headers are preserved.
+* Email sender name changed from WordPress to the platform name Shopeyai on all platform/wp_mail email network-wide, even before SMTP is configured. The SMTP From name/email settings win when set (default From email is the network admin email, info@myecommercey.com); on stores, a configured WooCommerce sender name/address wins, and explicit custom From headers are preserved.
 
 = 1.20.28 =
 * Onboarding each-step clean flow: every step has a header/description card (address in its own sub-card), stepper shows progress bar and checkmarks, and completed steps are clickable to jump back.

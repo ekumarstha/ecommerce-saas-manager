@@ -1,11 +1,11 @@
 <?php
 /**
- * Plugin Name: eCommerce SaaS Manager
- * Plugin URI: https://myecommercey.com/
- * Description: Network-activated SaaS manager for the MyEcommercey WordPress Multisite + WooCommerce platform. Central plans, subscriptions, websites, tenants, payments, domains and platform administration.
- * Version: 1.20.62
- * Author: MyEcommercey
- * Author URI: https://myecommercey.com/
+ * Plugin Name: Shopeyai Manager
+ * Plugin URI: https://shopeyai.com/
+ * Description: Network-activated SaaS manager for the Shopeyai WordPress Multisite + WooCommerce platform. Central plans, subscriptions, websites, tenants, payments, domains and platform administration.
+ * Version: 1.20.63
+ * Author: Shopeyai
+ * Author URI: https://shopeyai.com/
  * Text Domain: ecommerce-saas-manager
  * Domain Path: /languages
  * Network: true
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.62' );
+define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.63' );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_FILE', __FILE__ );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

@@ -3,7 +3,7 @@
  * Branded HTML email notifications (v1.20.5).
  *
  * Sends the Email Templates (Network Admin > System Manager >
- * Email Templates, channel "email") as branded MyEcommercey HTML
+ * Email Templates, channel "email") as branded Shopeyai HTML
  * email through wp_mail() — which uses the network SMTP settings
  * when configured (SmtpService), otherwise the WP default mailer.
  *
@@ -531,7 +531,7 @@ class BillingNotifier {
 		return array(
 			'owner_name'    => $name,
 			'name'          => $name,
-			'site_name'     => get_site_option( 'site_name', 'MyEcommercey' ),
+			'site_name'     => EmailWrapper::site_name(),
 			'store_name'    => '',
 			'store_url'     => home_url( '/' ),
 			'plan_name'     => '',

@@ -229,7 +229,7 @@ class SmtpService {
 	/**
 	 * Effective sender name: a store's configured WooCommerce
 	 * sender name wins on that store; otherwise the SMTP From
-	 * name setting; otherwise the platform name MyEcommercey
+	 * name setting; otherwise the platform name Shopeyai
 	 * (never the WordPress default).
 	 *
 	 * @return string
@@ -243,7 +243,7 @@ class SmtpService {
 		}
 		$settings  = $this->get_settings();
 		$from_name = trim( (string) $settings['from_name'] );
-		return '' !== $from_name ? $from_name : 'MyEcommercey';
+		return ( '' !== $from_name && 'myecommercey' !== strtolower( $from_name ) ) ? $from_name : 'Shopeyai';
 	}
 
 	/**
@@ -379,7 +379,7 @@ class SmtpService {
 			sprintf(
 				/* translators: %s: site name. */
 				__( 'Test email from %s', 'ecommerce-saas-manager' ),
-				get_site_option( 'site_name', 'MyEcommercey' )
+				EmailWrapper::site_name()
 			),
 			__( "This is a test email from your platform SMTP settings.\n\nIf you received it, sitewide email sending works: trial, plan expiry and payment emails will use the same sender.", 'ecommerce-saas-manager' )
 		);

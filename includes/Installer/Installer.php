@@ -38,7 +38,7 @@ class Installer {
 		if ( ! is_multisite() ) {
 			deactivate_plugins( plugin_basename( ECOMMERCE_SAAS_MANAGER_PLUGIN_FILE ) );
 			wp_die(
-				esc_html__( 'eCommerce SaaS Manager requires WordPress Multisite. Please convert this installation to Multisite first, then network-activate the plugin.', 'ecommerce-saas-manager' ),
+				esc_html__( 'Shopeyai Manager requires WordPress Multisite. Please convert this installation to Multisite first, then network-activate the plugin.', 'ecommerce-saas-manager' ),
 				esc_html__( 'Multisite required', 'ecommerce-saas-manager' ),
 				array( 'back_link' => true )
 			);
@@ -51,7 +51,7 @@ class Installer {
 			wp_die(
 				sprintf(
 					/* translators: %s: migration version. */
-					esc_html__( 'eCommerce SaaS Manager could not finish its database setup (migration %s failed). Please check the system logs and try again.', 'ecommerce-saas-manager' ),
+					esc_html__( 'Shopeyai Manager could not finish its database setup (migration %s failed). Please check the system logs and try again.', 'ecommerce-saas-manager' ),
 					esc_html( $result['failed'] )
 				),
 				esc_html__( 'Database setup failed', 'ecommerce-saas-manager' ),
@@ -93,7 +93,7 @@ class Installer {
 	 */
 	private static function seed_default_settings() {
 		$defaults = array(
-			'platform_name'    => get_site_option( 'site_name', 'MyEcommercey' ),
+			'platform_name'    => ( 'myecommercey' === strtolower( trim( (string) get_site_option( 'site_name', '' ) ) ) || '' === trim( (string) get_site_option( 'site_name', '' ) ) ) ? 'Shopeyai' : get_site_option( 'site_name', 'Shopeyai' ),
 			'default_currency' => 'USD',
 			'default_language' => get_locale(),
 			'default_timezone' => 'UTC',

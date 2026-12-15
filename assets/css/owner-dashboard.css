@@ -1,6 +1,6 @@
 /* Owner dashboard — [saas_owner_dashboard] (v1.11.0).
    Bootstrap 5.3.3 (CDN) does layout/components; this small sheet,
-   enqueued after it, only applies the MyEcommercey brand colours
+   enqueued after it, only applies the Shopeyai brand colours
    (navy #09285d, primary red #ef233c, blue accent #0866f5) and dashboard refinements.
    Everything is scoped under .esm-dash so nothing leaks site-wide. */
 .esm-dash {

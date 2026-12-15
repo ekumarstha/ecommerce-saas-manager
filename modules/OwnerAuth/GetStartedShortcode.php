@@ -152,6 +152,7 @@ class GetStartedShortcode {
 	private function render_public_google( $uid ) {
 		wp_enqueue_style( 'esm-get-started' );
 		$site_name = get_bloginfo( 'name' );
+		if ( in_array( strtolower( trim( (string) $site_name ) ), array( 'myecommercey', 'myecommercey.com', '' ), true ) ) { $site_name = 'Shopeyai'; }
 		$button    = $this->google_auth ? $this->google_auth->button_html( 'owner' ) : '';
 		$error     = isset( $_GET['esm_google_error'] ) ? sanitize_key( wp_unslash( $_GET['esm_google_error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice code.
 
@@ -234,7 +235,7 @@ class GetStartedShortcode {
 			'nonce'           => wp_create_nonce( 'wp_rest' ),
 			'loggedIn'        => is_user_logged_in(),
 			'subdomainSuffix' => $network ? '.' . $network->domain : '',
-			'siteName'        => get_bloginfo( 'name' ),
+			'siteName'        => ( in_array( strtolower( trim( (string) get_bloginfo( 'name' ) ) ), array( 'myecommercey', 'myecommercey.com', '' ), true ) ? 'Shopeyai' : get_bloginfo( 'name' ) ),
 			'forgotUrl'       => wp_lostpassword_url(),
 			'homeUrl'         => home_url( '/' ),
 			'mode'            => $this->add_mode ? 'add-website' : 'register',
@@ -249,6 +250,7 @@ class GetStartedShortcode {
 		);
 
 		$site_name = get_bloginfo( 'name' );
+		if ( in_array( strtolower( trim( (string) $site_name ) ), array( 'myecommercey', 'myecommercey.com', '' ), true ) ) { $site_name = 'Shopeyai'; }
 
 		ob_start();
 		?>

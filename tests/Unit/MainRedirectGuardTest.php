@@ -21,7 +21,7 @@ class MainRedirectGuardTest extends TestCase {
 		$this->assertFalse(
 			StoreDashboardWidgets::is_redirect_loop_target(
 				'https://arriba.myecommercey.com/wp-admin/?esm_main_rd=1',
-				'myecommercey.com',
+				'shopeyai.com',
 				'/wp-admin/'
 			)
 		);
@@ -31,7 +31,7 @@ class MainRedirectGuardTest extends TestCase {
 		$this->assertTrue(
 			StoreDashboardWidgets::is_redirect_loop_target(
 				'https://myecommercey.com/wp-admin/',
-				'myecommercey.com',
+				'shopeyai.com',
 				'/wp-admin/'
 			)
 		);
@@ -39,7 +39,7 @@ class MainRedirectGuardTest extends TestCase {
 		$this->assertTrue(
 			StoreDashboardWidgets::is_redirect_loop_target(
 				'https://myecommercey.com/wp-admin/index.php',
-				'myecommercey.com:443',
+				'shopeyai.com:443',
 				'/wp-admin/'
 			)
 		);
@@ -49,7 +49,7 @@ class MainRedirectGuardTest extends TestCase {
 		$this->assertFalse(
 			StoreDashboardWidgets::is_redirect_loop_target(
 				'https://myecommercey.com/dashboard/?esm_main_rd=1',
-				'myecommercey.com',
+				'shopeyai.com',
 				'/wp-admin/'
 			)
 		);
@@ -59,26 +59,26 @@ class MainRedirectGuardTest extends TestCase {
 		$this->assertFalse(
 			StoreDashboardWidgets::is_redirect_loop_target(
 				'https://myecommercey.com/store1/wp-admin/',
-				'myecommercey.com',
+				'shopeyai.com',
 				'/wp-admin/'
 			)
 		);
 	}
 
 	public function test_missing_host_or_bad_scheme_is_a_loop() {
-		$this->assertTrue( StoreDashboardWidgets::is_redirect_loop_target( '/wp-admin/', 'myecommercey.com', '/wp-admin/' ) );
-		$this->assertTrue( StoreDashboardWidgets::is_redirect_loop_target( '', 'myecommercey.com', '/wp-admin/' ) );
+		$this->assertTrue( StoreDashboardWidgets::is_redirect_loop_target( '/wp-admin/', 'shopeyai.com', '/wp-admin/' ) );
+		$this->assertTrue( StoreDashboardWidgets::is_redirect_loop_target( '', 'shopeyai.com', '/wp-admin/' ) );
 		$this->assertTrue(
 			StoreDashboardWidgets::is_redirect_loop_target(
 				'javascript://myecommercey.com/wp-admin/',
-				'myecommercey.com',
+				'shopeyai.com',
 				'/wp-admin/'
 			)
 		);
 	}
 
 	public function test_normalize_host_strips_port_case_and_dot() {
-		$this->assertSame( 'myecommercey.com', StoreDashboardWidgets::normalize_host( 'MyEcommercey.com:443' ) );
+		$this->assertSame( 'shopeyai.com', StoreDashboardWidgets::normalize_host( 'Shopeyai.com:443' ) );
 		$this->assertSame( 'arriba.myecommercey.com', StoreDashboardWidgets::normalize_host( 'arriba.myecommercey.com.' ) );
 		$this->assertSame( '', StoreDashboardWidgets::normalize_host( '' ) );
 	}

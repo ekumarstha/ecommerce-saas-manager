@@ -4,7 +4,7 @@
  *
  * WooCommerce's native Customers screen is a WooCommerce Admin
  * (React) page backed by wp_users / the WooCommerce customer lookup
- * table. MyEcommercey shoppers deliberately never become wp_users:
+ * table. Shopeyai shoppers deliberately never become wp_users:
  * each store keeps its customers in that store's own
  * {prefix}saas_customers tables (Option A). The native screen
  * therefore cannot show them (and its wc-admin link was reported

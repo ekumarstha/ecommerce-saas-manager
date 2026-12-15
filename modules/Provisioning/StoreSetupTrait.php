@@ -137,7 +137,7 @@ trait StoreSetupTrait {
 	 */
 	private function step_activate_theme( &$ctx ) {
 		// Template may map to its own theme (Sports Modern design ->
-		// MyEcommercey Sports child theme, selectable in onboarding and
+		// Shopeyai Sports child theme, selectable in onboarding and
 		// Appearance). Fall back to Storefront if it is not installed.
 		$stylesheet = 'saas-storefront';
 		$mapped     = isset( $ctx['manifest']['theme'] ) ? sanitize_title( (string) $ctx['manifest']['theme'] ) : '';

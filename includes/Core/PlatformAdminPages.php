@@ -476,7 +476,7 @@ class PlatformAdminPages {
 			'<tr><th scope="row"><label for="esm-smtp-from-name">%s</label></th><td><input class="regular-text" type="text" id="esm-smtp-from-name" name="smtp[from_name]" value="%s" placeholder="%s"></td></tr>',
 			esc_html__( 'From name', 'ecommerce-saas-manager' ),
 			esc_attr( $settings['from_name'] ),
-			esc_attr( 'MyEcommercey' )
+			esc_attr( 'Shopeyai' )
 		);
 		printf(
 			'<tr><th scope="row"><label for="esm-smtp-from-email">%s</label></th><td><input class="regular-text" type="email" id="esm-smtp-from-email" name="smtp[from_email]" value="%s" placeholder="info@myecommercey.com"></td></tr>',
@@ -920,7 +920,7 @@ class PlatformAdminPages {
 					'cards'       => array(
 						array( 'WordPress', '', array( 'Version' => $wp_version, 'Multisite' => is_multisite() ? 'Yes' : 'No', 'Sites' => (string) get_blog_count(), 'Users' => (string) get_user_count() ) ),
 						array( 'Server', '', array( 'PHP' => PHP_VERSION, 'Database' => $wpdb->db_version(), 'Memory limit' => (string) ini_get( 'memory_limit' ) ) ),
-						array( 'SaaS Manager', '', array( 'Version' => ECOMMERCE_SAAS_MANAGER_VERSION, 'Plans' => (string) self::count_rows( 'saas_plans' ), 'Website types' => (string) self::count_rows( 'saas_website_types' ), 'Questions' => (string) self::count_rows( 'saas_onboarding_questions' ) ) ),
+						array( 'Shopeyai Manager', '', array( 'Version' => ECOMMERCE_SAAS_MANAGER_VERSION, 'Plans' => (string) self::count_rows( 'saas_plans' ), 'Website types' => (string) self::count_rows( 'saas_website_types' ), 'Questions' => (string) self::count_rows( 'saas_onboarding_questions' ) ) ),
 						array( 'WooCommerce', '', array( 'Installed' => class_exists( 'WooCommerce' ) ? 'Yes' : 'No (per-store)', 'HPOS' => 'Enabled per store at provisioning' ) ),
 					),
 				);

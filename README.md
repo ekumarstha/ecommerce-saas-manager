@@ -2,7 +2,7 @@
 
 Network-activated WordPress plugin that turns a single **WordPress Multisite +
 WooCommerce** installation into a subscription-based eCommerce website builder
-(Shopify-style, built on WordPress). Platform domain: **myecommercey.com** —
+(Shopify-style, built on WordPress). Platform domain: **shopeyai.com** —
 the main site is the store front; each business owner gets an independent store
 (`store1.myecommercey.com`, or a custom domain) with its own products,
 customers, orders, payment gateways and settings.
@@ -338,7 +338,7 @@ CSV links to the inbuilt WooCommerce importer; BigCommerce saves an
 encrypted per-store API token and imports categories/products with
 duplicate-SKU updates; the other platforms show coming-soon CSV export
 instructions. Import logs support search, type filter, pagination
-(12/page), clear, and auto-delete retention (default 30 days). Since v1.20.37 this is the standalone **MyEcommercey Product Import** plugin (`ekumarstha/myecommercey-product-import`); when it is network-active the Manager does not register its own duplicate Import menu.
+(12/page), clear, and auto-delete retention (default 30 days). Since v1.20.37 this is the standalone **Shopeyai Product Import** plugin (`ekumarstha/myecommercey-product-import`); when it is network-active the Manager does not register its own duplicate Import menu.
 
 ## Requirements
 

@@ -8,7 +8,7 @@
     "config": {
         "optimize-autoloader": true
     },
-    "description": "Network-activated SaaS manager for the MyEcommercey WordPress Multisite + WooCommerce platform.",
+    "description": "Network-activated SaaS manager for the Shopeyai WordPress Multisite + WooCommerce platform.",
     "license": "GPL-2.0-or-later",
     "name": "myecommercey/ecommerce-saas-manager",
     "require": {

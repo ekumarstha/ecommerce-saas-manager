@@ -3,7 +3,7 @@
  * Owner dashboard: standalone app layout (v1.15.0 redesign).
  *
  * Matches the owner's screenshot spec: dark navy left sidebar
- * (logo + MyEcommercey, Dashboard / My Websites / Subscriptions /
+ * (logo + Shopeyai, Dashboard / My Websites / Subscriptions /
  * Billing & Invoices / Settings, owner card + Logout at the
  * bottom), top bar (notification bell with badge, avatar + name +
  * dropdown), right content area. Red primary actions (#ef233c) + blue accents (#0866f5), navy sidebar.
@@ -526,12 +526,8 @@ class OwnerDashboardShortcode {
 			<aside class="esm-dash-sidebar" id="esm-dash-sidebar" data-esm-sidebar>
 				<button type="button" class="esm-dash-close-btn" data-esm-menu-close aria-label="<?php esc_attr_e( 'Close menu', 'ecommerce-saas-manager' ); ?>">✕</button>
 				<a class="esm-dash-brand" href="<?php echo esc_url( $this->section_url( 'overview' ) ); ?>">
-					<?php if ( $logo_id ) : ?>
-						<?php echo wp_get_attachment_image( $logo_id, 'thumbnail', false, array( 'class' => 'esm-dash-logo' ) ); ?>
-					<?php else : ?>
-						<span class="esm-dash-logo-mark" aria-hidden="true">🛒</span>
-					<?php endif; ?>
-					<span><?php esc_html_e( 'MyEcommercey', 'ecommerce-saas-manager' ); ?></span>
+					<img class="esm-dash-logo" src="<?php echo esc_url( ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'assets/images/favicon.png' ); ?>" alt="<?php esc_attr_e( 'Shopeyai', 'ecommerce-saas-manager' ); ?>" />
+					<span><?php esc_html_e( 'Shopeyai', 'ecommerce-saas-manager' ); ?></span>
 				</a>
 				<nav class="esm-dash-nav" aria-label="<?php esc_attr_e( 'Dashboard menu', 'ecommerce-saas-manager' ); ?>">
 					<?php foreach ( $this->sections() as $slug => $item ) : ?>
@@ -1279,7 +1275,7 @@ class OwnerDashboardShortcode {
 		?>
 		<h3><?php esc_html_e( 'Payment Methods', 'ecommerce-saas-manager' ); ?></h3>
 		<?php if ( $has_stripe ) : ?>
-			<p class="esm-dash-muted"><?php esc_html_e( 'Your card is saved securely with Stripe. Card details are never stored on MyEcommercey.', 'ecommerce-saas-manager' ); ?></p>
+			<p class="esm-dash-muted"><?php esc_html_e( 'Your card is saved securely with Stripe. Card details are never stored on Shopeyai.', 'ecommerce-saas-manager' ); ?></p>
 		<?php else : ?>
 			<p class="esm-dash-muted"><?php esc_html_e( 'No saved payment method yet. When you pay for a plan by card, it will be saved securely with our payment provider and shown here.', 'ecommerce-saas-manager' ); ?></p>
 			<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $this->plans_url( $data ) ); ?>"><?php esc_html_e( 'Choose a plan', 'ecommerce-saas-manager' ); ?></a>

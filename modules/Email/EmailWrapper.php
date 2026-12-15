@@ -46,8 +46,13 @@ class EmailWrapper {
 	 * @return string
 	 */
 	public static function site_name() {
-		$name = get_site_option( 'site_name', '' );
-		return '' !== trim( (string) $name ) ? (string) $name : 'MyEcommercey';
+		$name = trim( (string) get_site_option( 'site_name', '' ) );
+		// Rebrand: a stored legacy platform name displays as Shopeyai
+		// without rewriting the network option.
+		if ( '' === $name || in_array( strtolower( $name ), array( 'myecommercey', 'myecommercey.com' ), true ) ) {
+			return 'Shopeyai';
+		}
+		return $name;
 	}
 
 	/**
@@ -61,6 +66,11 @@ class EmailWrapper {
 	 * @return string
 	 */
 	public static function logo_url() {
+		// Rebrand: bundled Shopeyai logo wins over any legacy
+		// Customizer logo still stored on the main site.
+		if ( defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL' ) ) {
+			return ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'assets/images/logo.png';
+		}
 		$url      = '';
 		$main_id  = function_exists( 'get_main_site_id' ) ? (int) get_main_site_id() : 0;
 		$switched = false;

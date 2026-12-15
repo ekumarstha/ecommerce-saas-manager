@@ -459,7 +459,7 @@ final class Plugin {
 		// store is a guest on this storefront (network cookie).
 		$tenant_login_guard = new TenantLoginGuard();
 		$tenant_login_guard->register();
-		// Separate MyEcommercey Product Customizer plugin owns the builder
+		// Separate Shopeyai Product Customizer plugin owns the builder
 		// when active; Manager copy is fallback only (no duplicate UI).
 		if ( ! defined( 'MPC_VERSION' ) ) {
 			$product_customizer = new ProductCustomizer();
@@ -603,7 +603,7 @@ final class Plugin {
 		// Store-admin Products > Import (v1.20.36): CSV link to the
 		// inbuilt WooCommerce importer + per-store BigCommerce API
 		// import (categories/products, duplicate SKU updates).
-		// Since v1.20.37 this lives in the standalone MyEcommercey
+		// Since v1.20.37 this lives in the standalone Shopeyai
 		// Product Import plugin; when that plugin is active it owns
 		// the menu/pages, so the Manager copy stays off to avoid a
 		// duplicate Products > Import menu.
