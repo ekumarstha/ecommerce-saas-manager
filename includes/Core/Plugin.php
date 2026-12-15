@@ -613,7 +613,8 @@ final class Plugin {
 		}
 
 		// Native Network Admin lists (v1.18.1): Sites list gains
-		// SaaS Plan / Subscription Status / Owner columns (plan
+		// one Status / Plan column (store status, plan link and
+		// subscription status stacked) + Owner column (plan
 		// links to the subscription screen to update the plan) and
 		// Users list gains Plan / Websites for owners. Native
 		// Sites/Users menus stay; duplicate SaaS submenu entries

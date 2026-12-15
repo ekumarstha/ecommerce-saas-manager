@@ -622,3 +622,19 @@ body.sites-php .esm-sites-toolbar input[type=search],
 body.sites-php .esm-sites-toolbar .button{height:40px;min-height:40px}
 body.sites-php .esm-sites-toolbar input[type=search]{flex:1 1 calc(100% - 140px)}
 }
+
+/* v1.20.70: native Network Sites — one Status / Plan column
+   stacking Store Status, SaaS Plan and Subscription Status. */
+body.sites-php .column-saas_status_plan{width:190px}
+body.sites-php .esm-site-status-plan{display:flex;flex-direction:column;gap:4px;min-width:0}
+body.sites-php .esm-site-status-row{display:flex;align-items:center;gap:6px;min-width:0;line-height:1.35}
+body.sites-php .esm-site-status-label{flex:0 0 74px;color:#646970;font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+body.sites-php .esm-site-status-value{min-width:0;font-weight:600;color:#102344;overflow-wrap:anywhere}
+body.sites-php .esm-site-status-badge{display:inline-block;padding:1px 8px;border-radius:999px;background:#f0f0f1;color:#3c434a;font-size:12px;font-weight:600;line-height:1.6;white-space:nowrap}
+body.sites-php .esm-site-status-badge.is-active{background:#e6f4ea;color:#137333}
+body.sites-php .esm-site-status-badge.is-pending{background:#fef7e0;color:#b06000}
+body.sites-php .esm-site-status-badge.is-off{background:#fce8e6;color:#a50e0e}
+@media(max-width:782px){
+body.sites-php .column-saas_status_plan{width:auto}
+body.sites-php .esm-site-status-label{flex-basis:86px}
+}

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.69
+Stable tag: 1.20.70
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.70 =
+* Network Admin Sites: Store Status, SaaS Plan and Subscription Status merged into one Status / Plan column, all three stacked with small labels/badges in the same cell (plan link kept). Owner column, status/owner filters and search unchanged.
 
 = 1.20.69 =
 * Network Admin Sites toolbar fixed: Filter button inline in the same row as status + owner + search; owner filter now submits (moved into the GET toolbar form); search renamed to WAF-safe site_q param handled server-side (no more LiteSpeed 403 on ?s=/action=blogs). Status/owner/search/pagination preserved.

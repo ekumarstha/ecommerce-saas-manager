@@ -9,9 +9,10 @@
  *
  * - Sites list: All | Active | Draft | Pending | Suspended status
  *   filter tabs with counts (v1.20.2, by SaaS store status),
- *   SaaS Plan (links to the subscription manage screen where the
- *   plan can be updated), Store Status, Subscription Status,
- *   Owner, plus a Filter by owner dropdown so sites (and their
+ *   one Status / Plan column stacking Store Status, SaaS Plan
+ *   (links to the subscription manage screen where the plan can
+ *   be updated) and Subscription Status, plus Owner and a
+ *   Filter by owner dropdown so sites (and their
  *   customers) are filtered by site user.
  * - Users list: Plan / Websites for business owners, linking to
  *   the owner-filtered Sites list.
@@ -69,10 +70,8 @@ class NetworkListColumns {
 		}
 
 		$saas = array(
-			'saas_store_status'        => __( 'Store Status', 'ecommerce-saas-manager' ),
-			'saas_plan'                => __( 'SaaS Plan', 'ecommerce-saas-manager' ),
-			'saas_subscription_status' => __( 'Subscription Status', 'ecommerce-saas-manager' ),
-			'saas_owner'               => __( 'Owner', 'ecommerce-saas-manager' ),
+			'saas_status_plan' => __( 'Status / Plan', 'ecommerce-saas-manager' ),
+			'saas_owner'       => __( 'Owner', 'ecommerce-saas-manager' ),
 		);
 
 		// Insert before Last Updated when present, else append.
@@ -98,7 +97,7 @@ class NetworkListColumns {
 	 * @param int    $blog_id Site ID.
 	 */
 	public function sites_column_content( $column, $blog_id ) {
-		if ( ! in_array( $column, array( 'saas_store_status', 'saas_plan', 'saas_subscription_status', 'saas_owner' ), true ) ) {
+		if ( ! in_array( $column, array( 'saas_status_plan', 'saas_owner' ), true ) ) {
 			return;
 		}
 
@@ -110,15 +109,74 @@ class NetworkListColumns {
 			return;
 		}
 
-		if ( 'saas_store_status' === $column ) {
-			echo esc_html( $this->store_status_label( $store->status ) );
-		} elseif ( 'saas_plan' === $column ) {
-			echo $this->plan_link( $store ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
-		} elseif ( 'saas_subscription_status' === $column ) {
-			echo esc_html( $store->subscription_status ? $this->status_label( $store->subscription_status ) : '—' );
+		if ( 'saas_status_plan' === $column ) {
+			echo $this->status_plan_cell( $store ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
 		} else {
 			echo $this->owner_label( (int) $store->owner_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
 		}
+	}
+
+	/**
+	 * One stacked Status / Plan cell: Store Status, SaaS Plan
+	 * (linked, to update the plan) and Subscription Status,
+	 * each on its own row with a small label, so the Sites list
+	 * needs one column instead of three.
+	 *
+	 * @param object $store Store row with plan/subscription fields.
+	 * @return string Escaped HTML.
+	 */
+	private function status_plan_cell( $store ) {
+		$rows = array(
+			array(
+				__( 'Store', 'ecommerce-saas-manager' ),
+				$this->status_badge( $store->status, $this->store_status_label( $store->status ) ),
+			),
+			array(
+				__( 'Plan', 'ecommerce-saas-manager' ),
+				$this->plan_link( $store ),
+			),
+			array(
+				__( 'Subscription', 'ecommerce-saas-manager' ),
+				$store->subscription_status
+					? $this->status_badge( $store->subscription_status, $this->status_label( $store->subscription_status ) )
+					: '—',
+			),
+		);
+
+		$html = '<span class="esm-site-status-plan">';
+		foreach ( $rows as $row ) {
+			$html .= '<span class="esm-site-status-row">'
+				. '<span class="esm-site-status-label">' . esc_html( $row[0] ) . '</span>'
+				. '<span class="esm-site-status-value">' . $row[1] . '</span>'
+				. '</span>';
+		}
+		$html .= '</span>';
+
+		return $html;
+	}
+
+	/**
+	 * Small status badge, coloured by status group.
+	 *
+	 * @param string $status Raw status slug.
+	 * @param string $label  Human label.
+	 * @return string Escaped HTML.
+	 */
+	private function status_badge( $status, $label ) {
+		$groups = array(
+			'is-active'  => array( 'published', 'active', 'trial', 'trialing' ),
+			'is-pending' => array( 'preview', 'draft', 'provisioning', 'pending', 'past_due' ),
+			'is-off'     => array( 'suspended', 'cancelled', 'expired', 'failed', 'archived' ),
+		);
+		$class = 'is-neutral';
+		foreach ( $groups as $group => $slugs ) {
+			if ( in_array( (string) $status, $slugs, true ) ) {
+				$class = $group;
+				break;
+			}
+		}
+
+		return '<span class="esm-site-status-badge ' . esc_attr( $class ) . '">' . esc_html( $label ) . '</span>';
 	}
 
 	/**
