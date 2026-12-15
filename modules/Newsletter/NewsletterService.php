@@ -343,6 +343,10 @@ class NewsletterService {
 		if ( ! is_email( $email ) ) {
 			return $this->error_with_challenge( 'esm_invalid_email', __( 'Please enter a valid email address.', 'ecommerce-saas-manager' ) );
 		}
+		// Spam/disposable email block (v1.20.87): same guard as register.
+		if ( \EcommerceSaasManager\Modules\Security\RegisterGuard::is_spam_identity( '', $email ) ) {
+			return $this->error_with_challenge( 'esm_spam_email', __( 'This email looks like spam. Please try again with your real email address.', 'ecommerce-saas-manager' ) );
+		}
 		if ( ! empty( self::platform_settings()['math_enabled'] )
 			&& ! self::verify_challenge( (string) $token, $answer, get_current_blog_id(), time(), self::secret() ) ) {
 			return $this->error_with_challenge( 'esm_math_wrong', __( 'Security answer is not correct. Please try the new question.', 'ecommerce-saas-manager' ) );

@@ -32,6 +32,7 @@ use EcommerceSaasManager\Modules\Email\SmtpService;
 use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
+use EcommerceSaasManager\Modules\Security\RegisterGuard;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -630,6 +631,10 @@ final class Plugin {
 		// motivational thank-you email.
 		$newsletter = new NewsletterService();
 		$newsletter->register();
+		// Register guard (v1.20.87): math captcha + spam email/
+		// username block on all register pages.
+		$register_guard = new RegisterGuard();
+		$register_guard->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
