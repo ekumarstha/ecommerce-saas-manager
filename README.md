@@ -4,7 +4,7 @@ Network-activated WordPress plugin that turns a single **WordPress Multisite +
 WooCommerce** installation into a subscription-based eCommerce website builder
 (Shopify-style, built on WordPress). Platform domain: **shopeyai.com** —
 the main site is the store front; each business owner gets an independent store
-(`store1.myecommercey.com`, or a custom domain) with its own products,
+(`store1.shopeyai.com`, or a custom domain) with its own products,
 customers, orders, payment gateways and settings.
 
 ## Status: Get Started — Owner Registration + Onboarding Wizard (v1.6.0)
@@ -343,7 +343,7 @@ instructions. Import logs support search, type filter, pagination
 ## Requirements
 
 - WordPress 6.0+ running as **Multisite** (subdomain install for
-  `store.myecommercey.com` auto-subdomains). Single-site WordPress is refused
+  `store.shopeyai.com` auto-subdomains). Single-site WordPress is refused
   at activation.
 - PHP 7.4+
 - WooCommerce is required from Phase 4 (provisioning) onward, not for Phase 1.

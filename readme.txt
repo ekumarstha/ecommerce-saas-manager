@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.63
+Stable tag: 1.20.64
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,6 +210,10 @@ Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
 
+= 1.20.64 =
+* All visible legacy brand/domain text replaced with Shopeyai/shopeyai.com (info@shopeyai.com, yourstore.shopeyai.com onboarding).
+
+
 = 1.20.63 =
 * Rebrand: visible name and logo now Shopeyai (shopeyai.com) across platform, dashboard, emails and plugin/theme display names. Slugs, options, data and functional URLs unchanged.
 
@@ -254,7 +258,7 @@ Invoices are managed in Network Admin > System Manager.
 * Store-admin Products > Import menu: Bootstrap cards for CSV (inbuilt WooCommerce importer), BigCommerce API import (per-store encrypted Store Hash + Access Token, test connection, categories + products with images/stock, duplicate SKU updates, batch progress/result/log), and Shopify/Wix/Squarespace/Magento listed as coming soon.
 
 = 1.20.29 =
-* Email sender name changed from WordPress to the platform name Shopeyai on all platform/wp_mail email network-wide, even before SMTP is configured. The SMTP From name/email settings win when set (default From email is the network admin email, info@myecommercey.com); on stores, a configured WooCommerce sender name/address wins, and explicit custom From headers are preserved.
+* Email sender name changed from WordPress to the platform name Shopeyai on all platform/wp_mail email network-wide, even before SMTP is configured. The SMTP From name/email settings win when set (default From email is the network admin email, info@shopeyai.com); on stores, a configured WooCommerce sender name/address wins, and explicit custom From headers are preserved.
 
 = 1.20.28 =
 * Onboarding each-step clean flow: every step has a header/description card (address in its own sub-card), stepper shows progress bar and checkmarks, and completed steps are clickable to jump back.

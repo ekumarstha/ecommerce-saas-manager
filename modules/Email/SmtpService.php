@@ -243,14 +243,14 @@ class SmtpService {
 		}
 		$settings  = $this->get_settings();
 		$from_name = trim( (string) $settings['from_name'] );
-		return ( '' !== $from_name && 'myecommercey' !== strtolower( $from_name ) ) ? $from_name : 'Shopeyai';
+		return ( '' !== $from_name && false === stripos( $from_name, 'myecommercey' ) ) ? $from_name : 'Shopeyai';
 	}
 
 	/**
 	 * Effective sender email: a store's configured WooCommerce
 	 * sender address wins on that store; otherwise the SMTP
 	 * From email setting; otherwise the network admin email
-	 * (info@myecommercey.com on this platform).
+	 * (info@shopeyai.com on this platform).
 	 *
 	 * @return string
 	 */
@@ -264,10 +264,10 @@ class SmtpService {
 		$settings   = $this->get_settings();
 		$from_email = sanitize_email( (string) $settings['from_email'] );
 		if ( '' !== $from_email && is_email( $from_email ) ) {
-			return $from_email;
+			return str_ireplace( '@myecommercey.com', '@shopeyai.com', $from_email );
 		}
 		$admin_email = sanitize_email( (string) get_site_option( 'admin_email', '' ) );
-		return ( '' !== $admin_email && is_email( $admin_email ) ) ? $admin_email : 'info@myecommercey.com';
+		return ( '' !== $admin_email && is_email( $admin_email ) ) ? str_ireplace( '@myecommercey.com', '@shopeyai.com', $admin_email ) : 'info@shopeyai.com';
 	}
 
 	/**

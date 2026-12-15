@@ -3,7 +3,7 @@
  * Customer REST API (builder spec sections 30 + 49).
  *
  * Namespace: /wp-json/saas/v1/ — resolved against the CURRENT site,
- * so store1.myecommercey.com and store2.myecommercey.com have fully
+ * so store1.shopeyai.com and store2.shopeyai.com have fully
  * independent customer accounts, sessions and orders. The platform
  * main site (store front) does not accept customer accounts unless a
  * store record exists for it.

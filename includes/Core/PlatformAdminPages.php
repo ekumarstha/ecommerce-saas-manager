@@ -479,7 +479,7 @@ class PlatformAdminPages {
 			esc_attr( 'Shopeyai' )
 		);
 		printf(
-			'<tr><th scope="row"><label for="esm-smtp-from-email">%s</label></th><td><input class="regular-text" type="email" id="esm-smtp-from-email" name="smtp[from_email]" value="%s" placeholder="info@myecommercey.com"></td></tr>',
+			'<tr><th scope="row"><label for="esm-smtp-from-email">%s</label></th><td><input class="regular-text" type="email" id="esm-smtp-from-email" name="smtp[from_email]" value="%s" placeholder="info@shopeyai.com"></td></tr>',
 			esc_html__( 'From email', 'ecommerce-saas-manager' ),
 			esc_attr( $settings['from_email'] )
 		);
@@ -1025,6 +1025,6 @@ class PlatformAdminPages {
 	 */
 	private static function platform_domain() {
 		$host = wp_parse_url( network_home_url(), PHP_URL_HOST );
-		return $host ? $host : 'myecommercey.com';
+		return $host ? $host : 'shopeyai.com';
 	}
 }

@@ -315,7 +315,7 @@ class OnboardingCatalog {
 
 		// --- Domain (section 04 step 16). ---
 		$g = 'domain';
-		$add( self::q( $g, 'subdomain', __( 'Website subdomain', 'ecommerce-saas-manager' ), 'text', array( 'is_required' => 1, 'placeholder' => 'yourstore', 'help_text' => __( 'Your store address will be yourstore.myecommercey.com.', 'ecommerce-saas-manager' ), 'validation' => array( 'pattern' => '^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])?$' ) ) ) );
+		$add( self::q( $g, 'subdomain', __( 'Website subdomain', 'ecommerce-saas-manager' ), 'text', array( 'is_required' => 1, 'placeholder' => 'yourstore', 'help_text' => __( 'Your store address will be yourstore.shopeyai.com.', 'ecommerce-saas-manager' ), 'validation' => array( 'pattern' => '^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])?$' ) ) ) );
 		$add( self::q( $g, 'custom_domain', __( 'Custom domain (optional)', 'ecommerce-saas-manager' ), 'text', array( 'placeholder' => 'www.yourstore.com' ) ) );
 
 		return $questions;
