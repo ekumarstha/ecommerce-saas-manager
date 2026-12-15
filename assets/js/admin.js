@@ -170,6 +170,29 @@
 	} );
 })();
 
+/* Native Network Sites compact dates (v1.20.72): core renders
+   Last Updated / Registered with full date + time, which makes
+   those columns wide and rows tall. Shorten to e.g. Dec 15, 2026
+   (full value kept as the cell title). Sorting is server-side
+   and untouched. */
+(function () {
+	'use strict';
+	if ( ! document.body.classList.contains( 'sites-php' ) ) { return; }
+	var months = [ 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' ];
+	document.querySelectorAll( '.wp-list-table td.column-lastupdated, .wp-list-table td.column-registered' ).forEach( function ( cell ) {
+		var text = cell.textContent.replace( /\s+/g, ' ' ).trim();
+		var match = text.match( /^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/ )
+			|| text.match( /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})\b/ );
+		if ( ! match ) { return; }
+		var year, month, day;
+		if ( 4 === match[1].length ) { year = +match[1]; month = +match[2]; day = +match[3]; }
+		else { month = +match[1]; day = +match[2]; year = +match[3]; }
+		if ( month < 1 || month > 12 || day < 1 || day > 31 ) { return; }
+		cell.title = text;
+		cell.textContent = months[ month - 1 ] + ' ' + day + ', ' + year;
+	} );
+})();
+
 /* Website Types table search/filter + pagination (12/page). */
 (function () {
 	'use strict';

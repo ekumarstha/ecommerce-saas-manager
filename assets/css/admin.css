@@ -638,3 +638,25 @@ body.sites-php .esm-site-status-badge.is-off{background:#fce8e6;color:#a50e0e}
 body.sites-php .column-saas_status_plan{width:auto}
 body.sites-php .esm-site-status-label{flex-basis:86px}
 }
+
+/* v1.20.72: native Network Sites compact table — tighter
+   padding/font, narrow Last Updated/Registered/Users columns,
+   short dates (admin.js), no big empty row height. */
+body.sites-php .wp-list-table{font-size:13px}
+body.sites-php .wp-list-table thead th,body.sites-php .wp-list-table tfoot th{padding:6px 8px;font-size:13px;line-height:1.3}
+body.sites-php .wp-list-table tbody td,body.sites-php .wp-list-table tbody th{padding:6px 8px;line-height:1.35;vertical-align:top}
+body.sites-php .wp-list-table .check-column{width:32px;padding:6px 0 6px 8px}
+body.sites-php .wp-list-table .column-lastupdated,body.sites-php .wp-list-table .column-registered{width:104px;white-space:nowrap}
+body.sites-php .wp-list-table .column-users{width:56px;white-space:nowrap}
+body.sites-php .wp-list-table .column-saas_status_plan{width:176px}
+body.sites-php .wp-list-table .column-saas_owner{width:180px;overflow-wrap:anywhere}
+body.sites-php .wp-list-table .row-actions{font-size:12px;padding:2px 0 0;line-height:1.4}
+body.sites-php .esm-site-status-plan{gap:2px}
+body.sites-php .esm-site-status-row{gap:5px;line-height:1.25}
+body.sites-php .esm-site-status-label{flex-basis:68px;font-size:10px}
+body.sites-php .esm-site-status-badge{padding:0 7px;font-size:11px;line-height:1.55}
+body.sites-php .tablenav{height:auto;min-height:30px;margin:4px 0;padding-top:2px}
+@media(max-width:782px){
+body.sites-php .wp-list-table tbody td,body.sites-php .wp-list-table tbody th{padding:6px 10px 6px 35%}
+body.sites-php .wp-list-table .column-lastupdated,body.sites-php .wp-list-table .column-registered,body.sites-php .wp-list-table .column-users,body.sites-php .wp-list-table .column-saas_owner{width:auto}
+}
