@@ -97,4 +97,26 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$this->assertStringContainsString( 'li.esm-submenu-open>.wp-submenu,#adminmenu li.opensub>.wp-submenu{position:absolute!important;left:100%!important', $src );
 		$this->assertStringNotContainsString( 'li.esm-submenu-open>.wp-submenu{position:static', $src );
 	}
+
+	public function test_shop_status_widget_rename() {
+		$boxes = array(
+			'normal' => array(
+				'core' => array(
+					'woocommerce_dashboard_status' => array( 'title' => 'WooCommerce Status' ),
+					'dashboard_activity'           => array( 'title' => 'Activity' ),
+				),
+			),
+		);
+		$out = shopeyai_rename_shop_status_widget( $boxes );
+		$this->assertSame( 'Shop Status', $out['normal']['core']['woocommerce_dashboard_status']['title'] );
+		$this->assertSame( 'Activity', $out['normal']['core']['dashboard_activity']['title'] );
+	}
+
+	public function test_shop_label_anywhere() {
+		$this->assertSame( 'Shop Status', shopeyai_shop_label( 'WooCommerce Status' ) );
+		$this->assertSame( 'Shop settings', shopeyai_shop_label( 'WooCommerce settings' ) );
+		$this->assertSame( 'Shop', shopeyai_shop_label( 'WooCommerce' ) );
+		$this->assertSame( 'WooCommerce.com', shopeyai_shop_label( 'WooCommerce.com' ) );
+		$this->assertSame( 'Orders', shopeyai_shop_label( 'Orders' ) );
+	}
 }

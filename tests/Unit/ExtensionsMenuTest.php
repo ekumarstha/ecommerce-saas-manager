@@ -41,4 +41,23 @@ class ExtensionsMenuTest extends TestCase {
 		$this->assertFalse( StoreDashboardWidgets::is_extensions_menu_item( 'plugins.php', 'Extensions', 'some-plugin-page' ) );
 		$this->assertFalse( StoreDashboardWidgets::is_extensions_menu_item( '', 'Extensions', 'some-top-level' ) );
 	}
+
+	public function test_shop_status_widget_rename() {
+		$boxes = array(
+			'side' => array(
+				'high' => array(
+					'woocommerce_dashboard_status' => array( 'title' => 'WooCommerce Status' ),
+				),
+			),
+		);
+		$out = StoreDashboardWidgets::rename_status_widget( $boxes );
+		$this->assertSame( 'Shop Status', $out['side']['high']['woocommerce_dashboard_status']['title'] );
+		$this->assertSame( 'Shop Status', StoreDashboardWidgets::KEEP_WIDGET_TITLE );
+	}
+
+	public function test_shop_label_anywhere() {
+		$this->assertSame( 'Shop Status', StoreDashboardWidgets::shop_label( 'WooCommerce Status' ) );
+		$this->assertSame( 'Shop Settings', StoreDashboardWidgets::shop_label( 'WooCommerce Settings' ) );
+		$this->assertSame( 'WooCommerce.com', StoreDashboardWidgets::shop_label( 'WooCommerce.com' ) );
+	}
 }

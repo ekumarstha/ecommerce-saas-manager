@@ -708,7 +708,7 @@ class GetStartedShortcode {
 								<span><strong><?php esc_html_e( 'Tax exempt', 'ecommerce-saas-manager' ); ?></strong>
 								<small><?php esc_html_e( 'Do not charge tax.', 'ecommerce-saas-manager' ); ?></small></span>
 							</label>
-							<p class="esm-gs-muted"><?php esc_html_e( 'Shipping, payment, selling countries and tax are saved in your store WooCommerce settings. You can change them anytime in your store admin.', 'ecommerce-saas-manager' ); ?></p>
+							<p class="esm-gs-muted"><?php esc_html_e( 'Shipping, payment, selling countries and tax are saved in your Shop Settings. You can change them anytime in your store admin.', 'ecommerce-saas-manager' ); ?></p>
 						</fieldset>
 
 						<!-- Step 4: Plan -->

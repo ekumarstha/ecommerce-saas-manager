@@ -1111,7 +1111,7 @@ trait ContentSetupTrait {
 		);
 		$checks['woocommerce'] = array(
 			'passed' => class_exists( 'WooCommerce' ),
-			'label'  => __( 'WooCommerce active', 'ecommerce-saas-manager' ),
+			'label'  => __( 'Shop active', 'ecommerce-saas-manager' ),
 		);
 		$checks['blocks_plugin'] = array(
 			'passed' => function_exists( 'is_plugin_active' )

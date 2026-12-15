@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -26,7 +26,9 @@
  * Shop Management > Shop Settings; Payments sits inside the
  * Administration Settings submenu. Unknown top-level
  * items from other plugins are kept after Help & Support so
- * nothing becomes unreachable.
+ * nothing becomes unreachable. The dashboard status widget
+ * is renamed "Shop Status" on store subsites, and every
+ * visible "WooCommerce" label in store admin reads "Shop".
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -125,6 +127,130 @@ function shopeyai_store_menu_redirect_links() {
 		exit;
 	}
 }
+
+/**
+ * Rename the native WooCommerce Status dashboard widget to
+ * "Shop Status" wherever it sits in the dashboard boxes.
+ * Pure logic, unit-tested.
+ *
+ * @param array $boxes $wp_meta_boxes['dashboard'] value.
+ * @return array
+ */
+function shopeyai_rename_shop_status_widget( $boxes ) {
+	if ( ! is_array( $boxes ) ) {
+		return $boxes;
+	}
+	foreach ( $boxes as $context => $priorities ) {
+		if ( ! is_array( $priorities ) ) {
+			continue;
+		}
+		foreach ( $priorities as $priority => $widgets ) {
+			if ( isset( $widgets['woocommerce_dashboard_status'] ) && is_array( $widgets['woocommerce_dashboard_status'] ) ) {
+				$boxes[ $context ][ $priority ]['woocommerce_dashboard_status']['title'] = 'Shop Status';
+			}
+		}
+	}
+	return $boxes;
+}
+
+/**
+ * Apply the Shop Status rename on store subsite dashboards
+ * (super admins included; main site untouched). Runs even
+ * if the Manager plugin is absent.
+ */
+function shopeyai_shop_status_widget_title() {
+	if ( ! is_multisite() || get_current_blog_id() <= 1 || ! is_user_logged_in() ) {
+		return;
+	}
+	global $wp_meta_boxes;
+	if ( ! empty( $wp_meta_boxes['dashboard'] ) && is_array( $wp_meta_boxes['dashboard'] ) ) {
+		$wp_meta_boxes['dashboard'] = shopeyai_rename_shop_status_widget( $wp_meta_boxes['dashboard'] );
+	}
+}
+add_action( 'wp_dashboard_setup', 'shopeyai_shop_status_widget_title', PHP_INT_MAX );
+
+/**
+ * Shop-owner label: "WooCommerce" reads "Shop" anywhere in
+ * store admin. WooCommerce.com domain left alone.
+ * Pure logic, unit-tested.
+ *
+ * @param string $text Label text.
+ * @return string
+ */
+function shopeyai_shop_label( $text ) {
+	$text = (string) $text;
+	if ( false === strpos( $text, 'WooCommerce' ) ) {
+		return $text;
+	}
+	$text = str_replace( 'WooCommerce.com', "\x00WC_DOMAIN\x00", $text );
+	$text = str_replace( 'WooCommerce', 'Shop', $text );
+	return str_replace( "\x00WC_DOMAIN\x00", 'WooCommerce.com', $text );
+}
+
+/** Store subsite admin (main/Network Admin untouched). */
+function shopeyai_is_store_admin() {
+	return is_admin() && is_multisite() && get_current_blog_id() > 1;
+}
+
+/** gettext/ngettext: Shop labels in store admin. */
+function shopeyai_shop_label_gettext( $translated ) {
+	return shopeyai_is_store_admin() ? shopeyai_shop_label( $translated ) : $translated;
+}
+add_filter( 'gettext', 'shopeyai_shop_label_gettext', PHP_INT_MAX );
+add_filter( 'gettext_with_context', 'shopeyai_shop_label_gettext', PHP_INT_MAX );
+add_filter( 'ngettext', 'shopeyai_shop_label_gettext', PHP_INT_MAX );
+
+/** Browser tab title in store admin. */
+function shopeyai_shop_label_admin_title( $title ) {
+	return shopeyai_is_store_admin() ? shopeyai_shop_label( $title ) : $title;
+}
+add_filter( 'admin_title', 'shopeyai_shop_label_admin_title', PHP_INT_MAX );
+
+/** Registered menu/submenu titles renamed in place. */
+function shopeyai_rename_woocommerce_menu_labels() {
+	if ( ! shopeyai_is_store_admin() ) {
+		return;
+	}
+	global $menu, $submenu;
+	if ( is_array( $menu ) ) {
+		foreach ( $menu as $position => $item ) {
+			foreach ( array( 0, 3 ) as $index ) {
+				if ( isset( $item[ $index ] ) && is_string( $item[ $index ] ) ) {
+					$menu[ $position ][ $index ] = shopeyai_shop_label( $item[ $index ] );
+				}
+			}
+		}
+	}
+	if ( is_array( $submenu ) ) {
+		foreach ( $submenu as $parent => $items ) {
+			if ( ! is_array( $items ) ) {
+				continue;
+			}
+			foreach ( $items as $position => $item ) {
+				foreach ( array( 0, 3 ) as $index ) {
+					if ( isset( $item[ $index ] ) && is_string( $item[ $index ] ) ) {
+						$submenu[ $parent ][ $position ][ $index ] = shopeyai_shop_label( $item[ $index ] );
+					}
+				}
+			}
+		}
+	}
+}
+add_action( 'admin_menu', 'shopeyai_rename_woocommerce_menu_labels', PHP_INT_MAX );
+
+/**
+ * React (wc-admin) screens render labels in JS, past PHP
+ * gettext: swap visible text nodes WooCommerce -> Shop in
+ * store admin. Inputs/textareas/scripts untouched.
+ */
+function shopeyai_shop_label_js() {
+	if ( ! shopeyai_is_store_admin() ) {
+		return;
+	}
+	echo '<script>(function(){var re=/WooCommerce(?!\\.com)/g;function fix(n){if(n.nodeType===3){if(n.nodeValue.indexOf("WooCommerce")>-1){n.nodeValue=n.nodeValue.replace(re,"Shop");}return;}if(n.nodeType!==1){return;}var t=n.tagName;if(t==="SCRIPT"||t==="STYLE"||t==="TEXTAREA"||t==="INPUT"||t==="CODE"){return;}for(var i=0;i<n.childNodes.length;i++){fix(n.childNodes[i]);}}function run(){if(document.title.indexOf("WooCommerce")>-1){document.title=document.title.replace(re,"Shop");}if(document.body){fix(document.body);}}var pending=false;function queue(){if(pending){return;}pending=true;setTimeout(function(){pending=false;run();},150);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run);}else{run();}new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true,characterData:true});})();</script>';
+}
+add_action( 'admin_footer', 'shopeyai_shop_label_js', PHP_INT_MAX );
+
 add_action( 'admin_init', 'shopeyai_store_menu_redirect_links', 1 );
 
 /**

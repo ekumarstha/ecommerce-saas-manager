@@ -1376,9 +1376,9 @@ class StoreAnalyticsAdminPage {
 		echo '<h1>' . esc_html__( 'Marketing', 'ecommerce-saas-manager' ) . '</h1>';
 		$google_notice = sanitize_key( $this->request_string( 'esm_google_notice' ) );
 		if ( 'active' === $google_notice ) {
-			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Google for WooCommerce is active for this store. Connect your Google Merchant Center account below.', 'ecommerce-saas-manager' ) . '</p></div>';
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Google Merchant is active for this store. Connect your Google Merchant Center account below.', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'failed' === $google_notice || 'missing' === $google_notice ) {
-			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Google for WooCommerce could not be activated for this store. Please try again or contact support.', 'ecommerce-saas-manager' ) . '</p></div>';
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Google Merchant could not be activated for this store. Please try again or contact support.', 'ecommerce-saas-manager' ) . '</p></div>';
 		}
 		echo '<div class="row g-3 mt-1">';
 		// Google Merchant card first: per-store plugin, each owner

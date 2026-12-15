@@ -263,7 +263,7 @@ class WebsiteProvisioningService {
 			'initialize_customer_tables' => 'Creating customer database',
 			'activate_theme'             => 'Applying website theme',
 			'activate_plugins'           => 'Activating required plugins',
-			'initialize_woocommerce'     => 'Configuring WooCommerce',
+			'initialize_woocommerce'     => 'Configuring shop',
 			'apply_business_information' => 'Setting up store information',
 			'configure_store_settings'   => 'Configuring store settings',
 			'configure_selling_locations' => 'Configuring selling areas',

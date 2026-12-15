@@ -3,7 +3,7 @@
  * Store wp-admin dashboard cleanup (v1.15.2, admin bar v1.15.3).
  *
  * User directive: when a store owner enters their site admin, show
- * ONLY the WooCommerce Status widget — remove everything else
+ * ONLY the Shop Status widget (native WooCommerce Status, renamed) — remove everything else
  * (WooCommerce Setup, WooCommerce Recent Reviews, At a Glance,
  * Activity, Quick Draft, WordPress Events and News, the Welcome
  * panel, and any other registered dashboard meta box).
@@ -72,9 +72,13 @@ class StoreDashboardWidgets {
 
 	/**
 	 * The one widget that stays: native WooCommerce Status
-	 * (sales / orders / stock overview).
+	 * (sales / orders / stock overview), shown to owners
+	 * as "Shop Status" (user directive 2026-12-15).
 	 */
 	const KEEP_WIDGET_ID = 'woocommerce_dashboard_status';
+
+	/** Display title for the kept status widget. */
+	const KEEP_WIDGET_TITLE = 'Shop Status';
 
 	/**
 	 * Hook into WordPress.
@@ -127,6 +131,15 @@ class StoreDashboardWidgets {
 		// clipped under it); wp-admin keeps its toolbar.
 		add_filter( 'show_admin_bar', array( $this, 'hide_frontend_admin_bar' ), PHP_INT_MAX );
 		add_action( 'wp_head', array( $this, 'frontend_admin_bar_css' ), PHP_INT_MAX );
+		// Shop-owner admin branding: every visible
+		// "WooCommerce" label reads "Shop" on store subsites
+		// (menu, settings, notices, dashboard). Main site and
+		// Network Admin keep the real name.
+		add_filter( 'gettext', array( $this, 'shop_label_gettext' ), PHP_INT_MAX );
+		add_filter( 'gettext_with_context', array( $this, 'shop_label_gettext' ), PHP_INT_MAX );
+		add_filter( 'ngettext', array( $this, 'shop_label_gettext' ), PHP_INT_MAX );
+		add_filter( 'admin_title', array( $this, 'shop_label_admin_title' ), PHP_INT_MAX );
+		add_action( 'admin_menu', array( $this, 'rename_woocommerce_menu_labels' ), PHP_INT_MAX );
 	}
 
 	/** Store frontend only: hide WP toolbar, keep wp-admin. */
@@ -604,20 +617,131 @@ class StoreDashboardWidgets {
 	}
 
 	/**
-	 * Remove every dashboard widget except WooCommerce Status.
+	 * Shop-owner label: "WooCommerce" reads "Shop" anywhere
+	 * in store admin (WooCommerce Status -> Shop Status,
+	 * WooCommerce settings -> Shop settings). The domain
+	 * WooCommerce.com is left alone. Pure logic, unit-tested.
+	 *
+	 * @param string $text Label text.
+	 * @return string
 	 */
-	public function setup() {
-		if ( ! $this->applies() ) {
+	public static function shop_label( $text ) {
+		$text = (string) $text;
+		if ( false === strpos( $text, 'WooCommerce' ) ) {
+			return $text;
+		}
+		$text = str_replace( 'WooCommerce.com', "\x00WC_DOMAIN\x00", $text );
+		$text = str_replace( 'WooCommerce', 'Shop', $text );
+		return str_replace( "\x00WC_DOMAIN\x00", 'WooCommerce.com', $text );
+	}
+
+	/**
+	 * gettext/ngettext filter: Shop labels on store subsite
+	 * admin only (main site / Network Admin untouched).
+	 *
+	 * @param string $translated Translated string.
+	 * @return string
+	 */
+	public function shop_label_gettext( $translated ) {
+		if ( ! is_admin() || ! $this->is_store_site() ) {
+			return $translated;
+		}
+		return self::shop_label( $translated );
+	}
+
+	/**
+	 * Browser tab title on store admin: Shop, not WooCommerce.
+	 *
+	 * @param string $title Admin page title.
+	 * @return string
+	 */
+	public function shop_label_admin_title( $title ) {
+		return $this->is_store_site() ? self::shop_label( $title ) : $title;
+	}
+
+	/**
+	 * Menu/submenu titles already registered (not all pass
+	 * through gettext at render): rename in place on stores.
+	 */
+	public function rename_woocommerce_menu_labels() {
+		if ( ! $this->is_store_site() ) {
 			return;
 		}
+		global $menu, $submenu;
+		if ( is_array( $menu ) ) {
+			foreach ( $menu as $position => $item ) {
+				foreach ( array( 0, 3 ) as $index ) {
+					if ( isset( $item[ $index ] ) && is_string( $item[ $index ] ) ) {
+						$menu[ $position ][ $index ] = self::shop_label( $item[ $index ] );
+					}
+				}
+			}
+		}
+		if ( is_array( $submenu ) ) {
+			foreach ( $submenu as $parent => $items ) {
+				if ( ! is_array( $items ) ) {
+					continue;
+				}
+				foreach ( $items as $position => $item ) {
+					foreach ( array( 0, 3 ) as $index ) {
+						if ( isset( $item[ $index ] ) && is_string( $item[ $index ] ) ) {
+							$submenu[ $parent ][ $position ][ $index ] = self::shop_label( $item[ $index ] );
+						}
+					}
+				}
+			}
+		}
+	}
 
-		remove_action( 'welcome_panel', 'wp_welcome_panel' );
+	/**
+	 * Rename the native WooCommerce Status widget title to
+	 * "Shop Status" wherever it sits in the dashboard boxes.
+	 * Pure logic, unit-tested.
+	 *
+	 * @param array $boxes $wp_meta_boxes['dashboard'] value.
+	 * @return array
+	 */
+	public static function rename_status_widget( $boxes ) {
+		if ( ! is_array( $boxes ) ) {
+			return $boxes;
+		}
+		foreach ( $boxes as $context => $priorities ) {
+			if ( ! is_array( $priorities ) ) {
+				continue;
+			}
+			foreach ( $priorities as $priority => $widgets ) {
+				if ( isset( $widgets[ self::KEEP_WIDGET_ID ] ) && is_array( $widgets[ self::KEEP_WIDGET_ID ] ) ) {
+					$boxes[ $context ][ $priority ][ self::KEEP_WIDGET_ID ]['title'] = self::KEEP_WIDGET_TITLE;
+				}
+			}
+		}
+		return $boxes;
+	}
+
+	/**
+	 * Remove every dashboard widget except Shop Status
+	 * (native WooCommerce Status, renamed). The rename runs
+	 * on every store subsite dashboard, super admins
+	 * included; stripping other widgets stays owner-only.
+	 */
+	public function setup() {
+		if ( ! $this->is_store_site() ) {
+			return;
+		}
 
 		global $wp_meta_boxes;
 
 		if ( empty( $wp_meta_boxes['dashboard'] ) || ! is_array( $wp_meta_boxes['dashboard'] ) ) {
 			return;
 		}
+
+		$wp_meta_boxes['dashboard'] = self::rename_status_widget( $wp_meta_boxes['dashboard'] );
+
+		if ( ! $this->applies() ) {
+			return;
+		}
+
+		remove_action( 'welcome_panel', 'wp_welcome_panel' );
 
 		foreach ( $wp_meta_boxes['dashboard'] as $context => $priorities ) {
 			if ( ! is_array( $priorities ) ) {

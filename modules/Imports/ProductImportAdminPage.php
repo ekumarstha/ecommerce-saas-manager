@@ -3,13 +3,13 @@
  * Store-admin Products > Import pages (v1.20.36).
  *
  * Supported imports, per store:
- *  - CSV: links to the inbuilt WooCommerce product importer.
+ *  - CSV: links to the inbuilt Shop product importer.
  *  - BigCommerce: owner saves Store Hash + API Access Token
  *    (token encrypted at rest, per store), tests the connection,
  *    then manually imports Categories and Products (name, SKU,
  *    price/sale price, description, images, categories, stock).
  *    Products are matched by SKU: a duplicate SKU updates the
- *    existing WooCommerce product instead of creating a copy.
+ *    existing Shop product instead of creating a copy.
  *    Product import runs in batches with saved progress, a
  *    result summary and a per-store import log.
  *  - Shopify / Wix / Squarespace / Magento: own coming-soon
@@ -85,7 +85,7 @@ class ProductImportAdminPage {
 				'name'        => __( 'CSV File', 'ecommerce-saas-manager' ),
 				'badge'       => __( 'Supported', 'ecommerce-saas-manager' ),
 				'badge_class' => 'text-bg-success',
-				'description' => __( 'Upload a CSV with the inbuilt WooCommerce product importer. Map columns, update existing products by ID/SKU, and import images from URLs.', 'ecommerce-saas-manager' ),
+				'description' => __( 'Upload a CSV with the inbuilt Shop product importer. Map columns, update existing products by ID/SKU, and import images from URLs.', 'ecommerce-saas-manager' ),
 			),
 			'bigcommerce' => array(
 				'name'        => __( 'BigCommerce', 'ecommerce-saas-manager' ),
@@ -626,7 +626,7 @@ class ProductImportAdminPage {
 			return array( 'error', __( 'Connect BigCommerce first (save settings, then Test connection).', 'ecommerce-saas-manager' ) );
 		}
 		if ( ! class_exists( 'WC_Product_Simple' ) ) {
-			return array( 'error', __( 'WooCommerce is not active on this store.', 'ecommerce-saas-manager' ) );
+			return array( 'error', __( 'Shop is not active on this store.', 'ecommerce-saas-manager' ) );
 		}
 		$map = $this->ensure_category_map();
 		if ( is_wp_error( $map ) ) {
@@ -1008,7 +1008,7 @@ class ProductImportAdminPage {
 		?>
 		<div class="card shadow-sm"><div class="card-body">
 			<h2 class="h5"><?php esc_html_e( 'CSV file setup', 'ecommerce-saas-manager' ); ?></h2>
-			<p class="text-muted"><?php esc_html_e( 'No API connection is needed. Prepare a UTF-8 CSV file, then use the inbuilt WooCommerce importer on the Import / Sync tab to map your columns.', 'ecommerce-saas-manager' ); ?></p>
+			<p class="text-muted"><?php esc_html_e( 'No API connection is needed. Prepare a UTF-8 CSV file, then use the inbuilt Shop importer on the Import / Sync tab to map your columns.', 'ecommerce-saas-manager' ); ?></p>
 			<div class="table-responsive"><table class="table table-sm align-middle mb-0">
 				<thead><tr><th><?php esc_html_e( 'Column', 'ecommerce-saas-manager' ); ?></th><th><?php esc_html_e( 'Use', 'ecommerce-saas-manager' ); ?></th></tr></thead>
 				<tbody>
@@ -1033,7 +1033,7 @@ class ProductImportAdminPage {
 		<div class="card shadow-sm"><div class="card-body">
 			<h2 class="h5"><?php esc_html_e( 'Import from CSV', 'ecommerce-saas-manager' ); ?></h2>
 			<ol class="text-muted">
-				<li><?php esc_html_e( 'Open the inbuilt WooCommerce importer.', 'ecommerce-saas-manager' ); ?></li>
+				<li><?php esc_html_e( 'Open the inbuilt Shop importer.', 'ecommerce-saas-manager' ); ?></li>
 				<li><?php esc_html_e( 'Upload your CSV file and map each column.', 'ecommerce-saas-manager' ); ?></li>
 				<li><?php esc_html_e( 'Choose update existing products if your SKUs already exist, then run the import.', 'ecommerce-saas-manager' ); ?></li>
 			</ol>
@@ -1103,7 +1103,7 @@ class ProductImportAdminPage {
 			<?php if ( ! $configured ) : ?>
 				<div class="alert alert-warning"><?php esc_html_e( 'Connect BigCommerce first on the Connect / Config tab.', 'ecommerce-saas-manager' ); ?></div>
 			<?php endif; ?>
-			<p class="text-muted"><?php esc_html_e( 'Import categories first, then products in batches. Duplicate SKUs update the existing WooCommerce product. Re-run any time to refresh prices, stock and images.', 'ecommerce-saas-manager' ); ?></p>
+			<p class="text-muted"><?php esc_html_e( 'Import categories first, then products in batches. Duplicate SKUs update the existing Shop product. Re-run any time to refresh prices, stock and images.', 'ecommerce-saas-manager' ); ?></p>
 			<div class="d-flex flex-wrap gap-2">
 				<?php
 				$actions = array(

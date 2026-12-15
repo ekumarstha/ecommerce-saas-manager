@@ -1,6 +1,6 @@
 # Shopeyai mu-plugins
 
-## shopeyai-store-admin-menu.php (v1.0.4)
+## shopeyai-store-admin-menu.php (v1.0.5)
 
 Grouped store-owner admin menu + Shopeyai navy/blue/red admin colours.
 
@@ -14,7 +14,7 @@ Menu (store owners on store subsites only; super admins unchanged):
 
 Existing submenus/pages keep working; Payments sits inside Administration
 Settings submenu. Clicking a menu item opens its submenu as a clear
-right-side flyout (no overlap over the main menu); clicking again navigates. Unknown plugin top-level items stay reachable after Help & Support.
+right-side flyout (no overlap over the main menu); clicking again navigates. Unknown plugin top-level items stay reachable after Help & Support. Dashboard status widget is renamed **Shop Status**, and every visible WooCommerce label in store admin reads **Shop** (menu, settings, notices, React screens; main/Network Admin untouched).
 
 ### Deploy
 
@@ -23,7 +23,7 @@ Copy `shopeyai-store-admin-menu.php` to `wp-content/mu-plugins/`
 load automatically on every site, and plugin/theme updates cannot
 override it. Delete the file to revert instantly.
 
-Package `shopeyai-store-admin-menu-mu-1.0.4.zip` contains
+Package `shopeyai-store-admin-menu-mu-1.0.5.zip` contains
 `mu-plugins/shopeyai-store-admin-menu.php` — extract it inside
 `wp-content/` so the file lands in `wp-content/mu-plugins/`.
 Do **not** install it via Plugins > Add New.
