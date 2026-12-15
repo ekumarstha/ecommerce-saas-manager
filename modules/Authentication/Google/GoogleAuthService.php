@@ -90,6 +90,10 @@ class GoogleAuthService {
 	 */
 	public function register() {
 		add_action( 'init', array( $this, 'maybe_handle_request' ), 0 );
+		// After TenantLoginGuard (init 1): a verified per-store
+		// customer session (e.g. Google) must also become a WP/Woo
+		// session, or Woo My Account keeps showing the login form.
+		add_action( 'init', array( $this, 'maybe_bridge_customer_session' ), 2 );
 		add_action( 'admin_init', array( $this, 'maybe_save_settings' ), 20 );
 		add_action( 'woocommerce_before_customer_login_form', array( $this, 'render_customer_button' ) );
 		// wp-login.php (main site + every store): owners sign in
@@ -634,18 +638,20 @@ class GoogleAuthService {
 		$this->customer_auth->start_session( $blog_id, $customer, true, 'Google sign-in' );
 		$this->log( 'google.customer_login', 'customer', $blog_id, 'ok' );
 
-		// Store owner / shop manager signing in with Google on
-		// their own store (My Account button): also establish
-		// the WordPress admin session, so wp-admin and Google
-		// Merchant Connect work as the owner instead of leaving
-		// them with only a customer session. Matched by Google
-		// subject or verified email against wp_users, and only
-		// when that user actually admins this store.
-		$wp_user = $this->wp_user_for_profile( $profile );
-		if ( $wp_user && $this->user_can_admin_store( (int) $wp_user->ID, $blog_id ) ) {
-			$this->establish_wp_session( (int) $wp_user->ID );
-			$this->log( 'google.owner_wp_session', 'customer', $blog_id, 'ok' );
+		// ROOT CAUSE FIX (2026-12-15): the per-store SaaS customer
+		// session alone is invisible to WooCommerce — My Account
+		// checks is_user_logged_in() (WP user), so Google sign-in
+		// bounced straight back to the same login form. Bridge to
+		// a WP/Woo session on this store: existing user matched by
+		// Google subject / verified email (owner/admin keeps their
+		// role, so wp-admin + Merchant Connect still work), else
+		// create a WP customer for this store.
+		$bridged = $this->bridge_wp_customer_session( $blog_id, $profile, $customer );
+		$this->log( 'google.wp_session_bridge', 'customer', $blog_id, $bridged ? 'ok' : 'failed' );
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
 		}
+		nocache_headers();
 
 		$return = $this->validate_return_url( $blog_id, isset( $flow['return_url'] ) ? (string) $flow['return_url'] : '' );
 		wp_safe_redirect( $return );
@@ -748,6 +754,113 @@ class GoogleAuthService {
 	// -----------------------------------------------------------------
 	// Helpers
 	// -----------------------------------------------------------------
+
+
+	/**
+	 * Frontend bridge: verified SaaS customer session but no WP
+	 * user (Google sign-in before this fix, or cookie expired)
+	 * -> establish the WP/Woo session so My Account, checkout
+	 * and the header all agree the shopper is signed in.
+	 */
+	public function maybe_bridge_customer_session() {
+		try {
+			if ( ! is_multisite() || is_main_site() || is_admin() || is_user_logged_in() ) {
+				return;
+			}
+			if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( defined( 'DOING_CRON' ) && DOING_CRON ) || ( defined( 'DOING_AJAX' ) && DOING_AJAX ) ) {
+				return;
+			}
+			$blog_id  = get_current_blog_id();
+			$customer = $this->customer_auth->current_customer( $blog_id );
+			// Only verified emails may claim/create a WP identity;
+			// Google customers are verified in the callback.
+			if ( ! $customer || empty( $customer->email_verified_at ) ) {
+				return;
+			}
+			$this->bridge_wp_customer_session(
+				$blog_id,
+				array(
+					'email'      => (string) $customer->email,
+					'first_name' => (string) $customer->first_name,
+					'last_name'  => (string) $customer->last_name,
+					'name'       => (string) $customer->display_name,
+				),
+				$customer
+			);
+		} catch ( \Throwable $e ) {
+			return; // Never fatal a storefront over the bridge.
+		}
+	}
+
+	/**
+	 * Find or create the WP user for a verified store customer,
+	 * make them a member of this store (customer role when new;
+	 * existing owner/admin/staff roles untouched), and set the
+	 * WP auth cookie on this host.
+	 *
+	 * @param int         $blog_id Store site ID.
+	 * @param array       $profile Verified profile {sub?,email,first_name,last_name,name}.
+	 * @param object|null $customer SaaS customer row.
+	 * @return bool Session established.
+	 */
+	private function bridge_wp_customer_session( $blog_id, $profile, $customer = null ) {
+		$email = isset( $profile['email'] ) ? sanitize_email( (string) $profile['email'] ) : '';
+		if ( '' === $email || ! is_email( $email ) ) {
+			return false;
+		}
+		$user = $this->wp_user_for_profile( $profile );
+		if ( ! $user ) {
+			if ( get_user_by( 'email', $email ) ) {
+				// Email belongs to a WP user linked to a different
+				// Google subject: never hijack that account.
+				return false;
+			}
+			$base = sanitize_user( (string) strstr( $email, '@', true ), true );
+			if ( '' === $base ) {
+				$base = 'customer';
+			}
+			$username = $base;
+			while ( username_exists( $username ) ) {
+				$username = $base . '-' . strtolower( wp_generate_password( 6, false, false ) );
+			}
+			$user_id = wp_insert_user(
+				array(
+					'user_login'   => $username,
+					'user_email'   => $email,
+					'user_pass'    => wp_generate_password( 32, true, true ),
+					'first_name'   => isset( $profile['first_name'] ) ? sanitize_text_field( (string) $profile['first_name'] ) : '',
+					'last_name'    => isset( $profile['last_name'] ) ? sanitize_text_field( (string) $profile['last_name'] ) : '',
+					'display_name' => isset( $profile['name'] ) && '' !== trim( (string) $profile['name'] ) ? sanitize_text_field( (string) $profile['name'] ) : $base,
+					'role'         => get_role( 'customer' ) ? 'customer' : 'subscriber',
+				)
+			);
+			if ( is_wp_error( $user_id ) || ! $user_id ) {
+				return false;
+			}
+			$user = get_userdata( (int) $user_id );
+			if ( ! $user ) {
+				return false;
+			}
+		}
+		$user_id = (int) $user->ID;
+		if ( ! is_super_admin( $user_id ) && ! is_user_member_of_blog( $user_id, $blog_id ) ) {
+			add_user_to_blog( $blog_id, $user_id, get_role( 'customer' ) ? 'customer' : 'subscriber' );
+		} elseif ( ! is_super_admin( $user_id ) ) {
+			$member = new \WP_User( $user_id );
+			if ( empty( $member->roles ) ) {
+				$member->add_role( get_role( 'customer' ) ? 'customer' : 'subscriber' );
+			}
+		}
+		$sub = isset( $profile['sub'] ) ? sanitize_text_field( (string) $profile['sub'] ) : '';
+		if ( '' !== $sub && '' === (string) get_user_meta( $user_id, 'ecommerce_saas_manager_google_sub', true ) ) {
+			update_user_meta( $user_id, 'ecommerce_saas_manager_google_sub', $sub );
+		}
+		if ( $customer && ! empty( $customer->id ) ) {
+			update_user_meta( $user_id, 'esm_saas_customer_id_' . (int) $blog_id, (int) $customer->id );
+		}
+		$this->establish_wp_session( $user_id );
+		return is_user_logged_in() && get_current_user_id() === $user_id;
+	}
 
 	/**
 	 * Validate a wp-admin return URL against a site's own host.

@@ -1116,6 +1116,12 @@ class CustomerAuthService {
 				return $this->invalid_credentials_error();
 			}
 			$linked = $this->link_social_account( $blog_id, $customer->id, $provider, $provider_user_id, $email );
+			if ( ! is_wp_error( $linked ) && empty( $customer->email_verified_at ) ) {
+				// Provider verified this email; record it so the
+				// WP/Woo session bridge may claim the identity.
+				$repository->update_customer( $customer->id, array( 'email_verified_at' => current_time( 'mysql' ) ) );
+				$customer = $repository->get_customer( $customer->id );
+			}
 			return is_wp_error( $linked ) ? $linked : $customer;
 		}
 

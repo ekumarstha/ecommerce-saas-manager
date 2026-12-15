@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.72
+Stable tag: 1.20.73
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.73 =
+* Google sign-in on store My Account fixed: SaaS customer session now bridges to a WP/Woo session on that store (existing user by Google subject/verified email, owner/admin role kept; otherwise WP customer created), so My Account shows the dashboard instead of bouncing back to the login form. Verified customer sessions self-heal on page load.
 
 = 1.20.72 =
 * Network Admin Sites search WAF fix: plain terms containing e.g. "test" (site_q=slicetest) still 403 on LiteSpeed, so the toolbar now submits the term base64url-encoded as site_qe (decoded server-side); status tabs and pagination links carry the encoded form. Status/owner/search/pagination preserved; legacy plain site_q/?s= still read.
