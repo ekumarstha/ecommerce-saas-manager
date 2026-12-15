@@ -138,4 +138,11 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$this->assertNotContains( 'wc-orders', shopeyai_store_menu_order_slugs() );
 		$this->assertNotContains( 'wc-settings', shopeyai_store_menu_order_slugs() );
 	}
+
+	public function test_view_site_opens_new_window() {
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-store-admin-menu.php' );
+		$this->assertStringContainsString( 'page=esm-view-site', $src );
+		$this->assertStringContainsString( 'a.setAttribute("target","_blank")', $src );
+		$this->assertStringContainsString( 'noopener noreferrer', $src );
+	}
 }

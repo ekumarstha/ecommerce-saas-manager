@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.8
+ * Version: 1.0.9
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -768,6 +768,10 @@ function shopeyai_admin_color_css() {
 	// clicking again (or any submenu link) navigates normally.
 	echo '<script>document.addEventListener("DOMContentLoaded",function(){'
 		. 'document.querySelectorAll("#adminmenu li.esm-menu-group>a").forEach(function(a){a.setAttribute("href","#");a.setAttribute("tabindex","-1");a.setAttribute("aria-hidden","true");});'
+		// View site opens the storefront in a new window/tab,
+		// keeping wp-admin open. Point straight home so the
+		// link-only redirect page is never loaded.
+		. 'document.querySelectorAll("#adminmenu a[href*=\"page=esm-view-site\"],#wp-admin-bar-view-site a").forEach(function(a){a.setAttribute("href",' . wp_json_encode( home_url( '/' ) ) . ');a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");});'
 		. 'var items=document.querySelectorAll("#adminmenu li.wp-has-submenu");'
 		. 'items.forEach(function(li){'
 		. 'var link=li.querySelector(":scope>a.menu-top");var sub=li.querySelector(":scope>.wp-submenu");'
