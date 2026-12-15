@@ -34,6 +34,7 @@ use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
 use EcommerceSaasManager\Modules\Security\RegisterGuard;
+use EcommerceSaasManager\Modules\Cloud\CloudStorage;
 use EcommerceSaasManager\Modules\Support\HelpRequests;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
@@ -654,12 +655,17 @@ final class Plugin {
 		// with status tabs, search and pagination.
 		$help_requests = new HelpRequests();
 		$help_requests->register();
+		// Cloud Settings (v1.20.100): Network Admin Cloudflare R2
+		// + CDN image URL; all admin/store image uploads auto-copy
+		// to R2 and serve from the CDN URL.
+		$cloud_storage = new CloudStorage( $this->security );
+		$cloud_storage->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
 		// bundled templates with preview image + demo store URL.
 		add_filter( 'shopeyai_template_catalog', array( DemoSitesAdminPage::class, 'catalog' ) );
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin, $newsletter, $help_requests );
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin, $newsletter, $help_requests, $cloud_storage );
 		$this->rest       = new RestController( $this );
 
 		// Color pattern enforcement for already-provisioned stores:
