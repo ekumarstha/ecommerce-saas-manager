@@ -1,6 +1,7 @@
 {
   "id": "grocery-fresh",
-  "name": "Fresh Market Grocery",
+  "name": "Shopeyai Fresh Market Grocery",
+  "description": "Shopeyai Fresh Market Grocery template for building an online store with Shopeyai.",
   "version": "1.0.6",
   "website_type": "grocery",
   "categories": [

@@ -1,6 +1,7 @@
 {
   "id": "digital-modern",
-  "name": "Modern Digital Products",
+  "name": "Shopeyai Modern Digital Products",
+  "description": "Shopeyai Modern Digital Products template for building an online store with Shopeyai.",
   "version": "1.1.6",
   "website_type": "digital",
   "categories": [

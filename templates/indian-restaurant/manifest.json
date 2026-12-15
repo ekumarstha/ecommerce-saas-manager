@@ -1,6 +1,7 @@
 {
   "id": "indian-restaurant",
-  "name": "Indian Restaurant",
+  "name": "Shopeyai Indian Restaurant",
+  "description": "Shopeyai Indian Restaurant template for building an online store with Shopeyai.",
   "version": "1.1.6",
   "website_type": "restaurant",
   "categories": [

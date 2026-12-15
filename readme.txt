@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.65
+Stable tag: 1.20.66
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.66 =
+* All block names/categories and template names/descriptions now Shopeyai; slugs unchanged.
 
 = 1.20.65 =
 * All auth domains now shopeyai.com: Google sign-in callback https://shopeyai.com/?esm_google_callback=1, authorized JavaScript origin/domain shopeyai.com, Stripe webhook https://shopeyai.com/wp-json/saas/v1/webhooks/stripe. Legacy myecommercey.com callback/webhook handlers kept working during domain move. Email templates/wrapper/logo/sender all Shopeyai (info@shopeyai.com, shopeyai.com links).

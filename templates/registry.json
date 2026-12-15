@@ -1,10 +1,10 @@
 {
-  "version": "1.6.5",
+  "version": "1.6.8",
   "generated_for": "saas-storefront",
   "templates": [
     {
       "id": "general-modern",
-      "name": "Modern General Store",
+      "name": "Shopeyai Modern General Store",
       "website_type": "general",
       "categories": [
         "general",
@@ -16,11 +16,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Modern General Store template for building an online store with Shopeyai."
     },
     {
       "id": "restaurant-modern",
-      "name": "Modern Restaurant",
+      "name": "Shopeyai Modern Restaurant",
       "website_type": "restaurant",
       "categories": [
         "indian",
@@ -34,11 +35,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Modern Restaurant template for building an online store with Shopeyai."
     },
     {
       "id": "fashion-modern",
-      "name": "Modern Fashion",
+      "name": "Shopeyai Modern Fashion",
       "website_type": "fashion",
       "categories": [
         "clothing",
@@ -52,11 +54,12 @@
       "plan": {
         "availability": "premium",
         "premium": true
-      }
+      },
+      "description": "Shopeyai Modern Fashion template for building an online store with Shopeyai."
     },
     {
       "id": "grocery-modern",
-      "name": "Modern Grocery Store",
+      "name": "Shopeyai Modern Grocery Store",
       "website_type": "grocery",
       "categories": [
         "grocery",
@@ -69,11 +72,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Modern Grocery Store template for building an online store with Shopeyai."
     },
     {
       "id": "digital-modern",
-      "name": "Modern Digital Products",
+      "name": "Shopeyai Modern Digital Products",
       "website_type": "digital",
       "categories": [
         "digital",
@@ -88,11 +92,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Modern Digital Products template for building an online store with Shopeyai."
     },
     {
       "id": "general-classic",
-      "name": "Classic General Store",
+      "name": "Shopeyai Classic General Store",
       "website_type": "general",
       "categories": [
         "general",
@@ -104,11 +109,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Classic General Store template for building an online store with Shopeyai."
     },
     {
       "id": "restaurant-traditional",
-      "name": "Traditional Restaurant",
+      "name": "Shopeyai Traditional Restaurant",
       "website_type": "restaurant",
       "categories": [
         "indian",
@@ -121,11 +127,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Traditional Restaurant template for building an online store with Shopeyai."
     },
     {
       "id": "fashion-luxury",
-      "name": "Luxury Fashion",
+      "name": "Shopeyai Luxury Fashion",
       "website_type": "fashion",
       "categories": [
         "clothing",
@@ -139,11 +146,12 @@
       "plan": {
         "availability": "premium",
         "premium": true
-      }
+      },
+      "description": "Shopeyai Luxury Fashion template for building an online store with Shopeyai."
     },
     {
       "id": "indian-restaurant",
-      "name": "Indian Restaurant",
+      "name": "Shopeyai Indian Restaurant",
       "website_type": "restaurant",
       "categories": [
         "indian"
@@ -154,11 +162,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Indian Restaurant template for building an online store with Shopeyai."
     },
     {
       "id": "pizza-restaurant",
-      "name": "Pizza Restaurant",
+      "name": "Shopeyai Pizza Restaurant",
       "website_type": "restaurant",
       "categories": [
         "pizza"
@@ -169,11 +178,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Pizza Restaurant template for building an online store with Shopeyai."
     },
     {
       "id": "general-bold",
-      "name": "Bold General Store",
+      "name": "Shopeyai Bold General Store",
       "website_type": "general",
       "categories": [
         "general",
@@ -185,11 +195,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Bold General Store template for building an online store with Shopeyai."
     },
     {
       "id": "restaurant-elegant",
-      "name": "Elegant Restaurant",
+      "name": "Shopeyai Elegant Restaurant",
       "website_type": "restaurant",
       "categories": [
         "indian",
@@ -202,11 +213,12 @@
       "plan": {
         "availability": "premium",
         "premium": true
-      }
+      },
+      "description": "Shopeyai Elegant Restaurant template for building an online store with Shopeyai."
     },
     {
       "id": "fashion-minimal",
-      "name": "Minimal Fashion",
+      "name": "Shopeyai Minimal Fashion",
       "website_type": "fashion",
       "categories": [
         "clothing",
@@ -220,11 +232,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Minimal Fashion template for building an online store with Shopeyai."
     },
     {
       "id": "grocery-fresh",
-      "name": "Fresh Market Grocery",
+      "name": "Shopeyai Fresh Market Grocery",
       "website_type": "grocery",
       "categories": [
         "grocery",
@@ -237,11 +250,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Fresh Market Grocery template for building an online store with Shopeyai."
     },
     {
       "id": "digital-creator",
-      "name": "Creator Digital Store",
+      "name": "Shopeyai Creator Digital Store",
       "website_type": "digital",
       "categories": [
         "digital",
@@ -256,11 +270,12 @@
       "plan": {
         "availability": "free",
         "premium": false
-      }
+      },
+      "description": "Shopeyai Creator Digital Store template for building an online store with Shopeyai."
     },
     {
       "id": "sports-modern",
-      "name": "Sports Theme (Sports Modern)",
+      "name": "Shopeyai Sports Theme (Sports Modern)",
       "website_type": "sports",
       "categories": [
         "sports",
@@ -279,7 +294,8 @@
         "availability": "free",
         "premium": false
       },
-      "theme": "myecommercey-sports"
+      "theme": "myecommercey-sports",
+      "description": "Shopeyai Sports Theme (Sports Modern) template for building an online store with Shopeyai."
     }
   ],
   "datasets": [

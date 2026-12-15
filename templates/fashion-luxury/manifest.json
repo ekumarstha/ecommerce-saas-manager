@@ -1,6 +1,7 @@
 {
   "id": "fashion-luxury",
-  "name": "Luxury Fashion",
+  "name": "Shopeyai Luxury Fashion",
+  "description": "Shopeyai Luxury Fashion template for building an online store with Shopeyai.",
   "version": "1.1.6",
   "website_type": "fashion",
   "categories": [

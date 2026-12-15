@@ -1,6 +1,7 @@
 {
   "id": "restaurant-elegant",
-  "name": "Elegant Restaurant",
+  "name": "Shopeyai Elegant Restaurant",
+  "description": "Shopeyai Elegant Restaurant template for building an online store with Shopeyai.",
   "version": "1.0.6",
   "website_type": "restaurant",
   "categories": [

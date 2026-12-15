@@ -1,6 +1,7 @@
 {
   "id": "fashion-minimal",
-  "name": "Minimal Fashion",
+  "name": "Shopeyai Minimal Fashion",
+  "description": "Shopeyai Minimal Fashion template for building an online store with Shopeyai.",
   "version": "1.0.6",
   "website_type": "fashion",
   "categories": [

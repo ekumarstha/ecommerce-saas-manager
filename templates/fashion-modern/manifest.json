@@ -1,6 +1,7 @@
 {
   "id": "fashion-modern",
-  "name": "Modern Fashion",
+  "name": "Shopeyai Modern Fashion",
+  "description": "Shopeyai Modern Fashion template for building an online store with Shopeyai.",
   "version": "1.1.6",
   "website_type": "fashion",
   "categories": [
