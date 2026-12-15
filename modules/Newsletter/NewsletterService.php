@@ -753,13 +753,34 @@ class NewsletterService {
 		$store    = self::store_settings();
 		$platform = self::platform_settings();
 		$search   = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search.
-		$table    = self::table_name();
+		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab.
+		if ( '' !== $search ) {
+			$tab = 'subscribers';
+		}
+		if ( ! in_array( $tab, array( 'settings', 'subscribers' ), true ) ) {
+			$tab = 'settings';
+		}
+		$base_url  = admin_url( 'admin.php?page=' . self::STORE_SLUG );
+		$table     = self::table_name();
+		$per_page  = 20;
+		$paged     = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only pagination.
+		$where     = '';
+		$like      = '';
+		if ( '' !== $search ) {
+			$where = ' WHERE email LIKE %s';
+			$like  = '%' . $wpdb->esc_like( $search ) . '%';
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, internal name.
+		$total = '' !== $search ? (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table}{$where}", $like ) ) : (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+		$pages = max( 1, (int) ceil( $total / $per_page ) );
+		$paged = min( $paged, $pages );
+		$offset = ( $paged - 1 ) * $per_page;
 		if ( '' !== $search ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, internal name.
-			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE email LIKE %s ORDER BY created_at DESC LIMIT 200", '%' . $wpdb->esc_like( $search ) . '%' ) );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table}{$where} ORDER BY created_at DESC LIMIT %d OFFSET %d", $like, $per_page, $offset ) );
 		} else {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, internal name.
-			$rows = $wpdb->get_results( "SELECT * FROM {$table} ORDER BY created_at DESC LIMIT 200" );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} ORDER BY created_at DESC LIMIT %d OFFSET %d", $per_page, $offset ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 		?>
 		<div class="wrap">
@@ -767,8 +788,14 @@ class NewsletterService {
 			<?php settings_errors( 'esm_newsletter' ); ?>
 			<p><?php esc_html_e( 'Visitors join from the newsletter form in your store footer. A security math question stops bots, the email is saved here, and a thank-you email is sent automatically.', 'ecommerce-saas-manager' ); ?></p>
 
-			<h2><?php esc_html_e( 'Settings', 'ecommerce-saas-manager' ); ?></h2>
-			<form method="post">
+			<nav class="nav-tab-wrapper" style="margin:16px 0;">
+				<a href="<?php echo esc_url( add_query_arg( 'tab', 'settings', $base_url ) ); ?>" class="nav-tab <?php echo 'settings' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'General Settings', 'ecommerce-saas-manager' ); ?></a>
+				<a href="<?php echo esc_url( add_query_arg( 'tab', 'subscribers', $base_url ) ); ?>" class="nav-tab <?php echo 'subscribers' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Subscribers', 'ecommerce-saas-manager' ); ?> (<?php echo esc_html( number_format_i18n( self::subscriber_count() ) ); ?>)</a>
+				<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=esm_newsletter_export' ), 'esm_newsletter_export' ) ); ?>" class="nav-tab"><?php esc_html_e( 'Export CSV', 'ecommerce-saas-manager' ); ?></a>
+			</nav>
+
+			<?php if ( 'settings' === $tab ) : ?>
+			<form method="post" action="<?php echo esc_url( add_query_arg( 'tab', 'settings', $base_url ) ); ?>">
 				<?php wp_nonce_field( 'esm_newsletter_store' ); ?>
 				<input type="hidden" name="esm_newsletter_store_action" value="save">
 				<table class="form-table" role="presentation">
@@ -792,10 +819,12 @@ class NewsletterService {
 				</table>
 				<?php submit_button( __( 'Save Newsletter Settings', 'ecommerce-saas-manager' ) ); ?>
 			</form>
+			<?php else : ?>
 
 			<h2><?php esc_html_e( 'Saved Subscriber Emails', 'ecommerce-saas-manager' ); ?> (<?php echo esc_html( number_format_i18n( self::subscriber_count() ) ); ?>)</h2>
 			<form method="get" style="margin:12px 0;">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::STORE_SLUG ); ?>">
+				<input type="hidden" name="tab" value="subscribers">
 				<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search email…', 'ecommerce-saas-manager' ); ?>">
 				<?php submit_button( __( 'Search', 'ecommerce-saas-manager' ), 'secondary', '', false ); ?>
 				<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=esm_newsletter_export' ), 'esm_newsletter_export' ) ); ?>"><?php esc_html_e( 'Export CSV', 'ecommerce-saas-manager' ); ?></a>
@@ -812,7 +841,7 @@ class NewsletterService {
 						<td><?php echo esc_html( $row->status ); ?></td>
 						<td><?php echo esc_html( $row->source ); ?></td>
 						<td><?php echo esc_html( $row->created_at ); ?></td>
-						<td><form method="post" onsubmit="return confirm('<?php echo esc_js( __( 'Delete this subscriber?', 'ecommerce-saas-manager' ) ); ?>');">
+						<td><form method="post" action="<?php echo esc_url( add_query_arg( 'tab', 'subscribers', $base_url ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Delete this subscriber?', 'ecommerce-saas-manager' ) ); ?>');">
 							<?php wp_nonce_field( 'esm_newsletter_store' ); ?>
 							<input type="hidden" name="esm_newsletter_store_action" value="delete">
 							<input type="hidden" name="subscriber_id" value="<?php echo esc_attr( $row->id ); ?>">
@@ -822,6 +851,25 @@ class NewsletterService {
 				<?php endforeach; ?>
 				</tbody>
 			</table>
+			<?php if ( $pages > 1 ) : ?>
+			<div class="tablenav bottom"><div class="tablenav-pages">
+				<span class="displaying-num"><?php echo esc_html( sprintf( /* translators: %s: subscriber count. */ __( '%s subscribers', 'ecommerce-saas-manager' ), number_format_i18n( $total ) ) ); ?></span>
+				<?php
+				$page_args = array( 'tab' => 'subscribers' );
+				if ( '' !== $search ) {
+					$page_args['s'] = $search;
+				}
+				if ( $paged > 1 ) :
+					?>
+					<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $page_args, array( 'paged' => $paged - 1 ) ), $base_url ) ); ?>">&lsaquo; <?php esc_html_e( 'Previous', 'ecommerce-saas-manager' ); ?></a>
+				<?php endif; ?>
+				<span class="paging-input"><?php echo esc_html( $paged ); ?> <?php esc_html_e( 'of', 'ecommerce-saas-manager' ); ?> <?php echo esc_html( $pages ); ?></span>
+				<?php if ( $paged < $pages ) : ?>
+					<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $page_args, array( 'paged' => $paged + 1 ) ), $base_url ) ); ?>"><?php esc_html_e( 'Next', 'ecommerce-saas-manager' ); ?> &rsaquo;</a>
+				<?php endif; ?>
+			</div></div>
+			<?php endif; ?>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -862,12 +910,22 @@ class NewsletterService {
 			wp_die( esc_html__( 'Not allowed.', 'ecommerce-saas-manager' ) );
 		}
 		$platform = self::platform_settings();
+		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab.
+		if ( ! in_array( $tab, array( 'settings', 'subscribers' ), true ) ) {
+			$tab = 'settings';
+		}
+		$base_url = network_admin_url( 'admin.php?page=' . self::PAGE_SLUG );
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Newsletter', 'ecommerce-saas-manager' ); ?></h1>
 			<?php settings_errors( 'esm_newsletter_platform' ); ?>
 			<p><?php esc_html_e( 'Platform newsletter setting for every store. Each store also has its own Newsletter menu (settings + saved subscriber emails). Joining requires the security math question; a valid join saves the email and sends the thank-you email below.', 'ecommerce-saas-manager' ); ?></p>
-			<form method="post">
+			<nav class="nav-tab-wrapper" style="margin:16px 0;">
+				<a href="<?php echo esc_url( add_query_arg( 'tab', 'settings', $base_url ) ); ?>" class="nav-tab <?php echo 'settings' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'General Settings', 'ecommerce-saas-manager' ); ?></a>
+				<a href="<?php echo esc_url( add_query_arg( 'tab', 'subscribers', $base_url ) ); ?>" class="nav-tab <?php echo 'subscribers' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Subscribers by Store', 'ecommerce-saas-manager' ); ?></a>
+			</nav>
+			<?php if ( 'settings' === $tab ) : ?>
+			<form method="post" action="<?php echo esc_url( add_query_arg( 'tab', 'settings', $base_url ) ); ?>">
 				<?php wp_nonce_field( 'esm_newsletter_platform' ); ?>
 				<input type="hidden" name="esm_newsletter_platform_action" value="save">
 				<table class="form-table" role="presentation">
@@ -886,6 +944,7 @@ class NewsletterService {
 				</table>
 				<?php submit_button( __( 'Save Newsletter Settings', 'ecommerce-saas-manager' ) ); ?>
 			</form>
+			<?php else : ?>
 
 			<h2><?php esc_html_e( 'Subscribers by Store', 'ecommerce-saas-manager' ); ?></h2>
 			<table class="widefat striped">
@@ -897,7 +956,7 @@ class NewsletterService {
 					switch_to_blog( (int) $site->blog_id );
 					$count = self::subscriber_count();
 					$name  = get_bloginfo( 'name' );
-					$url   = admin_url( 'admin.php?page=' . self::STORE_SLUG );
+					$url   = admin_url( 'admin.php?page=' . self::STORE_SLUG . '&tab=subscribers' );
 					restore_current_blog();
 					?>
 					<tr><td><?php echo esc_html( $name ); ?> <span style="color:#64748b;"><?php echo esc_html( $site->domain . $site->path ); ?></span></td>
@@ -906,6 +965,7 @@ class NewsletterService {
 				<?php endforeach; ?>
 				</tbody>
 			</table>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
