@@ -9,6 +9,7 @@
 
 use EcommerceSaasManager\Modules\Provisioning\DemoSitesAdminPage;
 use EcommerceSaasManager\Modules\Provisioning\TemplatePackage;
+use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -67,5 +68,28 @@ class DemoSitesTest extends TestCase {
 			)
 		);
 		$this->assertSame( '<p>© 2026 Fashion Modern. All rights reserved.</p>', $out );
+	}
+
+	public function test_job_lock_stale_detection() {
+		$now = strtotime( '2026-12-15 18:00:00 UTC' );
+		$mk  = function ( $status, $token, $beat ) {
+			return (object) array(
+				'status'       => $status,
+				'lock_token'   => $token,
+				'heartbeat_at' => $beat,
+				'locked_at'    => $beat,
+			);
+		};
+		// Dead worker: heartbeat 10 minutes old -> stale, retryable.
+		$this->assertTrue( WebsiteProvisioningService::job_lock_is_stale( $mk( 'running', 'tok', '2026-12-15 17:50:00' ), $now ) );
+		// Live worker: heartbeat 30 seconds old -> not stale.
+		$this->assertFalse( WebsiteProvisioningService::job_lock_is_stale( $mk( 'running', 'tok', '2026-12-15 17:59:30' ), $now ) );
+		// Running with no lock = orphaned.
+		$this->assertTrue( WebsiteProvisioningService::job_lock_is_stale( $mk( 'running', null, null ), $now ) );
+		// Queued unlocked is normal, not stale.
+		$this->assertFalse( WebsiteProvisioningService::job_lock_is_stale( $mk( 'queued', null, null ), $now ) );
+		// Finished jobs are never stale-locked.
+		$this->assertFalse( WebsiteProvisioningService::job_lock_is_stale( $mk( 'completed', 'tok', '2026-12-15 17:00:00' ), $now ) );
+		$this->assertFalse( WebsiteProvisioningService::job_lock_is_stale( null, $now ) );
 	}
 }

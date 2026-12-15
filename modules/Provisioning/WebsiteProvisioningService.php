@@ -795,6 +795,36 @@ class WebsiteProvisioningService {
 	}
 
 	/**
+	 * Whether a queued/running job is orphaned: no lock at all, or a
+	 * lock whose heartbeat stopped longer than the stale window
+	 * (worker killed mid-run, e.g. plugin replaced during seeding).
+	 * Pure logic for tests.
+	 *
+	 * @param object|null $job Job row.
+	 * @param int|null    $now_ts Current unix time (defaults to time()).
+	 * @param int         $stale_seconds Heartbeat age treated as stale.
+	 * @return bool
+	 */
+	public static function job_lock_is_stale( $job, $now_ts = null, $stale_seconds = 180 ) {
+		if ( ! $job || ! in_array( $job->status, array( 'queued', 'running' ), true ) ) {
+			return false;
+		}
+		if ( empty( $job->lock_token ) ) {
+			return 'running' === $job->status;
+		}
+		$beat = ! empty( $job->heartbeat_at ) ? $job->heartbeat_at : ( isset( $job->locked_at ) ? $job->locked_at : null );
+		if ( ! $beat ) {
+			return true;
+		}
+		$beat_ts = strtotime( (string) $beat . ' UTC' );
+		if ( false === $beat_ts ) {
+			return true;
+		}
+		$now_ts = null === $now_ts ? time() : (int) $now_ts;
+		return $beat_ts <= $now_ts - max( 60, (int) $stale_seconds );
+	}
+
+	/**
 	 * Create (or re-queue) a template demo store. Platform admins
 	 * only; demos carry the top plan for display but no subscription,
 	 * so they never consume quota or billing. Reuses the normal
@@ -875,13 +905,40 @@ class WebsiteProvisioningService {
 			}
 		}
 
+		// Idempotent retry: a previous seeding run may have died
+		// holding the job lock ("already being generated" forever).
+		// Clear a stale lock and retry the same job (completed steps
+		// are kept); a fresh lock means a live worker, so return the
+		// in-flight job instead of erroring.
+		$latest = $this->repository->get_latest_job_for_store( $store_id );
+		if ( $latest && in_array( $latest->status, array( 'queued', 'running' ), true ) ) {
+			if ( self::job_lock_is_stale( $latest ) ) {
+				$cleared = empty( $latest->lock_token ) || $this->repository->clear_stale_job_lock( (int) $latest->id );
+				if ( $cleared ) {
+					$retried = $this->retry_job( (int) $latest->id, $run_now );
+					if ( ! is_wp_error( $retried ) ) {
+						return array(
+							'store' => $this->format_store( $this->repository->get_store( $store_id ) ),
+							'job'   => $retried,
+						);
+					}
+				}
+			}
+			if ( ! empty( $latest->lock_token ) ) {
+				return array(
+					'store' => $this->format_store( $this->repository->get_store( $store_id ) ),
+					'job'   => $this->format_job( $latest ),
+				);
+			}
+		}
+
 		$job = $this->queue_job( $store_id, $answers );
 		if ( is_wp_error( $job ) ) {
 			return $job;
 		}
 		if ( $run_now ) {
 			$result = $this->process_job( (int) $job->id );
-			if ( is_wp_error( $result ) ) {
+			if ( is_wp_error( $result ) && 'esm_job_locked' !== $result->get_error_code() ) {
 				return $result;
 			}
 			$job = $this->repository->get_job( (int) $job->id );

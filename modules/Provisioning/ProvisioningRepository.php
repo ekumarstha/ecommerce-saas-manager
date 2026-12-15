@@ -395,6 +395,30 @@ class ProvisioningRepository {
 	}
 
 	/**
+	 * Atomically clear a stale job lock (crashed/killed worker).
+	 *
+	 * Only clears when the lock's last heartbeat (or lock time) is
+	 * older than the stale window, so a live worker is never stolen.
+	 *
+	 * @param int $job_id Job ID.
+	 * @param int $stale_seconds Heartbeat age after which lock is stale.
+	 * @return bool True when a stale lock was cleared.
+	 */
+	public function clear_stale_job_lock( $job_id, $stale_seconds = 180 ) {
+		global $wpdb;
+		$stale = gmdate( 'Y-m-d H:i:s', time() - max( 60, (int) $stale_seconds ) );
+		$rows  = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$this->table( 'provisioning_jobs' )} SET lock_token = NULL, locked_at = NULL, updated_at = %s WHERE id = %d AND status IN ('queued','running') AND lock_token IS NOT NULL AND lock_token <> '' AND COALESCE(heartbeat_at, locked_at) <= %s",
+				$this->now(),
+				absint( $job_id ),
+				$stale
+			)
+		);
+		return 1 === (int) $rows;
+	}
+
+	/**
 	 * Refresh the heartbeat for a lock this worker owns.
 	 *
 	 * @param int    $job_id Job ID.
