@@ -5,12 +5,12 @@
       "palette": [
         {
           "slug": "primary",
-          "color": "#b91c1c",
+          "color": "#c2410c",
           "name": "Primary"
         },
         {
           "slug": "secondary",
-          "color": "#7c2d12",
+          "color": "#431407",
           "name": "Secondary"
         },
         {
@@ -24,9 +24,24 @@
           "name": "Background"
         },
         {
+          "slug": "surface",
+          "color": "#fff7ed",
+          "name": "Surface"
+        },
+        {
           "slug": "text",
           "color": "#292524",
           "name": "Text"
+        },
+        {
+          "slug": "muted",
+          "color": "#78716c",
+          "name": "Muted"
+        },
+        {
+          "slug": "border",
+          "color": "#fed7aa",
+          "name": "Border"
         }
       ]
     },
@@ -53,12 +68,12 @@
     "elements": {
       "link": {
         "color": {
-          "text": "#b91c1c"
+          "text": "#c2410c"
         }
       },
       "button": {
         "color": {
-          "background": "#b91c1c",
+          "background": "#c2410c",
           "text": "#ffffff"
         }
       }

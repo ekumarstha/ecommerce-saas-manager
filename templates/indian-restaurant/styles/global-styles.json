@@ -5,17 +5,17 @@
       "palette": [
         {
           "slug": "primary",
-          "color": "#b91c1c",
+          "color": "#991b1b",
           "name": "Primary"
         },
         {
           "slug": "secondary",
-          "color": "#7f1d1d",
+          "color": "#450a0a",
           "name": "Secondary"
         },
         {
           "slug": "accent",
-          "color": "#f59e0b",
+          "color": "#eab308",
           "name": "Accent"
         },
         {
@@ -24,9 +24,24 @@
           "name": "Background"
         },
         {
+          "slug": "surface",
+          "color": "#fef3c7",
+          "name": "Surface"
+        },
+        {
           "slug": "text",
           "color": "#451a03",
           "name": "Text"
+        },
+        {
+          "slug": "muted",
+          "color": "#92400e",
+          "name": "Muted"
+        },
+        {
+          "slug": "border",
+          "color": "#fde68a",
+          "name": "Border"
         }
       ]
     },
@@ -53,12 +68,12 @@
     "elements": {
       "link": {
         "color": {
-          "text": "#b91c1c"
+          "text": "#991b1b"
         }
       },
       "button": {
         "color": {
-          "background": "#b91c1c",
+          "background": "#991b1b",
           "text": "#ffffff"
         }
       }

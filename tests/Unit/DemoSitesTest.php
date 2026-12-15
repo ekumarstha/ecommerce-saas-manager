@@ -107,4 +107,13 @@ class DemoSitesTest extends TestCase {
 		$this->assertFalse( WebsiteProvisioningService::is_store_api_checkout_request( 'GET', '/wc/store/v1/checkout' ) );
 		$this->assertFalse( WebsiteProvisioningService::is_store_api_checkout_request( 'POST', '/wc/store/v1/cart/add-item' ) );
 	}
+	public function test_block_styles_unique_per_template() {
+		$slugs = array( 'general-modern', 'general-classic', 'general-bold', 'restaurant-modern', 'restaurant-traditional', 'indian-restaurant', 'pizza-restaurant', 'restaurant-elegant', 'fashion-modern', 'fashion-luxury', 'fashion-minimal', 'grocery-modern', 'grocery-fresh', 'digital-modern', 'digital-creator', 'sports-modern' );
+		$combos = array();
+		foreach ( $slugs as $slug ) {
+			$styles   = DemoSitesAdminPage::block_styles_for( $slug );
+			$combos[] = $styles['card_style'] . '/' . $styles['category_variant'];
+		}
+		$this->assertSame( $combos, array_unique( $combos ) );
+	}
 }

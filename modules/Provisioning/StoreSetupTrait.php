@@ -1253,14 +1253,15 @@ trait StoreSetupTrait {
 		} else {
 			delete_option( 'ecommerce_saas_manager_color_pattern' );
 		}
-		if ( '' !== $color_pattern && $palette ) {
+		if ( $palette ) {
 			$hex = array();
 			foreach ( $palette as $entry ) {
 				$hex[ $entry['slug'] ] = $entry['color'];
 			}
 			$enforcement = ColorPatterns::enforcement_css( $hex, 'body.saas-template-' . $template_slug );
 			if ( '' !== $enforcement ) {
-				$template_css = trim( $template_css . "\n/* Color pattern vars: " . $color_pattern . " */\n" . $enforcement );
+				$marker       = '' !== $color_pattern ? $color_pattern : 'template-' . $template_slug;
+				$template_css = trim( $template_css . "\n/* Color pattern vars: " . $marker . " */\n" . $enforcement );
 				$template_css = substr( $template_css, 0, 102400 );
 			}
 		}

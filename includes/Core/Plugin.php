@@ -792,11 +792,29 @@ final class Plugin {
 			}
 			update_option( 'ecommerce_saas_manager_color_pattern', $pattern );
 		}
-		if ( ! ColorPatterns::exists( $pattern ) ) {
-			return $css;
+		$demo_template = sanitize_title( (string) get_option( 'saas_demo_template', '' ) );
+		$template_id   = sanitize_html_class( (string) get_option( 'saas_storefront_template_id', '' ) );
+		if ( '' === $template_id && '' !== $demo_template ) {
+			$template_id = sanitize_html_class( $demo_template );
+		}
+		// Template demos always wear their own template palette, and
+		// stores with no chosen color pattern fall back to it too:
+		// preset vars alone resolved to theme.json navy/blue, so
+		// every demo looked the same (user audit 2026-12-15).
+		if ( '' !== $demo_template || ! ColorPatterns::exists( $pattern ) ) {
+			$slug = '' !== $demo_template ? $demo_template : $template_id;
+			$hex  = '' !== $slug ? TemplatePackage::palette_hex( $slug ) : array();
+			if ( ! $hex ) {
+				return $css;
+			}
+			$scope       = '' !== $template_id ? 'body.saas-template-' . $template_id : 'body';
+			$enforcement = ColorPatterns::enforcement_css( $hex, $scope );
+			if ( '' === $enforcement ) {
+				return $css;
+			}
+			return trim( $css . "\n/* Color pattern vars: template-" . $slug . " */\n" . $enforcement );
 		}
 
-		$template_id = sanitize_html_class( (string) get_option( 'saas_storefront_template_id', '' ) );
 		if ( '' !== $template_id ) {
 			$scope = 'body.saas-template-' . $template_id;
 		} elseif ( '' !== $marker_scope ) {

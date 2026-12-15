@@ -10,12 +10,12 @@
         },
         {
           "slug": "secondary",
-          "color": "#451a03",
+          "color": "#571f08",
           "name": "Secondary"
         },
         {
           "slug": "accent",
-          "color": "#d97706",
+          "color": "#b45309",
           "name": "Accent"
         },
         {
@@ -24,9 +24,24 @@
           "name": "Background"
         },
         {
+          "slug": "surface",
+          "color": "#ffedd5",
+          "name": "Surface"
+        },
+        {
           "slug": "text",
           "color": "#431407",
           "name": "Text"
+        },
+        {
+          "slug": "muted",
+          "color": "#8a6752",
+          "name": "Muted"
+        },
+        {
+          "slug": "border",
+          "color": "#f5d9c3",
+          "name": "Border"
         }
       ]
     },

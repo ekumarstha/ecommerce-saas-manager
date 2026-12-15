@@ -101,6 +101,32 @@ class TemplatePackage {
 	}
 
 	/**
+	 * Palette hex map (slug => hex) from a template's bundled
+	 * global-styles.json, or empty array. Source of truth for each
+	 * template's own colors (demo sites + no-pattern stores).
+	 *
+	 * @param string $slug Template slug.
+	 * @return array
+	 */
+	public static function palette_hex( $slug ) {
+		$manifest = self::manifest( $slug );
+		$relative = isset( $manifest['global_styles'] ) ? (string) $manifest['global_styles'] : 'styles/global-styles.json';
+		$styles   = self::package_json( $slug, $relative );
+		$hex      = array();
+		if ( is_array( $styles ) && isset( $styles['settings']['color']['palette'] ) && is_array( $styles['settings']['color']['palette'] ) ) {
+			foreach ( $styles['settings']['color']['palette'] as $entry ) {
+				if ( isset( $entry['slug'], $entry['color'] ) ) {
+					$color = sanitize_hex_color( (string) $entry['color'] );
+					if ( $color ) {
+						$hex[ sanitize_key( (string) $entry['slug'] ) ] = $color;
+					}
+				}
+			}
+		}
+		return $hex;
+	}
+
+	/**
 	 * Read a JSON file inside a package by manifest-relative path.
 	 *
 	 * @param string $slug Template slug.

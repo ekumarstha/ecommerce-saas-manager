@@ -5,7 +5,7 @@
       "palette": [
         {
           "slug": "primary",
-          "color": "#16a34a",
+          "color": "#65a30d",
           "name": "Primary"
         },
         {
@@ -15,7 +15,7 @@
         },
         {
           "slug": "accent",
-          "color": "#f59e0b",
+          "color": "#f97316",
           "name": "Accent"
         },
         {
@@ -68,12 +68,12 @@
     "elements": {
       "link": {
         "color": {
-          "text": "#16a34a"
+          "text": "#65a30d"
         }
       },
       "button": {
         "color": {
-          "background": "#16a34a",
+          "background": "#65a30d",
           "text": "#ffffff"
         }
       }

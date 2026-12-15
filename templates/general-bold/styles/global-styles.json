@@ -5,12 +5,12 @@
       "palette": [
         {
           "slug": "primary",
-          "color": "#6d28d9",
+          "color": "#7c3aed",
           "name": "Primary"
         },
         {
           "slug": "secondary",
-          "color": "#111827",
+          "color": "#2e1065",
           "name": "Secondary"
         },
         {
@@ -68,12 +68,12 @@
     "elements": {
       "link": {
         "color": {
-          "text": "#6d28d9"
+          "text": "#7c3aed"
         }
       },
       "button": {
         "color": {
-          "background": "#6d28d9",
+          "background": "#7c3aed",
           "text": "#ffffff"
         }
       }

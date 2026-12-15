@@ -2,7 +2,7 @@
   "id": "pizza-restaurant",
   "name": "Shopeyai Pizza Restaurant",
   "description": "Shopeyai Pizza Restaurant template for building an online store with Shopeyai.",
-  "version": "1.1.8",
+  "version": "1.1.9",
   "website_type": "restaurant",
   "categories": [
     "pizza"

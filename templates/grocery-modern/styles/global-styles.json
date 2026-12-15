@@ -15,7 +15,7 @@
         },
         {
           "slug": "accent",
-          "color": "#f59e0b",
+          "color": "#84cc16",
           "name": "Accent"
         },
         {
@@ -24,9 +24,24 @@
           "name": "Background"
         },
         {
+          "slug": "surface",
+          "color": "#f0fdf4",
+          "name": "Surface"
+        },
+        {
           "slug": "text",
           "color": "#1c2a1e",
           "name": "Text"
+        },
+        {
+          "slug": "muted",
+          "color": "#5f7161",
+          "name": "Muted"
+        },
+        {
+          "slug": "border",
+          "color": "#bbf7d0",
+          "name": "Border"
         }
       ]
     },

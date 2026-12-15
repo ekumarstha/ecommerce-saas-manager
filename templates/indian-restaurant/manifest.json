@@ -2,7 +2,7 @@
   "id": "indian-restaurant",
   "name": "Shopeyai Indian Restaurant",
   "description": "Shopeyai Indian Restaurant template for building an online store with Shopeyai.",
-  "version": "1.1.8",
+  "version": "1.1.9",
   "website_type": "restaurant",
   "categories": [
     "indian"
@@ -33,6 +33,7 @@
     "saas/announcement-bar",
     "saas/business-hours",
     "saas/cart-icon",
+    "saas/category-grid",
     "saas/category-list",
     "saas/contact-form",
     "saas/contact-info",

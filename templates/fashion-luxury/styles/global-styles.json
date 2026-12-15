@@ -10,7 +10,7 @@
         },
         {
           "slug": "secondary",
-          "color": "#262626",
+          "color": "#1c1917",
           "name": "Secondary"
         },
         {
@@ -24,9 +24,24 @@
           "name": "Background"
         },
         {
+          "slug": "surface",
+          "color": "#faf7ec",
+          "name": "Surface"
+        },
+        {
           "slug": "text",
           "color": "#171717",
           "name": "Text"
+        },
+        {
+          "slug": "muted",
+          "color": "#78716c",
+          "name": "Muted"
+        },
+        {
+          "slug": "border",
+          "color": "#e7ddc9",
+          "name": "Border"
         }
       ]
     },

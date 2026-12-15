@@ -24,9 +24,24 @@
           "name": "Background"
         },
         {
+          "slug": "surface",
+          "color": "#eef2ff",
+          "name": "Surface"
+        },
+        {
           "slug": "text",
           "color": "#0f172a",
           "name": "Text"
+        },
+        {
+          "slug": "muted",
+          "color": "#64748b",
+          "name": "Muted"
+        },
+        {
+          "slug": "border",
+          "color": "#c7d2fe",
+          "name": "Border"
         }
       ]
     },

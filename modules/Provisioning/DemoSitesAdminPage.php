@@ -81,6 +81,37 @@ class DemoSitesAdminPage {
 	}
 
 	/**
+	 * Per-template product/category block styles (pure): every demo
+	 * gets a different layout combo (Blocks v1.3.72 variants).
+	 *
+	 * @param string $template_slug Template slug.
+	 * @return array {card_style, category_variant}
+	 */
+	public static function block_styles_for( $template_slug ) {
+		$map = array(
+			'general-modern'         => array( 'stylewear', 'stylewear' ),
+			'general-classic'        => array( 'classic', 'classic' ),
+			'general-bold'           => array( 'bold', 'tile' ),
+			'restaurant-modern'      => array( 'restaurant', 'menu' ),
+			'restaurant-traditional' => array( 'elegant', 'overlay' ),
+			'indian-restaurant'      => array( 'restaurant', 'circle' ),
+			'pizza-restaurant'       => array( 'restaurant', 'pill' ),
+			'restaurant-elegant'     => array( 'elegant', 'editorial' ),
+			'fashion-modern'         => array( 'fashion', 'overlay' ),
+			'fashion-luxury'         => array( 'luxury', 'editorial' ),
+			'fashion-minimal'        => array( 'minimal', 'minimal' ),
+			'grocery-modern'         => array( 'grocery', 'market' ),
+			'grocery-fresh'          => array( 'fresh', 'circle' ),
+			'digital-modern'         => array( 'digital', 'tile' ),
+			'digital-creator'        => array( 'digital', 'pill' ),
+			'sports-modern'          => array( 'sports', 'stylewear' ),
+		);
+		$slug = strtolower( trim( (string) $template_slug ) );
+		$pair = isset( $map[ $slug ] ) ? $map[ $slug ] : array( 'modern', 'classic' );
+		return array( 'card_style' => $pair[0], 'category_variant' => $pair[1] );
+	}
+
+	/**
 	 * Onboarding website-type slug for a registry website_type (pure).
 	 *
 	 * @param string $website_type Registry website_type value.
@@ -428,6 +459,8 @@ class DemoSitesAdminPage {
 			update_option( 'blogname', $definition['business_name'] );
 			update_option( 'blogdescription', $answers['business_description'] );
 			update_option( 'saas_demo_template', $definition['template_slug'] );
+			update_option( 'saas_storefront_template_id', $definition['template_slug'] );
+			delete_option( 'ecommerce_saas_manager_color_pattern' );
 			update_option( 'saas_business_name', $definition['business_name'] );
 			update_option( 'saas_business_phone', $answers['business_phone'] );
 			update_option( 'saas_business_email', $answers['business_email'] );
@@ -463,6 +496,7 @@ class DemoSitesAdminPage {
 			update_option( 'woocommerce_store_postcode', $answers['business_postcode'] );
 			update_option( 'woocommerce_default_country', 'US:CA' );
 			$this->refresh_footer_copyright( $definition );
+			$this->refresh_homepage_styles( $definition );
 			$this->refresh_homepage_products();
 		} finally {
 			restore_current_blog();
@@ -511,6 +545,52 @@ class DemoSitesAdminPage {
 				'post_content' => wp_slash( $updated ),
 			)
 		);
+	}
+
+	/**
+	 * Apply this template's product/category block styles to the
+	 * demo homepage (existing demos keep stored block attrs, so a
+	 * pattern change alone never reaches them). Inserts a category
+	 * grid when the homepage has none. Demo site context.
+	 *
+	 * @param array $definition Demo definition.
+	 */
+	private function refresh_homepage_styles( $definition ) {
+		$front = (int) get_option( 'page_on_front' );
+		if ( ! $front ) {
+			return;
+		}
+		$post = get_post( $front );
+		if ( ! $post ) {
+			return;
+		}
+		$styles  = self::block_styles_for( $definition['template_slug'] );
+		$content = (string) $post->post_content;
+		$updated = preg_replace( '/"cardStyle":"[^"]+"/', '"cardStyle":"' . $styles['card_style'] . '"', $content );
+		$updated = preg_replace_callback(
+			'/<!-- wp:saas\/category-grid \{[^}]*\} \/-->/',
+			static function ( $m ) use ( $styles ) {
+				if ( false !== strpos( $m[0], '"variant":"' ) ) {
+					return preg_replace( '/"variant":"[^"]+"/', '"variant":"' . $styles['category_variant'] . '"', $m[0], 1 );
+				}
+				return str_replace( 'wp:saas/category-grid {', 'wp:saas/category-grid {"variant":"' . $styles['category_variant'] . '",', $m[0] );
+			},
+			(string) $updated
+		);
+		if ( null === $updated ) {
+			return;
+		}
+		if ( false === strpos( $updated, 'wp:saas/category-grid' ) ) {
+			$block = "\n<!-- wp:saas/category-grid {\"variant\":\"" . $styles['category_variant'] . "\",\"heading\":\"Shop by Category\",\"desktopColumns\":4,\"tabletColumns\":3,\"mobileColumns\":2,\"hideEmpty\":true,\"className\":\"saas-section\"} /-->\n";
+			if ( preg_match( '/<!-- wp:saas\/(faq|contact-form|newsletter|testimonials)\b/', $updated, $m, PREG_OFFSET_CAPTURE ) ) {
+				$updated = substr( $updated, 0, $m[0][1] ) . $block . "\n" . substr( $updated, $m[0][1] );
+			} else {
+				$updated .= $block;
+			}
+		}
+		if ( $updated !== $content ) {
+			wp_update_post( array( 'ID' => $front, 'post_content' => wp_slash( $updated ) ) );
+		}
 	}
 
 	/**
