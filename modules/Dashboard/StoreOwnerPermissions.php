@@ -45,7 +45,7 @@ class StoreOwnerPermissions {
 
 	const OPTION        = 'esm_owner_caps_version';
 	const SWEEP_OPTION  = 'esm_owner_caps_sweep_version';
-	const REPAIR_VERSION = '1.20.98';
+	const REPAIR_VERSION = '1.20.99';
 
 	/**
 	 * Core WordPress capabilities a store administrator must hold
@@ -142,6 +142,39 @@ class StoreOwnerPermissions {
 	 */
 	public function register() {
 		add_action( 'init', array( $this, 'maybe_repair' ), 1 );
+		add_filter( 'map_meta_cap', array( $this, 'map_manage_store_cap' ), 10, 4 );
+	}
+
+	/**
+	 * 'esm_manage_store' meta cap: store administrator
+	 * (manage_options) OR shop manager (manage_woocommerce).
+	 * Page registration uses it so an owner admin whose Woo
+	 * caps were stripped still gets Orders/Customers/Shop
+	 * Settings/Help pages registered (never "page does not
+	 * exist"), while subscribers/customers get nothing.
+	 *
+	 * @param string[] $caps Required caps.
+	 * @param string   $cap Requested cap.
+	 * @param int      $user_id User ID.
+	 * @return string[]
+	 */
+	public function map_manage_store_cap( $caps, $cap, $user_id ) {
+		if ( 'esm_manage_store' !== $cap ) {
+			return $caps;
+		}
+		if ( ! is_multisite() || get_current_blog_id() <= 1 ) {
+			return array( 'manage_options' );
+		}
+		$user = new \WP_User( (int) $user_id );
+		$roles = (array) $user->roles;
+		if ( is_super_admin( (int) $user_id )
+			|| ! empty( $user->allcaps['manage_options'] )
+			|| ! empty( $user->allcaps['manage_woocommerce'] )
+			|| in_array( 'administrator', $roles, true )
+			|| in_array( 'shop_manager', $roles, true ) ) {
+			return array( 'read' );
+		}
+		return array( 'manage_options' );
 	}
 
 	/**

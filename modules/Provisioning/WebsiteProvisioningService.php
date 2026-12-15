@@ -1880,6 +1880,145 @@ class WebsiteProvisioningService {
 	}
 
 	/**
+	 * Soft-delete metadata (pure): mark deleted, remember the
+	 * status to restore to. Backend site/data are kept.
+	 *
+	 * @param array  $metadata Existing metadata.
+	 * @param string $status Current store status.
+	 * @param int    $user_id Actor user ID.
+	 * @param string $now UTC datetime.
+	 * @return array
+	 */
+	public static function soft_delete_metadata( $metadata, $status, $user_id, $now ) {
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( empty( $metadata['soft_deleted_at'] ) ) {
+			$metadata['status_before_soft_delete'] = (string) $status;
+		}
+		$metadata['soft_deleted_at'] = (string) $now;
+		$metadata['soft_deleted_by'] = (int) $user_id;
+		return $metadata;
+	}
+
+	/**
+	 * Status a soft-deleted store returns to on restore (pure).
+	 *
+	 * @param array       $metadata Store metadata.
+	 * @param string|null $published_at Published datetime.
+	 * @return string
+	 */
+	public static function restore_status_from_metadata( $metadata, $published_at = null ) {
+		$previous = is_array( $metadata ) && ! empty( $metadata['status_before_soft_delete'] )
+			? (string) $metadata['status_before_soft_delete'] : '';
+		if ( in_array( $previous, array( 'published', 'active', 'trial', 'preview' ), true ) ) {
+			return $previous;
+		}
+		return $published_at ? 'published' : 'preview';
+	}
+
+	/**
+	 * Store record for a blog ID (null when none).
+	 *
+	 * @param int $blog_id Blog ID.
+	 * @return object|null
+	 */
+	public function store_for_blog( $blog_id ) {
+		return $this->repository->get_store_by_blog_id( (int) $blog_id );
+	}
+
+	/**
+	 * Delete = soft delete only (user directive 2026-12-15):
+	 * the site, products, orders and customers stay in the
+	 * backend; the store is kept as Draft (preview status,
+	 * coming-soon + noindex) so the owner can restore it live
+	 * later. Never drops tables or the store record.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|WP_Error Formatted store.
+	 */
+	public function soft_delete_store( $store_id ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		$metadata = json_decode( (string) $store->metadata_json, true );
+		$metadata = self::soft_delete_metadata(
+			is_array( $metadata ) ? $metadata : array(),
+			(string) $store->status,
+			get_current_user_id(),
+			gmdate( 'Y-m-d H:i:s' )
+		);
+		if ( $store->blog_id ) {
+			switch_to_blog( (int) $store->blog_id );
+			try {
+				update_option( 'blog_public', 0 );
+				update_option( 'ecommerce_saas_manager_store_status', 'preview' );
+				update_option( 'ecommerce_saas_manager_soft_deleted_at', $metadata['soft_deleted_at'] );
+			} finally {
+				restore_current_blog();
+			}
+		}
+		$this->repository->update_store(
+			(int) $store->id,
+			array(
+				'status'        => 'preview',
+				'metadata_json' => wp_json_encode( $metadata ),
+			)
+		);
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.soft_deleted', 'Website soft-deleted to Draft (backend kept).', array( 'store_id' => (int) $store_id ), $store->blog_id ? (int) $store->blog_id : 0 );
+		}
+		return $this->format_store( $this->repository->get_store( $store_id ) );
+	}
+
+	/**
+	 * Restore a soft-deleted (Draft) store back live: previous
+	 * status, indexable again, soft-delete marker cleared.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|WP_Error Formatted store.
+	 */
+	public function restore_store( $store_id ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		$metadata = json_decode( (string) $store->metadata_json, true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( empty( $metadata['soft_deleted_at'] ) ) {
+			return new \WP_Error( 'esm_store_not_soft_deleted', __( 'This website is not in deleted Draft state.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		$status = self::restore_status_from_metadata( $metadata, $store->published_at );
+		unset( $metadata['soft_deleted_at'], $metadata['soft_deleted_by'], $metadata['status_before_soft_delete'] );
+		$metadata['restored_at'] = gmdate( 'Y-m-d H:i:s' );
+		$metadata['restored_by'] = get_current_user_id();
+		if ( $store->blog_id ) {
+			switch_to_blog( (int) $store->blog_id );
+			try {
+				update_option( 'blog_public', in_array( $status, array( 'published', 'active' ), true ) ? 1 : 0 );
+				update_option( 'ecommerce_saas_manager_store_status', $status );
+				delete_option( 'ecommerce_saas_manager_soft_deleted_at' );
+				if ( function_exists( 'wp_cache_flush' ) ) {
+					wp_cache_flush();
+				}
+			} finally {
+				restore_current_blog();
+			}
+		}
+		$this->repository->update_store(
+			(int) $store->id,
+			array(
+				'status'           => $status,
+				'metadata_json'    => wp_json_encode( $metadata ),
+				'last_activity_at' => gmdate( 'Y-m-d H:i:s' ),
+			)
+		);
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.restored', 'Soft-deleted website restored live.', array( 'store_id' => (int) $store_id, 'status' => $status ), $store->blog_id ? (int) $store->blog_id : 0 );
+		}
+		return $this->format_store( $this->repository->get_store( $store_id ) );
+	}
+
+	/**
 	 * Suspend or reactivate a store (platform admin / owner).
 	 *
 	 * @param int    $store_id Store ID.
@@ -1973,31 +2112,15 @@ class WebsiteProvisioningService {
 	}
 
 	/**
-	 * Delete a store and its site. Super admin only, confirmed by caller.
+	 * Delete a store = soft delete to Draft only. The backend
+	 * site/data are never deleted here (user directive
+	 * 2026-12-15), so the owner can restore it live later.
 	 *
 	 * @param int $store_id Store ID.
-	 * @return true|WP_Error
+	 * @return array|WP_Error Formatted store.
 	 */
 	public function delete_store( $store_id ) {
-		if ( ! is_super_admin() ) {
-			return new \WP_Error( 'esm_delete_forbidden', __( 'Only a Super Admin can delete a website.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
-		}
-		$store = $this->repository->get_store( $store_id );
-		if ( ! $store ) {
-			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
-		}
-		if ( $store->blog_id && ! is_main_site( (int) $store->blog_id ) ) {
-			if ( ! function_exists( 'wpmu_delete_blog' ) ) {
-				require_once ABSPATH . 'wp-admin/includes/ms.php';
-			}
-			wpmu_delete_blog( (int) $store->blog_id, true );
-		}
-		$this->repository->delete_jobs_for_store( (int) $store->id );
-		$this->repository->delete_store( (int) $store->id );
-		if ( $this->logger ) {
-			$this->logger->audit( 'website.deleted', 'Website deleted by Super Admin.', array( 'store_id' => (int) $store_id, 'subdomain' => $store->subdomain ) );
-		}
-		return true;
+		return $this->soft_delete_store( $store_id );
 	}
 
 	/**
@@ -2266,6 +2389,8 @@ class WebsiteProvisioningService {
 		$plan_id      = $subscription ? (int) $subscription->plan_id : ( $store->plan_id ? (int) $store->plan_id : null );
 		$plan         = $plan_id ? $this->plans->get_plan( $plan_id ) : null;
 		$owner        = get_userdata( (int) $store->owner_id );
+		$metadata     = json_decode( (string) ( $store->metadata_json ?? '' ), true );
+		$metadata     = is_array( $metadata ) ? $metadata : array();
 
 		return array(
 			'id'                      => (int) $store->id,
@@ -2291,6 +2416,8 @@ class WebsiteProvisioningService {
 			'template_slug'           => $store->template_slug,
 			'onboarding_session_id'   => $store->onboarding_session_id ? (int) $store->onboarding_session_id : null,
 			'status'                  => $store->status,
+			'is_soft_deleted'         => ! empty( $metadata['soft_deleted_at'] ),
+			'soft_deleted_at'         => ! empty( $metadata['soft_deleted_at'] ) ? $metadata['soft_deleted_at'] : null,
 			'created_at'              => $store->created_at,
 			'published_at'            => $store->published_at,
 			'expires_at'              => $store->expires_at,

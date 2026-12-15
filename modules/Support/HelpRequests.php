@@ -255,7 +255,7 @@ class HelpRequests {
 		add_menu_page(
 			__( 'Help & Support', 'ecommerce-saas-manager' ),
 			__( 'Help & Support', 'ecommerce-saas-manager' ),
-			'manage_woocommerce',
+			'esm_manage_store', // Render enforces manage_woocommerce/manage_options.
 			self::STORE_SLUG,
 			array( $this, 'render_store_page' ),
 			'dashicons-sos',

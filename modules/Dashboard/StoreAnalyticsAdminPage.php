@@ -358,7 +358,7 @@ class StoreAnalyticsAdminPage {
 			add_menu_page(
 				__( 'Analytics', 'ecommerce-saas-manager' ),
 				__( 'Analytics', 'ecommerce-saas-manager' ),
-				'view_woocommerce_reports',
+				'esm_manage_store',
 				self::PAGE_SLUG,
 				array( $this, 'render' ),
 				'dashicons-chart-bar',
@@ -367,7 +367,7 @@ class StoreAnalyticsAdminPage {
 			add_menu_page(
 				__( 'Marketing', 'ecommerce-saas-manager' ),
 				__( 'Marketing', 'ecommerce-saas-manager' ),
-				'manage_woocommerce',
+				'esm_manage_store',
 				self::MARKETING_SLUG,
 				array( $this, 'render_marketing' ),
 				'dashicons-megaphone',
@@ -378,7 +378,7 @@ class StoreAnalyticsAdminPage {
 			add_menu_page(
 				__( 'Payments', 'ecommerce-saas-manager' ),
 				__( 'Payments', 'ecommerce-saas-manager' ),
-				'manage_woocommerce',
+				'esm_manage_store',
 				self::PAYMENTS_SLUG,
 				array( $this, 'render_payments' ),
 				'dashicons-money-alt',

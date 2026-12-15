@@ -829,6 +829,10 @@ class OwnerDashboardShortcode {
 		$notice = isset( $_GET['esm_notice'] ) ? sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only notice code.
 		if ( 'website_draft' === $notice ) {
 			echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Website deleted from live view and kept as Draft. It is not permanently deleted.', 'ecommerce-saas-manager' ) . '</div>';
+		} elseif ( 'website_restored' === $notice ) {
+			echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Website restored and live again.', 'ecommerce-saas-manager' ) . '</div>';
+		} elseif ( 'website_restore_failed' === $notice ) {
+			echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not restore that website. Please try again.', 'ecommerce-saas-manager' ) . '</div>';
 		} elseif ( 'website_delete_failed' === $notice ) {
 			echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not move that website to Draft. Please try again.', 'ecommerce-saas-manager' ) . '</div>';
 		}
@@ -882,7 +886,15 @@ class OwnerDashboardShortcode {
 										<?php else : ?>
 											<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $this->plans_url( $data ) ); ?>"><?php esc_html_e( 'Renew', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
-										<?php if ( ! in_array( $store['status'], array( 'preview', 'draft' ), true ) ) : ?>
+										<?php if ( ! empty( $store['is_soft_deleted'] ) ) : ?>
+										<form method="post" class="esm-dash-restore-form">
+											<input type="hidden" name="esm_dashboard_action" value="restore_website">
+											<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
+											<?php wp_nonce_field( 'esm_restore_website_' . (int) $store['id'] ); ?>
+											<button type="submit" class="btn btn-success btn-sm esm-dash-btn-small"><?php esc_html_e( 'Restore Live', 'ecommerce-saas-manager' ); ?></button>
+										</form>
+									<?php endif; ?>
+									<?php if ( ! in_array( $store['status'], array( 'preview', 'draft' ), true ) ) : ?>
 											<form method="post" class="esm-dash-delete-form" data-esm-delete-website data-store-name="<?php echo esc_attr( $store['name'] ); ?>">
 												<input type="hidden" name="esm_dashboard_action" value="delete_website">
 												<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
@@ -1844,12 +1856,24 @@ class OwnerDashboardShortcode {
 			// Delete = unpublish only: site is kept as Draft
 			// (preview status, coming-soon + noindex), never
 			// permanently deleted. Ownership is enforced inside
-			// unpublish_store() via get_store_for_current_user().
-			$result = $store_id ? $this->provisioning->unpublish_store( $store_id ) : null;
+			// soft_delete_store() via get_store_for_current_user().
+			$result = $store_id ? $this->provisioning->soft_delete_store( $store_id ) : null;
 			wp_safe_redirect(
 				$this->section_url(
 					'websites',
 					array( 'esm_notice' => ( $result && ! is_wp_error( $result ) ) ? 'website_draft' : 'website_delete_failed' )
+				)
+			);
+			exit;
+		}
+		if ( 'restore_website' === $action ) {
+			$store_id = isset( $_POST['store_id'] ) ? absint( wp_unslash( $_POST['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.
+			check_admin_referer( 'esm_restore_website_' . $store_id );
+			$result = $store_id ? $this->provisioning->restore_store( $store_id ) : null;
+			wp_safe_redirect(
+				$this->section_url(
+					'websites',
+					array( 'esm_notice' => ( $result && ! is_wp_error( $result ) ) ? 'website_restored' : 'website_restore_failed' )
 				)
 			);
 			exit;

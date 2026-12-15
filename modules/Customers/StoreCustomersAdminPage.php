@@ -134,14 +134,14 @@ class StoreCustomersAdminPage {
 	 * page, keeping its position (after Orders, before Coupons).
 	 */
 	public function replace_customers_menu() {
-		if ( ! $this->applies() || ! $this->current_user_can_manage() ) {
+		if ( ! $this->applies() ) {
 			return;
 		}
 
 		global $submenu;
 
 		if ( empty( $submenu['woocommerce'] ) || ! is_array( $submenu['woocommerce'] ) ) {
-			return;
+			$submenu['woocommerce'] = array();
 		}
 
 		// Drop every native Customers entry. WooCommerce registers
@@ -161,7 +161,9 @@ class StoreCustomersAdminPage {
 			'woocommerce',
 			__( 'Customers', 'ecommerce-saas-manager' ),
 			__( 'Customers', 'ecommerce-saas-manager' ),
-			'manage_woocommerce',
+			// Meta cap so the page always registers for the owner;
+			// render/actions enforce manage checks internally.
+			'esm_manage_store',
 			self::PAGE_SLUG,
 			array( $this, 'render' )
 		);

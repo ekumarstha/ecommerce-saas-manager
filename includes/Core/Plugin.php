@@ -61,6 +61,7 @@ use EcommerceSaasManager\Modules\Provisioning\ProvisioningRepository;
 use EcommerceSaasManager\Modules\Provisioning\SampleVariations;
 use EcommerceSaasManager\Modules\Provisioning\TemplatePackage;
 use EcommerceSaasManager\Modules\Provisioning\ProvisioningRestController;
+use EcommerceSaasManager\Modules\Provisioning\SoftDeleteSitePage;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
 use EcommerceSaasManager\Modules\Provisioning\DemoSitesAdminPage;
 use EcommerceSaasManager\Modules\Provisioning\WebsitesAdminPage;
@@ -521,6 +522,11 @@ final class Plugin {
 			$this->logger
 		);
 		$this->provisioning->register_hooks();
+		// Delete Site = soft delete to Draft, backend kept,
+		// restorable live (v1.20.99). Core permanent delete
+		// page is intercepted on every store subsite.
+		$soft_delete_site = new SoftDeleteSitePage( $this->provisioning );
+		$soft_delete_site->register();
 		$this->provisioning_rest = new ProvisioningRestController( $this->provisioning );
 		$this->websites_admin    = new WebsitesAdminPage(
 			$this->provisioning,

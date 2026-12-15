@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.7
+ * Version: 1.0.8
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -47,13 +47,13 @@ function shopeyai_store_menu_order_slugs() {
 	return array(
 		'index.php',
 		'esm-group-shop',
-		'wc-orders',
+		'admin.php?page=wc-orders',
 		'edit.php?post_type=product',
-		'esm-store-customers',
+		'admin.php?page=esm-store-customers',
 		'esm-store-analytics',
 		'esm-store-marketing',
 		'edit.php?post_type=shop_coupon',
-		'wc-settings',
+		'admin.php?page=wc-settings',
 		'esm-group-website',
 		'themes.php',
 		'edit.php?post_type=page',
@@ -161,19 +161,32 @@ function shopeyai_owner_woo_caps() {
  * @param array $allcaps All caps for the user on this blog.
  * @return array
  */
-function shopeyai_owner_woo_caps_filter( $allcaps ) {
-	if ( ! is_array( $allcaps ) || empty( $allcaps['manage_options'] ) ) {
+function shopeyai_owner_woo_caps_filter( $allcaps, $caps = array(), $args = array(), $user = null ) {
+	if ( ! is_array( $allcaps ) ) {
+		return $allcaps;
+	}
+	$roles = ( $user && isset( $user->roles ) && is_array( $user->roles ) ) ? $user->roles : array();
+	$is_store_admin = ! empty( $allcaps['manage_options'] )
+		|| in_array( 'administrator', $roles, true )
+		|| in_array( 'shop_manager', $roles, true );
+	if ( ! $is_store_admin ) {
 		return $allcaps;
 	}
 	if ( ! is_multisite() || get_current_blog_id() <= 1 ) {
 		return $allcaps;
 	}
+	// Administrator whose core caps were stripped still opens
+	// Shop Settings/Customers (manage_options) on own store.
+	if ( in_array( 'administrator', $roles, true ) ) {
+		$allcaps['manage_options'] = true;
+	}
+	$allcaps['esm_manage_store'] = true;
 	foreach ( shopeyai_owner_woo_caps() as $cap ) {
 		$allcaps[ $cap ] = true;
 	}
 	return $allcaps;
 }
-add_filter( 'user_has_cap', 'shopeyai_owner_woo_caps_filter' );
+add_filter( 'user_has_cap', 'shopeyai_owner_woo_caps_filter', 10, 4 );
 
 /**
  * Redirect targets for the link-only menu items.
@@ -430,11 +443,17 @@ function shopeyai_store_menu_reorder() {
 	}
 
 	// Promote Orders / Customers / Coupons from WooCommerce.
+	// Promoted WooCommerce/Manager submenu pages are NOT
+	// top-level registered pages: a bare slug ('wc-orders')
+	// renders as extensionless /wp-admin/wc-orders (404) for
+	// owners. The top-level slug must be the real admin URL
+	// ('admin.php?page=wc-orders'); the submenu search still
+	// uses the bare page slug (spec[3]).
 	$promote = array(
-		'wc-orders'                     => array( __( 'Orders', 'ecommerce-saas-manager' ), 'edit_shop_orders', 'dashicons-cart' ),
-		'esm-store-customers'           => array( __( 'Customers', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'dashicons-groups' ),
-		'edit.php?post_type=shop_coupon' => array( __( 'Coupons', 'ecommerce-saas-manager' ), 'edit_shop_coupons', 'dashicons-tickets-alt' ),
-		'wc-settings'                    => array( __( 'Shop Settings', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'dashicons-store' ),
+		'admin.php?page=wc-orders'            => array( __( 'Orders', 'ecommerce-saas-manager' ), 'edit_shop_orders', 'dashicons-cart', 'wc-orders' ),
+		'admin.php?page=esm-store-customers'  => array( __( 'Customers', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'dashicons-groups', 'esm-store-customers' ),
+		'edit.php?post_type=shop_coupon'      => array( __( 'Coupons', 'ecommerce-saas-manager' ), 'edit_shop_coupons', 'dashicons-tickets-alt', 'edit.php?post_type=shop_coupon' ),
+		'admin.php?page=wc-settings'          => array( __( 'Shop Settings', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'dashicons-store', 'wc-settings' ),
 	);
 	foreach ( $promote as $slug => $spec ) {
 		if ( isset( $top[ $slug ] ) ) {
@@ -447,7 +466,7 @@ function shopeyai_store_menu_reorder() {
 					continue;
 				}
 				foreach ( $items as $sub_item ) {
-					if ( is_array( $sub_item ) && isset( $sub_item[2] ) && $slug === (string) $sub_item[2] ) {
+					if ( is_array( $sub_item ) && isset( $sub_item[2] ) && $spec[3] === (string) $sub_item[2] ) {
 						$found = $sub_item;
 						break 2;
 					}
@@ -455,7 +474,9 @@ function shopeyai_store_menu_reorder() {
 			}
 		}
 		if ( null !== $found ) {
-			$top[ $slug ] = shopeyai_store_menu_promote_item( $found, $spec[2] );
+			$promoted        = shopeyai_store_menu_promote_item( $found, $spec[2] );
+			$promoted[2]     = $slug; // Real admin URL slug, never extensionless.
+			$top[ $slug ]    = $promoted;
 		} else {
 			$fallback = shopeyai_store_menu_fallback_item( $spec[0], $spec[1], $slug, $spec[2] );
 			if ( null !== $fallback ) {
@@ -466,9 +487,9 @@ function shopeyai_store_menu_reorder() {
 
 	// WooCommerce Settings is renamed "Shop Settings" so it is
 	// never confused with Administration Settings.
-	if ( isset( $top['wc-settings'] ) ) {
-		$top['wc-settings'][0] = __( 'Shop Settings', 'ecommerce-saas-manager' );
-		$top['wc-settings'][3] = __( 'Shop Settings', 'ecommerce-saas-manager' );
+	if ( isset( $top['admin.php?page=wc-settings'] ) ) {
+		$top['admin.php?page=wc-settings'][0] = __( 'Shop Settings', 'ecommerce-saas-manager' );
+		$top['admin.php?page=wc-settings'][3] = __( 'Shop Settings', 'ecommerce-saas-manager' );
 	}
 
 	// Payments lives under Administration Settings.
@@ -497,17 +518,17 @@ function shopeyai_store_menu_reorder() {
 	// Working submenus for promoted/single screens, so clicking
 	// the top-level item shows its submenu right there.
 	$extra_submenus = array(
-		'wc-orders'                      => array(
+		'admin.php?page=wc-orders'            => array(
 			'edit_shop_orders',
 			array(
-				array( __( 'All Orders', 'ecommerce-saas-manager' ), 'edit_shop_orders', 'wc-orders' ),
+				array( __( 'All Orders', 'ecommerce-saas-manager' ), 'edit_shop_orders', 'admin.php?page=wc-orders' ),
 				array( __( 'Add Order', 'ecommerce-saas-manager' ), 'edit_shop_orders', 'admin.php?page=wc-orders&action=new' ),
 			),
 		),
-		'esm-store-customers'            => array(
+		'admin.php?page=esm-store-customers' => array(
 			'manage_woocommerce',
 			array(
-				array( __( 'All Customers', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'esm-store-customers' ),
+				array( __( 'All Customers', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=esm-store-customers' ),
 			),
 		),
 		'esm-store-analytics'            => array(
@@ -530,10 +551,10 @@ function shopeyai_store_menu_reorder() {
 				array( __( 'Add Coupon', 'ecommerce-saas-manager' ), 'edit_shop_coupons', 'post-new.php?post_type=shop_coupon' ),
 			),
 		),
-		'wc-settings'                    => array(
+		'admin.php?page=wc-settings'          => array(
 			'manage_woocommerce',
 			array(
-				array( __( 'Shop Settings', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'wc-settings' ),
+				array( __( 'Shop Settings', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings' ),
 				array( __( 'General', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=general' ),
 				array( __( 'Products', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=products' ),
 				array( __( 'Shipping', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=shipping' ),
@@ -584,7 +605,7 @@ function shopeyai_store_menu_reorder() {
 	$known = shopeyai_store_menu_order_slugs();
 	// WooCommerce parent and Payments top-level are folded in
 	// above; separators are replaced by group headings.
-	$folded = array( 'woocommerce', 'esm-store-payments' );
+	$folded = array( 'woocommerce', 'esm-store-payments', 'wc-orders', 'esm-store-customers', 'wc-settings' );
 
 	$ordered = array();
 	$position = 1;
@@ -635,7 +656,7 @@ function shopeyai_store_menu_order_filter( $menu_order ) {
 		return $menu_order;
 	}
 	$known   = shopeyai_store_menu_order_slugs();
-	$unknown = array_values( array_diff( $menu_order, $known, array( 'woocommerce', 'esm-store-payments' ) ) );
+	$unknown = array_values( array_diff( $menu_order, $known, array( 'woocommerce', 'esm-store-payments', 'wc-orders', 'esm-store-customers', 'wc-settings' ) ) );
 	$unknown = array_values(
 		array_filter(
 			$unknown,
@@ -671,16 +692,16 @@ function shopeyai_store_menu_parent_file( $parent_file ) {
 	$post_type = isset( $_GET['post_type'] ) && is_scalar( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : '';
 
 	if ( 'wc-orders' === $page ) {
-		return 'wc-orders';
+		return 'admin.php?page=wc-orders';
 	}
 	if ( 'esm-store-customers' === $page ) {
-		return 'esm-store-customers';
+		return 'admin.php?page=esm-store-customers';
 	}
 	if ( 'shop_coupon' === $post_type ) {
 		return 'edit.php?post_type=shop_coupon';
 	}
 	if ( 'wc-settings' === $page ) {
-		return 'wc-settings';
+		return 'admin.php?page=wc-settings';
 	}
 	if ( 'esm-store-payments' === $page ) {
 		return 'options-general.php';

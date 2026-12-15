@@ -33,13 +33,13 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 			array(
 				'index.php',
 				'esm-group-shop',
-				'wc-orders',
+				'admin.php?page=wc-orders',
 				'edit.php?post_type=product',
-				'esm-store-customers',
+				'admin.php?page=esm-store-customers',
 				'esm-store-analytics',
 				'esm-store-marketing',
 				'edit.php?post_type=shop_coupon',
-				'wc-settings',
+				'admin.php?page=wc-settings',
 				'esm-group-website',
 				'themes.php',
 				'edit.php?post_type=page',
@@ -63,7 +63,7 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$slugs = shopeyai_store_menu_order_slugs();
 		$shop  = array_search( 'esm-group-shop', $slugs, true );
 		$web   = array_search( 'esm-group-website', $slugs, true );
-		$wc    = array_search( 'wc-settings', $slugs, true );
+		$wc    = array_search( 'admin.php?page=wc-settings', $slugs, true );
 		$this->assertNotFalse( $wc );
 		$this->assertGreaterThan( $shop, $wc );
 		$this->assertLessThan( $web, $wc );
@@ -129,6 +129,13 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$this->assertNotContains( 'manage_network', $caps );
 		$this->assertNotContains( 'install_plugins', $caps );
 		$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-store-admin-menu.php' );
-		$this->assertStringContainsString( "'user_has_cap', 'shopeyai_owner_woo_caps_filter'", $src );
+		$this->assertStringContainsString( "'user_has_cap', 'shopeyai_owner_woo_caps_filter', 10, 4", $src );
+		// Promoted pages use real admin URL slugs, never
+		// extensionless /wp-admin/wc-orders (owner 404 root fix).
+		$this->assertStringContainsString( "'admin.php?page=wc-orders'", $src );
+		$this->assertStringContainsString( "'admin.php?page=esm-store-customers'", $src );
+		$this->assertStringContainsString( "'admin.php?page=wc-settings'", $src );
+		$this->assertNotContains( 'wc-orders', shopeyai_store_menu_order_slugs() );
+		$this->assertNotContains( 'wc-settings', shopeyai_store_menu_order_slugs() );
 	}
 }

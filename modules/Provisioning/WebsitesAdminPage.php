@@ -8,7 +8,7 @@
  * website detail with job progress + steps, and nonce/capability
  * protected actions: publish (section 58 checklist confirmations),
  * unpublish, suspend/reactivate/archive, retry, remove sample
- * products, delete (Super Admin only, explicit confirmation).
+ * products, delete = soft delete to Draft (backend kept, restorable).
  *
  * @package EcommerceSaasManager\Modules\Provisioning
  */
@@ -146,7 +146,7 @@ class WebsitesAdminPage {
 			return;
 		}
 
-		$known = array( 'publish', 'unpublish', 'suspend', 'reactivate', 'archive', 'retry', 'generate', 'remove_samples', 'delete' );
+		$known = array( 'publish', 'unpublish', 'suspend', 'reactivate', 'archive', 'retry', 'generate', 'remove_samples', 'delete', 'restore' );
 		if ( ! in_array( $action, $known, true ) || $store_id <= 0 ) {
 			return;
 		}
@@ -203,17 +203,16 @@ class WebsitesAdminPage {
 					);
 				break;
 			case 'delete':
-				if ( ! is_super_admin() ) {
-					$this->redirect_with_notice( $detail, true, __( 'Only a Super Admin can delete a website.', 'ecommerce-saas-manager' ) );
-				}
 				if ( empty( $_POST['confirm_delete'] ) ) {
-					$this->redirect_with_notice( $detail, true, __( 'Tick the confirmation box to delete this website.', 'ecommerce-saas-manager' ) );
+					$this->redirect_with_notice( $detail, true, __( 'Tick the confirmation box to move this website to Draft.', 'ecommerce-saas-manager' ) );
 				}
-				$result = $this->provisioning->delete_store( $store_id );
-				if ( is_wp_error( $result ) ) {
-					$this->redirect_with_notice( $detail, true, $result->get_error_message() );
-				}
-				$this->redirect_with_notice( self::url(), false, __( 'Website and its site were deleted.', 'ecommerce-saas-manager' ) );
+				// Soft delete only: backend site/data kept as Draft.
+				$result  = $this->provisioning->soft_delete_store( $store_id );
+				$message = __( 'Website moved to Draft. Backend site and data are kept; restore it live any time.', 'ecommerce-saas-manager' );
+				break;
+			case 'restore':
+				$result  = $this->provisioning->restore_store( $store_id );
+				$message = __( 'Website restored and live again.', 'ecommerce-saas-manager' );
 				break;
 			default:
 				return;
@@ -609,12 +608,19 @@ class WebsitesAdminPage {
 			echo '</form>';
 		}
 
-		if ( is_super_admin() ) {
-			echo '<form method="post" action="' . esc_url( self::url() ) . '" style="margin-top:16px;" onsubmit="return confirm(\'' . esc_js( __( 'Delete this website and its entire site? This cannot be undone.', 'ecommerce-saas-manager' ) ) . '\');">';
+		if ( ! empty( $store['is_soft_deleted'] ) ) {
+			echo '<form method="post" action="' . esc_url( self::url() ) . '" style="display:inline-block;margin-right:8px;">';
+			wp_nonce_field( 'esm_website_restore_' . $store_id );
+			echo '<input type="hidden" name="esm_website_action" value="restore" /><input type="hidden" name="store_id" value="' . esc_attr( (string) $store_id ) . '" />';
+			submit_button( __( 'Restore Live', 'ecommerce-saas-manager' ), 'primary', '', false );
+			echo '</form>';
+		}
+		{
+			echo '<form method="post" action="' . esc_url( self::url() ) . '" style="margin-top:16px;" onsubmit="return confirm(\'' . esc_js( __( 'Move this website to Draft? Backend site and data are kept and it can be restored live later.', 'ecommerce-saas-manager' ) ) . '\');">';
 			wp_nonce_field( 'esm_website_delete_' . $store_id );
 			echo '<input type="hidden" name="esm_website_action" value="delete" /><input type="hidden" name="store_id" value="' . esc_attr( (string) $store_id ) . '" />';
-			echo '<label><input type="checkbox" name="confirm_delete" value="1" /> ' . esc_html__( 'I understand this permanently deletes the website, its site, products, orders and customers.', 'ecommerce-saas-manager' ) . '</label> ';
-			submit_button( __( 'Delete Website', 'ecommerce-saas-manager' ), 'delete', '', false );
+			echo '<label><input type="checkbox" name="confirm_delete" value="1" /> ' . esc_html__( 'I understand this moves the website to Draft; its site, products, orders and customers are kept in the backend and can be restored live later.', 'ecommerce-saas-manager' ) . '</label> ';
+			submit_button( __( 'Delete (Move to Draft)', 'ecommerce-saas-manager' ), 'delete', '', false );
 			echo '</form>';
 		}
 	}
