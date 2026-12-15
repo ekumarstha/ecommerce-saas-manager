@@ -42,12 +42,16 @@ class RegisterGuard {
 		add_action( 'woocommerce_after_checkout_registration_form', array( $this, 'render_fields' ) );
 		add_action( 'woocommerce_checkout_process', array( $this, 'validate_checkout_account' ) );
 		// Contact forms ask Manager whether the sender looks spam.
-		add_filter( 'saas_contact_spam_check', array( $this, 'contact_spam_filter' ), 10, 3 );
+		add_filter( 'saas_contact_spam_check', array( $this, 'contact_spam_filter' ), 10, 4 );
 		// Security popup (v1.20.88): math hidden by default; clicking
 		// Join / Send / Register opens the popup, matching answer
 		// submits; same popup shows thank-you after valid subscribe.
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_popup' ) );
 		add_action( 'login_enqueue_scripts', array( $this, 'enqueue_popup' ) );
+		// Login shows the store logo (platform logo on main site), never WP.
+		add_action( 'login_enqueue_scripts', array( $this, 'login_logo_css' ), PHP_INT_MAX );
+		add_filter( 'login_headerurl', array( $this, 'login_header_url' ) );
+		add_filter( 'login_headertext', array( $this, 'login_header_text' ) );
 	}
 
 	/* ---------------------------------------------------------------
@@ -175,6 +179,25 @@ class RegisterGuard {
 		wp_enqueue_script( 'esm-security-popup', $base . 'assets/js/security-popup.js', array(), ECOMMERCE_SAAS_MANAGER_VERSION, true );
 	}
 
+	public function login_logo_url() {
+		$logo_id = (int) get_option( 'myecommercey_site_logo', 0 );
+		if ( ! $logo_id ) { $logo_id = (int) get_theme_mod( 'custom_logo', 0 ); }
+		if ( $logo_id ) {
+			$src = wp_get_attachment_image_src( $logo_id, 'full' );
+			if ( is_array( $src ) && ! empty( $src[0] ) ) { return (string) $src[0]; }
+		}
+		$icon = get_site_icon_url( 512 );
+		if ( $icon && get_current_blog_id() !== ( function_exists( 'get_main_site_id' ) ? get_main_site_id() : 1 ) ) { return $icon; }
+		$base = defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL' ) ? ECOMMERCE_SAAS_MANAGER_PLUGIN_URL : plugin_dir_url( dirname( __DIR__, 2 ) . '/ecommerce-saas-manager.php' );
+		return $base . 'assets/images/logo.png';
+	}
+	public function login_logo_css() {
+		$url = esc_url( $this->login_logo_url() );
+		echo '<style id="esm-login-logo">.login h1 a{background-image:url("' . $url . '")!important;background-size:contain!important;background-position:center!important;width:min(320px,86vw)!important;height:96px!important;max-width:86vw}.login form label,.login form .forgetmenot label{color:#102344!important}.login input[type=text],.login input[type=password],.login input[type=email]{color:#102344!important;background:#fff!important}.login #login_error,.login .message,.login .success{color:#102344!important;background:#fff!important;border-left-color:#ef233c}.login .success{border-left-color:#16a34a}.login #nav a,.login #backtoblog a{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)}.login .privacy-policy-page-link a{color:#fff!important}.login .button.wp-hide-pw{color:#102344!important}</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_url above.
+	}
+	public function login_header_url() { return home_url( '/' ); }
+	public function login_header_text() { return get_bloginfo( 'name' ); }
+
 	/**
 	 * Render math question + honeypot inside a register form.
 	 * Hidden by default: the popup asks it after Register is clicked.
@@ -200,7 +223,21 @@ class RegisterGuard {
 	 * @param string $email    Submitted email.
 	 * @return string Error message, or empty string when valid.
 	 */
+	public static function is_spam_message( $message ) {
+		$message = (string) $message;
+		if ( preg_match_all( '#https?://|www\.#i', $message ) > 3 ) { return true; }
+		foreach ( array( '[url', '<script', '<iframe', 'backlink service', 'buy followers', 'casino bonus', 'crypto investment guaranteed' ) as $word ) {
+			if ( false !== stripos( $message, $word ) ) { return true; }
+		}
+		return false;
+	}
+
 	private function validation_error( $username, $email ) {
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$key = 'esm_register_' . md5( $ip . '|' . get_current_blog_id() );
+		$hits = (int) get_transient( $key );
+		if ( $hits >= 30 ) { return __( 'Too many attempts. Please try again later.', 'ecommerce-saas-manager' ); }
+		set_transient( $key, $hits + 1, HOUR_IN_SECONDS );
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Woo/WP register forms carry their own nonce, verified by core/Woo before these hooks.
 		if ( '' !== trim( (string) ( $_POST['esm_website'] ?? '' ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			return self::spam_message();
@@ -288,7 +325,7 @@ class RegisterGuard {
 	 * @param string $name   Sender name.
 	 * @return bool True when spam-like.
 	 */
-	public function contact_spam_filter( $result, $email, $name = '' ) {
-		return self::is_spam_identity( '', $email, $name );
+	public function contact_spam_filter( $result, $email, $name = '', $message = '' ) {
+		return self::is_spam_identity( '', $email, $name ) || self::is_spam_message( $message );
 	}
 }

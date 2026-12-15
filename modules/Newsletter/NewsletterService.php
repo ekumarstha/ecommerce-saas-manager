@@ -337,6 +337,13 @@ class NewsletterService {
 	 * @return array|WP_Error
 	 */
 	public function subscribe_email( $email, $token, $answer, $source = 'footer' ) {
+		$ip0 = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$key0 = 'esm_nl_try_' . md5( $ip0 . '|' . get_current_blog_id() );
+		$hits0 = (int) get_transient( $key0 );
+		if ( $hits0 >= 30 ) {
+			return new \WP_Error( 'esm_rate_limited', __( 'Too many attempts. Please try again later.', 'ecommerce-saas-manager' ), array( 'status' => 429 ) );
+		}
+		set_transient( $key0, $hits0 + 1, HOUR_IN_SECONDS );
 		if ( ! self::is_enabled() ) {
 			return new \WP_Error( 'esm_newsletter_off', __( 'Newsletter signup is not available right now.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
 		}

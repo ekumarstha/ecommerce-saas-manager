@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -428,8 +428,19 @@ function shopeyai_login_color_css() {
 		. '.login form{border-radius:12px;border-top:4px solid ' . $p['red'] . '}'
 		. '.wp-core-ui .button-primary{background:' . $p['blue'] . ';border-color:' . $p['navy'] . '}'
 		. '.wp-core-ui .button-primary:hover{background:' . $p['navy'] . '}'
-		. '.login #nav a,.login #backtoblog a{color:#dbe7ff}'
+		. '.login #nav a,.login #backtoblog a{color:#fff}'
 		. '.login #nav a:hover,.login #backtoblog a:hover{color:#fff}'
 		. '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static palette CSS.
 }
 add_action( 'login_enqueue_scripts', 'shopeyai_login_color_css', PHP_INT_MAX );
+function shopeyai_login_logo_css() {
+	$logo_id = (int) get_option( 'myecommercey_site_logo', 0 );
+	if ( ! $logo_id ) { $logo_id = (int) get_theme_mod( 'custom_logo', 0 ); }
+	$url = '';
+	if ( $logo_id ) { $src = wp_get_attachment_image_src( $logo_id, 'full' ); if ( is_array( $src ) && ! empty( $src[0] ) ) { $url = (string) $src[0]; } }
+	if ( '' === $url ) { $url = content_url( 'plugins/ecommerce-saas-manager/assets/images/logo.png' ); }
+	echo '<style id="shopeyai-login-logo">.login h1 a{background-image:url("' . esc_url( $url ) . '")!important;background-size:contain!important;background-position:center!important;width:min(320px,86vw)!important;height:96px!important;max-width:86vw}.login form label,.login form .forgetmenot label{color:#102344!important}.login input[type=text],.login input[type=password],.login input[type=email]{color:#102344!important;background:#fff!important}.login #login_error,.login .message,.login .success{color:#102344!important;background:#fff!important;border-left-color:#ef233c}.login .success{border-left-color:#16a34a}.login #nav a,.login #backtoblog a{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)}.login .privacy-policy-page-link a{color:#fff!important}.login .button.wp-hide-pw{color:#102344!important}</style>' . "\n";
+}
+add_action( 'login_enqueue_scripts', 'shopeyai_login_logo_css', PHP_INT_MAX );
+add_filter( 'login_headerurl', function () { return home_url( '/' ); } );
+add_filter( 'login_headertext', function () { return get_bloginfo( 'name' ); } );
