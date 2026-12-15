@@ -115,6 +115,209 @@
 			return el ? String(el.value || '').trim() : '';
 		}
 
+
+		// ---- Phone: country auto-format + validation (v1.20.91) ----
+		// Mirrors modules/OwnerAuth/PhoneNumber.php. Rules:
+		// [dial code, min national digits, max national digits, trunk-0, example]
+		var PHONE_RULES = {
+			US: ['1', 10, 10, 0, '(626) 555-0100'], CA: ['1', 10, 10, 0, '(416) 555-0100'],
+			GB: ['44', 10, 10, 1, '+44 7123 456780'], AU: ['61', 9, 9, 1, '+61 412 345 678'],
+			NP: ['977', 8, 10, 1, '+977 984-123-4567'], IN: ['91', 10, 10, 1, '+91 98123 45678'],
+			PK: ['92', 9, 10, 1, '+92 300 1234567'], BD: ['880', 8, 10, 1, '+880 1712-345678'],
+			AE: ['971', 8, 9, 1, '+971 50 123 4567'], SA: ['966', 8, 9, 1, '+966 50 123 4567'],
+			QA: ['974', 8, 8, 0, '+974 3312 3456'], KW: ['965', 8, 8, 0, '+965 5123 4567'],
+			MY: ['60', 8, 10, 1, '+60 12-345 6789'], SG: ['65', 8, 8, 0, '+65 8123 4567'],
+			JP: ['81', 9, 10, 1, '+81 90-1234-5678'], KR: ['82', 9, 10, 1, '+82 10-1234-5678'],
+			DE: ['49', 8, 11, 1, '+49 151 23456789'], FR: ['33', 9, 9, 1, '+33 6 12 34 56 78'],
+			ES: ['34', 9, 9, 0, '+34 612 34 56 78'], IT: ['39', 8, 10, 0, '+39 312 345 6789'],
+			NL: ['31', 9, 9, 1, '+31 6 1234 5678'], IE: ['353', 8, 9, 1, '+353 87 123 4567'],
+			NZ: ['64', 8, 10, 1, '+64 21 123 4567'], ZA: ['27', 9, 9, 1, '+27 82 123 4567'],
+			NG: ['234', 8, 10, 1, '+234 803 123 4567'], KE: ['254', 9, 9, 1, '+254 712 345678'],
+			BR: ['55', 10, 11, 0, '+55 11 91234-5678'], MX: ['52', 10, 10, 0, '+52 55 1234 5678'],
+			PH: ['63', 9, 10, 1, '+63 917 123 4567'], ID: ['62', 9, 12, 1, '+62 812-3456-7890']
+		};
+		var PHONE_GROUPS = { IN: [5, 5], GB: [4, 6], FR: [1, 2, 2, 2, 2], ES: [3, 2, 2, 2], NP: [3, 3, 4], BD: [4, 6] };
+		function phoneCountry() { return (value('country') || 'US').toUpperCase(); }
+		function phoneHint(country) {
+			var r = PHONE_RULES[country];
+			if (!r) { return ''; }
+			return '+' + r[0] + ' · ' + (r[1] === r[2] ? r[2] + ' digits' : r[1] + '-' + r[2] + ' digits') + ' · e.g. ' + r[4];
+		}
+		function phoneSpam(digits) {
+			if (digits.length >= 7 && /^(\d)\1+$/.test(digits)) { return true; }
+			return digits.length >= 8 && ('01234567890123456789'.indexOf(digits) >= 0 || '98765432109876543210'.indexOf(digits) >= 0);
+		}
+		function groupNational(country, national) {
+			var pattern = PHONE_GROUPS[country];
+			var parts = [], rest = national, i;
+			if (pattern && pattern.reduce(function (a, b) { return a + b; }, 0) >= national.length) {
+				for (i = 0; i < pattern.length && rest.length; i++) {
+					parts.push(rest.slice(0, pattern[i])); rest = rest.slice(pattern[i]);
+				}
+				if (rest) { parts.push(rest); }
+				return parts.join(' ');
+			}
+			while (rest.length > 4) { parts.push(rest.slice(0, 3)); rest = rest.slice(3); }
+			if (rest) { parts.push(rest); }
+			return parts.join(' ');
+		}
+		function formatNational(country, national) {
+			if (country === 'US' || country === 'CA') {
+				var out = '(' + national.slice(0, 3);
+				if (national.length >= 3) { out += ') ' + national.slice(3, 6); }
+				if (national.length > 6) { out += '-' + national.slice(6, 10); }
+				return national.length ? out : '';
+			}
+			var r = PHONE_RULES[country];
+			return national.length ? '+' + r[0] + ' ' + groupNational(country, national) : '';
+		}
+		// Parse raw input -> {valid, formatted, country, national} (mirrors PHP).
+		function parsePhone(raw, country) {
+			raw = String(raw || '').trim();
+			country = (country || phoneCountry()).toUpperCase();
+			if (!raw || !/^\+?[0-9().\-\s]+$/.test(raw)) { return { valid: false, country: country }; }
+			var intl = raw.charAt(0) === '+';
+			var digits = raw.replace(/\D/g, '');
+			if (!intl && digits.indexOf('00') === 0) { intl = true; digits = digits.slice(2); }
+			if (!digits || phoneSpam(digits)) { return { valid: false, country: country }; }
+			function finish(code, national) {
+				var r = PHONE_RULES[code];
+				if (!r || national.length < r[1] || national.length > r[2]) { return { valid: false, country: country }; }
+				if (code !== 'IT' && national.charAt(0) === '0') { return { valid: false, country: country }; }
+				if (phoneSpam(national)) { return { valid: false, country: country }; }
+				if ((code === 'US' || code === 'CA') && (national.charAt(0) < '2' || national.charAt(3) < '2')) {
+					return { valid: false, country: country };
+				}
+				return { valid: true, country: code, national: national, formatted: formatNational(code, national) };
+			}
+			if (intl) {
+				var codes = Object.keys(PHONE_RULES).sort(function (a, b) {
+					if (a === country) { return -1; }
+					if (b === country) { return 1; }
+					return PHONE_RULES[b][0].length - PHONE_RULES[a][0].length;
+				});
+				for (var i = 0; i < codes.length; i++) {
+					var r = PHONE_RULES[codes[i]];
+					if (digits.indexOf(r[0]) !== 0) { continue; }
+					var national = digits.slice(r[0].length);
+					if (r[3] && national.charAt(0) === '0') { national = national.slice(1); }
+					if (national.length >= r[1] && national.length <= r[2]) { return finish(codes[i], national); }
+					return { valid: false, country: country }; // Known dial code, wrong length.
+				}
+				if (digits.length >= 8 && digits.length <= 15 && digits.charAt(0) !== '0') {
+					return { valid: true, country: country, national: digits, formatted: '+' + digits };
+				}
+				return { valid: false, country: country };
+			}
+			var rule = PHONE_RULES[country];
+			if (!rule) {
+				return digits.length >= 7 && digits.length <= 15
+					? { valid: true, country: country, national: digits, formatted: digits }
+					: { valid: false, country: country };
+			}
+			if (digits.length > rule[2] && digits.indexOf(rule[0]) === 0 &&
+				digits.length - rule[0].length >= rule[1] && digits.length - rule[0].length <= rule[2]) {
+				digits = digits.slice(rule[0].length);
+			}
+			if (rule[3] && digits.charAt(0) === '0') { digits = digits.slice(1); }
+			return finish(country, digits);
+		}
+		function updatePhoneHint() {
+			var input = field('phone');
+			var hint = root.querySelector('[data-gs-phone-hint]');
+			var r = PHONE_RULES[phoneCountry()];
+			if (input && r) { input.placeholder = r[4]; }
+			if (hint) { hint.textContent = phoneHint(phoneCountry()); }
+		}
+		// Live auto-format while typing: cap at the country's max digits
+		// (extra digits are dropped), group as you type, keep the caret
+		// after the same digit it was after.
+		function liveFormatPhone() {
+			var input = field('phone');
+			if (!input) { return; }
+			var country = phoneCountry();
+			var rule = PHONE_RULES[country];
+			if (!rule) { return; }
+			var raw = input.value;
+			var caret = input.selectionStart == null ? raw.length : input.selectionStart;
+			var digitsBeforeCaret = raw.slice(0, caret).replace(/\D/g, '').length;
+			var digits = raw.replace(/\D/g, '');
+			var intl = raw.trim().charAt(0) === '+';
+			if (intl && digits.indexOf(rule[0]) === 0) {
+				digits = digits.slice(rule[0].length);
+				digitsBeforeCaret = Math.max(0, digitsBeforeCaret - rule[0].length);
+			} else if (!intl && digits.length > rule[2] && digits.indexOf(rule[0]) === 0 &&
+				digits.length - rule[0].length <= rule[2]) {
+				digits = digits.slice(rule[0].length);
+				digitsBeforeCaret = Math.max(0, digitsBeforeCaret - rule[0].length);
+			}
+			if (rule[3] && digits.charAt(0) === '0' && digits.length > 1) {
+				digits = digits.slice(1);
+				digitsBeforeCaret = Math.max(0, digitsBeforeCaret - 1);
+			}
+			digits = digits.slice(0, rule[2]);
+			var formatted = formatNational(country, digits);
+			if (formatted === raw) { return; }
+			input.value = formatted;
+			var pos = formatted.length, seen = 0;
+			for (var i = 0; i < formatted.length; i++) {
+				if (/\d/.test(formatted.charAt(i))) {
+					seen++;
+					if (seen === digitsBeforeCaret) { pos = i + 1; break; }
+				}
+			}
+			if (digitsBeforeCaret === 0) { pos = formatted.search(/\d/); if (pos < 0) { pos = formatted.length; } }
+			try { input.setSelectionRange(pos, pos); } catch (e) {}
+		}
+		function finalizePhone(showError) {
+			var input = field('phone');
+			if (!input || !input.value.trim()) { updatePhoneHint(); return true; }
+			var parsed = parsePhone(input.value, phoneCountry());
+			if (parsed.valid) {
+				// International number for another known country: switch
+				// the country select to match the dial code.
+				if (parsed.country !== phoneCountry() && PHONE_RULES[parsed.country]) {
+					var select = field('country');
+					if (select) { select.value = parsed.country; }
+				}
+				input.value = parsed.formatted;
+				setFieldError('phone', '');
+				updatePhoneHint();
+				return true;
+			}
+			if (showError) {
+				setFieldError('phone', 'Please enter a valid phone number for your country (' + phoneHint(phoneCountry()) + ').');
+			}
+			return false;
+		}
+		(function bindPhone() {
+			var input = field('phone');
+			var select = field('country');
+			if (!input) { return; }
+			input.addEventListener('input', function () { liveFormatPhone(); setFieldError('phone', ''); });
+			input.addEventListener('blur', function () { finalizePhone(true); queueSave(); });
+			if (select) {
+				select.addEventListener('change', function () {
+					updatePhoneHint();
+					setFieldError('phone', '');
+					// Reformat existing digits under the new country.
+					var digits = input.value.replace(/\D/g, '');
+					var old = Object.keys(PHONE_RULES).filter(function (c) {
+						return input.value.trim().charAt(0) === '+' && digits.indexOf(PHONE_RULES[c][0]) === 0 &&
+							digits.length - PHONE_RULES[c][0].length <= PHONE_RULES[c][2];
+					})[0];
+					if (old) { digits = digits.slice(PHONE_RULES[old][0].length); }
+					var rule = PHONE_RULES[phoneCountry()];
+					if (rule && digits) {
+						if (rule[3] && digits.charAt(0) === '0') { digits = digits.slice(1); }
+						input.value = formatNational(phoneCountry(), digits.slice(0, rule[2]));
+					}
+					queueSave();
+				});
+			}
+			updatePhoneHint();
+		})();
+
 		var storageKey = 'esm-onboarding-' + (addMode ? 'add-' + ((config.owner && config.owner.email) || 'owner') : 'register');
 		var saveTimer = null;
 		function saveState() {
@@ -163,6 +366,8 @@
 			$('[data-gs-selling-countries]').hidden = radioValue('selling_locations') !== 'countries';
 			$('[data-gs-tax-fields]').hidden = radioValue('tax_mode') !== 'manual';
 			if (subdomainInput.value.trim()) { checkSubdomain(); }
+			updatePhoneHint();
+			if (value('phone')) { finalizePhone(false); }
 		}
 
 		function showAlert(message, type) {
@@ -776,7 +981,7 @@
 			// Lightweight completion check for stepper checkmarks;
 			// full validation (with errors) runs on Continue/submit.
 			if (step === 1) { return !!(value('name') && value('email')); }
-			if (step === 2) { return !!(value('business_name') && value('website_type_id') && value('website_subtype_id') && subdomainInput.value.trim() && value('address') && value('city') && value('state') && value('postcode') && value('phone')); }
+			if (step === 2) { return !!(value('business_name') && value('website_type_id') && value('website_subtype_id') && subdomainInput.value.trim() && value('address') && value('city') && value('state') && value('postcode') && parsePhone(value('phone'), phoneCountry()).valid); }
 			if (step === 3) { return !!(checkedValues('shipping_methods').length && checkedValues('payment_methods').length); }
 			if (step === 4) { return !!state.planSlug && planEligibleForTemplate(selectedPlan()); }
 			return false;
@@ -820,9 +1025,8 @@
 				if (!value('state')) { fail('state', 'Please enter your state or province.'); }
 				if (!/^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/.test(value('postcode'))) { fail('postcode', 'Please enter a valid ZIP or postal code.'); }
 				if (!value('country')) { fail('country', 'Please choose your country.'); }
-				var phoneDigits = value('phone').replace(/\D/g, '');
-				if (!/^\+?[0-9(). -]+$/.test(value('phone')) || phoneDigits.length < 7 || phoneDigits.length > 15) {
-					fail('phone', 'Please enter a valid phone number.');
+				if (!finalizePhone(false)) {
+					fail('phone', 'Please enter a valid phone number for your country (' + phoneHint(phoneCountry()) + ').');
 				}
 			}
 			if (step === 3) {

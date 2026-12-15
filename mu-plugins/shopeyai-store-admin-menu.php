@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -261,6 +261,86 @@ function shopeyai_store_menu_reorder() {
 		}
 	}
 
+	// Working submenus for promoted/single screens, so clicking
+	// the top-level item shows its submenu right there.
+	$extra_submenus = array(
+		'wc-orders'                      => array(
+			'edit_shop_orders',
+			array(
+				array( __( 'All Orders', 'ecommerce-saas-manager' ), 'edit_shop_orders', 'wc-orders' ),
+				array( __( 'Add Order', 'ecommerce-saas-manager' ), 'edit_shop_orders', 'admin.php?page=wc-orders&action=new' ),
+			),
+		),
+		'esm-store-customers'            => array(
+			'manage_woocommerce',
+			array(
+				array( __( 'All Customers', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'esm-store-customers' ),
+			),
+		),
+		'esm-store-analytics'            => array(
+			'view_woocommerce_reports',
+			array(
+				array( __( 'Analytics Overview', 'ecommerce-saas-manager' ), 'view_woocommerce_reports', 'esm-store-analytics' ),
+			),
+		),
+		'esm-store-marketing'            => array(
+			'manage_woocommerce',
+			array(
+				array( __( 'Marketing', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'esm-store-marketing' ),
+				array( __( 'Coupons', 'ecommerce-saas-manager' ), 'edit_shop_coupons', 'edit.php?post_type=shop_coupon' ),
+			),
+		),
+		'edit.php?post_type=shop_coupon' => array(
+			'edit_shop_coupons',
+			array(
+				array( __( 'All Coupons', 'ecommerce-saas-manager' ), 'edit_shop_coupons', 'edit.php?post_type=shop_coupon' ),
+				array( __( 'Add Coupon', 'ecommerce-saas-manager' ), 'edit_shop_coupons', 'post-new.php?post_type=shop_coupon' ),
+			),
+		),
+		'wc-settings'                    => array(
+			'manage_woocommerce',
+			array(
+				array( __( 'General', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=general' ),
+				array( __( 'Products', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=products' ),
+				array( __( 'Shipping', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=shipping' ),
+				array( __( 'Payments', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=checkout' ),
+				array( __( 'Tax', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=tax' ),
+				array( __( 'Advanced', 'ecommerce-saas-manager' ), 'manage_woocommerce', 'admin.php?page=wc-settings&tab=advanced' ),
+			),
+		),
+	);
+	if ( is_array( $submenu ) ) {
+		foreach ( $extra_submenus as $parent_slug => $spec ) {
+			if ( ! isset( $top[ $parent_slug ] ) || ! current_user_can( $spec[0] ) ) {
+				continue;
+			}
+			$existing = isset( $submenu[ $parent_slug ] ) && is_array( $submenu[ $parent_slug ] )
+				? $submenu[ $parent_slug ] : array();
+			$have = array();
+			foreach ( $existing as $sub_item ) {
+				if ( is_array( $sub_item ) && isset( $sub_item[2] ) ) {
+					$have[] = (string) $sub_item[2];
+				}
+			}
+			foreach ( $spec[1] as $sub_item ) {
+				if ( current_user_can( $sub_item[1] ) && ! in_array( $sub_item[2], $have, true ) ) {
+					$existing[] = $sub_item;
+				}
+			}
+			$submenu[ $parent_slug ] = $existing;
+		}
+		// Make sure items with a submenu carry the class the
+		// click-to-open behaviour and chevron key off.
+		foreach ( $top as $slug => $item ) {
+			if ( ! empty( $submenu[ $slug ] ) && is_array( $item ) ) {
+				$classes = isset( $item[4] ) ? (string) $item[4] : 'menu-top';
+				if ( false === strpos( $classes, 'wp-has-submenu' ) ) {
+					$top[ $slug ][4] = trim( $classes . ' wp-has-submenu' );
+				}
+			}
+		}
+	}
+
 	$headings = array(
 		'esm-group-shop'    => __( 'SHOP MANAGEMENT', 'ecommerce-saas-manager' ),
 		'esm-group-website' => __( 'WEBSITE MANAGEMENT', 'ecommerce-saas-manager' ),
@@ -409,12 +489,42 @@ function shopeyai_admin_color_css() {
 	#adminmenu li.esm-menu-group>a{padding:2px 12px;cursor:default;background:transparent!important}
 	#adminmenu li.esm-menu-group .wp-menu-name{font-size:10px;font-weight:700;letter-spacing:.12em;color:' . $p['muted'] . ';text-transform:uppercase;padding:0}
 	#adminmenu li.esm-menu-group div.wp-menu-image{display:none}
-	.folded #adminmenu li.esm-menu-group{display:none}
-	@media only screen and (max-width:960px){.auto-fold #adminmenu li.esm-menu-group{display:none}}
+	#adminmenu li.esm-menu-group .wp-menu-name{display:block!important}
+	.folded #adminmenu li.esm-menu-group,.auto-fold #adminmenu li.esm-menu-group{display:block!important;margin:10px 0 2px}
+	.folded #adminmenu li.esm-menu-group>a,.auto-fold #adminmenu li.esm-menu-group>a{padding:2px 2px!important;text-align:center}
+	.folded #adminmenu li.esm-menu-group .wp-menu-name,.auto-fold #adminmenu li.esm-menu-group .wp-menu-name{font-size:7px;letter-spacing:0;white-space:normal;word-break:break-word;line-height:1.3;text-align:center}
+	@media only screen and (max-width:782px){#adminmenu li.esm-menu-group{display:block!important}#adminmenu li.esm-menu-group .wp-menu-name{font-size:11px}}
+	#adminmenu li.wp-has-submenu>a.menu-top{position:relative}
+	#adminmenu li.wp-has-submenu>a.menu-top .wp-menu-name{padding-right:18px}
+	#adminmenu li.wp-has-submenu>a.menu-top:after{content:"\203A";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:16px;line-height:1;color:' . $p['muted'] . ';transition:transform .15s ease}
+	#adminmenu li.esm-submenu-open>a.menu-top:after{transform:translateY(-50%) rotate(90deg);color:#fff}
+	#adminmenu li.esm-submenu-open{background:' . $p['ink'] . '}
+	#adminmenu li.esm-submenu-open>.wp-submenu{position:static!important;display:block!important;width:auto!important;min-width:0;margin:0;padding:4px 0 8px;box-shadow:none!important}
+	#adminmenu li.esm-submenu-open>.wp-submenu li a{padding:7px 12px 7px 36px}
+	.folded #adminmenu li.esm-submenu-open>.wp-submenu,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu{position:absolute!important;left:36px;top:0;width:180px!important;z-index:9999;box-shadow:2px 2px 8px rgba(0,0,0,.35)!important}
+	.folded #adminmenu li.esm-submenu-open>.wp-submenu li a,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu li a{padding-left:14px}
+	@media only screen and (max-width:782px){#adminmenu li.esm-submenu-open>.wp-submenu{position:static!important;width:auto!important}#adminmenu li.esm-submenu-open>.wp-submenu li a{padding-left:36px}}
 	';
 	echo '<style id="shopeyai-admin-colors">' . $css . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static palette CSS.
-	// Group headings are labels, never links.
-	echo '<script>document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll("#adminmenu li.esm-menu-group>a").forEach(function(a){a.setAttribute("href","#");a.setAttribute("tabindex","-1");a.setAttribute("aria-hidden","true");});});</script>' . "\n";
+	// Group headings are labels, never links. Clicking a menu
+	// item with a submenu opens the submenu inline there first;
+	// clicking again (or any submenu link) navigates normally.
+	echo '<script>document.addEventListener("DOMContentLoaded",function(){'
+		. 'document.querySelectorAll("#adminmenu li.esm-menu-group>a").forEach(function(a){a.setAttribute("href","#");a.setAttribute("tabindex","-1");a.setAttribute("aria-hidden","true");});'
+		. 'var items=document.querySelectorAll("#adminmenu li.wp-has-submenu");'
+		. 'items.forEach(function(li){'
+		. 'var link=li.querySelector(":scope>a.menu-top");var sub=li.querySelector(":scope>.wp-submenu");'
+		. 'if(!link||!sub||!sub.querySelector("a")){return;}'
+		. 'link.setAttribute("aria-haspopup","true");'
+		. 'if(li.classList.contains("wp-has-current-submenu")){li.classList.add("esm-submenu-open");link.setAttribute("aria-expanded","true");}'
+		. 'link.addEventListener("click",function(e){'
+		. 'if(li.classList.contains("esm-submenu-open")){return;}'
+		. 'e.preventDefault();e.stopPropagation();'
+		. 'items.forEach(function(other){if(other!==li){other.classList.remove("esm-submenu-open","opensub");var o=other.querySelector(":scope>a.menu-top");if(o){o.setAttribute("aria-expanded","false");}}});'
+		. 'li.classList.add("esm-submenu-open");link.setAttribute("aria-expanded","true");'
+		. '});});'
+		. 'document.addEventListener("click",function(e){if(!e.target.closest("#adminmenu")){items.forEach(function(li){if(!li.classList.contains("wp-has-current-submenu")){li.classList.remove("esm-submenu-open");}});}});'
+		. '});</script>' . "\n";
 }
 add_action( 'admin_head', 'shopeyai_admin_color_css', PHP_INT_MAX );
 

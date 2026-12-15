@@ -791,9 +791,18 @@ class OwnerAuthService {
 		if ( ! preg_match( '/^[A-Z]{2}$/', $country ) ) {
 			$fields['country'] = __( 'Please choose your country.', 'ecommerce-saas-manager' );
 		}
-		$phone_digits = preg_replace( '/\D+/', '', $phone );
-		if ( ! preg_match( '/^\+?[0-9(). -]+$/', $phone ) || strlen( $phone_digits ) < 7 || strlen( $phone_digits ) > 15 ) {
-			$fields['phone'] = __( 'Please enter a valid phone number.', 'ecommerce-saas-manager' );
+		// Country-aware phone validation + auto-format (v1.20.91):
+		// national or +dial-code input, exact length for the selected
+		// country, stored in display format. Invalid numbers block.
+		$normalized_phone = PhoneNumber::normalize( $phone, $country );
+		if ( null === $normalized_phone ) {
+			$hint            = PhoneNumber::hint( $country );
+			$fields['phone'] = $hint
+				/* translators: %s: dial code, digit count and example number. */
+				? sprintf( __( 'Please enter a valid phone number for your country (%s).', 'ecommerce-saas-manager' ), $hint )
+				: __( 'Please enter a valid phone number.', 'ecommerce-saas-manager' );
+		} else {
+			$phone = $normalized_phone;
 		}
 
 		$social_hosts = array(

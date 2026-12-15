@@ -75,4 +75,18 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$this->assertSame( '#0866f5', $palette['blue'] );
 		$this->assertSame( '#ef233c', $palette['red'] );
 	}
+
+	public function test_headings_visible_and_click_opens_submenu() {
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-store-admin-menu.php' );
+		// Group headings show on desktop, folded and mobile.
+		$this->assertStringContainsString( 'li.esm-menu-group{display:block!important}', $src );
+		$this->assertStringNotContainsString( 'li.esm-menu-group{display:none}', $src );
+		// Clicking a menu item opens its submenu inline there.
+		$this->assertStringContainsString( 'esm-submenu-open', $src );
+		$this->assertStringContainsString( 'aria-expanded', $src );
+		// Promoted screens get working submenus.
+		$this->assertStringContainsString( 'admin.php?page=wc-orders&action=new', $src );
+		$this->assertStringContainsString( 'admin.php?page=wc-settings&tab=checkout', $src );
+		$this->assertStringContainsString( 'post-new.php?post_type=shop_coupon', $src );
+	}
 }

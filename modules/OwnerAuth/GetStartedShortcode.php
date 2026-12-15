@@ -476,7 +476,8 @@ class GetStartedShortcode {
 							</div>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-phone"><?php esc_html_e( 'Phone', 'ecommerce-saas-manager' ); ?></label>
-								<input type="tel" id="<?php echo esc_attr( $uid ); ?>-phone" name="phone" autocomplete="tel" inputmode="tel" placeholder="<?php esc_attr_e( '(626) 555-0100', 'ecommerce-saas-manager' ); ?>" value="<?php echo esc_attr( $context ? $context['phone'] : '' ); ?>" required>
+								<input type="tel" id="<?php echo esc_attr( $uid ); ?>-phone" name="phone" autocomplete="tel" inputmode="tel" maxlength="24" placeholder="<?php esc_attr_e( '(626) 555-0100', 'ecommerce-saas-manager' ); ?>" value="<?php echo esc_attr( $context ? $context['phone'] : '' ); ?>" required>
+								<p class="esm-gs-hint" data-gs-phone-hint><?php echo esc_html( PhoneNumber::hint( 'US' ) ); ?></p>
 								<p class="esm-gs-error" data-error-for="phone" hidden></p>
 							</div>
 							</div>
