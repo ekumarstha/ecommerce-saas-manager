@@ -27,10 +27,14 @@
  * (/dashboard/ on the main site) instead.
  *
  * User directive (v1.15.7): "Remove status and setting" —
- * hide the WooCommerce Status (wc-status) and Settings
- * (wc-settings) submenu items from store owners. Menu only:
- * direct URL access is intentionally left working (settings
- * links from elsewhere may still be needed).
+ * hide the WooCommerce Status (wc-status) submenu item from
+ * store owners. Superseded for Settings (v1.20.75): "show
+ * setting menu show user can setup their setup" — WooCommerce
+ * Settings (wc-settings) is shown again so owners can set up
+ * general/products/shipping/payments/tax/emails themselves.
+ * Owner caps already include manage_woocommerce +
+ * manage_options (StoreOwnerPermissions), so the screen opens
+ * and saves. Status and Home stay hidden.
  *
  * User directive (v1.15.9): "Remove home also in woocommerce"
  * — hide the WooCommerce Home (wc-admin) submenu item from
@@ -157,8 +161,11 @@ class StoreDashboardWidgets {
 	}
 
 	/**
-	 * Hide WooCommerce Status and Settings for store owners.
-	 * Leave the wc-admin router alone during menu registration.
+	 * Hide WooCommerce Status for store owners; Settings
+	 * (wc-settings) stays visible (v1.20.75) so owners can set
+	 * up their store (general/products/shipping/payments/tax/
+	 * emails). Leave the wc-admin router alone during menu
+	 * registration.
 	 */
 	public function remove_woocommerce_status_settings_menu() {
 		if ( ! $this->applies() ) {
@@ -166,7 +173,6 @@ class StoreDashboardWidgets {
 		}
 
 		remove_submenu_page( 'woocommerce', 'wc-status' );
-		remove_submenu_page( 'woocommerce', 'wc-settings' );
 	}
 
 	/**
