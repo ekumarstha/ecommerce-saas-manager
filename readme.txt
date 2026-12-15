@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.77
+Stable tag: 1.20.78
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.78 =
+* Template Demo Sites (System Manager > Template Demo Sites): one public demo store per bundled template at <template-slug-without-hyphens>.shopeyai.com (fashionmodern, sportsmodern, indianrestaurant, ...), business/site name from the template (Fashion Modern), matching title/footer contact/copyright (© year <Template Name>. All rights reserved. Powered by Shopeyai.com - Your eCommerce Website Builder with AI), About/Contact/policies and sample products/banner/testimonials/FAQ/newsletter loaded through normal provisioning. Idempotent seeder: Create/update all queues background provisioning, per-row button runs one immediately; existing demos only get name/info refreshed, a subdomain owned by another store is reported as conflict and left untouched, existing templatetest untouched. Demos carry no subscription/quota. Footer copyright placeholder now substitutes real year + business name on every provisioned store.
 
 = 1.20.77 =
 * Ready-to-go templates: rich About per website type, testimonials + FAQ on every homepage, realistic sample product descriptions, real per-type FAQ page content; bundled templates synced to Templates 1.6.11.

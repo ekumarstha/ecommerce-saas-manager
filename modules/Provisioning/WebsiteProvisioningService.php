@@ -780,6 +780,182 @@ class WebsiteProvisioningService {
 	}
 
 	/**
+	 * Whether a store record is a platform template demo (no
+	 * subscription; seeded from System Manager > Template Demo Sites).
+	 *
+	 * @param object $store Store row.
+	 * @return bool
+	 */
+	public static function is_demo_store( $store ) {
+		if ( ! $store || empty( $store->metadata_json ) ) {
+			return false;
+		}
+		$metadata = json_decode( (string) $store->metadata_json, true );
+		return is_array( $metadata ) && ! empty( $metadata['demo_template'] );
+	}
+
+	/**
+	 * Create (or re-queue) a template demo store. Platform admins
+	 * only; demos carry the top plan for display but no subscription,
+	 * so they never consume quota or billing. Reuses the normal
+	 * provisioning job, so sample products/banner/pages/policies all
+	 * load exactly like a customer store.
+	 *
+	 * @param array $definition Demo definition (DemoSitesAdminPage).
+	 * @param array $answers    Provisioning answers.
+	 * @param bool  $run_now    Run the job synchronously.
+	 * @return array|WP_Error {store, job}
+	 */
+	public function create_demo_store( $definition, $answers, $run_now = false ) {
+		if ( ! $this->current_user_is_platform_admin() ) {
+			return new \WP_Error( 'esm_demo_forbidden', __( 'Only a platform admin can seed demo sites.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+		$template_slug = sanitize_title( (string) $definition['template_slug'] );
+		$subdomain     = sanitize_title( (string) $definition['subdomain'] );
+		$check         = self::validate_subdomain( $subdomain );
+		if ( ! $check['valid'] || ! TemplatePackage::exists( $template_slug ) ) {
+			return new \WP_Error( 'esm_demo_invalid', __( 'Demo template or subdomain is not valid.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+		$answers = $this->strip_secrets( is_array( $answers ) ? $answers : array() );
+
+		$store = $this->repository->get_store_by_subdomain( $subdomain );
+		if ( $store && $store->blog_id && get_site( (int) $store->blog_id )
+			&& in_array( $store->status, array( 'published', 'active', 'preview' ), true ) ) {
+			// Already live: caller refreshes name/info only.
+			return array(
+				'store' => $this->format_store( $store ),
+				'job'   => $this->format_job( $this->repository->get_latest_job_for_store( (int) $store->id ) ),
+			);
+		}
+		if ( ! $store && $this->subdomain_taken_by_site( $subdomain ) ) {
+			return new \WP_Error( 'esm_subdomain_taken', __( 'That website address is already taken.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+
+		$type    = ! empty( $definition['type_slug'] ) ? $this->website_types->get_type_by_slug( $definition['type_slug'] ) : null;
+		$plan_id = null;
+		foreach ( $this->plans->get_plans( false, true ) as $plan ) {
+			$plan_id = (int) $plan->id; // Last active plan = top tier, display only.
+		}
+		$metadata = array(
+			'created_via'   => 'demo_seeder',
+			'demo_template' => $template_slug,
+			'answers'       => $answers,
+		);
+		if ( $store ) {
+			$this->repository->update_store(
+				(int) $store->id,
+				array(
+					'name'            => $definition['business_name'],
+					'template_slug'   => $template_slug,
+					'website_type_id' => $type ? (int) $type->id : $store->website_type_id,
+					'plan_id'         => $plan_id,
+					'status'          => 'provisioning',
+					'metadata_json'   => wp_json_encode( $metadata ),
+				)
+			);
+			$store_id = (int) $store->id;
+		} else {
+			$store_id = $this->repository->insert_store(
+				array(
+					'blog_id'            => null,
+					'owner_id'           => get_current_user_id(),
+					'name'               => $definition['business_name'],
+					'subdomain'          => $subdomain,
+					'plan_id'            => $plan_id,
+					'subscription_id'    => null,
+					'website_type_id'    => $type ? (int) $type->id : null,
+					'template_slug'      => $template_slug,
+					'provisioning_key'   => 'demo-' . $template_slug,
+					'status'             => 'provisioning',
+					'metadata_json'      => wp_json_encode( $metadata ),
+				)
+			);
+			if ( ! $store_id ) {
+				return new \WP_Error( 'esm_store_create_failed', __( 'The website record could not be created.', 'ecommerce-saas-manager' ), array( 'status' => 500 ) );
+			}
+		}
+
+		$job = $this->queue_job( $store_id, $answers );
+		if ( is_wp_error( $job ) ) {
+			return $job;
+		}
+		if ( $run_now ) {
+			$result = $this->process_job( (int) $job->id );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			$job = $this->repository->get_job( (int) $job->id );
+		} else {
+			$this->schedule_job( (int) $job->id );
+		}
+		if ( $this->logger ) {
+			$this->logger->audit(
+				'website.demo_seeded',
+				'Template demo site seeding queued.',
+				array(
+					'store_id'  => $store_id,
+					'job_id'    => (int) $job->id,
+					'subdomain' => $subdomain,
+					'template'  => $template_slug,
+				)
+			);
+		}
+		return array(
+			'store' => $this->format_store( $this->repository->get_store( $store_id ) ),
+			'job'   => $this->format_job( $job ),
+		);
+	}
+
+	/**
+	 * Adopt an existing site (no store row) as a template demo
+	 * record. Content is not reprovisioned; caller refreshes info.
+	 *
+	 * @param array $definition Demo definition.
+	 * @param int   $blog_id    Existing site ID.
+	 * @param array $answers    Provisioning answers.
+	 * @return array|WP_Error {store, job}
+	 */
+	public function adopt_demo_site( $definition, $blog_id, $answers ) {
+		if ( ! $this->current_user_is_platform_admin() ) {
+			return new \WP_Error( 'esm_demo_forbidden', __( 'Only a platform admin can seed demo sites.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+		$existing = $this->repository->get_store_by_blog_id( (int) $blog_id );
+		if ( $existing ) {
+			return array( 'store' => $this->format_store( $existing ), 'job' => null );
+		}
+		$type     = ! empty( $definition['type_slug'] ) ? $this->website_types->get_type_by_slug( $definition['type_slug'] ) : null;
+		$store_id = $this->repository->insert_store(
+			array(
+				'blog_id'          => (int) $blog_id,
+				'owner_id'         => get_current_user_id(),
+				'name'             => $definition['business_name'],
+				'subdomain'        => $definition['subdomain'],
+				'plan_id'          => null,
+				'subscription_id'  => null,
+				'website_type_id'  => $type ? (int) $type->id : null,
+				'template_slug'    => $definition['template_slug'],
+				'provisioning_key' => 'demo-' . $definition['template_slug'],
+				'status'           => 'published',
+				'published_at'     => gmdate( 'Y-m-d H:i:s' ),
+				'metadata_json'    => wp_json_encode(
+					array(
+						'created_via'   => 'demo_seeder_adopted',
+						'demo_template' => $definition['template_slug'],
+						'answers'       => $this->strip_secrets( is_array( $answers ) ? $answers : array() ),
+					)
+				),
+			)
+		);
+		if ( ! $store_id ) {
+			return new \WP_Error( 'esm_store_create_failed', __( 'The website record could not be created.', 'ecommerce-saas-manager' ), array( 'status' => 500 ) );
+		}
+		return array(
+			'store' => $this->format_store( $this->repository->get_store( $store_id ) ),
+			'job'   => null,
+		);
+	}
+
+	/**
 	 * Whether a subdomain already maps to a multisite site.
 	 *
 	 * @param string $subdomain Label.
@@ -1246,11 +1422,14 @@ class WebsiteProvisioningService {
 		if ( ! get_userdata( (int) $store->owner_id ) ) {
 			throw new \RuntimeException( __( 'The business owner account no longer exists.', 'ecommerce-saas-manager' ) );
 		}
+		// Template demo sites are platform showcases with no
+		// subscription: skip entitlement + quota for them only.
+		$is_demo      = self::is_demo_store( $store );
 		$subscription = $store->subscription_id ? $this->subscriptions->get( (int) $store->subscription_id ) : null;
-		if ( ! $subscription || ! $this->entitlements->subscription_is_entitled( $subscription ) ) {
+		if ( ! $is_demo && ( ! $subscription || ! $this->entitlements->subscription_is_entitled( $subscription ) ) ) {
 			throw new \RuntimeException( __( 'The subscription is not active. Renew it before generating the website.', 'ecommerce-saas-manager' ) );
 		}
-		$limit = $this->plan_limit_value( $store, 'websites' );
+		$limit = $is_demo ? null : $this->plan_limit_value( $store, 'websites' );
 		$count = $this->repository->count_stores( (int) $store->owner_id, self::$quota_statuses );
 		if ( null !== $limit && $count > $limit ) {
 			throw new \RuntimeException( __( 'Your plan website limit has been reached. Upgrade your plan or purchase an add-on.', 'ecommerce-saas-manager' ) );
@@ -1268,7 +1447,8 @@ class WebsiteProvisioningService {
 		$ctx['manifest'] = TemplatePackage::manifest( $store->template_slug );
 		return array(
 			'owner_id'        => (int) $store->owner_id,
-			'subscription_id' => (int) $subscription->id,
+			'subscription_id' => $subscription ? (int) $subscription->id : null,
+			'demo'            => $is_demo,
 			'website_limit'   => $limit,
 			'website_count'   => $count,
 		);

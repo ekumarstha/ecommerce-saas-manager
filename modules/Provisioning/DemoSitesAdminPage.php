@@ -1,0 +1,559 @@
+<?php
+/**
+ * Template demo sites (Network Admin > System Manager > Template
+ * Demo Sites).
+ *
+ * One public demo store per bundled template, e.g. the
+ * fashion-modern template lives at fashionmodern.shopeyai.com as
+ * "Fashion Modern". Seeding is idempotent: a missing demo is
+ * created through the normal provisioning job (sample products,
+ * banner, testimonials, FAQ, newsletter, About/Contact/policies),
+ * an existing demo only gets its name/info refreshed, and a
+ * subdomain owned by somebody else is reported as a conflict and
+ * never touched. Demo stores carry no subscription (platform
+ * showcases, not billable customers), so they never consume an
+ * owner's plan quota.
+ *
+ * @package EcommerceSaasManager\Modules\Provisioning
+ */
+
+namespace EcommerceSaasManager\Modules\Provisioning;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Demo site seeder + admin page.
+ */
+class DemoSitesAdminPage {
+
+	const PAGE_SLUG = 'saas-demo-sites';
+
+	/** @var WebsiteProvisioningService */
+	private $provisioning;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param WebsiteProvisioningService $provisioning Provisioning service.
+	 */
+	public function __construct( WebsiteProvisioningService $provisioning ) {
+		$this->provisioning = $provisioning;
+	}
+
+	// -----------------------------------------------------------------
+	// Pure helpers (unit-tested without WordPress).
+	// -----------------------------------------------------------------
+
+	/**
+	 * Demo subdomain label for a template slug: hyphens removed,
+	 * e.g. fashion-modern -> fashionmodern (pure).
+	 *
+	 * @param string $template_slug Template slug.
+	 * @return string
+	 */
+	public static function subdomain_for( $template_slug ) {
+		return str_replace( '-', '', strtolower( trim( (string) $template_slug ) ) );
+	}
+
+	/**
+	 * Demo business/site name for a template slug, e.g.
+	 * fashion-modern -> Fashion Modern (pure).
+	 *
+	 * @param string $template_slug Template slug.
+	 * @return string
+	 */
+	public static function business_name_for( $template_slug ) {
+		$words = array_filter( explode( '-', strtolower( trim( (string) $template_slug ) ) ) );
+		return implode( ' ', array_map( 'ucfirst', $words ) );
+	}
+
+	/**
+	 * Footer copyright line for a demo (pure).
+	 *
+	 * @param string $business_name Business name.
+	 * @param int    $year          Copyright year.
+	 * @return string
+	 */
+	public static function copyright_line( $business_name, $year ) {
+		return '© ' . (int) $year . ' ' . trim( (string) $business_name ) . '. All rights reserved. Powered by Shopeyai.com - Your eCommerce Website Builder with AI';
+	}
+
+	/**
+	 * Onboarding website-type slug for a registry website_type (pure).
+	 *
+	 * @param string $website_type Registry website_type value.
+	 * @return string
+	 */
+	public static function type_slug_for( $website_type ) {
+		$map = array(
+			'general'    => 'general-ecommerce',
+			'restaurant' => 'restaurant',
+			'fashion'    => 'fashion',
+			'grocery'    => 'grocery',
+			'digital'    => 'digital-products',
+			'sports'     => 'sports-fitness',
+		);
+		$website_type = strtolower( trim( (string) $website_type ) );
+		return isset( $map[ $website_type ] ) ? $map[ $website_type ] : $website_type;
+	}
+
+	/**
+	 * Demo definitions from the bundled template registry.
+	 *
+	 * @return array[] Each: template_slug, registry_name, website_type,
+	 *                 type_slug, subdomain, business_name.
+	 */
+	public static function definitions() {
+		$definitions = array();
+		$registry    = null;
+		$path        = TemplatePackage::base_dir() . 'registry.json';
+		if ( is_file( $path ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local bundled file.
+			$decoded  = json_decode( (string) file_get_contents( $path ), true );
+			$registry = is_array( $decoded ) && isset( $decoded['templates'] ) && is_array( $decoded['templates'] )
+				? $decoded['templates'] : null;
+		}
+		if ( null === $registry ) {
+			$registry = array();
+			foreach ( TemplatePackage::available_slugs() as $slug ) {
+				$registry[] = array( 'id' => $slug, 'name' => self::business_name_for( $slug ), 'website_type' => '' );
+			}
+		}
+		foreach ( $registry as $template ) {
+			$slug = isset( $template['id'] ) ? sanitize_title( (string) $template['id'] ) : '';
+			if ( '' === $slug || ! TemplatePackage::exists( $slug ) ) {
+				continue;
+			}
+			$definitions[] = array(
+				'template_slug' => $slug,
+				'registry_name' => isset( $template['name'] ) ? (string) $template['name'] : self::business_name_for( $slug ),
+				'website_type'  => isset( $template['website_type'] ) ? (string) $template['website_type'] : '',
+				'type_slug'     => self::type_slug_for( isset( $template['website_type'] ) ? $template['website_type'] : '' ),
+				'subdomain'     => self::subdomain_for( $slug ),
+				'business_name' => self::business_name_for( $slug ),
+			);
+		}
+		return $definitions;
+	}
+
+	/**
+	 * Provisioning answers for one demo definition.
+	 *
+	 * @param array $definition Demo definition.
+	 * @return array
+	 */
+	public static function answers_for( $definition ) {
+		$name      = $definition['business_name'];
+		$subdomain = $definition['subdomain'];
+		$network   = function_exists( 'get_network' ) ? get_network() : null;
+		$domain    = $network && ! empty( $network->domain ) ? $network->domain : 'shopeyai.com';
+		return array(
+			'business_name'        => $name,
+			'legal_business_name'  => $name,
+			'business_description' => $name . ' — a ready-to-go demo store built with Shopeyai.com, the eCommerce Website Builder with AI.',
+			'business_email'       => 'hello@' . $subdomain . '.' . $domain,
+			'support_email'        => 'hello@' . $subdomain . '.' . $domain,
+			'business_phone'       => '(626) 679-1860',
+			'business_address'     => '123 Main Street',
+			'business_city'        => 'Los Angeles',
+			'business_state'       => 'California',
+			'business_postcode'    => '90001',
+			'business_country'     => 'US',
+			'business_timezone'    => 'America/Los_Angeles',
+			'business_hours'       => "Monday - Saturday: 9:00 AM - 8:00 PM\nSunday: Closed",
+			'store_currency'       => 'USD',
+			'selling_locations'    => 'country',
+			'shipping_methods'     => array( 'free_shipping' ),
+			'payment_methods'      => array( 'cash_on_delivery' ),
+			'subdomain'            => $subdomain,
+			'template_slug'        => $definition['template_slug'],
+			'demo_template'        => $definition['template_slug'],
+		);
+	}
+
+	// -----------------------------------------------------------------
+	// Seeding.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Current state of one demo: store row, site, job, status label.
+	 *
+	 * @param array $definition Demo definition.
+	 * @return array
+	 */
+	public function status_for( $definition ) {
+		$repository = $this->provisioning->repository();
+		$store      = $repository->get_store_by_subdomain( $definition['subdomain'] );
+		$site       = null;
+		if ( is_multisite() ) {
+			$network = get_network();
+			$site    = get_site_by_path( $definition['subdomain'] . '.' . $network->domain, '/' );
+		}
+		$job    = $store ? $repository->get_latest_job_for_store( (int) $store->id ) : null;
+		$status = 'missing';
+		if ( $store && $store->blog_id ) {
+			$status = 'published' === $store->status ? 'live' : (string) $store->status;
+		} elseif ( $store ) {
+			$status = $job ? 'job_' . $job->status : (string) $store->status;
+		} elseif ( $site ) {
+			$status = 'site_only';
+		}
+		return array(
+			'definition' => $definition,
+			'store'      => $store,
+			'site'       => $site,
+			'job'        => $job,
+			'status'     => $status,
+			'url'        => $store ? $this->provisioning->store_url( $store ) : 'https://' . $definition['subdomain'] . '.' . ( is_multisite() ? get_network()->domain : 'shopeyai.com' ) . '/',
+		);
+	}
+
+	/**
+	 * Whether an existing store/site may be refreshed as this demo:
+	 * it is already marked as this template's demo, or it belongs to
+	 * the current platform admin. Anything else is a conflict.
+	 *
+	 * @param array       $definition Demo definition.
+	 * @param object|null $store      Existing store row.
+	 * @param object|null $site       Existing multisite site.
+	 * @return bool
+	 */
+	private function may_refresh( $definition, $store, $site ) {
+		if ( $store ) {
+			$metadata = json_decode( (string) $store->metadata_json, true );
+			if ( is_array( $metadata ) && isset( $metadata['demo_template'] )
+				&& $definition['template_slug'] === $metadata['demo_template'] ) {
+				return true;
+			}
+			return (int) $store->owner_id === get_current_user_id();
+		}
+		if ( $site ) {
+			switch_to_blog( (int) $site->blog_id );
+			$marker = (string) get_option( 'saas_demo_template', '' );
+			restore_current_blog();
+			return $definition['template_slug'] === $marker;
+		}
+		return true;
+	}
+
+	/**
+	 * Create or refresh one demo site. Idempotent.
+	 *
+	 * @param array $definition   Demo definition.
+	 * @param bool  $run_now      Run provisioning synchronously (single
+	 *                            demo) instead of queueing (all demos).
+	 * @return array {template_slug, subdomain, business_name, action, status, url, message}
+	 */
+	public function seed_one( $definition, $run_now = false ) {
+		$result = array(
+			'template_slug' => $definition['template_slug'],
+			'subdomain'     => $definition['subdomain'],
+			'business_name' => $definition['business_name'],
+			'action'        => 'none',
+			'status'        => 'missing',
+			'url'           => '',
+			'message'       => '',
+		);
+		if ( ! current_user_can( 'manage_network' ) ) {
+			$result['action']  = 'forbidden';
+			$result['message'] = __( 'Only a platform admin can seed demo sites.', 'ecommerce-saas-manager' );
+			return $result;
+		}
+
+		$state = $this->status_for( $definition );
+		$store = $state['store'];
+		$site  = $state['site'];
+		$result['url'] = $state['url'];
+
+		if ( ( $store || $site ) && ! $this->may_refresh( $definition, $store, $site ) ) {
+			$result['action']  = 'conflict';
+			$result['status']  = $state['status'];
+			$result['message'] = __( 'Subdomain already belongs to another store; left untouched.', 'ecommerce-saas-manager' );
+			return $result;
+		}
+
+		// Existing live demo: refresh name/info only, never reprovision
+		// over its content or products.
+		if ( $store && $store->blog_id && get_site( (int) $store->blog_id )
+			&& in_array( $store->status, array( 'published', 'active', 'preview' ), true ) ) {
+			$this->refresh_info( $definition, (int) $store->blog_id );
+			$this->provisioning->repository()->update_store(
+				(int) $store->id,
+				array(
+					'name'          => $definition['business_name'],
+					'template_slug' => $definition['template_slug'],
+				)
+			);
+			$result['action']  = 'updated';
+			$result['status']  = $state['status'];
+			$result['message'] = __( 'Existing demo: name and store info refreshed.', 'ecommerce-saas-manager' );
+			return $result;
+		}
+
+		// Site exists without a store row (e.g. created by hand):
+		// adopt it as the demo record, refresh info only.
+		if ( ! $store && $site ) {
+			$created = $this->provisioning->adopt_demo_site( $definition, (int) $site->blog_id, self::answers_for( $definition ) );
+			if ( is_wp_error( $created ) ) {
+				$result['action']  = 'error';
+				$result['message'] = $created->get_error_message();
+				return $result;
+			}
+			$this->refresh_info( $definition, (int) $site->blog_id );
+			$result['action']  = 'adopted';
+			$result['status']  = 'live';
+			$result['message'] = __( 'Existing site adopted as demo; name and store info refreshed.', 'ecommerce-saas-manager' );
+			return $result;
+		}
+
+		// Missing (or a store record whose provisioning never finished):
+		// create/queue through the normal provisioning job.
+		$created = $this->provisioning->create_demo_store( $definition, self::answers_for( $definition ), $run_now );
+		if ( is_wp_error( $created ) ) {
+			$result['action']  = 'error';
+			$result['status']  = $state['status'];
+			$result['message'] = $created->get_error_message();
+			return $result;
+		}
+		$fresh            = $this->status_for( $definition );
+		$result['action'] = $store ? 'requeued' : 'created';
+		$result['status'] = $fresh['status'];
+		$result['url']    = $fresh['url'];
+		if ( $fresh['store'] && $fresh['store']->blog_id ) {
+			$this->refresh_info( $definition, (int) $fresh['store']->blog_id );
+		}
+		$result['message'] = $run_now
+			? __( 'Provisioning run finished; check the status.', 'ecommerce-saas-manager' )
+			: __( 'Provisioning queued in the background.', 'ecommerce-saas-manager' );
+		return $result;
+	}
+
+	/**
+	 * Seed every demo (queued in the background, one job each).
+	 *
+	 * @return array[] Per-demo results.
+	 */
+	public function seed_all() {
+		$results = array();
+		foreach ( self::definitions() as $definition ) {
+			$results[] = $this->seed_one( $definition, false );
+		}
+		return $results;
+	}
+
+	/**
+	 * Refresh a demo site's name/info in place: title, description,
+	 * business options, Woo store address, footer copyright line.
+	 * Content and products are not touched.
+	 *
+	 * @param array $definition Demo definition.
+	 * @param int   $blog_id    Site ID.
+	 */
+	private function refresh_info( $definition, $blog_id ) {
+		$answers = self::answers_for( $definition );
+		switch_to_blog( $blog_id );
+		try {
+			update_option( 'blogname', $definition['business_name'] );
+			update_option( 'blogdescription', $answers['business_description'] );
+			update_option( 'saas_demo_template', $definition['template_slug'] );
+			update_option( 'saas_business_name', $definition['business_name'] );
+			update_option( 'saas_business_phone', $answers['business_phone'] );
+			update_option( 'saas_business_email', $answers['business_email'] );
+			update_option(
+				'saas_business_address',
+				$answers['business_address'] . ', ' . $answers['business_city'] . ', ' . $answers['business_state'] . ' ' . $answers['business_postcode'] . ', ' . $answers['business_country']
+			);
+			update_option( 'saas_business_hours', $answers['business_hours'] );
+			$record = get_option( 'ecommerce_saas_manager_business_info', array() );
+			$record = is_array( $record ) ? $record : array();
+			update_option(
+				'ecommerce_saas_manager_business_info',
+				array_merge(
+					$record,
+					array(
+						'business_name'        => $definition['business_name'],
+						'legal_business_name'  => $definition['business_name'],
+						'business_description' => $answers['business_description'],
+						'business_email'       => $answers['business_email'],
+						'support_email'        => $answers['support_email'],
+						'business_phone'       => $answers['business_phone'],
+						'business_address'     => $answers['business_address'],
+						'business_city'        => $answers['business_city'],
+						'business_state'       => $answers['business_state'],
+						'business_postcode'    => $answers['business_postcode'],
+						'business_country'     => $answers['business_country'],
+						'business_hours'       => $answers['business_hours'],
+					)
+				)
+			);
+			update_option( 'woocommerce_store_address', $answers['business_address'] );
+			update_option( 'woocommerce_store_city', $answers['business_city'] );
+			update_option( 'woocommerce_store_postcode', $answers['business_postcode'] );
+			update_option( 'woocommerce_default_country', 'US:CA' );
+			$this->refresh_footer_copyright( $definition );
+		} finally {
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Make the footer template part carry this demo's exact
+	 * copyright + powered-by line. Runs in the demo site context.
+	 *
+	 * @param array $definition Demo definition.
+	 */
+	private function refresh_footer_copyright( $definition ) {
+		$line   = self::copyright_line( $definition['business_name'], (int) gmdate( 'Y' ) );
+		$linked = '© ' . (int) gmdate( 'Y' ) . ' ' . $definition['business_name']
+			. '. All rights reserved. Powered by <a href="https://shopeyai.com/">Shopeyai.com</a> - Your eCommerce Website Builder with AI';
+		$parts  = get_posts(
+			array(
+				'post_type'      => 'wp_template_part',
+				'post_status'    => 'publish',
+				'name'           => 'footer',
+				'posts_per_page' => 1,
+			)
+		);
+		if ( ! $parts ) {
+			return;
+		}
+		$part    = $parts[0];
+		$content = (string) $part->post_content;
+		if ( false !== strpos( $content, $line ) || false !== strpos( $content, $linked ) ) {
+			return;
+		}
+		// Replace any existing copyright / powered-by paragraph text.
+		$updated = preg_replace(
+			'#©[^<]*(?:All rights reserved\.?)?(?:\s*Powered by[^<]*)?#u',
+			$linked,
+			$content,
+			1
+		);
+		if ( null === $updated || $updated === $content ) {
+			$updated = $content . "\n<!-- wp:paragraph -->\n<p class=\"has-text-align-center has-small-font-size\">" . $linked . "</p>\n<!-- /wp:paragraph -->\n";
+		}
+		wp_update_post(
+			array(
+				'ID'           => (int) $part->ID,
+				'post_content' => wp_slash( $updated ),
+			)
+		);
+	}
+
+	// -----------------------------------------------------------------
+	// Admin page.
+	// -----------------------------------------------------------------
+
+	/**
+	 * Handle seed actions (admin_init).
+	 */
+	public function handle_actions() {
+		if ( ! is_network_admin() || empty( $_POST['esm_demo_action'] ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_network' ) ) {
+			return;
+		}
+		check_admin_referer( 'esm_demo_sites' );
+		$action  = sanitize_key( wp_unslash( $_POST['esm_demo_action'] ) );
+		$results = array();
+		if ( 'seed_all' === $action ) {
+			$results = $this->seed_all();
+		} elseif ( 'seed_one' === $action ) {
+			$slug = isset( $_POST['template_slug'] ) ? sanitize_title( wp_unslash( $_POST['template_slug'] ) ) : '';
+			foreach ( self::definitions() as $definition ) {
+				if ( $slug === $definition['template_slug'] ) {
+					$results[] = $this->seed_one( $definition, true );
+					break;
+				}
+			}
+		}
+		set_transient( 'esm_demo_sites_results_' . get_current_user_id(), $results, 10 * MINUTE_IN_SECONDS );
+		wp_safe_redirect( network_admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&seeded=1' ) );
+		exit;
+	}
+
+	/**
+	 * Render the Template Demo Sites page.
+	 */
+	public function render() {
+		if ( ! current_user_can( 'manage_network' ) ) {
+			wp_die( esc_html__( 'You do not have permission to view this page.', 'ecommerce-saas-manager' ) );
+		}
+		$definitions = self::definitions();
+		$results     = get_transient( 'esm_demo_sites_results_' . get_current_user_id() );
+		$by_slug     = array();
+		if ( is_array( $results ) ) {
+			foreach ( $results as $row ) {
+				$by_slug[ $row['template_slug'] ] = $row;
+			}
+		}
+		$network_domain = is_multisite() ? get_network()->domain : 'shopeyai.com';
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Template Demo Sites', 'ecommerce-saas-manager' ); ?></h1>
+			<p>
+				<?php
+				printf(
+					/* translators: %d: number of templates. */
+					esc_html__( 'One public demo store per template (%d total), e.g. fashionmodern.%s as "Fashion Modern" with sample products, banner, testimonials, FAQ, newsletter, About/Contact and policies. Seeding is idempotent: existing demos only get name/info refreshed, and a subdomain owned by another store is reported and left untouched.', 'ecommerce-saas-manager' ),
+					count( $definitions ),
+					esc_html( $network_domain )
+				);
+				?>
+			</p>
+			<form method="post" style="margin:12px 0;">
+				<?php wp_nonce_field( 'esm_demo_sites' ); ?>
+				<button type="submit" name="esm_demo_action" value="seed_all" class="button button-primary">
+					<?php esc_html_e( 'Create / update all demo sites', 'ecommerce-saas-manager' ); ?>
+				</button>
+				<span class="description"><?php esc_html_e( 'New demos are provisioned in the background; refresh this page to watch status. Use a row button to run one demo immediately.', 'ecommerce-saas-manager' ); ?></span>
+			</form>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'Template', 'ecommerce-saas-manager' ); ?></th>
+						<th><?php esc_html_e( 'Demo site', 'ecommerce-saas-manager' ); ?></th>
+						<th><?php esc_html_e( 'Business name', 'ecommerce-saas-manager' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
+						<th><?php esc_html_e( 'Last action', 'ecommerce-saas-manager' ); ?></th>
+						<th><?php esc_html_e( 'Action', 'ecommerce-saas-manager' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $definitions as $definition ) : ?>
+					<?php $state = $this->status_for( $definition ); ?>
+					<tr>
+						<td><strong><?php echo esc_html( $definition['registry_name'] ); ?></strong><br><code><?php echo esc_html( $definition['template_slug'] ); ?></code></td>
+						<td><a href="<?php echo esc_url( $state['url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $definition['subdomain'] . '.' . $network_domain ); ?></a></td>
+						<td><?php echo esc_html( $definition['business_name'] ); ?></td>
+						<td><?php echo esc_html( $state['status'] ); ?></td>
+						<td>
+							<?php
+							if ( isset( $by_slug[ $definition['template_slug'] ] ) ) {
+								$row = $by_slug[ $definition['template_slug'] ];
+								echo esc_html( $row['action'] . ' — ' . $row['message'] );
+							} else {
+								echo '—';
+							}
+							?>
+						</td>
+						<td>
+							<form method="post">
+								<?php wp_nonce_field( 'esm_demo_sites' ); ?>
+								<input type="hidden" name="template_slug" value="<?php echo esc_attr( $definition['template_slug'] ); ?>">
+								<button type="submit" name="esm_demo_action" value="seed_one" class="button">
+									<?php esc_html_e( 'Create / update', 'ecommerce-saas-manager' ); ?>
+								</button>
+							</form>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+}

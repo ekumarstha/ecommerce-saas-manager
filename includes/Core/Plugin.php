@@ -58,6 +58,7 @@ use EcommerceSaasManager\Modules\Provisioning\SampleVariations;
 use EcommerceSaasManager\Modules\Provisioning\TemplatePackage;
 use EcommerceSaasManager\Modules\Provisioning\ProvisioningRestController;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
+use EcommerceSaasManager\Modules\Provisioning\DemoSitesAdminPage;
 use EcommerceSaasManager\Modules\Provisioning\WebsitesAdminPage;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionService;
@@ -623,7 +624,9 @@ final class Plugin {
 		$network_list_columns->register();
 
 		$email_templates_admin = new EmailTemplatesAdminPage();
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin );
+		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
+		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin );
 		$this->rest       = new RestController( $this );
 
 		// Color pattern enforcement for already-provisioned stores:

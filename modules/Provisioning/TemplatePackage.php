@@ -210,6 +210,14 @@ class TemplatePackage {
 
 		$name = isset( $clean['business_name'] ) ? $clean['business_name'] : '';
 		if ( '' !== $name ) {
+			// Footer copyright placeholder gets the real year + name,
+			// e.g. "© 2026 Fashion Modern. All rights reserved."
+			$year    = ! empty( $clean['copyright_year'] ) ? (int) $clean['copyright_year'] : (int) gmdate( 'Y' );
+			$content = preg_replace(
+				'#©\s*(?:\d{4}\s*)?Your Business Name#u',
+				'© ' . $year . ' ' . $name,
+				$content
+			);
 			$content = str_replace(
 				array( 'Welcome to Our Store', 'Welcome to Our Restaurant', 'Your Business Name' ),
 				array( 'Welcome to ' . $name, 'Welcome to ' . $name, $name ),

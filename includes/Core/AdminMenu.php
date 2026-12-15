@@ -89,6 +89,7 @@ use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlansAdminPage;
+use EcommerceSaasManager\Modules\Provisioning\DemoSitesAdminPage;
 use EcommerceSaasManager\Modules\Provisioning\WebsitesAdminPage;
 use EcommerceSaasManager\Modules\Onboarding\OnboardingAdminPage;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionsAdminPage;
@@ -125,6 +126,7 @@ class AdminMenu {
 		'saas-owners'                => 'Business Owners',
 		'saas-customers'             => 'Customers',
 		'saas-website-types'         => 'Website Types',
+		'saas-demo-sites'            => 'Template Demo Sites',
 		'saas-website-type-add'      => 'Add Website Type',
 		'saas-business-categories'   => 'Business Categories',
 		'saas-business-subcategories' => 'Business Subcategories',
@@ -228,6 +230,13 @@ class AdminMenu {
 	private $logs_admin;
 
 	/**
+	 * Template demo sites admin page.
+	 *
+	 * @var DemoSitesAdminPage|null
+	 */
+	private $demo_sites_admin;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin             $plugin      Plugin instance.
@@ -237,7 +246,7 @@ class AdminMenu {
 	 * @param CustomersAdminPage|null $customers_admin Customers admin page.
 	 * @param WebsitesAdminPage|null  $websites_admin Websites admin page.
 	 */
-	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null, $email_templates_admin = null, $logs_admin = null ) {
+	public function __construct( Plugin $plugin, $plans_admin = null, $billing_admin_pages = array(), $builder_admin_pages = array(), $customers_admin = null, $websites_admin = null, $email_templates_admin = null, $logs_admin = null, $demo_sites_admin = null ) {
 		$this->plugin              = $plugin;
 		$this->plans_admin         = $plans_admin;
 		$this->billing_admin_pages = $billing_admin_pages;
@@ -246,6 +255,7 @@ class AdminMenu {
 		$this->websites_admin      = $websites_admin;
 		$this->email_templates_admin = $email_templates_admin;
 		$this->logs_admin            = $logs_admin;
+		$this->demo_sites_admin      = $demo_sites_admin;
 	}
 
 	/**
@@ -298,6 +308,8 @@ class AdminMenu {
 				$callback = array( $this->email_templates_admin, 'render' );
 			} elseif ( LogsAdminPage::PAGE_SLUG === $slug && $this->logs_admin ) {
 				$callback = array( $this->logs_admin, 'render' );
+			} elseif ( DemoSitesAdminPage::PAGE_SLUG === $slug && $this->demo_sites_admin ) {
+				$callback = array( $this->demo_sites_admin, 'render' );
 			}
 
 			// Hidden pages get a null parent: no sidebar entry, but the
