@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.76
+Stable tag: 1.20.77
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,9 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.77 =
+* Ready-to-go templates: rich About per website type, testimonials + FAQ on every homepage, realistic sample product descriptions, real per-type FAQ page content; bundled templates synced to Templates 1.6.11.
 
 = 1.20.76 =
 * Custom domain in owner dashboard: My Websites row shows Custom Domain / Add custom domain under the subdomain, opening a single left-info/right-form page. Check domain (RDAP registrar lookup; not-registered domains get register-at-any-registrar guidance), exact DNS table (A @ and A www to 179.236.86.215, copy buttons, www CNAME alternative), Add saves Pending DNS, Verify DNS checks A/CNAME records, Remove clears it. Safety: pending/unverified domains live only in store metadata — the default subdomain stays live/primary with no redirect and never breaks if DNS is not pointed; DNS-verified domains queue for server mapping + SSL and only become primary/active after that setup is marked ready. Network Admin Domains list shows the queue/status.

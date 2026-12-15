@@ -2,7 +2,7 @@
   "id": "fashion-modern",
   "name": "Shopeyai Modern Fashion",
   "description": "Shopeyai Modern Fashion template for building an online store with Shopeyai.",
-  "version": "1.1.6",
+  "version": "1.1.8",
   "website_type": "fashion",
   "categories": [
     "clothing",
@@ -32,15 +32,17 @@
     "saas-ecommerce-blocks"
   ],
   "required_blocks": [
-    "saas/hero-banner",
-    "saas/category-grid",
-    "saas/product-grid",
-    "saas/announcement-bar",
-    "saas/newsletter",
-    "saas/business-hours",
-    "saas/contact-info",
     "saas/account-icon",
-    "saas/cart-icon"
+    "saas/announcement-bar",
+    "saas/business-hours",
+    "saas/cart-icon",
+    "saas/category-grid",
+    "saas/contact-info",
+    "saas/faq",
+    "saas/hero-banner",
+    "saas/newsletter",
+    "saas/product-grid",
+    "saas/testimonials"
   ],
   "supported_api_version": "v1",
   "status": "active",

@@ -2,7 +2,7 @@
   "id": "digital-creator",
   "name": "Shopeyai Creator Digital Store",
   "description": "Shopeyai Creator Digital Store template for building an online store with Shopeyai.",
-  "version": "1.0.6",
+  "version": "1.0.8",
   "website_type": "digital",
   "categories": [
     "digital",
@@ -33,7 +33,9 @@
     "saas-ecommerce-blocks"
   ],
   "required_blocks": [
+    "saas/account-icon",
     "saas/announcement-bar",
+    "saas/cart-icon",
     "saas/category-grid",
     "saas/contact-form",
     "saas/contact-info",
@@ -43,9 +45,7 @@
     "saas/newsletter",
     "saas/product-grid",
     "saas/social-links",
-    "saas/testimonials",
-    "saas/account-icon",
-    "saas/cart-icon"
+    "saas/testimonials"
   ],
   "supported_api_version": "v1",
   "status": "active",

@@ -585,8 +585,52 @@ trait ContentSetupTrait {
 			case 'wishlist':
 				return "<!-- wp:paragraph -->\n<p>" . esc_html__( 'Products you save to your wishlist will appear here.', 'ecommerce-saas-manager' ) . "</p>\n<!-- /wp:paragraph -->\n";
 			case 'faq':
-				// Page title is the heading; no repeated content heading.
-				return "<!-- wp:paragraph -->\n<p>" . esc_html__( 'Add your most common customer questions and answers here.', 'ecommerce-saas-manager' ) . "</p>\n<!-- /wp:paragraph -->\n";
+				// Ready-to-go FAQ per website type (template slug).
+				$tpl = isset( $ctx['store']->template_slug ) ? (string) $ctx['store']->template_slug : '';
+				if ( false !== strpos( $tpl, 'restaurant' ) || false !== strpos( $tpl, 'pizza' ) || false !== strpos( $tpl, 'indian' ) ) {
+					$items = array(
+						array( 'question' => __( 'Do you offer pickup and delivery?', 'ecommerce-saas-manager' ), 'answer' => __( 'Pickup is available during business hours. Local delivery is offered on qualifying orders — see checkout for your area.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'Can you handle dietary requirements?', 'ecommerce-saas-manager' ), 'answer' => __( 'Tell us about allergies or dietary needs in your order notes and we will do our best to accommodate.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'Do you cater private events?', 'ecommerce-saas-manager' ), 'answer' => __( 'Yes, we cater celebrations of all sizes. Use our Contact Us page for a quote.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'What payment methods do you accept?', 'ecommerce-saas-manager' ), 'answer' => __( 'We accept the payment methods shown at checkout, including cash on delivery where available.', 'ecommerce-saas-manager' ) ),
+					);
+				} elseif ( false !== strpos( $tpl, 'grocery' ) ) {
+					$items = array(
+						array( 'question' => __( 'How fast is delivery?', 'ecommerce-saas-manager' ), 'answer' => __( 'Local delivery windows are shown at checkout. Order early for same-day slots where available.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'Is there a minimum order?', 'ecommerce-saas-manager' ), 'answer' => __( 'Minimums and free-delivery thresholds are shown in your cart and at checkout.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'What if an item is out of stock?', 'ecommerce-saas-manager' ), 'answer' => __( 'We will contact you about a substitution, or refund the item — your choice.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'How fresh are your products?', 'ecommerce-saas-manager' ), 'answer' => __( 'Produce and perishables are checked daily and packed carefully so they arrive fresh.', 'ecommerce-saas-manager' ) ),
+					);
+				} elseif ( false !== strpos( $tpl, 'digital' ) ) {
+					$items = array(
+						array( 'question' => __( 'How do I receive my download?', 'ecommerce-saas-manager' ), 'answer' => __( 'Download links appear right after checkout and are also emailed to you.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'Do I get future updates?', 'ecommerce-saas-manager' ), 'answer' => __( 'Yes — updates to products you own are free and available from your account.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'What license do I get?', 'ecommerce-saas-manager' ), 'answer' => __( 'Each product page states its license. Contact us if you need an extended license.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'What is your refund policy?', 'ecommerce-saas-manager' ), 'answer' => __( 'Please see our Refund Policy page for full details.', 'ecommerce-saas-manager' ) ),
+					);
+				} elseif ( false !== strpos( $tpl, 'sports' ) ) {
+					$items = array(
+						array( 'question' => __( 'Do you offer team orders?', 'ecommerce-saas-manager' ), 'answer' => __( 'Yes — team uniforms and custom gear with names, numbers and logos. Contact us for team pricing.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'How long does delivery take?', 'ecommerce-saas-manager' ), 'answer' => __( 'In-stock gear ships within 1–3 business days. Custom team orders take a little longer; we confirm timing before production.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'Can I return or exchange sizes?', 'ecommerce-saas-manager' ), 'answer' => __( 'Eligible non-custom items can be returned within 30 days under our Return Policy.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'How do I choose sizes?', 'ecommerce-saas-manager' ), 'answer' => __( 'Check the size options on each product page, or contact us and we will help with team sizing.', 'ecommerce-saas-manager' ) ),
+					);
+				} elseif ( false !== strpos( $tpl, 'fashion' ) ) {
+					$items = array(
+						array( 'question' => __( 'How do I find my size?', 'ecommerce-saas-manager' ), 'answer' => __( 'Each product page lists sizes and measurements. Between sizes? Contact us and we will help you choose.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'Can I exchange a size?', 'ecommerce-saas-manager' ), 'answer' => __( 'Yes — eligible items can be returned or exchanged within 30 days under our Return Policy.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'How long does delivery take?', 'ecommerce-saas-manager' ), 'answer' => __( 'Orders are processed within 1–3 business days; delivery options are shown at checkout.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'What payment methods do you accept?', 'ecommerce-saas-manager' ), 'answer' => __( 'We accept the payment methods shown at checkout, including cash on delivery where available.', 'ecommerce-saas-manager' ) ),
+					);
+				} else {
+					$items = array(
+						array( 'question' => __( 'How long does delivery take?', 'ecommerce-saas-manager' ), 'answer' => __( 'Orders are processed within 1–3 business days. Delivery time and shipping cost are shown at checkout before you pay.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'What is your return policy?', 'ecommerce-saas-manager' ), 'answer' => __( 'Eligible items can be returned within 30 days. See our Return Policy page for full details.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'What payment methods do you accept?', 'ecommerce-saas-manager' ), 'answer' => __( 'We accept the payment methods shown at checkout, including cash on delivery where available.', 'ecommerce-saas-manager' ) ),
+						array( 'question' => __( 'How can I contact you?', 'ecommerce-saas-manager' ), 'answer' => __( 'Use our Contact Us page or the contact details in the footer and we will reply as soon as we can.', 'ecommerce-saas-manager' ) ),
+					);
+				}
+				return '<!-- wp:saas/faq ' . wp_json_encode( array( 'heading' => __( 'Frequently Asked Questions', 'ecommerce-saas-manager' ), 'items' => $items ) ) . " /-->\n";
 			default:
 				// Legal drafts and any other page: owner-review starter.
 				// Page title is the heading; no repeated content heading.

@@ -2,7 +2,7 @@
   "id": "fashion-luxury",
   "name": "Shopeyai Luxury Fashion",
   "description": "Shopeyai Luxury Fashion template for building an online store with Shopeyai.",
-  "version": "1.1.6",
+  "version": "1.1.8",
   "website_type": "fashion",
   "categories": [
     "clothing",
@@ -32,20 +32,21 @@
     "saas-ecommerce-blocks"
   ],
   "required_blocks": [
+    "saas/account-icon",
     "saas/announcement-bar",
     "saas/business-hours",
+    "saas/cart-icon",
     "saas/category-grid",
     "saas/contact-form",
     "saas/contact-info",
+    "saas/faq",
     "saas/hero-banner",
     "saas/newsletter",
     "saas/product-carousel",
     "saas/product-grid",
     "saas/promo-banner",
     "saas/social-links",
-    "saas/testimonials",
-    "saas/account-icon",
-    "saas/cart-icon"
+    "saas/testimonials"
   ],
   "supported_api_version": "v1",
   "status": "active",

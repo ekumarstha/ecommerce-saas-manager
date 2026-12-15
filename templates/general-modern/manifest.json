@@ -2,7 +2,7 @@
   "id": "general-modern",
   "name": "Shopeyai Modern General Store",
   "description": "Shopeyai Modern General Store template for building an online store with Shopeyai.",
-  "version": "1.4.4",
+  "version": "1.4.6",
   "website_type": "general",
   "categories": [
     "general",
@@ -46,6 +46,7 @@
     "saas/product-search",
     "saas/promo-banner",
     "saas/social-links",
+    "saas/testimonials",
     "saas/trust-badges",
     "saas/wishlist-icon"
   ],
