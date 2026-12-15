@@ -456,3 +456,22 @@ body.esm-dash-no-scroll { overflow: hidden; }
 .esm-renew-pick{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .esm-renew-pick-item{display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid #e5e7eb;border-radius:14px;padding:14px 16px;color:inherit;text-decoration:none}
 .esm-renew-pick-item:hover{border-color:#0866f5;background:#eff6ff}
+
+/* Custom Domain page (v1.20.76): left info / right form. */
+.esm-domain-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.esm-domain-grid .card.esm-dash-card{margin-bottom:0;height:100%}
+.esm-domain-steps{padding-left:20px;line-height:1.6;color:var(--esm-muted)}
+.esm-domain-steps li{margin-bottom:8px}
+.esm-domain-current{background:#f4f7fc;border:1px solid var(--esm-border);border-radius:12px;padding:12px 14px;line-height:1.7}
+.esm-domain-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.esm-domain-actions form{margin:0}
+.esm-domain-result{background:#eef6ff;border:1px solid #c7defc;border-radius:12px;padding:12px 14px;margin:16px 0;line-height:1.55}
+.esm-domain-result p{margin:0}
+.esm-domain-form-card h4{color:var(--esm-navy);font-size:16px;font-weight:700;margin:18px 0 6px}
+.esm-domain-dns code{color:var(--esm-ink);font-weight:700}
+.esm-dash-custom-domain{color:var(--esm-muted)}
+.esm-dash-custom-domain a{font-weight:700}
+.esm-dash .badge.esm-dash-badge-pending_dns{background:#fff3d6;color:#8a5a00}
+.esm-dash .badge.esm-dash-badge-dns_verified,.esm-dash .badge.esm-dash-badge-awaiting_server{background:#e8f1fe;color:#0653c7}
+@media(max-width:991.98px){.esm-domain-grid{grid-template-columns:1fr}}
+@media(max-width:767.98px){.esm-domain-actions .btn{flex:1 1 auto}}

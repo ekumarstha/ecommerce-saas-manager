@@ -105,3 +105,37 @@
 	if (form) { form.addEventListener('change', refresh); }
 	refresh();
 })();
+
+/* Custom Domain (v1.20.76): copy DNS values, confirm remove. */
+(function () {
+	'use strict';
+	Array.prototype.forEach.call(document.querySelectorAll('[data-esm-copy]'), function (btn) {
+		btn.addEventListener('click', function () {
+			var value = btn.getAttribute('data-esm-copy') || '';
+			var done = function () {
+				var old = btn.textContent;
+				btn.textContent = 'Copied ✓';
+				setTimeout(function () { btn.textContent = old; }, 1600);
+			};
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(value).then(done, done);
+			} else {
+				var ta = document.createElement('textarea');
+				ta.value = value;
+				document.body.appendChild(ta);
+				ta.select();
+				try { document.execCommand('copy'); } catch (e) {}
+				document.body.removeChild(ta);
+				done();
+			}
+		});
+	});
+	Array.prototype.forEach.call(document.querySelectorAll('[data-esm-remove-domain]'), function (form) {
+		form.addEventListener('submit', function (event) {
+			var domain = form.getAttribute('data-domain') || 'this domain';
+			if (!window.confirm('Remove custom domain "' + domain + '"?\n\nYour store keeps working on its subdomain.')) {
+				event.preventDefault();
+			}
+		});
+	});
+})();

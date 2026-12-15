@@ -294,7 +294,7 @@ class OwnerDashboardShortcode {
 		if ( isset( $legacy[ $section ] ) ) {
 			$section = $legacy[ $section ];
 		}
-		if ( 'add-website' === $section ) {
+		if ( in_array( $section, array( 'add-website', 'custom-domain' ), true ) ) {
 			return $section;
 		}
 		return isset( $this->sections()[ $section ] ) ? $section : 'overview';
@@ -394,6 +394,7 @@ class OwnerDashboardShortcode {
 				$store['plan_name'] = $sub['plan_name'];
 			}
 			$store['expires_on'] = $this->store_expiry( $store, $sub );
+			$store['custom_domain_state'] = CustomDomainService::state_from_store( $row );
 			$store['is_expired']   = $sub
 				? in_array( $sub['status'], array( 'expired', 'cancelled' ), true )
 				: in_array( $store['status'], array( 'suspended', 'archived' ), true );
@@ -531,7 +532,7 @@ class OwnerDashboardShortcode {
 				</a>
 				<nav class="esm-dash-nav" aria-label="<?php esc_attr_e( 'Dashboard menu', 'ecommerce-saas-manager' ); ?>">
 					<?php foreach ( $this->sections() as $slug => $item ) : ?>
-						<?php $nav_active = $slug === $section || ( 'add-website' === $section && 'websites' === $slug ); ?>
+						<?php $nav_active = $slug === $section || ( in_array( $section, array( 'add-website', 'custom-domain' ), true ) && 'websites' === $slug ); ?>
 						<a class="esm-dash-nav-link<?php echo $nav_active ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( $slug ) ); ?>"<?php echo $nav_active ? ' aria-current="page"' : ''; ?>>
 							<span class="esm-dash-nav-icon" aria-hidden="true"><?php echo esc_html( $item[1] ); ?></span>
 							<?php echo esc_html( $item[0] ); ?>
@@ -635,6 +636,9 @@ class OwnerDashboardShortcode {
 							break;
 						case 'add-website':
 							$this->render_add_website( $data );
+							break;
+						case 'custom-domain':
+							$this->render_custom_domain( $data );
 							break;
 						case 'subscriptions':
 							$this->render_subscriptions( $data );
@@ -792,11 +796,21 @@ class OwnerDashboardShortcode {
 	 */
 	private function website_cell( $store ) {
 		$domain = preg_replace( '#^https?://#', '', rtrim( $store['url'], '/' ) );
+		$state  = ! empty( $store['custom_domain_state'] ) && is_array( $store['custom_domain_state'] ) ? $store['custom_domain_state'] : array();
+		$custom_url = $this->section_url( 'custom-domain', array( 'store_id' => (int) $store['id'] ) );
+		if ( ! empty( $state['domain'] ) ) {
+			$custom = '<br><small class="esm-dash-custom-domain">' . esc_html__( 'Custom Domain:', 'ecommerce-saas-manager' ) . ' <strong>' . esc_html( $state['domain'] ) . '</strong> '
+				. $this->badge( isset( $state['status'] ) ? $state['status'] : 'pending_dns', CustomDomainService::status_label( isset( $state['status'] ) ? $state['status'] : 'pending_dns' ) )
+				. ' <a href="' . esc_url( $custom_url ) . '">' . esc_html__( 'Manage', 'ecommerce-saas-manager' ) . '</a></small>';
+		} else {
+			$custom = '<br><small class="esm-dash-custom-domain">' . esc_html__( 'Custom Domain:', 'ecommerce-saas-manager' )
+				. ' <a href="' . esc_url( $custom_url ) . '">' . esc_html__( 'Add custom domain', 'ecommerce-saas-manager' ) . '</a></small>';
+		}
 		return '<div class="esm-dash-site-cell">'
 			. '<span class="esm-dash-site-thumb" aria-hidden="true">' . esc_html( $this->initials( $store['name'] ) ) . '</span>'
 			. '<span><strong>' . esc_html( $store['name'] ) . '</strong><br>'
 			. '<a href="' . esc_url( $store['url'] ) . '" target="_blank" rel="noopener">' . esc_html( $domain ) . ' ↗</a>'
-			. ( ! empty( $store['custom_domain'] ) ? '<br><small>' . esc_html( $store['custom_domain'] ) . '</small>' : '' )
+			. $custom
 			. '</span></div>';
 	}
 
@@ -842,7 +856,7 @@ class OwnerDashboardShortcode {
 						</thead>
 						<tbody>
 							<?php foreach ( $data['stores'] as $store ) : ?>
-								<tr data-esm-website-row data-search="<?php echo esc_attr( strtolower( $store['name'] . ' ' . $store['url'] ) ); ?>">
+								<tr data-esm-website-row data-search="<?php echo esc_attr( strtolower( $store['name'] . ' ' . $store['url'] . ' ' . ( ! empty( $store['custom_domain_state']['domain'] ) ? $store['custom_domain_state']['domain'] : '' ) ) ); ?>">
 									<td><?php echo $this->website_cell( $store ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
 									<td>
 										<?php
@@ -939,6 +953,209 @@ class OwnerDashboardShortcode {
 			</div>
 			<?php
 		}
+	}
+
+
+	/**
+	 * Custom Domain page (single page, left info / right form).
+	 *
+	 * Safety: until DNS is verified AND server mapping/SSL are
+	 * ready (status active), the default subdomain stays the
+	 * live primary address — no redirect, store never breaks
+	 * if the domain is not pointed.
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_custom_domain( $data ) {
+		$store_id = isset( $_GET['store_id'] ) ? absint( wp_unslash( $_GET['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing, ownership checked below.
+		$store    = null;
+		foreach ( $data['stores'] as $candidate ) {
+			if ( (int) $candidate['id'] === $store_id ) {
+				$store = $candidate;
+				break;
+			}
+		}
+		if ( ! $store && 1 === count( $data['stores'] ) ) {
+			$store = $data['stores'][0];
+		}
+		$this->page_head(
+			__( 'Custom Domain', 'ecommerce-saas-manager' ),
+			__( 'Connect your own domain to your store.', 'ecommerce-saas-manager' ),
+			'<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="' . esc_url( $this->section_url( 'websites' ) ) . '">' . esc_html__( '← My Websites', 'ecommerce-saas-manager' ) . '</a>'
+		);
+		if ( ! $store ) {
+			echo '<div class="card esm-dash-card"><p class="esm-dash-muted">' . esc_html__( 'Choose a website from My Websites first, then click Add custom domain under its subdomain.', 'ecommerce-saas-manager' ) . '</p></div>';
+			return;
+		}
+		$service    = new CustomDomainService( $this->provisioning->repository() );
+		$server_ip  = $service->server_ip();
+		$store_host = preg_replace( '#^https?://#', '', rtrim( $store['url'], '/' ) );
+		$state      = ! empty( $store['custom_domain_state'] ) && is_array( $store['custom_domain_state'] ) ? $store['custom_domain_state'] : array();
+		$saved      = ! empty( $state['domain'] ) ? $state['domain'] : '';
+		$status     = ! empty( $state['status'] ) ? $state['status'] : '';
+		$check      = get_user_meta( get_current_user_id(), 'esm_custom_domain_check_' . (int) $store['id'], true );
+		$check      = is_array( $check ) ? $check : array();
+		$lookup     = ! empty( $state['lookup'] ) && is_array( $state['lookup'] ) ? $state['lookup'] : ( ! empty( $check['lookup'] ) ? $check['lookup'] : array() );
+		$dns        = ! empty( $state['dns'] ) && is_array( $state['dns'] ) ? $state['dns'] : ( ! empty( $check['dns'] ) ? $check['dns'] : array() );
+		$input      = $saved ? $saved : ( ! empty( $check['domain'] ) ? $check['domain'] : '' );
+		$notice     = isset( $_GET['esm_notice'] ) ? sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only notice code.
+		$notices    = array(
+			'domain_invalid'   => array( 'warning', __( 'Enter a valid domain like yourstore.com (no https://, no path).', 'ecommerce-saas-manager' ) ),
+			'domain_taken'     => array( 'warning', __( 'That domain is already connected to another store.', 'ecommerce-saas-manager' ) ),
+			'domain_checked'   => array( 'info', __( 'Domain checked — see the result and DNS records below.', 'ecommerce-saas-manager' ) ),
+			'domain_saved'     => array( 'success', __( 'Custom domain saved as Pending DNS. Your store keeps working on its subdomain until DNS is verified and server setup is ready.', 'ecommerce-saas-manager' ) ),
+			'dns_verified'     => array( 'success', __( 'DNS verified. Server mapping + SSL setup is queued — your subdomain stays live until setup is ready, then the custom domain becomes primary.', 'ecommerce-saas-manager' ) ),
+			'dns_pending'      => array( 'warning', __( 'DNS is not pointing here yet. Add the records below at your domain provider, wait for DNS to update, then click Verify DNS again. Your store keeps working on its subdomain meanwhile.', 'ecommerce-saas-manager' ) ),
+			'domain_removed'   => array( 'success', __( 'Custom domain removed. Your store continues on its subdomain.', 'ecommerce-saas-manager' ) ),
+			'domain_not_found' => array( 'warning', __( 'Website not found.', 'ecommerce-saas-manager' ) ),
+		);
+		if ( isset( $notices[ $notice ] ) ) {
+			echo '<div class="alert alert-' . esc_attr( $notices[ $notice ][0] ) . '" role="alert">' . esc_html( $notices[ $notice ][1] ) . '</div>';
+		}
+		$dns_rows = array(
+			array( 'A', '@', $server_ip ),
+			array( 'A', 'www', $server_ip ),
+		);
+		?>
+		<div class="esm-domain-grid">
+			<div class="card esm-dash-card esm-domain-info">
+				<h3><?php esc_html_e( 'Enter your domain', 'ecommerce-saas-manager' ); ?></h3>
+				<p class="esm-dash-muted">
+					<?php
+					printf(
+						/* translators: 1: store name, 2: store subdomain. */
+						esc_html__( 'Connect your own domain to %1$s. Your current live address is %2$s and it keeps working until your custom domain is fully ready.', 'ecommerce-saas-manager' ),
+						esc_html( $store['name'] ),
+						esc_html( $store_host )
+					);
+					?>
+				</p>
+				<ol class="esm-domain-steps">
+					<li><?php esc_html_e( 'Enter your domain on the right and click Check domain.', 'ecommerce-saas-manager' ); ?></li>
+					<li><?php esc_html_e( 'If the domain is registered, we show your registrar/provider. Go to that provider\'s DNS settings and add the DNS records shown on the right.', 'ecommerce-saas-manager' ); ?></li>
+					<li><?php esc_html_e( 'If the domain is not registered, register it at any domain registrar/provider first, then add the same DNS records in that provider\'s DNS settings.', 'ecommerce-saas-manager' ); ?></li>
+					<li><?php esc_html_e( 'Click Add custom domain to save it, add the DNS records, then click Verify DNS.', 'ecommerce-saas-manager' ); ?></li>
+					<li><?php esc_html_e( 'After DNS is verified, we queue server mapping + SSL. Only then does the custom domain become primary — until then there is no redirect and your subdomain store never breaks.', 'ecommerce-saas-manager' ); ?></li>
+				</ol>
+				<p class="esm-domain-current">
+					<strong><?php esc_html_e( 'Current live address:', 'ecommerce-saas-manager' ); ?></strong>
+					<a href="<?php echo esc_url( $store['url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $store_host ); ?></a>
+					<?php if ( $saved ) : ?>
+						<br><strong><?php esc_html_e( 'Custom domain:', 'ecommerce-saas-manager' ); ?></strong>
+						<?php echo esc_html( $saved ); ?>
+						<?php echo $this->badge( $status ? $status : 'pending_dns', CustomDomainService::status_label( $status ? $status : 'pending_dns' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
+					<?php endif; ?>
+				</p>
+			</div>
+
+			<div class="card esm-dash-card esm-domain-form-card">
+				<h3><?php esc_html_e( 'Your domain', 'ecommerce-saas-manager' ); ?></h3>
+				<form method="post" action="<?php echo esc_url( $this->section_url( 'custom-domain', array( 'store_id' => (int) $store['id'] ) ) ); ?>">
+					<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
+					<?php wp_nonce_field( 'esm_custom_domain_' . (int) $store['id'] ); ?>
+					<label class="form-label" for="esm-custom-domain"><?php esc_html_e( 'Domain name', 'ecommerce-saas-manager' ); ?></label>
+					<input class="form-control" id="esm-custom-domain" name="custom_domain" type="text" inputmode="url" autocomplete="off" placeholder="yourstore.com" value="<?php echo esc_attr( $input ); ?>" required>
+					<div class="esm-domain-actions">
+						<button type="submit" name="esm_dashboard_action" value="custom_domain_check" class="btn btn-outline-secondary esm-dash-btn-ghost"><?php esc_html_e( 'Check domain', 'ecommerce-saas-manager' ); ?></button>
+						<button type="submit" name="esm_dashboard_action" value="custom_domain_add" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Add custom domain', 'ecommerce-saas-manager' ); ?></button>
+					</div>
+				</form>
+
+				<?php if ( $lookup ) : ?>
+					<div class="esm-domain-result" role="status">
+						<?php if ( isset( $lookup['registered'] ) && false === $lookup['registered'] ) : ?>
+							<p><strong><?php echo esc_html( $input ); ?></strong> — <?php esc_html_e( 'this domain is not registered yet. Register it at any domain registrar/provider, then add the DNS records below in that provider\'s DNS settings.', 'ecommerce-saas-manager' ); ?></p>
+						<?php elseif ( ! empty( $lookup['registered'] ) ) : ?>
+							<p><strong><?php echo esc_html( $input ); ?></strong> — <?php esc_html_e( 'this domain is registered.', 'ecommerce-saas-manager' ); ?>
+							<?php if ( ! empty( $lookup['registrar'] ) ) : ?>
+								<?php
+								printf(
+									/* translators: %s: registrar name. */
+									esc_html__( 'Registrar/provider: %s. Add this IP in your provider DNS settings using the records below.', 'ecommerce-saas-manager' ),
+									'<strong>' . esc_html( $lookup['registrar'] ) . '</strong>'
+								);
+								?>
+							<?php else : ?>
+								<?php esc_html_e( 'Add this IP in your domain provider\'s DNS settings using the records below.', 'ecommerce-saas-manager' ); ?>
+							<?php endif; ?>
+							</p>
+						<?php else : ?>
+							<p><strong><?php echo esc_html( $input ); ?></strong> — <?php esc_html_e( 'we could not confirm registration right now. If you own it, add the DNS records below at your provider; if not, register it at any registrar first, then add the same records.', 'ecommerce-saas-manager' ); ?></p>
+						<?php endif; ?>
+					</div>
+				<?php endif; ?>
+
+				<h4><?php esc_html_e( 'Add these DNS records', 'ecommerce-saas-manager' ); ?></h4>
+				<p class="esm-dash-muted">
+					<?php
+					printf(
+						/* translators: 1: server IP, 2: store subdomain. */
+						esc_html__( 'At your domain provider, add A records pointing to %1$s. (Alternative for www only: CNAME www → %2$s.)', 'ecommerce-saas-manager' ),
+						esc_html( $server_ip ),
+						esc_html( $store_host )
+					);
+					?>
+				</p>
+				<div class="table-responsive">
+					<table class="table esm-dash-table esm-domain-dns">
+						<thead><tr>
+							<th><?php esc_html_e( 'Type', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Host / Name', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Value / Points to', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'TTL', 'ecommerce-saas-manager' ); ?></th>
+							<th></th>
+						</tr></thead>
+						<tbody>
+						<?php foreach ( $dns_rows as $row ) : ?>
+							<tr>
+								<td><code><?php echo esc_html( $row[0] ); ?></code></td>
+								<td><code><?php echo esc_html( $row[1] ); ?></code></td>
+								<td><code><?php echo esc_html( $row[2] ); ?></code></td>
+								<td><?php esc_html_e( 'Auto / 3600', 'ecommerce-saas-manager' ); ?></td>
+								<td class="text-end"><button type="button" class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" data-esm-copy="<?php echo esc_attr( $row[2] ); ?>"><?php esc_html_e( 'Copy', 'ecommerce-saas-manager' ); ?></button></td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+
+				<?php if ( $dns ) : ?>
+					<p class="esm-dash-muted">
+						<?php
+						printf(
+							/* translators: 1: apex result, 2: www result. */
+							esc_html__( 'Last DNS check — @ : %1$s · www : %2$s', 'ecommerce-saas-manager' ),
+							esc_html( ! empty( $dns['apex_ok'] ) ? __( 'pointing here ✓', 'ecommerce-saas-manager' ) : ( ! empty( $dns['apex_found'] ) ? implode( ', ', $dns['apex_found'] ) : __( 'no A record found yet', 'ecommerce-saas-manager' ) ) ),
+							esc_html( ! empty( $dns['www_ok'] ) ? __( 'pointing here ✓', 'ecommerce-saas-manager' ) : ( ! empty( $dns['www_found'] ) ? implode( ', ', $dns['www_found'] ) : __( 'no A/CNAME record found yet', 'ecommerce-saas-manager' ) ) )
+						);
+						?>
+					</p>
+				<?php endif; ?>
+
+				<?php if ( $saved ) : ?>
+					<div class="esm-domain-actions">
+						<form method="post" action="<?php echo esc_url( $this->section_url( 'custom-domain', array( 'store_id' => (int) $store['id'] ) ) ); ?>">
+							<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
+							<input type="hidden" name="esm_dashboard_action" value="custom_domain_verify">
+							<?php wp_nonce_field( 'esm_custom_domain_' . (int) $store['id'] ); ?>
+							<button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Verify DNS', 'ecommerce-saas-manager' ); ?></button>
+						</form>
+						<form method="post" data-esm-remove-domain data-domain="<?php echo esc_attr( $saved ); ?>" action="<?php echo esc_url( $this->section_url( 'custom-domain', array( 'store_id' => (int) $store['id'] ) ) ); ?>">
+							<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
+							<input type="hidden" name="esm_dashboard_action" value="custom_domain_remove">
+							<?php wp_nonce_field( 'esm_custom_domain_' . (int) $store['id'] ); ?>
+							<button type="submit" class="btn btn-outline-danger esm-dash-btn-delete"><?php esc_html_e( 'Remove custom domain', 'ecommerce-saas-manager' ); ?></button>
+						</form>
+					</div>
+					<?php if ( 'dns_verified' === $status || 'awaiting_server' === $status ) : ?>
+						<p class="alert alert-info"><?php esc_html_e( 'DNS verified — server mapping + SSL setup is queued. Your store stays live on its subdomain until setup is ready; only then does the custom domain become primary.', 'ecommerce-saas-manager' ); ?></p>
+					<?php elseif ( 'active' === $status ) : ?>
+						<p class="alert alert-success"><?php esc_html_e( 'Connected — DNS verified and server mapping/SSL ready. The custom domain is primary; your subdomain still works too.', 'ecommerce-saas-manager' ); ?></p>
+					<?php endif; ?>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
 	}
 
 
@@ -1541,6 +1758,85 @@ class OwnerDashboardShortcode {
 			}
 			wp_redirect( $checkout['checkout_url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Stripe Checkout URL from API.
 			exit;
+		}
+		if ( in_array( $action, array( 'custom_domain_check', 'custom_domain_add', 'custom_domain_verify', 'custom_domain_remove' ), true ) ) {
+			$store_id = isset( $_POST['store_id'] ) ? absint( wp_unslash( $_POST['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.
+			check_admin_referer( 'esm_custom_domain_' . $store_id );
+			$redirect = function ( $notice ) use ( $store_id ) {
+				wp_safe_redirect( $this->section_url( 'custom-domain', array( 'store_id' => $store_id, 'esm_notice' => $notice ) ) );
+				exit;
+			};
+			$repository = $this->provisioning->repository();
+			$store      = $store_id ? $repository->get_store( $store_id ) : null;
+			if ( ! $store || (int) $store->owner_id !== get_current_user_id() ) {
+				$redirect( 'domain_not_found' );
+			}
+			$service    = new CustomDomainService( $repository );
+			$store_host = ! empty( $store->blog_id ) ? preg_replace( '#^https?://#', '', rtrim( (string) get_blog_option( (int) $store->blog_id, 'siteurl' ), '/' ) ) : '';
+			if ( 'custom_domain_remove' === $action ) {
+				$service->save_state( $store, array() );
+				delete_user_meta( get_current_user_id(), 'esm_custom_domain_check_' . $store_id );
+				$redirect( 'domain_removed' );
+			}
+			if ( 'custom_domain_verify' === $action ) {
+				$state = CustomDomainService::state_from_store( $store );
+				if ( empty( $state['domain'] ) ) {
+					$redirect( 'domain_invalid' );
+				}
+				$dns              = $service->verify_dns( $state['domain'], $store_host );
+				$state['dns']     = $dns;
+				$was_active       = isset( $state['status'] ) && 'active' === $state['status'];
+				$state['status']  = $was_active ? 'active' : ( ! empty( $dns['verified'] ) ? 'dns_verified' : 'pending_dns' );
+				if ( ! empty( $dns['verified'] ) && empty( $state['dns_verified_at'] ) ) {
+					$state['dns_verified_at'] = gmdate( 'Y-m-d H:i:s' );
+					$state['server_queue']    = 'queued'; // Mapping + SSL pending admin/server automation.
+				}
+				$service->save_state( $store, $state );
+				$redirect( ! empty( $dns['verified'] ) ? 'dns_verified' : 'dns_pending' );
+			}
+			$raw    = isset( $_POST['custom_domain'] ) ? sanitize_text_field( wp_unslash( $_POST['custom_domain'] ) ) : '';
+			$domain = CustomDomainService::normalize_domain( $raw );
+			if ( '' === $domain ) {
+				$redirect( 'domain_invalid' );
+			}
+			$lookup = $service->lookup_domain( $domain );
+			$dns    = $service->verify_dns( $domain, $store_host );
+			if ( 'custom_domain_check' === $action ) {
+				update_user_meta(
+					get_current_user_id(),
+					'esm_custom_domain_check_' . $store_id,
+					array(
+						'domain' => $domain,
+						'lookup' => $lookup,
+						'dns'    => $dns,
+					)
+				);
+				$redirect( 'domain_checked' );
+			}
+			// Add: save pending only. Subdomain stays primary;
+			// custom_domain column untouched until server ready.
+			if ( $service->domain_taken( $domain, $store_id ) ) {
+				$redirect( 'domain_taken' );
+			}
+			$existing = CustomDomainService::state_from_store( $store );
+			$state    = array(
+				'domain'       => $domain,
+				'status'       => ! empty( $dns['verified'] ) ? 'dns_verified' : 'pending_dns',
+				'lookup'       => $lookup,
+				'dns'          => $dns,
+				'added_at'     => ! empty( $existing['added_at'] ) && isset( $existing['domain'] ) && $existing['domain'] === $domain ? $existing['added_at'] : gmdate( 'Y-m-d H:i:s' ),
+				'server_queue' => ! empty( $dns['verified'] ) ? 'queued' : 'waiting_dns',
+			);
+			if ( ! empty( $dns['verified'] ) ) {
+				$state['dns_verified_at'] = gmdate( 'Y-m-d H:i:s' );
+			}
+			if ( isset( $existing['status'] ) && 'active' === $existing['status'] && isset( $existing['domain'] ) && $existing['domain'] === $domain ) {
+				$state['status']       = 'active';
+				$state['server_ready'] = true;
+			}
+			$service->save_state( $store, $state );
+			delete_user_meta( get_current_user_id(), 'esm_custom_domain_check_' . $store_id );
+			$redirect( ! empty( $dns['verified'] ) ? 'dns_verified' : 'domain_saved' );
 		}
 		if ( 'delete_website' === $action ) {
 			$store_id = isset( $_POST['store_id'] ) ? absint( wp_unslash( $_POST['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.

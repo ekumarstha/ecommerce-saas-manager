@@ -792,21 +792,26 @@ class PlatformAdminPages {
 
 			case 'saas-domains':
 				$rows = array();
-				foreach ( self::rows( 'saas_stores', 'name, subdomain, custom_domain, status', 'id DESC' ) as $store ) {
+				foreach ( self::rows( 'saas_stores', 'name, subdomain, custom_domain, status, metadata_json', 'id DESC' ) as $store ) {
+					$meta  = json_decode( (string) $store->metadata_json, true );
+					$state = is_array( $meta ) && ! empty( $meta['custom_domain_state'] ) && is_array( $meta['custom_domain_state'] ) ? $meta['custom_domain_state'] : array();
+					$custom = ! empty( $state['domain'] )
+						? $state['domain'] . ' (' . str_replace( '_', ' ', isset( $state['status'] ) ? $state['status'] : 'pending_dns' ) . ( ! empty( $state['server_queue'] ) ? ', server: ' . $state['server_queue'] : '' ) . ')'
+						: ( $store->custom_domain ? $store->custom_domain . ' (active)' : '—' );
 					$rows[] = array(
 						$store->name,
 						$store->subdomain ? $store->subdomain . '.' . self::platform_domain() : '—',
-						$store->custom_domain ? $store->custom_domain : '—',
+						$custom,
 						ucfirst( str_replace( '_', ' ', $store->status ) ),
 					);
 				}
 				return array(
-					'description' => 'Store subdomains and custom domains. Custom domain connection (DNS + SSL) arrives in a later phase; subdomains are live now.',
+					'description' => 'Store subdomains and custom domains. Owners add domains from My Websites; pending domains stay on the subdomain (no redirect) until DNS is verified and server mapping + SSL are ready, then mark server-ready to make the custom domain primary.',
 					'noun'        => 'domains',
 					'popup'       => array(
 						'+ Domain',
 						'Connect Custom Domain',
-						'Custom domains are not connected yet. Stores run on their platform subdomain until the custom-domain phase (DNS verification + SSL) is built.',
+						'Owners connect custom domains from their dashboard (My Websites → Add custom domain). DNS-verified domains queue here for server mapping + SSL; the subdomain stays primary until that setup is ready.',
 						array( 'View Websites', network_admin_url( 'admin.php?page=saas-websites' ) ),
 					),
 					'table'       => array( array( 'Website', 'Subdomain', 'Custom Domain', 'Status' ), $rows ),
