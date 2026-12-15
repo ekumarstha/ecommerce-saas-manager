@@ -5,7 +5,8 @@
  * Variables in scope: $aggregate (plan aggregate or null for new),
  * $plan_usage, $feature_catalog, $limit_catalog, $billing_cycles,
  * $notice. Edit opens this plan's own settings page (v1.20.104);
- * each settings section is its own tab (v1.20.105).
+ * each settings section is its own tab (v1.20.105) and each
+ * pricing billing cycle is its own subtab (v1.20.106).
  *
  * @package EcommerceSaasManager
  */
@@ -170,14 +171,44 @@ if ( $plan_id && $plan ) {
 
 		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-pricing" role="tabpanel" data-esm-plan-panel="pricing" aria-labelledby="esm-plan-tab-pricing">
 		<h2><?php esc_html_e( 'Pricing', 'ecommerce-saas-manager' ); ?></h2>
-		<p class="description"><?php esc_html_e( 'Enable each billing cycle this plan offers. Prices are in the plan currency; tax and trial settings apply per cycle.', 'ecommerce-saas-manager' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Each billing cycle has its own subtab. Enable each cycle this plan offers. Prices are in the plan currency; tax and trial settings apply per cycle.', 'ecommerce-saas-manager' ); ?></p>
+
+		<?php
+		// Open the first enabled cycle's subtab; Monthly for a new plan.
+		$esm_default_cycle = isset( $billing_cycles['monthly'] ) ? 'monthly' : key( $billing_cycles );
+		foreach ( $billing_cycles as $esm_cycle_key => $esm_cycle_name ) {
+			if ( isset( $prices[ $esm_cycle_key ] ) ) {
+				$esm_default_cycle = $esm_cycle_key;
+				break;
+			}
+		}
+		?>
+		<nav class="esm-price-subtabs" role="tablist" aria-label="<?php esc_attr_e( 'Billing cycles', 'ecommerce-saas-manager' ); ?>"
+			data-esm-on-label="<?php esc_attr_e( 'On', 'ecommerce-saas-manager' ); ?>"
+			data-esm-off-label="<?php esc_attr_e( 'Off', 'ecommerce-saas-manager' ); ?>">
+			<?php foreach ( $billing_cycles as $cycle => $cycle_label ) : ?>
+				<?php $esm_cycle_on = isset( $prices[ $cycle ] ); ?>
+				<button type="button" role="tab" id="esm-price-subtab-<?php echo esc_attr( $cycle ); ?>"
+					class="esm-price-subtab<?php echo $cycle === $esm_default_cycle ? ' is-active' : ''; ?><?php echo $esm_cycle_on ? ' is-enabled' : ''; ?>"
+					data-esm-price-subtab="<?php echo esc_attr( $cycle ); ?>"
+					aria-controls="esm-price-panel-<?php echo esc_attr( $cycle ); ?>"
+					aria-selected="<?php echo $cycle === $esm_default_cycle ? 'true' : 'false'; ?>"
+					tabindex="<?php echo $cycle === $esm_default_cycle ? '0' : '-1'; ?>">
+					<span class="esm-price-subtab-label"><?php echo esc_html( $cycle_label ); ?></span>
+					<span class="esm-price-subtab-state"><?php echo $esm_cycle_on ? esc_html__( 'On', 'ecommerce-saas-manager' ) : esc_html__( 'Off', 'ecommerce-saas-manager' ); ?></span>
+				</button>
+			<?php endforeach; ?>
+		</nav>
 
 		<?php foreach ( $billing_cycles as $cycle => $cycle_label ) : ?>
 			<?php $row = isset( $prices[ $cycle ] ) ? $prices[ $cycle ] : null; ?>
-			<fieldset class="esm-price-cycle">
+			<fieldset class="esm-price-cycle esm-price-panel" id="esm-price-panel-<?php echo esc_attr( $cycle ); ?>"
+				role="tabpanel" data-esm-price-panel="<?php echo esc_attr( $cycle ); ?>"
+				aria-labelledby="esm-price-subtab-<?php echo esc_attr( $cycle ); ?>">
 				<legend>
 					<label>
-						<input name="prices[<?php echo esc_attr( $cycle ); ?>][enabled]" type="checkbox" value="1" <?php checked( null !== $row ); ?>>
+						<input name="prices[<?php echo esc_attr( $cycle ); ?>][enabled]" type="checkbox" value="1"
+							data-esm-price-enabled="<?php echo esc_attr( $cycle ); ?>" <?php checked( null !== $row ); ?>>
 						<strong><?php echo esc_html( $cycle_label ); ?></strong>
 					</label>
 				</legend>

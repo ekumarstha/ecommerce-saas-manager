@@ -1339,10 +1339,14 @@
 
 /* Plan settings tabs (v1.20.105): General, Pricing, Resource
    Limits, Features, Themes & Plugins and Delete each get their
-   own tab. All editable sections stay in the one save form, so
-   switching tabs never loses entered values and Save Plan
-   Settings (always visible below the panels) saves everything.
-   Without JS every panel stays visible. */
+   own tab. Pricing (v1.20.106) has one subtab per billing cycle
+   (Free, Monthly, Quarterly, Six months, Yearly, One-time) with
+   an On/Off badge that follows its enable checkbox. All editable
+   sections stay in the one save form, so switching tabs or
+   subtabs never loses entered values and Save Plan Settings
+   (always visible below the panels) saves everything. Deep
+   links: #plan-pricing and #plan-pricing-monthly. Without JS
+   every panel stays visible. */
 (function () {
 	'use strict';
 	var wrap = document.querySelector( '.wrap.esm-plan-form' );
@@ -1350,15 +1354,69 @@
 	var tabs = Array.prototype.slice.call( wrap.querySelectorAll( '[data-esm-plan-tab]' ) );
 	var panels = Array.prototype.slice.call( wrap.querySelectorAll( '[data-esm-plan-panel]' ) );
 	if ( ! tabs.length || ! panels.length ) { return; }
-
-	function keyFromLocation() {
-		var hash = window.location.hash.replace( /^#/, '' );
-		if ( 0 === hash.indexOf( 'plan-' ) ) { return hash.slice( 5 ); }
-		if ( 0 === hash.indexOf( 'esm-plan-panel-' ) ) { return hash.slice( 15 ); }
-		return new URLSearchParams( window.location.search ).get( 'plan_tab' ) || '';
+	var subtabs = Array.prototype.slice.call( wrap.querySelectorAll( '[data-esm-price-subtab]' ) );
+	var subpanels = Array.prototype.slice.call( wrap.querySelectorAll( '[data-esm-price-panel]' ) );
+	var currentCycle = '';
+	subtabs.forEach( function ( subtab ) {
+		if ( subtab.classList.contains( 'is-active' ) ) {
+			currentCycle = subtab.getAttribute( 'data-esm-price-subtab' );
+		}
+	} );
+	if ( ! currentCycle && subtabs.length ) {
+		currentCycle = subtabs[0].getAttribute( 'data-esm-price-subtab' );
 	}
 
-	function activate( key, focusTab, updateHash, scrollTab ) {
+	function cycleExists( cycle ) {
+		return subtabs.some( function ( subtab ) {
+			return subtab.getAttribute( 'data-esm-price-subtab' ) === cycle;
+		} );
+	}
+
+	/* Returns { tab, cycle }: cycle only for the Pricing tab. */
+	function locationTarget() {
+		var raw = window.location.hash.replace( /^#/, '' );
+		if ( 0 === raw.indexOf( 'plan-' ) ) { raw = raw.slice( 5 ); }
+		else if ( 0 === raw.indexOf( 'esm-plan-panel-' ) ) { raw = raw.slice( 15 ); }
+		else if ( 0 === raw.indexOf( 'esm-price-panel-' ) ) { raw = 'pricing-' + raw.slice( 16 ); }
+		else { raw = new URLSearchParams( window.location.search ).get( 'plan_tab' ) || ''; }
+		if ( 0 === raw.indexOf( 'pricing-' ) && cycleExists( raw.slice( 8 ) ) ) {
+			return { tab: 'pricing', cycle: raw.slice( 8 ) };
+		}
+		return { tab: raw, cycle: '' };
+	}
+
+	function setHash( key ) {
+		if ( window.history && window.history.replaceState ) {
+			var hash = '#plan-' + key;
+			if ( 'pricing' === key && currentCycle ) { hash += '-' + currentCycle; }
+			window.history.replaceState( null, '', hash );
+		}
+	}
+
+	function activateCycle( cycle, focusTab, updateHash, scrollTab ) {
+		if ( ! subtabs.length ) { return currentCycle; }
+		if ( ! cycleExists( cycle ) ) { cycle = currentCycle; }
+		currentCycle = cycle;
+		subtabs.forEach( function ( subtab ) {
+			var active = subtab.getAttribute( 'data-esm-price-subtab' ) === cycle;
+			subtab.classList.toggle( 'is-active', active );
+			subtab.setAttribute( 'aria-selected', active ? 'true' : 'false' );
+			subtab.tabIndex = active ? 0 : -1;
+			if ( active ) {
+				if ( focusTab ) { subtab.focus(); }
+				if ( scrollTab && subtab.scrollIntoView ) {
+					subtab.scrollIntoView( { block: 'nearest', inline: 'nearest' } );
+				}
+			}
+		} );
+		subpanels.forEach( function ( panel ) {
+			panel.hidden = panel.getAttribute( 'data-esm-price-panel' ) !== cycle;
+		} );
+		if ( updateHash ) { setHash( 'pricing' ); }
+		return cycle;
+	}
+
+	function activate( key, focusTab, updateHash, scrollTab, cycle ) {
 		var found = tabs.some( function ( tab ) {
 			return tab.getAttribute( 'data-esm-plan-tab' ) === key;
 		} );
@@ -1378,10 +1436,17 @@
 		panels.forEach( function ( panel ) {
 			panel.hidden = panel.getAttribute( 'data-esm-plan-panel' ) !== key;
 		} );
-		if ( updateHash && window.history && window.history.replaceState ) {
-			window.history.replaceState( null, '', '#plan-' + key );
-		}
+		if ( 'pricing' === key ) { activateCycle( cycle || currentCycle, false, false, false ); }
+		if ( updateHash ) { setHash( key ); }
 		return key;
+	}
+
+	function arrowTarget( list, index, event ) {
+		if ( 'ArrowRight' === event.key ) { return list[( index + 1 ) % list.length]; }
+		if ( 'ArrowLeft' === event.key ) { return list[( index - 1 + list.length ) % list.length]; }
+		if ( 'Home' === event.key ) { return list[0]; }
+		if ( 'End' === event.key ) { return list[list.length - 1]; }
+		return null;
 	}
 
 	tabs.forEach( function ( tab, index ) {
@@ -1389,30 +1454,65 @@
 			activate( tab.getAttribute( 'data-esm-plan-tab' ), false, true, true );
 		} );
 		tab.addEventListener( 'keydown', function ( event ) {
-			var target = null;
-			if ( 'ArrowRight' === event.key ) { target = tabs[( index + 1 ) % tabs.length]; }
-			else if ( 'ArrowLeft' === event.key ) { target = tabs[( index - 1 + tabs.length ) % tabs.length]; }
-			else if ( 'Home' === event.key ) { target = tabs[0]; }
-			else if ( 'End' === event.key ) { target = tabs[tabs.length - 1]; }
+			var target = arrowTarget( tabs, index, event );
 			if ( ! target ) { return; }
 			event.preventDefault();
 			activate( target.getAttribute( 'data-esm-plan-tab' ), true, true, true );
 		} );
 	} );
 
-	/* A required field in a hidden tab must not block Save
-	   silently: open its tab so the browser can show the error. */
+	subtabs.forEach( function ( subtab, index ) {
+		subtab.addEventListener( 'click', function () {
+			activateCycle( subtab.getAttribute( 'data-esm-price-subtab' ), false, true, true );
+		} );
+		subtab.addEventListener( 'keydown', function ( event ) {
+			var target = arrowTarget( subtabs, index, event );
+			if ( ! target ) { return; }
+			event.preventDefault();
+			activateCycle( target.getAttribute( 'data-esm-price-subtab' ), true, true, true );
+		} );
+	} );
+
+	/* The subtab On/Off badge follows its enable checkbox live. */
+	wrap.querySelectorAll( '[data-esm-price-enabled]' ).forEach( function ( checkbox ) {
+		checkbox.addEventListener( 'change', function () {
+			var cycle = checkbox.getAttribute( 'data-esm-price-enabled' );
+			subtabs.forEach( function ( subtab ) {
+				if ( subtab.getAttribute( 'data-esm-price-subtab' ) !== cycle ) { return; }
+				subtab.classList.toggle( 'is-enabled', checkbox.checked );
+				var state = subtab.querySelector( '.esm-price-subtab-state' );
+				var nav = subtab.closest ? subtab.closest( '.esm-price-subtabs' ) : null;
+				if ( state ) {
+					state.textContent = checkbox.checked
+						? ( nav && nav.getAttribute( 'data-esm-on-label' ) || 'On' )
+						: ( nav && nav.getAttribute( 'data-esm-off-label' ) || 'Off' );
+				}
+			} );
+		} );
+	} );
+
+	/* A required field in a hidden tab/subtab must not block Save
+	   silently: open its tab (and billing-cycle subtab) so the
+	   browser can show the error. */
 	wrap.addEventListener( 'invalid', function ( event ) {
-		var panel = event.target.closest ? event.target.closest( '[data-esm-plan-panel]' ) : null;
+		if ( ! event.target.closest ) { return; }
+		var subpanel = event.target.closest( '[data-esm-price-panel]' );
+		if ( subpanel && subpanel.hidden ) {
+			activate( 'pricing', false, true, false, subpanel.getAttribute( 'data-esm-price-panel' ) );
+			return;
+		}
+		var panel = event.target.closest( '[data-esm-plan-panel]' );
 		if ( panel && panel.hidden ) {
 			activate( panel.getAttribute( 'data-esm-plan-panel' ), false, true );
 		}
 	}, true );
 
 	window.addEventListener( 'hashchange', function () {
-		activate( keyFromLocation(), false, false );
+		var target = locationTarget();
+		activate( target.tab, false, false, false, target.cycle );
 	} );
 
 	wrap.classList.add( 'esm-plan-tabs-ready' );
-	activate( keyFromLocation(), false, false );
+	var initial = locationTarget();
+	activate( initial.tab, false, false, false, initial.cycle );
 })();

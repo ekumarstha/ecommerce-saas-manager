@@ -94,6 +94,87 @@
 	display: none !important;
 }
 
+/* Pricing: one subtab per billing cycle (v1.20.106). */
+.esm-price-subtabs {
+	display: flex;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+	gap: 6px;
+	margin: 14px 0 4px;
+	padding: 5px;
+	background: #f2f5fb;
+	border: 1px solid #e2e8f2;
+	border-radius: 12px;
+	width: fit-content;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.esm-price-subtabs::-webkit-scrollbar {
+	display: none;
+}
+
+.esm-price-subtab {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+	flex: 0 0 auto;
+	white-space: nowrap;
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 7px 14px;
+	border-radius: 9px;
+	color: #102e63;
+	font-size: 13.5px;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+.esm-price-subtab:hover {
+	background: #e4ecfa;
+	color: #102e63;
+}
+
+.esm-price-subtab.is-active {
+	background: #102e63;
+	color: #fff;
+}
+
+.esm-price-subtab:focus-visible {
+	outline: 2px solid #0866f5;
+	outline-offset: 2px;
+}
+
+.esm-price-subtab-state {
+	font-size: 10.5px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: .04em;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: #dfe5ef;
+	color: #5b6b84;
+}
+
+.esm-price-subtab.is-enabled .esm-price-subtab-state {
+	background: #d7f2df;
+	color: #14632e;
+}
+
+.esm-price-subtab.is-active .esm-price-subtab-state {
+	background: rgba(255, 255, 255, .22);
+	color: #fff;
+}
+
+.esm-price-panel[hidden] {
+	display: none !important;
+}
+
 /* Billing pages (Phase 3). */
 .esm-subscriptions .subsubsub,
 .esm-payments .subsubsub,

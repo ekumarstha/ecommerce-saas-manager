@@ -46,6 +46,44 @@ class PlanSettingsTabsTest extends TestCase {
 		$this->assertGreaterThan( $submit, $delete );
 	}
 
+	public function test_pricing_billing_cycles_have_subtabs() {
+		$form = $this->src( 'templates/admin/plan-form.php' );
+
+		// One subtab per billing cycle, inside the Pricing panel,
+		// with an On/Off badge; each cycle fieldset is its panel.
+		$this->assertStringContainsString( 'class="esm-price-subtabs" role="tablist"', $form );
+		$this->assertStringContainsString( 'data-esm-price-subtab=', $form );
+		$this->assertStringContainsString( 'id="esm-price-subtab-', $form );
+		$this->assertStringContainsString( 'aria-controls="esm-price-panel-', $form );
+		$this->assertStringContainsString( 'esm-price-subtab-state', $form );
+		$this->assertStringContainsString( 'id="esm-price-panel-', $form );
+		$this->assertStringContainsString( 'data-esm-price-panel=', $form );
+		$this->assertStringContainsString( 'aria-labelledby="esm-price-subtab-', $form );
+		$this->assertStringContainsString( 'data-esm-price-enabled=', $form );
+
+		// Subtabs open the first enabled cycle (Monthly on a new
+		// plan) and stay inside the one save form.
+		$this->assertStringContainsString( '$esm_default_cycle', $form );
+		$pricing  = strpos( $form, 'id="esm-plan-panel-pricing"' );
+		$subtabs  = strpos( $form, 'esm-price-subtabs' );
+		$limits   = strpos( $form, 'id="esm-plan-panel-limits"' );
+		$this->assertGreaterThan( $pricing, $subtabs );
+		$this->assertGreaterThan( $subtabs, $limits );
+
+		$js = $this->src( 'assets/js/admin.js' );
+		$this->assertStringContainsString( '[data-esm-price-subtab]', $js );
+		$this->assertStringContainsString( '[data-esm-price-panel]', $js );
+		$this->assertStringContainsString( 'activateCycle', $js );
+		// Deep link per cycle, e.g. #plan-pricing-monthly.
+		$this->assertStringContainsString( "'pricing-'", $js );
+		// Badge follows the enable checkbox live.
+		$this->assertStringContainsString( '[data-esm-price-enabled]', $js );
+
+		$css = $this->src( 'assets/css/admin.css' );
+		$this->assertStringContainsString( '.esm-price-subtab.is-active', $css );
+		$this->assertStringContainsString( '.esm-price-panel[hidden]', $css );
+	}
+
 	public function test_tab_switching_js_and_css() {
 		$js = $this->src( 'assets/js/admin.js' );
 		$this->assertStringContainsString( '[data-esm-plan-tab]', $js );
