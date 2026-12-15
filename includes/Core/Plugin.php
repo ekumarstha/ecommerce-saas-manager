@@ -31,6 +31,7 @@ use EcommerceSaasManager\Modules\Email\EmailWrapper;
 use EcommerceSaasManager\Modules\Email\SmtpService;
 use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
+use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -624,12 +625,17 @@ final class Plugin {
 		$network_list_columns->register();
 
 		$email_templates_admin = new EmailTemplatesAdminPage();
+		// Newsletter (v1.20.85): platform setting + per-store
+		// Newsletter menu, math-question join, saved emails,
+		// motivational thank-you email.
+		$newsletter = new NewsletterService();
+		$newsletter->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
 		// bundled templates with preview image + demo store URL.
 		add_filter( 'shopeyai_template_catalog', array( DemoSitesAdminPage::class, 'catalog' ) );
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin );
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin, $newsletter );
 		$this->rest       = new RestController( $this );
 
 		// Color pattern enforcement for already-provisioned stores:
