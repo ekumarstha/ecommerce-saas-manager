@@ -41,6 +41,7 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 				'edit.php?post_type=shop_coupon',
 				'wc-settings',
 				'esm-group-website',
+				'themes.php',
 				'edit.php?post_type=page',
 				'edit.php',
 				'upload.php',
@@ -80,7 +81,7 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		// Group headings show on desktop, folded and mobile.
 		$this->assertStringContainsString( 'li.esm-menu-group{display:block!important}', $src );
 		$this->assertStringNotContainsString( 'li.esm-menu-group{display:none}', $src );
-		// Clicking a menu item opens its submenu inline there.
+		// Clicking a menu item opens its submenu flyout on the right.
 		$this->assertStringContainsString( 'esm-submenu-open', $src );
 		$this->assertStringContainsString( 'aria-expanded', $src );
 		// Promoted screens get working submenus.
@@ -89,12 +90,11 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$this->assertStringContainsString( 'post-new.php?post_type=shop_coupon', $src );
 		// WooCommerce Settings renamed Shop Settings.
 		$this->assertStringContainsString( "'Shop Settings'", $src );
-		// Appearance is last inside Administration Settings submenu,
-		// not a top-level item.
-		$this->assertNotContains( 'themes.php', shopeyai_store_menu_order_slugs() );
-		$this->assertStringContainsString( '$submenu[\'options-general.php\'][] = array(', $src );
-		$this->assertStringContainsString( "'themes.php',\n\t\t);", $src );
-		// Mobile submenu opens inline (auto-fold flyout must not win).
-		$this->assertStringContainsString( '.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu,.folded #adminmenu li.esm-submenu-open>.wp-submenu{position:static!important', $src );
+		// Appearance stays in its original Website Management group.
+		$slugs = shopeyai_store_menu_order_slugs();
+		$this->assertSame( array_search( 'esm-group-website', $slugs, true ) + 1, array_search( 'themes.php', $slugs, true ) );
+		// Submenu is a clear right-side flyout, never inline/overlapping.
+		$this->assertStringContainsString( 'li.esm-submenu-open>.wp-submenu,#adminmenu li.opensub>.wp-submenu{position:absolute!important;left:100%!important', $src );
+		$this->assertStringNotContainsString( 'li.esm-submenu-open>.wp-submenu{position:static', $src );
 	}
 }

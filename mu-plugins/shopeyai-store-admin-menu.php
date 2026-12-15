@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.3
+ * Version: 1.0.4
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -15,17 +15,16 @@
  *   Dashboard
  *   SHOP MANAGEMENT: Orders, Products, Customers, Analytics,
  *     Marketing, Coupons, Shop Settings (WooCommerce Settings)
- *   WEBSITE MANAGEMENT: Pages, Posts, Media, Comments
+ *   WEBSITE MANAGEMENT: Appearance, Pages, Posts, Media, Comments
  *   ADMINISTRATION: Users, Subscription, Billing & Invoices,
- *     Settings (Appearance is the last item in its submenu),
- *     Tools, Help & Support
+ *     Settings, Tools, Help & Support
  *   View site
  * Existing pages/submenus keep working: Orders/Customers/
  * Coupons are promoted from the WooCommerce submenu (same
  * slugs), Products/Pages/Posts/Media/Comments/Users/Tools/
  * Settings keep their submenus, WooCommerce Settings is
- * Shop Management > Shop Settings; Payments and Appearance
- * (last) sit inside the Administration Settings submenu. Unknown top-level
+ * Shop Management > Shop Settings; Payments sits inside the
+ * Administration Settings submenu. Unknown top-level
  * items from other plugins are kept after Help & Support so
  * nothing becomes unreachable.
  */
@@ -52,6 +51,7 @@ function shopeyai_store_menu_order_slugs() {
 		'edit.php?post_type=shop_coupon',
 		'wc-settings',
 		'esm-group-website',
+		'themes.php',
 		'edit.php?post_type=page',
 		'edit.php',
 		'upload.php',
@@ -260,26 +260,6 @@ function shopeyai_store_menu_reorder() {
 		}
 	}
 
-	// Appearance moves inside the last Settings submenu
-	// (Administration > Settings), as its final item.
-	if ( is_array( $submenu ) && current_user_can( 'switch_themes' ) ) {
-		if ( ! isset( $submenu['options-general.php'] ) || ! is_array( $submenu['options-general.php'] ) ) {
-			$submenu['options-general.php'] = array();
-		}
-		$submenu['options-general.php'] = array_values(
-			array_filter(
-				$submenu['options-general.php'],
-				function ( $sub_item ) {
-					return ! ( is_array( $sub_item ) && isset( $sub_item[2] ) && 'themes.php' === (string) $sub_item[2] );
-				}
-			)
-		);
-		$submenu['options-general.php'][] = array(
-			__( 'Appearance', 'ecommerce-saas-manager' ),
-			'switch_themes',
-			'themes.php',
-		);
-	}
 
 	// Working submenus for promoted/single screens, so clicking
 	// the top-level item shows its submenu right there.
@@ -371,7 +351,7 @@ function shopeyai_store_menu_reorder() {
 	$known = shopeyai_store_menu_order_slugs();
 	// WooCommerce parent and Payments top-level are folded in
 	// above; separators are replaced by group headings.
-	$folded = array( 'woocommerce', 'esm-store-payments', 'themes.php' );
+	$folded = array( 'woocommerce', 'esm-store-payments' );
 
 	$ordered = array();
 	$position = 1;
@@ -422,7 +402,7 @@ function shopeyai_store_menu_order_filter( $menu_order ) {
 		return $menu_order;
 	}
 	$known   = shopeyai_store_menu_order_slugs();
-	$unknown = array_values( array_diff( $menu_order, $known, array( 'woocommerce', 'esm-store-payments', 'themes.php' ) ) );
+	$unknown = array_values( array_diff( $menu_order, $known, array( 'woocommerce', 'esm-store-payments' ) ) );
 	$unknown = array_values(
 		array_filter(
 			$unknown,
@@ -472,9 +452,6 @@ function shopeyai_store_menu_parent_file( $parent_file ) {
 	if ( 'esm-store-payments' === $page ) {
 		return 'options-general.php';
 	}
-	if ( 'themes.php' === $parent_file ) {
-		return 'options-general.php';
-	}
 	return $parent_file;
 }
 add_filter( 'parent_file', 'shopeyai_store_menu_parent_file', PHP_INT_MAX );
@@ -510,28 +487,30 @@ function shopeyai_admin_color_css() {
 	a{color:' . $p['blue'] . '}
 	a:hover,a:focus{color:' . $p['navy'] . '}
 	#adminmenu li.esm-menu-group{margin:14px 0 4px;pointer-events:none}
-	#adminmenu li.esm-menu-group>a{padding:2px 12px;cursor:default;background:transparent!important}
-	#adminmenu li.esm-menu-group .wp-menu-name{font-size:10px;font-weight:700;letter-spacing:.12em;color:' . $p['muted'] . ';text-transform:uppercase;padding:0}
+	#adminmenu li.esm-menu-group>a{padding:4px 12px;cursor:default;background:transparent!important;text-align:left!important}
+	#adminmenu li.esm-menu-group .wp-menu-name{font-size:13px;font-weight:700;letter-spacing:.08em;text-align:left;color:' . $p['muted'] . ';text-transform:uppercase;padding:0}
 	#adminmenu li.esm-menu-group div.wp-menu-image{display:none}
 	#adminmenu li.esm-menu-group .wp-menu-name{display:block!important}
 	.folded #adminmenu li.esm-menu-group,.auto-fold #adminmenu li.esm-menu-group{display:block!important;margin:10px 0 2px}
-	.folded #adminmenu li.esm-menu-group>a,.auto-fold #adminmenu li.esm-menu-group>a{padding:2px 2px!important;text-align:center}
-	.folded #adminmenu li.esm-menu-group .wp-menu-name,.auto-fold #adminmenu li.esm-menu-group .wp-menu-name{font-size:7px;letter-spacing:0;white-space:normal;word-break:break-word;line-height:1.3;text-align:center}
-	@media only screen and (max-width:782px){#adminmenu li.esm-menu-group{display:block!important}#adminmenu li.esm-menu-group .wp-menu-name{font-size:11px}}
+	.folded #adminmenu li.esm-menu-group>a,.auto-fold #adminmenu li.esm-menu-group>a{padding:3px 4px!important;text-align:left!important}
+	.folded #adminmenu li.esm-menu-group .wp-menu-name,.auto-fold #adminmenu li.esm-menu-group .wp-menu-name{font-size:9px;letter-spacing:.02em;white-space:normal;word-break:break-word;line-height:1.3;text-align:left}
+	@media only screen and (max-width:782px){#adminmenu li.esm-menu-group{display:block!important}#adminmenu li.esm-menu-group>a{padding:4px 12px!important;text-align:left!important}#adminmenu li.esm-menu-group .wp-menu-name{font-size:13px;text-align:left}}
+	#adminmenu li.wp-has-submenu{position:relative}
 	#adminmenu li.wp-has-submenu>a.menu-top{position:relative}
 	#adminmenu li.wp-has-submenu>a.menu-top .wp-menu-name{padding-right:18px}
 	#adminmenu li.wp-has-submenu>a.menu-top:after{content:"\203A";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:16px;line-height:1;color:' . $p['muted'] . ';transition:transform .15s ease}
-	#adminmenu li.esm-submenu-open>a.menu-top:after{transform:translateY(-50%) rotate(90deg);color:#fff}
-	#adminmenu li.esm-submenu-open{background:' . $p['ink'] . '}
-	#adminmenu li.esm-submenu-open>.wp-submenu{position:static!important;display:block!important;width:auto!important;min-width:0;margin:0;padding:4px 0 8px;box-shadow:none!important}
-	#adminmenu li.esm-submenu-open>.wp-submenu li a{padding:7px 12px 7px 36px}
-	.folded #adminmenu li.esm-submenu-open>.wp-submenu,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu{position:absolute!important;left:36px;top:0;width:180px!important;z-index:9999;box-shadow:2px 2px 8px rgba(0,0,0,.35)!important}
-	.folded #adminmenu li.esm-submenu-open>.wp-submenu li a,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu li a{padding-left:14px}
-	@media only screen and (max-width:782px){#adminmenu li.esm-submenu-open>.wp-submenu,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu,.folded #adminmenu li.esm-submenu-open>.wp-submenu{position:static!important;left:auto!important;width:auto!important;box-shadow:none!important}#adminmenu li.esm-submenu-open>.wp-submenu li a{padding-left:36px}}
+	#adminmenu li.esm-submenu-open>a.menu-top{background:' . $p['blue'] . ';color:#fff}
+	#adminmenu li.esm-submenu-open>a.menu-top:after{color:#fff}
+	#adminmenu li.wp-has-current-submenu:not(.esm-submenu-open)>.wp-submenu{position:static;display:block;width:auto;min-width:0;margin:0;padding:4px 0 8px;box-shadow:none}
+	#adminmenu li.wp-has-current-submenu:not(.esm-submenu-open)>.wp-submenu li a{padding:7px 12px 7px 36px}
+	#adminmenu li.esm-submenu-open>.wp-submenu,#adminmenu li.opensub>.wp-submenu{position:absolute!important;left:100%!important;top:0;display:block!important;width:220px!important;min-width:200px;max-width:calc(100vw - 170px);max-height:calc(100vh - 46px);overflow-y:auto;margin:0!important;padding:6px 0!important;z-index:99999!important;background:' . $p['ink'] . ';border-left:3px solid ' . $p['blue'] . ';border-radius:0 10px 10px 0;box-shadow:8px 8px 24px rgba(0,0,0,.45)!important}
+	#adminmenu li.esm-submenu-open>.wp-submenu li a,#adminmenu li.opensub>.wp-submenu li a{padding:9px 16px!important;white-space:normal;line-height:1.35}
+	.folded #adminmenu li.esm-submenu-open>.wp-submenu,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu,.folded #adminmenu li.opensub>.wp-submenu,.auto-fold #adminmenu li.opensub>.wp-submenu{left:100%!important;width:220px!important;max-width:calc(100vw - 46px)}
+	@media only screen and (max-width:782px){#adminmenu li.esm-submenu-open>.wp-submenu,#adminmenu li.opensub>.wp-submenu,.auto-fold #adminmenu li.esm-submenu-open>.wp-submenu,.folded #adminmenu li.esm-submenu-open>.wp-submenu{left:100%!important;width:min(230px,calc(100vw - 200px))!important;min-width:150px;max-width:calc(100vw - 200px);max-height:calc(100vh - 46px)}#adminmenu li.esm-submenu-open>.wp-submenu li a,#adminmenu li.opensub>.wp-submenu li a{padding:10px 14px!important;font-size:14px}}
 	';
 	echo '<style id="shopeyai-admin-colors">' . $css . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static palette CSS.
 	// Group headings are labels, never links. Clicking a menu
-	// item with a submenu opens the submenu inline there first;
+	// item with a submenu opens a clear right-side flyout first;
 	// clicking again (or any submenu link) navigates normally.
 	echo '<script>document.addEventListener("DOMContentLoaded",function(){'
 		. 'document.querySelectorAll("#adminmenu li.esm-menu-group>a").forEach(function(a){a.setAttribute("href","#");a.setAttribute("tabindex","-1");a.setAttribute("aria-hidden","true");});'
@@ -540,14 +519,13 @@ function shopeyai_admin_color_css() {
 		. 'var link=li.querySelector(":scope>a.menu-top");var sub=li.querySelector(":scope>.wp-submenu");'
 		. 'if(!link||!sub||!sub.querySelector("a")){return;}'
 		. 'link.setAttribute("aria-haspopup","true");'
-		. 'if(li.classList.contains("wp-has-current-submenu")){li.classList.add("esm-submenu-open");link.setAttribute("aria-expanded","true");}'
 		. 'link.addEventListener("click",function(e){'
 		. 'if(li.classList.contains("esm-submenu-open")){return;}'
 		. 'e.preventDefault();e.stopPropagation();'
 		. 'items.forEach(function(other){if(other!==li){other.classList.remove("esm-submenu-open","opensub");var o=other.querySelector(":scope>a.menu-top");if(o){o.setAttribute("aria-expanded","false");}}});'
-		. 'li.classList.add("esm-submenu-open");link.setAttribute("aria-expanded","true");'
+		. 'li.classList.add("esm-submenu-open");link.setAttribute("aria-expanded","true");var r=li.getBoundingClientRect();var h=sub.offsetHeight;var maxTop=Math.max(46,window.innerHeight-h-8);sub.style.top=Math.min(0,maxTop-r.top)+"px";'
 		. '});});'
-		. 'document.addEventListener("click",function(e){if(!e.target.closest("#adminmenu")){items.forEach(function(li){if(!li.classList.contains("wp-has-current-submenu")){li.classList.remove("esm-submenu-open");}});}});'
+		. 'document.addEventListener("click",function(e){if(!e.target.closest("#adminmenu")){items.forEach(function(li){li.classList.remove("esm-submenu-open");var a=li.querySelector(":scope>a.menu-top");if(a){a.setAttribute("aria-expanded","false");}});}});'
 		. '});</script>' . "\n";
 }
 add_action( 'admin_head', 'shopeyai_admin_color_css', PHP_INT_MAX );
