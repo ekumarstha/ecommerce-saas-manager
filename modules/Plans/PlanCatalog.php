@@ -21,6 +21,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class PlanCatalog {
 
+	/** 6 months free trial for new customers (no permanent free plan). */
+	const TRIAL_DAYS = 180;
+
+	/** Catalog revision; bump to re-sync existing plan rows once. */
+	const CATALOG_VERSION = '2026-12-15-plans-v2';
+
 	/**
 	 * Billing cycles a plan price can use (spec section 11).
 	 *
@@ -86,6 +92,24 @@ class PlanCatalog {
 			array( 'shipping_integrations', 'Shipping integrations', 'integrations' ),
 			array( 'tax_integrations', 'Tax integrations', 'integrations' ),
 			array( 'marketing_integrations', 'Marketing integrations', 'integrations' ),
+			array( 'ai_website_builder', 'AI Website Builder', 'platform' ),
+			array( 'website_hosting_ssl', 'Website Hosting & SSL', 'platform' ),
+			array( 'payment_gateway', 'Payment Gateway Integration', 'payments' ),
+			array( 'inventory_management', 'Inventory Management', 'products' ),
+			array( 'basic_seo_tools', 'Basic SEO Tools', 'marketing' ),
+			array( 'advanced_seo_tools', 'Advanced SEO Tools', 'marketing' ),
+			array( 'sales_analytics', 'Sales Analytics', 'reports' ),
+			array( 'email_support', 'Email Support', 'support' ),
+			array( 'bulk_import_export', 'Bulk Product Import & Export', 'products' ),
+			array( 'advanced_shipping_rules', 'Advanced Shipping Rules', 'shipping' ),
+			array( 'advanced_marketing_tools', 'Advanced Marketing Tools', 'marketing' ),
+			array( 'multiple_staff_accounts', 'Multiple Staff Accounts', 'platform' ),
+			array( 'custom_integrations', 'Custom Integrations', 'integrations' ),
+			array( 'advanced_security', 'Advanced Security', 'platform' ),
+			array( 'dedicated_infrastructure', 'Dedicated Infrastructure Options', 'platform' ),
+			array( 'custom_api_development', 'Custom API Development', 'api' ),
+			array( 'dedicated_account_manager', 'Dedicated Account Manager', 'support' ),
+			array( 'premium_support', 'Premium Support', 'support' ),
 		);
 
 		$catalog = array();
@@ -143,40 +167,44 @@ class PlanCatalog {
 	}
 
 	/**
-	 * The four default plans (spec section 12), seeded once and fully
-	 * editable afterwards. Limit value null means unlimited. Limits the
-	 * spec does not mention for a plan are unlimited, except where the
-	 * matching feature is off (custom domains / API requests = 0).
+	 * The four plans (2026-12-15 pricing): Starter $14.99/mo,
+	 * Professional $29.99/mo, Business $79.99/mo, Enterprise custom
+	 * pricing. 6 months (180 days) free trial for new customers, no
+	 * permanent free plan, no payment/card required during trial and
+	 * no automatic charge without customer authorization
+	 * (trial_card_required=0, auto_renew=0). Product limits count
+	 * Product SKUs: each product or variant with a unique SKU counts
+	 * as one. Limit value null means unlimited.
 	 *
 	 * @return array[] Plan definitions.
 	 */
 	public static function default_plans() {
-		$basic = array( 'basic_themes', 'basic_plugins', 'basic_reports' );
+		$trial = array( 'trial_enabled' => 1, 'trial_days' => self::TRIAL_DAYS, 'trial_card_required' => 0, 'auto_renew' => 0 );
 
-		$business_features = array_merge(
-			$basic,
-			array(
-				'premium_themes',
-				'premium_plugins',
-				'custom_domain',
-				'advanced_reports',
-				'product_import',
-				'product_export',
-				'custom_smtp',
-				'google_login',
-				'apple_login',
-			)
+		$starter_features = array(
+			'basic_themes', 'basic_plugins', 'basic_reports', 'sales_analytics',
+			'custom_domain', 'website_hosting_ssl', 'payment_gateway',
+			'inventory_management', 'basic_seo_tools', 'email_support',
+			'google_login', 'apple_login',
 		);
 
 		$professional_features = array_merge(
-			$business_features,
+			$starter_features,
 			array(
-				'advanced_analytics',
-				'custom_api_access',
-				'webhooks',
-				'loyalty_rewards',
-				'abandoned_cart',
-				'white_label_branding',
+				'premium_themes', 'premium_plugins', 'ai_website_builder',
+				'advanced_seo_tools', 'advanced_analytics', 'coupons',
+				'abandoned_cart', 'marketing_integrations', 'priority_support',
+				'custom_smtp', 'product_import', 'product_export',
+			)
+		);
+
+		$business_features = array_merge(
+			$professional_features,
+			array(
+				'multiple_staff_accounts', 'advanced_reports', 'custom_api_access',
+				'webhooks', 'bulk_import_export', 'advanced_shipping_rules',
+				'multi_currency', 'advanced_marketing_tools', 'loyalty_rewards',
+				'white_label_branding', 'shipping_integrations',
 			)
 		);
 
@@ -184,88 +212,92 @@ class PlanCatalog {
 			array(
 				'name'              => 'Starter',
 				'slug'              => 'starter',
-				'short_description' => __( 'For new stores getting started.', 'ecommerce-saas-manager' ),
-				'description'       => __( 'One website with basic themes, plugins and reports.', 'ecommerce-saas-manager' ),
+				'short_description' => __( '1 online store, 500 Product SKUs, basic templates. 6 months free trial.', 'ecommerce-saas-manager' ),
+				'description'       => __( "1 Online Store\n500 Product SKUs\nBasic Website Templates\nCustom Domain\nWebsite Hosting & SSL\nPayment Gateway Integration\nInventory Management\nBasic SEO Tools\nSales Analytics\nEmail Support", 'ecommerce-saas-manager' ),
 				'display_order'     => 10,
+				'is_recommended'    => 0,
 				'prices'            => array(
-					'monthly' => array( 'price' => 19.99, 'trial_enabled' => 1, 'trial_days' => 7 ),
-					'yearly'  => array( 'price' => 199.99, 'trial_enabled' => 1, 'trial_days' => 7 ),
+					'monthly' => array_merge( array( 'price' => 14.99 ), $trial ),
+					'yearly'  => array_merge( array( 'price' => 149.99 ), $trial ),
 				),
 				'limits'            => array(
 					'websites'             => 1,
-					'products'             => 100,
+					'products'             => 500,
 					'customers'            => null,
 					'monthly_orders'       => null,
 					'storage_mb'           => 1024,
 					'employees'            => 0,
-					'custom_domains'       => 0,
+					'custom_domains'       => 1,
 					'monthly_api_requests' => 0,
 				),
-				'features'          => $basic,
-			),
-			array(
-				'name'              => 'Business',
-				'slug'              => 'business',
-				'short_description' => __( 'For growing businesses.', 'ecommerce-saas-manager' ),
-				'description'       => __( 'Custom domain, premium themes, selected premium plugins and advanced reports.', 'ecommerce-saas-manager' ),
-				'display_order'     => 20,
-				'prices'            => array(
-					'monthly' => array( 'price' => 39.99, 'trial_enabled' => 1, 'trial_days' => 7 ),
-					'yearly'  => array( 'price' => 399.99, 'trial_enabled' => 1, 'trial_days' => 7 ),
-				),
-				'limits'            => array(
-					'websites'       => 1,
-					'products'       => 1000,
-					'customers'      => null,
-					'monthly_orders' => null,
-					'storage_mb'     => 5120,
-					'employees'      => 5,
-					'custom_domains' => null,
-				),
-				'features'          => $business_features,
+				'features'          => $starter_features,
 			),
 			array(
 				'name'              => 'Professional',
 				'slug'              => 'professional',
-				'short_description' => __( 'For established stores that need more power.', 'ecommerce-saas-manager' ),
-				'description'       => __( 'Three websites, premium themes and plugins, advanced analytics, API access and webhooks.', 'ecommerce-saas-manager' ),
-				'display_order'     => 30,
+				'short_description' => __( '1 online store, 5,000 Product SKUs, premium templates and AI Website Builder. 6 months free trial.', 'ecommerce-saas-manager' ),
+				'description'       => __( "1 Online Store\n5,000 Product SKUs\nPremium Website Templates\nAI Website Builder\nCustom Domain\nAdvanced SEO Tools\nInventory Management\nDiscount & Coupon Management\nAbandoned Cart Recovery\nMarketing Integrations\nAdvanced Sales Analytics\nPriority Support", 'ecommerce-saas-manager' ),
+				'display_order'     => 20,
+				'is_recommended'    => 1,
 				'prices'            => array(
-					'monthly' => array( 'price' => 79.99, 'trial_enabled' => 1, 'trial_days' => 7 ),
-					'yearly'  => array( 'price' => 799.99, 'trial_enabled' => 1, 'trial_days' => 7 ),
+					'monthly' => array_merge( array( 'price' => 29.99 ), $trial ),
+					'yearly'  => array_merge( array( 'price' => 299.99 ), $trial ),
 				),
 				'limits'            => array(
-					'websites'       => 3,
-					'products'       => 10000,
-					'customers'      => null,
-					'monthly_orders' => null,
-					'storage_mb'     => 20480,
-					'employees'      => 15,
-					'custom_domains' => null,
+					'websites'             => 1,
+					'products'             => 5000,
+					'customers'            => null,
+					'monthly_orders'       => null,
+					'storage_mb'           => 5120,
+					'employees'            => 5,
+					'custom_domains'       => null,
+					'monthly_api_requests' => 0,
 				),
 				'features'          => $professional_features,
 			),
 			array(
-				'name'              => 'Enterprise',
-				'slug'              => 'enterprise',
-				'short_description' => __( 'For large businesses and teams.', 'ecommerce-saas-manager' ),
-				'description'       => __( 'Ten websites, all approved themes, plugins and premium features, priority support and advanced backups.', 'ecommerce-saas-manager' ),
-				'display_order'     => 40,
-				// No free trial is specified for Enterprise in spec section 12.
+				'name'              => 'Business',
+				'slug'              => 'business',
+				'short_description' => __( '1 online store, 25,000 Product SKUs, everything in Professional plus API access. 6 months free trial.', 'ecommerce-saas-manager' ),
+				'description'       => __( "1 Online Store\n25,000 Product SKUs\nEverything in Professional\nMultiple Staff Accounts\nAdvanced Reports\nAPI Access\nBulk Product Import & Export\nAdvanced Shipping Rules\nMulti-Currency Support\nAdvanced Marketing Tools\nPriority Support", 'ecommerce-saas-manager' ),
+				'display_order'     => 30,
+				'is_recommended'    => 0,
 				'prices'            => array(
-					'monthly' => array( 'price' => 149.99, 'trial_enabled' => 0, 'trial_days' => 0 ),
-					'yearly'  => array( 'price' => 1499.99, 'trial_enabled' => 0, 'trial_days' => 0 ),
+					'monthly' => array_merge( array( 'price' => 79.99 ), $trial ),
+					'yearly'  => array_merge( array( 'price' => 799.99 ), $trial ),
 				),
 				'limits'            => array(
-					'websites'       => 10,
-					'products'       => null,
-					'customers'      => null,
-					'monthly_orders' => null,
-					'storage_mb'     => 102400,
-					'employees'      => 50,
-					'custom_domains' => null,
+					'websites'             => 1,
+					'products'             => 25000,
+					'customers'            => null,
+					'monthly_orders'       => null,
+					'storage_mb'           => 20480,
+					'employees'            => 15,
+					'custom_domains'       => null,
+					'monthly_api_requests' => null,
 				),
-				// All approved themes, plugins and premium features.
+				'features'          => $business_features,
+			),
+			array(
+				'name'              => 'Enterprise',
+				'slug'              => 'enterprise',
+				'short_description' => __( 'Custom pricing. Unlimited Product SKUs (custom capacity), multiple online stores, dedicated account manager.', 'ecommerce-saas-manager' ),
+				'description'       => __( "Custom Pricing\nUnlimited Product SKUs (custom capacity)\nMultiple Online Stores\nEverything in Business\nCustom Integrations\nAdvanced Security\nDedicated Infrastructure Options\nCustom API Development\nDedicated Account Manager\nPremium Support", 'ecommerce-saas-manager' ),
+				'display_order'     => 40,
+				'is_recommended'    => 0,
+				// Custom pricing: no self-serve price rows. Contact sales.
+				'prices'            => array(),
+				'limits'            => array(
+					'websites'             => null,
+					'products'             => null,
+					'customers'            => null,
+					'monthly_orders'       => null,
+					'storage_mb'           => 102400,
+					'employees'            => null,
+					'custom_domains'       => null,
+					'monthly_api_requests' => null,
+				),
+				// Everything in Business plus all remaining features.
 				'features'          => self::feature_keys(),
 			),
 		);

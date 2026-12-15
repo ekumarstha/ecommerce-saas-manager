@@ -25,6 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class PlanService {
 
 	const SEEDED_OPTION = 'ecommerce_saas_manager_plans_seeded';
+	const CATALOG_OPTION = 'ecommerce_saas_manager_plans_catalog_version';
 
 	/**
 	 * Repository.
@@ -414,7 +415,9 @@ class PlanService {
 	 */
 	public function seed_defaults() {
 		if ( get_site_option( self::SEEDED_OPTION ) ) {
-			return true;
+			// Existing installs: apply catalog revisions (prices,
+			// features, trial) to the live plan rows exactly once.
+			return $this->sync_catalog_if_needed();
 		}
 
 		if ( ! $this->current_user_can_manage_plans() && ! $this->capabilities->is_super_admin() ) {
@@ -439,6 +442,7 @@ class PlanService {
 					'status'            => 'active',
 					'is_public'         => 1,
 					'display_order'     => $definition['display_order'],
+					'is_recommended'    => isset( $definition['is_recommended'] ) ? (int) $definition['is_recommended'] : 0,
 					'prices'            => $definition['prices'],
 					'limits'            => $definition['limits'],
 					'features'          => $definition['features'],
@@ -462,6 +466,124 @@ class PlanService {
 		}
 
 		update_site_option( self::SEEDED_OPTION, ECOMMERCE_SAAS_MANAGER_VERSION );
+		update_site_option( self::CATALOG_OPTION, PlanCatalog::CATALOG_VERSION );
+		return true;
+	}
+
+	/**
+	 * One-time sync of PlanCatalog::default_plans() into existing
+	 * plan rows when CATALOG_VERSION changes. Updates name,
+	 * descriptions, display order, monthly/yearly prices, trial
+	 * (6 months, no card, no auto-charge), limits and features for
+	 * the four catalog slugs; removes any permanent "free" price
+	 * row (no permanent free plan) and all Enterprise self-serve
+	 * prices (custom pricing). Other admin-configured billing
+	 * cycles, themes/plugins, status and branding are preserved.
+	 * Each change records a new plan version, so existing
+	 * subscriptions keep their historical terms. Safe to call on
+	 * every network-admin request; no-ops once synced.
+	 *
+	 * @return bool True when synced (or already current).
+	 */
+	public function sync_catalog_if_needed() {
+		if ( PlanCatalog::CATALOG_VERSION === (string) get_site_option( self::CATALOG_OPTION, '' ) ) {
+			return true;
+		}
+		if ( ! $this->current_user_can_manage_plans() && ! $this->capabilities->is_super_admin() ) {
+			return false;
+		}
+
+		foreach ( PlanCatalog::features() as $definition ) {
+			$this->repository->upsert_feature( $definition );
+		}
+
+		foreach ( PlanCatalog::default_plans() as $definition ) {
+			$existing = $this->repository->get_plan_by_slug( $definition['slug'] );
+			if ( ! $existing ) {
+				continue;
+			}
+			$aggregate = $this->get_plan_aggregate( $existing->id );
+
+			// Prices: catalog monthly/yearly win; keep other cycles
+			// (except free) with the new trial terms; Enterprise
+			// custom pricing drops every self-serve price row.
+			$prices = array();
+			if ( ! empty( $definition['prices'] ) ) {
+				foreach ( $aggregate['prices'] as $cycle => $row ) {
+					if ( 'free' === $cycle || isset( $definition['prices'][ $cycle ] ) ) {
+						continue;
+					}
+					$prices[ $cycle ] = array(
+						'price'               => (float) $row->price,
+						'promo_price'         => null === $row->promo_price ? null : (float) $row->promo_price,
+						'setup_fee'           => (float) $row->setup_fee,
+						'discount_percent'    => null === $row->discount_percent ? null : (float) $row->discount_percent,
+						'currency'            => $row->currency,
+						'tax_rate'            => (float) $row->tax_rate,
+						'tax_inclusive'       => (int) $row->tax_inclusive,
+						'trial_enabled'       => 1,
+						'trial_days'          => PlanCatalog::TRIAL_DAYS,
+						'trial_card_required' => 0,
+						'auto_renew'          => 0,
+						'is_active'           => (int) $row->is_active,
+					);
+				}
+				foreach ( $definition['prices'] as $cycle => $price ) {
+					$row = isset( $aggregate['prices'][ $cycle ] ) ? $aggregate['prices'][ $cycle ] : null;
+					$prices[ $cycle ] = array_merge(
+						$price,
+						array(
+							'promo_price'      => null,
+							'setup_fee'        => 0,
+							'discount_percent' => null,
+							'currency'         => $row ? $row->currency : 'USD',
+							'tax_rate'         => $row ? (float) $row->tax_rate : 0,
+							'tax_inclusive'    => $row ? (int) $row->tax_inclusive : 0,
+							'is_active'        => 1,
+						)
+					);
+				}
+			}
+
+			// Limits: catalog values win, unspecified limits keep
+			// their current admin-configured values.
+			$limits = array();
+			foreach ( $aggregate['limits'] as $key => $limit ) {
+				$limits[ $key ] = $limit['unlimited'] ? null : (int) $limit['value'];
+			}
+			$limits = array_merge( $limits, $definition['limits'] );
+
+			$result = $this->update_plan(
+				$existing->id,
+				array(
+					'name'              => $definition['name'],
+					'slug'              => $definition['slug'],
+					'short_description' => $definition['short_description'],
+					'description'       => $definition['description'],
+					'icon'              => isset( $existing->icon ) ? $existing->icon : null,
+					'color'             => isset( $existing->color ) ? $existing->color : null,
+					'badge'             => isset( $existing->badge ) ? $existing->badge : null,
+					'status'            => $existing->status,
+					'is_featured'       => (int) $existing->is_featured,
+					'is_recommended'    => isset( $definition['is_recommended'] ) ? (int) $definition['is_recommended'] : (int) $existing->is_recommended,
+					'display_order'     => $definition['display_order'],
+					'is_public'         => (int) $existing->is_public,
+					'prices'            => $prices,
+					'limits'            => $limits,
+					'features'          => $definition['features'],
+					'themes'            => $aggregate['themes'],
+					'plugins'           => $aggregate['plugins'],
+				)
+			);
+			if ( is_wp_error( $result ) ) {
+				if ( $this->logger ) {
+					$this->logger->error( 'plan.catalog_sync_failed', $result->get_error_message(), array( 'slug' => $definition['slug'] ) );
+				}
+				return false;
+			}
+		}
+
+		update_site_option( self::CATALOG_OPTION, PlanCatalog::CATALOG_VERSION );
 		return true;
 	}
 

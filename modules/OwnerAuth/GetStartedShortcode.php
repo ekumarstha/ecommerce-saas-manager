@@ -168,10 +168,10 @@ class GetStartedShortcode {
 						<li><?php esc_html_e( 'Ready-made design for your business category', 'ecommerce-saas-manager' ); ?></li>
 						<li><?php esc_html_e( 'Sample products included — just replace with yours', 'ecommerce-saas-manager' ); ?></li>
 						<li><?php esc_html_e( 'No coding, no plugins to install, no hosting to manage', 'ecommerce-saas-manager' ); ?></li>
-						<li><?php esc_html_e( '7-day free trial on Starter, Business and Professional', 'ecommerce-saas-manager' ); ?></li>
+						<li><?php esc_html_e( '6 months free trial on Starter, Professional and Business — no permanent free plan', 'ecommerce-saas-manager' ); ?></li>
 						<li><?php esc_html_e( 'Edit everything yourself with the visual builder', 'ecommerce-saas-manager' ); ?></li>
 					</ul>
-					<p class="esm-gs-trust"><?php esc_html_e( 'No credit card needed to start your trial. Cancel anytime.', 'ecommerce-saas-manager' ); ?></p>
+					<p class="esm-gs-trust"><?php esc_html_e( 'No payment or credit card needed during your 6 months free trial. No automatic charge without your authorization. Upgrade or downgrade anytime.', 'ecommerce-saas-manager' ); ?></p>
 				</aside>
 
 				<div class="esm-gs-card esm-gs-google-card">
@@ -265,11 +265,11 @@ class GetStartedShortcode {
 						<li><?php esc_html_e( 'Ready-made design for your business category', 'ecommerce-saas-manager' ); ?></li>
 						<li><?php esc_html_e( 'Sample products included — just replace with yours', 'ecommerce-saas-manager' ); ?></li>
 						<li><?php esc_html_e( 'No coding, no plugins to install, no hosting to manage', 'ecommerce-saas-manager' ); ?></li>
-						<li><?php esc_html_e( '7-day free trial on Starter, Business and Professional', 'ecommerce-saas-manager' ); ?></li>
+						<li><?php esc_html_e( '6 months free trial on Starter, Professional and Business — no permanent free plan', 'ecommerce-saas-manager' ); ?></li>
 						<li><?php esc_html_e( 'Edit everything yourself with the visual builder', 'ecommerce-saas-manager' ); ?></li>
 					</ul>
 					<div class="esm-gs-mini-plans" data-gs-mini-plans aria-label="<?php esc_attr_e( 'Plan prices', 'ecommerce-saas-manager' ); ?>"></div>
-					<p class="esm-gs-trust"><?php esc_html_e( 'No credit card needed to start your trial. Cancel anytime.', 'ecommerce-saas-manager' ); ?></p>
+					<p class="esm-gs-trust"><?php esc_html_e( 'No payment or credit card needed during your 6 months free trial. No automatic charge without your authorization. Upgrade or downgrade anytime.', 'ecommerce-saas-manager' ); ?></p>
 				</aside>
 				<?php endif; ?>
 
@@ -328,7 +328,7 @@ class GetStartedShortcode {
 									esc_html( $context['owner']['email'] )
 								);
 							} else {
-								esc_html_e( 'Free 7-day trial. No credit card needed.', 'ecommerce-saas-manager' );
+								esc_html_e( '6 months free trial. No payment or credit card needed.', 'ecommerce-saas-manager' );
 							}
 							?>
 						</p>
@@ -713,7 +713,7 @@ class GetStartedShortcode {
 
 						<!-- Step 4: Plan -->
 						<fieldset class="esm-gs-step" data-gs-step="4" hidden>
-							<div class="esm-gs-step-head"><h4>Choose your plan</h4><p>Start with a free trial or pay now securely with Stripe.</p></div>
+							<div class="esm-gs-step-head"><h4>Choose your plan</h4><p>Launch your online store. Get 6 months free. Grow your business with Shopeyai. No payment required during the trial, and no automatic charge without your authorization.</p></div>
 							<div class="esm-gs-plan-context" data-gs-plan-context hidden></div>
 							<div class="esm-gs-template-notice" data-gs-plan-template-notice hidden></div>
 							<div class="esm-gs-cycle" role="group" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">

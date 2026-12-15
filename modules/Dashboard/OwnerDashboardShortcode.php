@@ -1271,11 +1271,12 @@ class OwnerDashboardShortcode {
 								<span class="esm-renew-price" data-esm-price="<?php echo esc_attr( $price_cycle ); ?>" data-amount="<?php echo esc_attr( $amount ); ?>" data-currency="<?php echo esc_attr( $row->currency ); ?>"<?php echo $price_cycle === $cycle ? '' : ' hidden'; ?>>
 									<?php echo esc_html( $this->money( $amount, $row->currency ) ); ?><small>/<?php echo esc_html( 'monthly' === $price_cycle ? __( 'month', 'ecommerce-saas-manager' ) : __( 'year', 'ecommerce-saas-manager' ) ); ?></small>
 									<?php if ( ! empty( $row->trial_enabled ) && (int) $row->trial_days > 0 ) : ?>
-										<small class="esm-renew-trial"><?php echo esc_html( sprintf( __( '%d-day free trial for new plans', 'ecommerce-saas-manager' ), (int) $row->trial_days ) ); ?></small>
+										<small class="esm-renew-trial"><?php echo esc_html( 180 === (int) $row->trial_days ? __( '6 months free trial for new plans', 'ecommerce-saas-manager' ) : sprintf( __( '%d-day free trial for new plans', 'ecommerce-saas-manager' ), (int) $row->trial_days ) ); ?></small>
 									<?php endif; ?>
 								</span>
 							<?php endif; ?>
 						<?php endforeach; ?>
+						<?php if ( empty( $prices['monthly'] ) && empty( $prices['yearly'] ) ) : ?><span class="esm-renew-price"><?php esc_html_e( 'Custom pricing', 'ecommerce-saas-manager' ); ?><small><?php esc_html_e( 'Contact us for Enterprise pricing', 'ecommerce-saas-manager' ); ?></small></span><?php endif; ?>
 						<?php if ( ! empty( $plan->short_description ) ) : ?><small class="esm-dash-muted"><?php echo esc_html( $plan->short_description ); ?></small><?php endif; ?>
 					</label>
 				<?php endforeach; ?>

@@ -35,8 +35,33 @@
 		backups: 'Backups',
 		priority_support: 'Priority support',
 		multi_language: 'Multi-language',
-		multi_currency: 'Multi-currency'
+		multi_currency: 'Multi-currency',
+		basic_themes: 'Basic Website Templates',
+		ai_website_builder: 'AI Website Builder',
+		website_hosting_ssl: 'Website Hosting & SSL',
+		payment_gateway: 'Payment Gateway Integration',
+		inventory_management: 'Inventory Management',
+		basic_seo_tools: 'Basic SEO Tools',
+		advanced_seo_tools: 'Advanced SEO Tools',
+		sales_analytics: 'Sales Analytics',
+		advanced_analytics: 'Advanced Sales Analytics',
+		email_support: 'Email Support',
+		bulk_import_export: 'Bulk Product Import & Export',
+		advanced_shipping_rules: 'Advanced Shipping Rules',
+		advanced_marketing_tools: 'Advanced Marketing Tools',
+		multiple_staff_accounts: 'Multiple Staff Accounts',
+		custom_integrations: 'Custom Integrations',
+		advanced_security: 'Advanced Security',
+		dedicated_infrastructure: 'Dedicated Infrastructure Options',
+		custom_api_development: 'Custom API Development',
+		dedicated_account_manager: 'Dedicated Account Manager',
+		premium_support: 'Premium Support',
+		custom_api_access: 'API Access',
+		marketing_integrations: 'Marketing Integrations'
 	};
+	function trialLabel(days) {
+		return Number(days) === 180 ? '6 months free trial' : days + '-day free trial';
+	}
 
 	function esc(value) {
 		return String(value == null ? '' : value)
@@ -483,7 +508,7 @@
 				}
 			}
 			fmt('websites', 'website(s)');
-			fmt('products', 'products');
+			fmt('products', 'Product SKUs');
 			if (limits.storage) {
 				var s = limits.storage;
 				if (s.unlimited) { lines.push('Unlimited storage'); }
@@ -502,8 +527,8 @@
 			box.innerHTML = state.options.plans.map(function (plan) {
 				var p = planPrice(plan, 'monthly');
 				return '<div class="esm-gs-mini-plan"><strong>' + esc(plan.name) + '</strong><span>' +
-					(p ? esc(money(p.amount, p.currency)) + '/month' : '') +
-					(p && p.trialEnabled ? ' · ' + p.trialDays + '-day free trial' : '') +
+					(p ? esc(money(p.amount, p.currency)) + '/month' : 'Custom pricing') +
+					(p && p.trialEnabled ? ' · ' + trialLabel(p.trialDays) : (p ? '' : ' · Custom pricing')) +
 					'</span></div>';
 			}).join('');
 		}
@@ -608,7 +633,7 @@
 					.filter(Boolean).slice(0, 4);
 				var lines = limitLine(plan).concat(features).slice(0, 6);
 				var premiumBlocked = !planEligibleForTemplate(plan);
-				var blocked = planBlocked(plan) || premiumBlocked;
+				var blocked = planBlocked(plan) || premiumBlocked || !p;
 				var isCurrent = addMode && addContext && plan.slug === addContext.current_plan_slug;
 				var badge = isCurrent
 					? (addContext.can_reuse ? 'Current plan — included' : 'Current plan')
@@ -618,11 +643,10 @@
 					(blocked ? ' is-blocked' : '') +
 					'" data-gs-plan="' + esc(plan.slug) + '" aria-pressed="' +
 					(plan.slug === state.planSlug ? 'true' : 'false') + '"' +
-					(blocked ? ' disabled title="' + (premiumBlocked ? 'Premium template not included in this plan' : 'Not enough websites on this plan') + '"' : '') + '>' +
+					(blocked ? ' disabled title="' + (!p ? 'Custom pricing — contact us for Enterprise' : premiumBlocked ? 'Premium template not included in this plan' : 'Not enough websites on this plan') + '"' : '') + '>' +
 					(badge ? '<span class="esm-gs-plan-badge">' + esc(badge) + '</span>' : '') +
 					'<span class="esm-gs-plan-name">' + esc(plan.name) + '</span>' +
-					'<span class="esm-gs-plan-price">' + (p ? esc(money(p.amount, p.currency)) : '') +
-					'<small> / ' + (state.cycle === 'yearly' ? 'year' : 'month') + '</small></span>' +
+					'<span class="esm-gs-plan-price">' + (p ? esc(money(p.amount, p.currency)) + '<small> / ' + (state.cycle === 'yearly' ? 'year' : 'month') + '</small>' : 'Custom pricing') + '</span>' +
 					(premiumBlocked
 						? '<span class="esm-gs-plan-trial is-premium-blocked">Premium template not included</span>'
 						: template && template.is_premium
@@ -632,8 +656,8 @@
 						: isCurrent && addContext.can_reuse
 							? '<span class="esm-gs-plan-trial">Included in your current plan</span>'
 							: p && p.trialEnabled
-								? '<span class="esm-gs-plan-trial">' + p.trialDays + '-day free trial</span>'
-								: '<span class="esm-gs-plan-trial">Paid plan</span>') +
+								? '<span class="esm-gs-plan-trial">' + trialLabel(p.trialDays) + '</span>'
+								: '<span class="esm-gs-plan-trial">' + (p ? 'Paid plan' : 'Contact us for Enterprise pricing') + '</span>') +
 					'<ul>' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
 					'</button>';
 			}).join('');
@@ -669,7 +693,7 @@
 				'<p class="esm-gs-start-title">How do you want to start?</p>' +
 				'<div class="esm-gs-start-options">' +
 				'<button type="button" class="esm-gs-start-option' + (state.startMode === 'trial' ? ' is-selected' : '') + '" data-gs-start="trial" aria-pressed="' + (state.startMode === 'trial') + '"' + (trialOk ? '' : ' disabled') + '>' +
-				'<strong>Start free trial</strong><small>' + (trialOk ? price.trialDays + ' days free · No card needed' : 'No free trial on this plan') + '</small></button>' +
+				'<strong>Start free trial</strong><small>' + (trialOk ? (Number(price.trialDays) === 180 ? '6 months free' : price.trialDays + ' days free') + ' · No payment or card needed' : (price ? 'No free trial on this plan' : 'Custom pricing — contact us')) + '</small></button>' +
 				'<button type="button" class="esm-gs-start-option' + (state.startMode === 'paid' ? ' is-selected' : '') + '" data-gs-start="paid" aria-pressed="' + (state.startMode === 'paid') + '"' + (paidOk ? '' : ' disabled') + '>' +
 				'<strong>Pay now</strong><small>' + (paidOk ? 'Secure Stripe Checkout' + (stripe.mode === 'test' ? ' (test mode)' : '') : 'Online payment is not available yet') + '</small></button>' +
 				'</div>';
@@ -1261,7 +1285,7 @@
 					: radioValue('tax_mode') === 'exempt' ? 'Tax exempt' : 'Set up later'],
 				['Plan', plan && price ? plan.name + ' — ' + money(price.amount, price.currency) +
 					'/' + (state.cycle === 'yearly' ? 'year' : 'month') +
-					(state.startMode === 'paid' ? ' — Pay now with Stripe' : price.trialEnabled ? ' (' + price.trialDays + '-day free trial, no card)' : '') : (plan ? plan.name : '')]
+					(state.startMode === 'paid' ? ' — Pay now with Stripe' : price.trialEnabled ? ' (' + trialLabel(price.trialDays) + ', no payment or card needed)' : '') : (plan ? plan.name : '')]
 			];
 			var groups = addMode ? [
 				['Website', 2, rows.slice(2, 12)],
