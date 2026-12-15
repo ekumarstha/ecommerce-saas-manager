@@ -561,18 +561,18 @@ class EmailTemplatesAdminPage {
 			'name'           => 'Alex',
 			'site_name'      => $site_name,
 			'store_name'     => __( 'My Store', 'ecommerce-saas-manager' ),
-			'store_url'      => network_home_url( '/' ),
+			'store_url'      => 'https://shopeyai.com/',
 			'plan_name'      => 'Professional',
 			'amount'         => '79.99',
 			'currency'       => 'USD',
 			'billing_cycle'  => 'monthly',
 			'trial_ends_at'  => date_i18n( get_option( 'date_format', 'F j, Y' ), time() + ( 7 * DAY_IN_SECONDS ) ),
 			'expires_at'     => date_i18n( get_option( 'date_format', 'F j, Y' ), time() + ( 30 * DAY_IN_SECONDS ) ),
-			'pay_url'        => network_home_url( '/dashboard/?section=plans' ),
-			'dashboard_url'  => network_home_url( '/dashboard/' ),
+			'pay_url'        => 'https://shopeyai.com/dashboard/?section=plans',
+			'dashboard_url'  => 'https://shopeyai.com/dashboard/',
 			'invoice_number' => 'INV-2026-000001',
 			'invoice_total'  => '79.99 USD',
-			'invoice_url'    => network_home_url( '/dashboard/?section=billing' ),
+			'invoice_url'    => 'https://shopeyai.com/dashboard/?section=billing',
 		);
 		foreach ( $samples as $name => $value ) {
 			$subject = str_replace( '{{' . $name . '}}', $value, $subject );
@@ -583,7 +583,7 @@ class EmailTemplatesAdminPage {
 			$subject,
 			$body,
 			__( 'Open your dashboard', 'ecommerce-saas-manager' ),
-			network_home_url( '/dashboard/' ),
+			'https://shopeyai.com/dashboard/',
 			$site_name
 		);
 	}

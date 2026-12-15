@@ -100,7 +100,8 @@ class StripeSettings {
 		$settings['has_webhook_secret']        = '' !== $this->get_webhook_secret();
 		$settings['has_webhook_secret_test']   = '' !== $secrets['webhook_secret_test'] || '' !== $secrets['webhook_secret'];
 		$settings['has_webhook_secret_live']   = '' !== $secrets['webhook_secret_live'] || '' !== $secrets['webhook_secret'];
-		$settings['webhook_endpoint']          = rest_url( 'saas/v1/webhooks/stripe' );
+		$settings['webhook_endpoint']          = 'https://shopeyai.com/wp-json/saas/v1/webhooks/stripe';
+		$settings['webhook_endpoint_legacy']   = 'https://myecommercey.com/wp-json/saas/v1/webhooks/stripe';
 		$settings['is_configured']             = $this->is_configured();
 
 		return $settings;

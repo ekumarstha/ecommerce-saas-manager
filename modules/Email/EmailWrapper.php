@@ -69,7 +69,7 @@ class EmailWrapper {
 		// Rebrand: bundled Shopeyai logo wins over any legacy
 		// Customizer logo still stored on the main site.
 		if ( defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL' ) ) {
-			return ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'assets/images/logo.png';
+			return str_ireplace( 'myecommercey.com', 'shopeyai.com', ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'assets/images/logo.png' );
 		}
 		$url      = '';
 		$main_id  = function_exists( 'get_main_site_id' ) ? (int) get_main_site_id() : 0;
@@ -154,13 +154,16 @@ class EmailWrapper {
 	 */
 	public static function wrap( $subject, $body, $cta_label = '', $cta_url = '', $site_name = '' ) {
 		$site_name = '' !== trim( (string) $site_name ) ? (string) $site_name : self::site_name();
+		if ( in_array( strtolower( trim( $site_name ) ), array( 'myecommercey', 'myecommercey.com' ), true ) ) { $site_name = 'Shopeyai'; }
+		$subject = str_ireplace( array( 'myecommercey.com', 'MyEcommercey', 'MyeCommercey' ), array( 'shopeyai.com', 'Shopeyai', 'Shopeyai' ), (string) $subject );
+		$body = str_ireplace( array( 'myecommercey.com', 'MyEcommercey', 'MyeCommercey' ), array( 'shopeyai.com', 'Shopeyai', 'Shopeyai' ), (string) $body );
 		$heading   = trim( preg_replace( '/^\[[^\]]+\]\s*/', '', (string) $subject ) );
 		if ( '' === $heading ) {
 			$heading = $site_name;
 		}
-		$home_url      = network_home_url( '/' );
-		$dashboard_url = network_home_url( '/dashboard/' );
-		$support_email = (string) get_site_option( 'admin_email', '' );
+		$home_url      = 'https://shopeyai.com/';
+		$dashboard_url = 'https://shopeyai.com/dashboard/';
+		$support_email = str_ireplace( '@myecommercey.com', '@shopeyai.com', (string) get_site_option( 'admin_email', 'info@shopeyai.com' ) );
 		$logo_url      = self::logo_url();
 
 		if ( '' !== $logo_url ) {

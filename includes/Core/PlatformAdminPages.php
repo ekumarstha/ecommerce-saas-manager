@@ -333,7 +333,7 @@ class PlatformAdminPages {
 		echo '<input class="small-text" type="text" id="esm-stripe-currency" name="stripe[currency]" maxlength="3" value="' . esc_attr( $settings['currency'] ) . '"></td></tr>';
 		echo '<tr><th scope="row"><label for="esm-stripe-webhook-url">' . esc_html__( 'Webhook URL', 'ecommerce-saas-manager' ) . '</label></th><td>';
 		echo '<input class="regular-text" type="text" id="esm-stripe-webhook-url" readonly onclick="this.select()" value="' . esc_attr( $settings['webhook_endpoint'] ) . '">';
-		echo '<p class="description">' . esc_html__( 'Add this endpoint in Stripe Dashboard (test mode and live mode separately), then paste each signing secret in its section below. The alias ?saas_stripe_webhook=1 on the home URL reaches the same handler. Checkout payments are also verified on the success return, so recording works even before the webhook secret is set.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+		echo '<p class="description">' . esc_html__( 'Add this shopeyai.com endpoint in Stripe Dashboard (test mode and live mode separately), then paste each signing secret in its section below. The legacy myecommercey.com endpoint and the alias https://shopeyai.com/?saas_stripe_webhook=1 reach the same handler during the domain move. Checkout payments are also verified on the success return, so recording works even before the webhook secret is set.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
 		echo '</tbody></table></section>';
 
 		foreach ( array( 'test' => __( 'Test keys', 'ecommerce-saas-manager' ), 'live' => __( 'Live keys', 'ecommerce-saas-manager' ) ) as $key_mode => $section_title ) {
@@ -601,7 +601,7 @@ class PlatformAdminPages {
 
 		echo '<tr><th scope="row"><label for="esm-google-callback">' . esc_html__( 'Authorized redirect URI', 'ecommerce-saas-manager' ) . '</label></th><td>';
 		echo '<input class="regular-text" type="text" id="esm-google-callback" readonly onclick="this.select()" value="' . esc_attr( $settings->callback_url() ) . '">';
-		echo '<p class="description">' . esc_html__( 'Paste this exact URL in Google Cloud. One callback works for owners and every store.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+		echo '<p class="description">' . esc_html__( 'Paste this exact URL in Google Cloud. Authorized domain: shopeyai.com. One callback works for owners and every store. Legacy https://myecommercey.com/?esm_google_callback=1 still reaches the same handler during the domain move.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
 
 		echo '<tr><th scope="row"><label for="esm-google-origin">' . esc_html__( 'Authorized JavaScript origin', 'ecommerce-saas-manager' ) . '</label></th><td>';
 		echo '<input class="regular-text" type="text" id="esm-google-origin" readonly onclick="this.select()" value="' . esc_attr( $settings->javascript_origin() ) . '">';
@@ -618,7 +618,7 @@ class PlatformAdminPages {
 			__( 'APIs & Services > OAuth consent screen: choose External, add the app name, support email and developer email, and keep the default scopes (email, profile, openid).', 'ecommerce-saas-manager' ),
 			__( 'While the consent screen is in Testing, add your Gmail under Test users. Publish the app (In production) before real owners/customers use it, so any Gmail can sign in.', 'ecommerce-saas-manager' ),
 			__( 'APIs & Services > Credentials > Create credentials > OAuth client ID > Web application.', 'ecommerce-saas-manager' ),
-			__( 'Add the Authorized JavaScript origin and the exact Authorized redirect URI shown above, then create the client.', 'ecommerce-saas-manager' ),
+			__( 'Add authorized domain shopeyai.com, the Authorized JavaScript origin https://shopeyai.com and the exact Authorized redirect URI shown above, then create the client.', 'ecommerce-saas-manager' ),
 			__( 'Copy the Client ID and Client Secret into the form above, turn on "Show Continue with Google", and save.', 'ecommerce-saas-manager' ),
 			__( 'Test: open Get Started in a private window and use Continue with Google; a new owner lands on Add Site onboarding, an existing owner on the dashboard. Then test a store My Account page the same way.', 'ecommerce-saas-manager' ),
 		);
@@ -818,7 +818,7 @@ class PlatformAdminPages {
 					$rows[] = array( $event->provider, $event->event_type, ucfirst( $event->status ), (string) $event->attempts, $event->received_at );
 				}
 				return array(
-					'description' => 'Incoming webhook events. Stripe endpoint: ' . home_url( '/wp-json/saas/v1/webhooks/stripe' ),
+					'description' => 'Incoming webhook events. Stripe endpoint: https://shopeyai.com/wp-json/saas/v1/webhooks/stripe (legacy myecommercey.com endpoint still reaches the same handler)',
 					'noun'        => 'webhook events',
 					'table'       => array( array( 'Provider', 'Event', 'Status', 'Attempts', 'Received' ), $rows ),
 				);

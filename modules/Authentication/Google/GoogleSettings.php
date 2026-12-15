@@ -131,7 +131,12 @@ class GoogleSettings {
 	 * @return string
 	 */
 	public function callback_url() {
-		return network_home_url( '/?esm_google_callback=1' );
+		return 'https://shopeyai.com/?esm_google_callback=1';
+	}
+
+	/** Legacy callback kept working by the same handler during domain move. */
+	public function legacy_callback_url() {
+		return 'https://myecommercey.com/?esm_google_callback=1';
 	}
 
 	/**
@@ -140,15 +145,7 @@ class GoogleSettings {
 	 * @return string Scheme + host of the main site.
 	 */
 	public function javascript_origin() {
-		$parts = wp_parse_url( network_home_url( '/' ) );
-		if ( empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
-			return network_home_url( '/' );
-		}
-		$origin = $parts['scheme'] . '://' . $parts['host'];
-		if ( ! empty( $parts['port'] ) ) {
-			$origin .= ':' . (int) $parts['port'];
-		}
-		return $origin;
+		return 'https://shopeyai.com';
 	}
 
 	/**
