@@ -110,7 +110,8 @@ class StoreCustomersAdminPage {
 	 */
 	private function current_user_can_manage() {
 		return is_user_logged_in()
-			&& ( current_user_can( 'manage_woocommerce' )
+			&& ( current_user_can( 'manage_options' )
+				|| current_user_can( 'manage_woocommerce' )
 				|| current_user_can( 'view_woocommerce_reports' )
 				|| current_user_can( 'edit_shop_orders' ) );
 	}

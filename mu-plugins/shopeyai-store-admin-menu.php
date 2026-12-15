@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.6
+ * Version: 1.0.7
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -29,6 +29,8 @@
  * nothing becomes unreachable. The dashboard status widget
  * is renamed "Shop Status" on store subsites, and every
  * visible "WooCommerce" label in store admin reads "Shop".
+ * Store administrators are granted WooCommerce caps in-request
+ * so Orders/Customers/Shop Settings/Help always open for owners.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -97,6 +99,81 @@ function shopeyai_store_menu_applies() {
 		&& is_user_logged_in()
 		&& ! is_super_admin();
 }
+
+/**
+ * WooCommerce caps a store administrator must hold for the
+ * Shop links (Orders/Customers/Shop Settings/Help) to open.
+ * Pure logic, unit-tested.
+ *
+ * @return string[]
+ */
+function shopeyai_owner_woo_caps() {
+	return array(
+		'manage_woocommerce',
+		'view_woocommerce_reports',
+		'edit_shop_orders',
+		'edit_others_shop_orders',
+		'publish_shop_orders',
+		'read_private_shop_orders',
+		'delete_shop_orders',
+		'delete_private_shop_orders',
+		'delete_published_shop_orders',
+		'delete_others_shop_orders',
+		'edit_private_shop_orders',
+		'edit_published_shop_orders',
+		'edit_products',
+		'edit_others_products',
+		'publish_products',
+		'read_private_products',
+		'delete_products',
+		'delete_private_products',
+		'delete_published_products',
+		'delete_others_products',
+		'edit_private_products',
+		'edit_published_products',
+		'edit_shop_coupons',
+		'edit_others_shop_coupons',
+		'publish_shop_coupons',
+		'read_private_shop_coupons',
+		'delete_shop_coupons',
+		'delete_private_shop_coupons',
+		'delete_published_shop_coupons',
+		'delete_others_shop_coupons',
+		'edit_private_shop_coupons',
+		'edit_published_shop_coupons',
+		'assign_product_terms',
+		'edit_product_terms',
+		'delete_product_terms',
+		'manage_product_terms',
+	);
+}
+
+/**
+ * Owner link fix: some stores' administrator role/user lost
+ * the WooCommerce caps (super admin bypass hides it), so
+ * Orders (edit_shop_orders), Customers / Shop Settings /
+ * Help (manage_woocommerce) said "not allowed" for the shop
+ * owner while Products/Pages worked. A store administrator
+ * (manage_options on this subsite) is the shop owner/admin,
+ * so grant the Woo caps in-request. Main site and Network
+ * Admin untouched; no network caps granted.
+ *
+ * @param array $allcaps All caps for the user on this blog.
+ * @return array
+ */
+function shopeyai_owner_woo_caps_filter( $allcaps ) {
+	if ( ! is_array( $allcaps ) || empty( $allcaps['manage_options'] ) ) {
+		return $allcaps;
+	}
+	if ( ! is_multisite() || get_current_blog_id() <= 1 ) {
+		return $allcaps;
+	}
+	foreach ( shopeyai_owner_woo_caps() as $cap ) {
+		$allcaps[ $cap ] = true;
+	}
+	return $allcaps;
+}
+add_filter( 'user_has_cap', 'shopeyai_owner_woo_caps_filter' );
 
 /**
  * Redirect targets for the link-only menu items.

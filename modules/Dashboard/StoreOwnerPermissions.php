@@ -45,7 +45,7 @@ class StoreOwnerPermissions {
 
 	const OPTION        = 'esm_owner_caps_version';
 	const SWEEP_OPTION  = 'esm_owner_caps_sweep_version';
-	const REPAIR_VERSION = '1.20.60';
+	const REPAIR_VERSION = '1.20.98';
 
 	/**
 	 * Core WordPress capabilities a store administrator must hold
@@ -282,9 +282,11 @@ class StoreOwnerPermissions {
 		if ( $current_id > 0 && $current_id !== $owner_id && ! is_super_admin( $current_id )
 			&& is_user_member_of_blog( $current_id, $blog_id ) ) {
 			$current = new \WP_User( $current_id );
-			if ( in_array( 'administrator', (array) $current->roles, true )
+			$is_store_admin = in_array( 'administrator', (array) $current->roles, true )
+				|| ! empty( $current->allcaps['manage_options'] );
+			if ( $is_store_admin
 				|| in_array( 'shop_manager', (array) $current->roles, true ) ) {
-				$grant = in_array( 'administrator', (array) $current->roles, true ) ? $caps : self::owner_capabilities();
+				$grant = $is_store_admin ? $caps : self::owner_capabilities();
 				foreach ( $grant as $cap ) {
 					if ( empty( $current->caps[ $cap ] ) ) {
 						$current->add_cap( $cap );
@@ -315,8 +317,8 @@ class StoreOwnerPermissions {
 			$current_id = get_current_user_id();
 			if ( $current_id > 0 && ! is_super_admin( $current_id ) && is_user_member_of_blog( $current_id, get_current_blog_id() ) ) {
 				$current = new \WP_User( $current_id );
-				if ( ( in_array( 'administrator', (array) $current->roles, true ) || in_array( 'shop_manager', (array) $current->roles, true ) )
-					&& ( empty( $current->allcaps['edit_posts'] ) || empty( $current->allcaps['manage_woocommerce'] ) ) ) {
+				if ( ( in_array( 'administrator', (array) $current->roles, true ) || in_array( 'shop_manager', (array) $current->roles, true ) || ! empty( $current->allcaps['manage_options'] ) )
+					&& ( empty( $current->allcaps['edit_posts'] ) || empty( $current->allcaps['manage_woocommerce'] ) || empty( $current->allcaps['edit_shop_orders'] ) ) ) {
 					return false;
 				}
 			}
@@ -348,8 +350,9 @@ class StoreOwnerPermissions {
 			&& is_user_member_of_blog( $current_id, get_current_blog_id() ) ) {
 			$current = new \WP_User( $current_id );
 			if ( ( in_array( 'administrator', (array) $current->roles, true )
-				|| in_array( 'shop_manager', (array) $current->roles, true ) )
-				&& ( empty( $current->allcaps['edit_posts'] ) || empty( $current->allcaps['manage_woocommerce'] ) ) ) {
+				|| in_array( 'shop_manager', (array) $current->roles, true )
+				|| ! empty( $current->allcaps['manage_options'] ) )
+				&& ( empty( $current->allcaps['edit_posts'] ) || empty( $current->allcaps['manage_woocommerce'] ) || empty( $current->allcaps['edit_shop_orders'] ) ) ) {
 				return false;
 			}
 		}

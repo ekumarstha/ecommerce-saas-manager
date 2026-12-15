@@ -119,4 +119,16 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 		$this->assertSame( 'WooCommerce.com', shopeyai_shop_label( 'WooCommerce.com' ) );
 		$this->assertSame( 'Orders', shopeyai_shop_label( 'Orders' ) );
 	}
+
+	public function test_owner_woo_caps_cover_broken_links() {
+		$caps = shopeyai_owner_woo_caps();
+		// Orders / Customers / Shop Settings / Help gates.
+		$this->assertContains( 'edit_shop_orders', $caps );
+		$this->assertContains( 'manage_woocommerce', $caps );
+		$this->assertContains( 'view_woocommerce_reports', $caps );
+		$this->assertNotContains( 'manage_network', $caps );
+		$this->assertNotContains( 'install_plugins', $caps );
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-store-admin-menu.php' );
+		$this->assertStringContainsString( "'user_has_cap', 'shopeyai_owner_woo_caps_filter'", $src );
+	}
 }

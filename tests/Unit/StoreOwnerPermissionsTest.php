@@ -56,4 +56,8 @@ class StoreOwnerPermissionsTest extends TestCase {
 			$this->assertNotSame( '', $cap );
 		}
 	}
+
+	public function test_repair_version_bumped_for_owner_links() {
+		$this->assertSame( '1.20.98', StoreOwnerPermissions::REPAIR_VERSION );
+	}
 }

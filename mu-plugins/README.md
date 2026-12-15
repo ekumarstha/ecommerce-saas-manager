@@ -1,6 +1,6 @@
 # Shopeyai mu-plugins
 
-## shopeyai-store-admin-menu.php (v1.0.6)
+## shopeyai-store-admin-menu.php (v1.0.7)
 
 Grouped store-owner admin menu + Shopeyai navy/blue/red admin colours.
 
@@ -23,7 +23,7 @@ Copy `shopeyai-store-admin-menu.php` to `wp-content/mu-plugins/`
 load automatically on every site, and plugin/theme updates cannot
 override it. Delete the file to revert instantly.
 
-Package `shopeyai-store-admin-menu-mu-1.0.6.zip` contains
+Package `shopeyai-store-admin-menu-mu-1.0.7.zip` contains
 `mu-plugins/shopeyai-store-admin-menu.php` — extract it inside
 `wp-content/` so the file lands in `wp-content/mu-plugins/`.
 Do **not** install it via Plugins > Add New.
