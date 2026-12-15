@@ -61,8 +61,17 @@ class InvoicesAdminPage {
 	 * @return string
 	 */
 	public static function url( $args = array() ) {
+		// Invoices is a tab on the Subscriptions page, not a
+		// left-menu page (v1.20.108); every link/form/filter
+		// lands on that tab.
 		return add_query_arg(
-			array_merge( array( 'page' => self::PAGE_SLUG ), $args ),
+			array_merge(
+				array(
+					'page' => 'saas-subscriptions',
+					'tab'  => 'invoices',
+				),
+				$args
+			),
 			network_admin_url( 'admin.php' )
 		);
 	}
@@ -71,7 +80,8 @@ class InvoicesAdminPage {
 	 * Handle invoice POST actions on admin_init.
 	 */
 	public function handle_actions() {
-		if ( ! isset( $_REQUEST['page'] ) || self::PAGE_SLUG !== sanitize_key( wp_unslash( $_REQUEST['page'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only.
+		$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only.
+		if ( self::PAGE_SLUG !== $page && 'saas-subscriptions' !== $page ) {
 			return;
 		}
 		if ( empty( $_POST['esm_invoice_action'] ) ) {
@@ -124,6 +134,19 @@ class InvoicesAdminPage {
 	 */
 	public function render() {
 		$this->require_billing_manager();
+		echo '<div class="wrap esm-invoices" data-esm-noun="invoices">';
+		echo '<h1>' . esc_html__( 'Invoices', 'ecommerce-saas-manager' ) . '</h1>';
+		$this->render_notice();
+		$this->render_tab();
+		echo '</div>';
+	}
+
+	/**
+	 * Render inside the Subscriptions > Invoices tab
+	 * (v1.20.108): no wrap/heading/notice of its own.
+	 */
+	public function render_tab() {
+		$this->require_billing_manager();
 
 		$invoice_id = isset( $_GET['invoice_id'] ) ? absint( $_GET['invoice_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
 		if ( $invoice_id > 0 ) {
@@ -144,10 +167,6 @@ class InvoicesAdminPage {
 			$args['status'] = $status;
 		}
 		$invoices = $this->service->repository()->list_invoices( $args );
-
-		echo '<div class="wrap esm-invoices" data-esm-noun="invoices">';
-		echo '<h1>' . esc_html__( 'Invoices', 'ecommerce-saas-manager' ) . '</h1>';
-		$this->render_notice();
 
 		echo '<label class="esm-design-filter-select"><span class="screen-reader-text">' . esc_html__( 'Filter invoices', 'ecommerce-saas-manager' ) . '</span>';
 		echo '<select id="esm-invoice-filter" aria-label="' . esc_attr__( 'Filter invoices', 'ecommerce-saas-manager' ) . '">';
@@ -195,7 +214,7 @@ class InvoicesAdminPage {
 			echo '<td>' . $this->date_label( $invoice->due_at ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
 			echo '</tr>';
 		}
-		echo '</tbody></table></div>';
+		echo '</tbody></table>';
 	}
 
 	/**
@@ -214,13 +233,11 @@ class InvoicesAdminPage {
 		}
 		$items = $this->service->repository()->get_items( $invoice_id );
 
-		echo '<div class="wrap esm-invoices" data-esm-noun="invoices">';
 		printf(
-			'<h1>%s %s</h1>',
+			'<h2>%s %s</h2>',
 			esc_html__( 'Invoice', 'ecommerce-saas-manager' ),
 			esc_html( $invoice->invoice_number )
 		);
-		$this->render_notice();
 		echo '<p><a href="' . esc_url( self::url() ) . '">&larr; ' . esc_html__( 'All invoices', 'ecommerce-saas-manager' ) . '</a></p>';
 
 		echo '<table class="form-table"><tbody>';
@@ -289,7 +306,6 @@ class InvoicesAdminPage {
 			$this->action_form( $invoice_id, 'void', __( 'Void Invoice', 'ecommerce-saas-manager' ) );
 		}
 		echo '<p class="description">' . esc_html__( 'Email template sending arrives in Phase 8; Email Invoice records the request hook now.', 'ecommerce-saas-manager' ) . '</p>';
-		echo '</div>';
 	}
 
 	/**

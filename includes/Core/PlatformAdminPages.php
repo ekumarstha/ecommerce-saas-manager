@@ -299,7 +299,7 @@ class PlatformAdminPages {
 			echo '<p>' . esc_html__( 'Nothing to configure: manual payments are recorded from the Payments page, and the subscription, invoice and payment records update the same way as a Stripe payment.', 'ecommerce-saas-manager' ) . '</p>';
 			printf(
 				'<p><a class="button button-primary" href="%s">%s</a></p>',
-				esc_url( network_admin_url( 'admin.php?page=saas-payments' ) ),
+				esc_url( network_admin_url( 'admin.php?page=saas-subscriptions&tab=payments' ) ),
 				esc_html__( 'Open Payments', 'ecommerce-saas-manager' )
 			);
 			echo '</section></div></div>';
@@ -942,8 +942,8 @@ class PlatformAdminPages {
 					'cards'       => array(
 						array( 'Websites', '', array( 'Total' => (string) self::count_rows( 'saas_stores' ) ), array( 'View Websites', network_admin_url( 'admin.php?page=saas-websites' ) ) ),
 						array( 'Subscriptions', '', array( 'Total' => (string) self::count_rows( 'saas_subscriptions' ) ), array( 'View Subscriptions', network_admin_url( 'admin.php?page=saas-subscriptions' ) ) ),
-						array( 'Payments', '', array( 'Total' => (string) self::count_rows( 'saas_payments' ) ), array( 'View Payments', network_admin_url( 'admin.php?page=saas-payments' ) ) ),
-						array( 'Invoices', '', array( 'Total' => (string) self::count_rows( 'saas_invoices' ) ), array( 'View Invoices', network_admin_url( 'admin.php?page=saas-invoices' ) ) ),
+						array( 'Payments', '', array( 'Total' => (string) self::count_rows( 'saas_payments' ) ), array( 'View Payments', network_admin_url( 'admin.php?page=saas-subscriptions&tab=payments' ) ) ),
+						array( 'Invoices', '', array( 'Total' => (string) self::count_rows( 'saas_invoices' ) ), array( 'View Invoices', network_admin_url( 'admin.php?page=saas-subscriptions&tab=invoices' ) ) ),
 					),
 				);
 

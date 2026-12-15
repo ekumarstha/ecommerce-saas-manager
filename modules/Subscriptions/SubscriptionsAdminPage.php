@@ -13,7 +13,9 @@
 
 namespace EcommerceSaasManager\Modules\Subscriptions;
 
+use EcommerceSaasManager\Modules\Invoices\InvoicesAdminPage;
 use EcommerceSaasManager\Modules\Payments\BillingAdminTrait;
+use EcommerceSaasManager\Modules\Payments\PaymentsAdminPage;
 use EcommerceSaasManager\Modules\Plans\PlanCatalog;
 use EcommerceSaasManager\Modules\Plans\PlanRepository;
 
@@ -52,16 +54,34 @@ class SubscriptionsAdminPage {
 	private $stripe;
 
 	/**
+	 * Payments page (tab, v1.20.108).
+	 *
+	 * @var PaymentsAdminPage|null
+	 */
+	private $payments;
+
+	/**
+	 * Invoices page (tab, v1.20.108).
+	 *
+	 * @var InvoicesAdminPage|null
+	 */
+	private $invoices;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param SubscriptionService $service Subscription service.
 	 * @param PlanRepository      $plans Plan repository.
 	 * @param object|null         $stripe Stripe service.
+	 * @param PaymentsAdminPage|null $payments Payments tab page.
+	 * @param InvoicesAdminPage|null $invoices Invoices tab page.
 	 */
-	public function __construct( SubscriptionService $service, PlanRepository $plans, $stripe = null ) {
-		$this->service = $service;
-		$this->plans   = $plans;
-		$this->stripe  = $stripe;
+	public function __construct( SubscriptionService $service, PlanRepository $plans, $stripe = null, $payments = null, $invoices = null ) {
+		$this->service  = $service;
+		$this->plans    = $plans;
+		$this->stripe   = $stripe;
+		$this->payments = $payments;
+		$this->invoices = $invoices;
 	}
 
 	/**
@@ -184,12 +204,78 @@ class SubscriptionsAdminPage {
 	public function render() {
 		$this->require_billing_manager();
 
+		// Payments and Invoices are tabs here, not left-menu
+		// pages (v1.20.108): Subscriptions | Payments | Invoices.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'subscriptions'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
+		if ( ! in_array( $tab, array( 'subscriptions', 'payments', 'invoices' ), true ) ) {
+			$tab = 'subscriptions';
+		}
 		$subscription_id = isset( $_GET['subscription_id'] ) ? absint( $_GET['subscription_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
-		if ( $subscription_id > 0 ) {
+		if ( $subscription_id > 0 && 'subscriptions' === $tab ) {
+			// Detail keeps its own heading; tabs stay on top.
+			echo '<div class="wrap esm-subscriptions" data-esm-noun="subscriptions">';
+			echo '<h1>' . esc_html__( 'Subscriptions', 'ecommerce-saas-manager' ) . '</h1>';
+			$this->render_tabs( $tab );
 			$this->render_detail( $subscription_id );
+			echo '</div>';
 			return;
 		}
-		$this->render_list();
+
+		$nouns = array(
+			'subscriptions' => array( 'subscriptions', '+ Sub' ),
+			'payments'      => array( 'payments', '+ Pay' ),
+			'invoices'      => array( 'invoices', '' ),
+		);
+		printf(
+			'<div class="wrap esm-%s" data-esm-noun="%s"%s>',
+			esc_attr( $tab ),
+			esc_attr( $nouns[ $tab ][0] ),
+			'' !== $nouns[ $tab ][1] ? ' data-esm-add-label="' . esc_attr( $nouns[ $tab ][1] ) . '"' : ''
+		);
+		echo '<h1>' . esc_html__( 'Subscriptions', 'ecommerce-saas-manager' ) . '</h1>';
+		$this->render_tabs( $tab );
+		$this->render_notice();
+
+		if ( 'payments' === $tab ) {
+			if ( $this->payments ) {
+				$this->payments->render_tab();
+			} else {
+				echo '<p>' . esc_html__( 'Payments are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
+			}
+		} elseif ( 'invoices' === $tab ) {
+			if ( $this->invoices ) {
+				$this->invoices->render_tab();
+			} else {
+				echo '<p>' . esc_html__( 'Invoices are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
+			}
+		} else {
+			$this->render_list();
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Tab row: Subscriptions | Payments | Invoices.
+	 *
+	 * @param string $tab Active tab key.
+	 */
+	private function render_tabs( $tab ) {
+		$tabs = array(
+			'subscriptions' => __( 'Subscriptions', 'ecommerce-saas-manager' ),
+			'payments'      => __( 'Payments', 'ecommerce-saas-manager' ),
+			'invoices'      => __( 'Invoices', 'ecommerce-saas-manager' ),
+		);
+		echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Subscriptions tabs', 'ecommerce-saas-manager' ) . '">';
+		foreach ( $tabs as $tab_key => $tab_label ) {
+			printf(
+				'<a class="esm-onboarding-tab%s" href="%s"%s>%s</a>',
+				$tab_key === $tab ? ' is-active' : '',
+				esc_url( self::url( 'subscriptions' === $tab_key ? array() : array( 'tab' => $tab_key ) ) ),
+				$tab_key === $tab ? ' aria-current="page"' : '',
+				esc_html( $tab_label )
+			);
+		}
+		echo '</nav>';
 	}
 
 	/**
@@ -218,10 +304,6 @@ class SubscriptionsAdminPage {
 		foreach ( $plans as $plan ) {
 			$plan_names[ (int) $plan->id ] = $plan->name;
 		}
-
-		echo '<div class="wrap esm-subscriptions" data-esm-noun="subscriptions" data-esm-add-label="+ Sub">';
-		echo '<h1>' . esc_html__( 'Subscriptions', 'ecommerce-saas-manager' ) . '</h1>';
-		$this->render_notice();
 
 		/* Filter select dropdown (moved inline with the toolbar
 		   search by admin.js; replaces the old tab row). */
@@ -291,7 +373,6 @@ class SubscriptionsAdminPage {
 		echo '</tbody></table>';
 
 		$this->render_create_form( $plans );
-		echo '</div>';
 	}
 
 	/**
@@ -364,9 +445,8 @@ class SubscriptionsAdminPage {
 		$history = $this->service->repository()->get_history( $subscription_id );
 		$plans   = $this->plans->get_plans();
 
-		echo '<div class="wrap esm-subscriptions" data-esm-noun="subscriptions">';
 		printf(
-			'<h1>%s #%d</h1>',
+			'<h2>%s #%d</h2>',
 			esc_html__( 'Subscription', 'ecommerce-saas-manager' ),
 			(int) $subscription->id
 		);
@@ -461,7 +541,8 @@ class SubscriptionsAdminPage {
 			esc_url(
 				add_query_arg(
 					array(
-						'page'            => 'saas-payments',
+						'page'            => self::PAGE_SLUG,
+						'tab'             => 'payments',
 						'subscription_id' => $subscription_id,
 					),
 					network_admin_url( 'admin.php' )
@@ -484,7 +565,6 @@ class SubscriptionsAdminPage {
 			echo '</tr>';
 		}
 		echo '</tbody></table>';
-		echo '</div>';
 	}
 
 	/**

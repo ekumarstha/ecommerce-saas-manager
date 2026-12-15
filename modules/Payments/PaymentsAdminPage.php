@@ -60,8 +60,17 @@ class PaymentsAdminPage {
 	 * @return string
 	 */
 	public static function url( $args = array() ) {
+		// Payments is a tab on the Subscriptions page, not a
+		// left-menu page (v1.20.108); every link/form/filter
+		// lands on that tab.
 		return add_query_arg(
-			array_merge( array( 'page' => self::PAGE_SLUG ), $args ),
+			array_merge(
+				array(
+					'page' => 'saas-subscriptions',
+					'tab'  => 'payments',
+				),
+				$args
+			),
 			network_admin_url( 'admin.php' )
 		);
 	}
@@ -73,7 +82,7 @@ class PaymentsAdminPage {
 		$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only.
 		// Stripe settings also save from Settings > Payments
 		// (v1.20.1); same storage, both forms stay in sync.
-		if ( self::PAGE_SLUG !== $page && 'saas-settings' !== $page ) {
+		if ( self::PAGE_SLUG !== $page && 'saas-settings' !== $page && 'saas-subscriptions' !== $page ) {
 			return;
 		}
 		if ( empty( $_POST['esm_payment_action'] ) ) {
@@ -142,6 +151,19 @@ class PaymentsAdminPage {
 	 */
 	public function render() {
 		$this->require_billing_manager();
+		echo '<div class="wrap esm-payments" data-esm-noun="payments" data-esm-add-label="+ Pay">';
+		echo '<h1>' . esc_html__( 'Payments', 'ecommerce-saas-manager' ) . '</h1>';
+		$this->render_notice();
+		$this->render_tab();
+		echo '</div>';
+	}
+
+	/**
+	 * Render inside the Subscriptions > Payments tab
+	 * (v1.20.108): no wrap/heading/notice of its own.
+	 */
+	public function render_tab() {
+		$this->require_billing_manager();
 
 		$status   = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$provider = isset( $_GET['provider'] ) ? sanitize_key( wp_unslash( $_GET['provider'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -154,10 +176,6 @@ class PaymentsAdminPage {
 			$args['provider'] = $provider;
 		}
 		$payments = $this->service->repository()->list_payments( $args );
-
-		echo '<div class="wrap esm-payments" data-esm-noun="payments" data-esm-add-label="+ Pay">';
-		echo '<h1>' . esc_html__( 'Payments', 'ecommerce-saas-manager' ) . '</h1>';
-		$this->render_notice();
 
 		/* Filter select dropdown (moved inline with toolbar search by admin.js). */
 		$current_filter = '' !== $provider ? 'provider:' . $provider : $status;
@@ -228,7 +246,6 @@ class PaymentsAdminPage {
 
 		$this->render_manual_payment_form();
 		$this->render_stripe_settings_form();
-		echo '</div>';
 	}
 
 	/**

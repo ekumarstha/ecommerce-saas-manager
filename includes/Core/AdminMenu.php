@@ -184,7 +184,7 @@ class AdminMenu {
 	 *
 	 * @var string[]
 	 */
-	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-jobs', 'saas-authentication', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping', 'saas-webhooks', 'saas-cloud-settings' );
+	private $hidden_pages = array( 'saas-websites', 'saas-owners', 'saas-customers', 'saas-website-type-add', 'saas-business-categories', 'saas-business-subcategories', 'saas-onboarding-question-add', 'saas-onboarding-groups', 'saas-onboarding-rules', 'saas-onboarding-defaults', 'saas-themes', 'saas-plugins', 'saas-templates', 'saas-addons', 'saas-domains', 'saas-login-signup', 'saas-notifications', 'saas-notification-templates', 'saas-backup', 'saas-reports', 'saas-email-smtp', 'saas-api', 'saas-support', 'saas-security', 'saas-status', 'saas-jobs', 'saas-authentication', 'saas-coupons', 'saas-onboarding-type-mapping', 'saas-onboarding-woo-mapping', 'saas-webhooks', 'saas-cloud-settings', 'saas-payments', 'saas-invoices' );
 
 	/**
 	 * Plans admin page (Phase 2).
@@ -444,9 +444,27 @@ class AdminMenu {
 			'saas-onboarding-woo-mapping' => 'admin.php?page=saas-onboarding-settings&section=woo-mapping',
 			'saas-webhooks'  => 'admin.php?page=saas-settings&tab=api',
 			'saas-cloud-settings' => 'admin.php?page=saas-settings&tab=cloud-r2',
+			'saas-payments' => 'admin.php?page=saas-subscriptions&tab=payments',
+			'saas-invoices' => 'admin.php?page=saas-subscriptions&tab=invoices',
 		);
+		// Payments/Invoices POSTs to their old page URL (stale
+		// tab/form) must reach handle_actions() at priority 20,
+		// not be bounced by this redirect (v1.20.108).
+		if ( in_array( $page, array( 'saas-payments', 'saas-invoices' ), true ) && ( ! empty( $_POST['esm_payment_action'] ) || ! empty( $_POST['esm_invoice_action'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- routing only; nonce verified in the billing page handlers.
+			return;
+		}
 		if ( isset( $native[ $page ] ) ) {
 			$target = $native[ $page ];
+			// Keep filters/detail/notice across the move from the
+			// old Payments/Invoices URLs to their Subscriptions
+			// tabs (v1.20.108).
+			if ( in_array( $page, array( 'saas-payments', 'saas-invoices' ), true ) ) {
+				foreach ( array( 'invoice_id', 'subscription_id', 'status', 'provider', 'esm_notice', 'esm_message' ) as $keep ) {
+					if ( isset( $_GET[ $keep ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only redirect passthrough.
+						$target = add_query_arg( $keep, sanitize_text_field( wp_unslash( $_GET[ $keep ] ) ), $target ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+					}
+				}
+			}
 			// Keep the Cloud R2 save/test notice across the move
 			// from the old page URL to the Settings tab.
 			if ( 'saas-cloud-settings' === $page && isset( $_GET['esm_cloud'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
