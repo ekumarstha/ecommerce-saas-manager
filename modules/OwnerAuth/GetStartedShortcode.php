@@ -151,9 +151,19 @@ class GetStartedShortcode {
 	 */
 	private function render_public_google( $uid ) {
 		wp_enqueue_style( 'esm-get-started' );
+		wp_enqueue_script( 'esm-get-started' );
 		$site_name = get_bloginfo( 'name' );
 		if ( in_array( strtolower( trim( (string) $site_name ) ), array( 'myecommercey', 'myecommercey.com', '' ), true ) ) { $site_name = 'Shopeyai'; }
 		$button    = $this->google_auth ? $this->google_auth->button_html( 'owner' ) : '';
+		if ( '' !== $button ) {
+			// The agreement checkbox below must be ticked before
+			// Google connect is enabled (get-started.js toggles it).
+			$button = str_replace(
+				'class="esm-google-btn"',
+				'class="esm-google-btn is-disabled" data-gs-google-connect aria-disabled="true" tabindex="-1"',
+				$button
+			);
+		}
 		$error     = isset( $_GET['esm_google_error'] ) ? sanitize_key( wp_unslash( $_GET['esm_google_error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice code.
 
 		ob_start();
@@ -181,7 +191,20 @@ class GetStartedShortcode {
 						<div class="esm-gs-alert is-error" role="alert"><?php echo esc_html( GoogleAuthService::error_message( $error ) ); ?></div>
 					<?php endif; ?>
 					<?php if ( '' !== $button ) : ?>
-						<?php echo $button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
+						<div data-gs-google-agreement>
+							<label class="esm-gs-agreement" for="<?php echo esc_attr( $uid ); ?>-agreement">
+								<input type="checkbox" id="<?php echo esc_attr( $uid ); ?>-agreement" data-gs-agreement required aria-describedby="<?php echo esc_attr( $uid ); ?>-agreement-error">
+								<span>
+									<?php esc_html_e( 'I agree to the', 'ecommerce-saas-manager' ); ?>
+									<a href="<?php echo esc_url( home_url( '/terms-of-service/' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Terms of Service', 'ecommerce-saas-manager' ); ?></a>,
+									<a href="<?php echo esc_url( home_url( '/privacy-policy/' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Privacy Policy', 'ecommerce-saas-manager' ); ?></a>
+									<?php esc_html_e( 'and', 'ecommerce-saas-manager' ); ?>
+									<a href="<?php echo esc_url( home_url( '/disclaimer/' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Disclaimer', 'ecommerce-saas-manager' ); ?></a>.
+								</span>
+							</label>
+							<p class="esm-gs-agreement-error" id="<?php echo esc_attr( $uid ); ?>-agreement-error" data-gs-agreement-error role="alert" hidden><?php esc_html_e( 'Please agree to the Terms of Service, Privacy Policy and Disclaimer before continuing with Google.', 'ecommerce-saas-manager' ); ?></p>
+							<?php echo $button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
+						</div>
 						<p class="esm-gs-google-note"><?php esc_html_e( 'After sign-in you go to your dashboard. If you do not have a website yet, Add Website onboarding opens automatically.', 'ecommerce-saas-manager' ); ?></p>
 					<?php else : ?>
 						<div class="esm-gs-alert is-error" role="alert"><?php esc_html_e( 'Google sign-in is not available right now. Please try again later or contact support.', 'ecommerce-saas-manager' ); ?></div>

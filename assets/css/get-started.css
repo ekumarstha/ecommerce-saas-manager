@@ -479,6 +479,21 @@
 }
 .esm-gs-google-card .esm-google-btn svg { width: 24px; height: 24px; flex: none; }
 .esm-gs-google-note { color: var(--esm-muted); font-size: 14px; line-height: 1.55; margin: 0; text-align: center; }
+.esm-gs-agreement {
+	display: flex; align-items: flex-start; gap: 10px;
+	margin: 14px 0 4px; padding: 14px;
+	background: #f7faff; border: 1px solid #d9e2f0; border-radius: 12px;
+	color: var(--esm-navy); font-size: 14px; line-height: 1.5; cursor: pointer;
+}
+.esm-gs-agreement input[type="checkbox"] {
+	width: 20px; height: 20px; flex: none; margin: 1px 0 0;
+	accent-color: var(--esm-blue); cursor: pointer;
+}
+.esm-gs-agreement a { color: var(--esm-blue); font-weight: 700; }
+.esm-gs-agreement-error { color: #b42318; font-size: 13px; line-height: 1.45; margin: 8px 0 0; }
+.esm-gs-google-card .esm-google-btn.is-disabled {
+	opacity: 0.55; cursor: not-allowed; box-shadow: none;
+}
 @media (max-width: 820px) {
 	/* Mobile: Google sign-in first, no navy info block. */
 	.esm-gs-google-only { padding: 12px 0 20px; }

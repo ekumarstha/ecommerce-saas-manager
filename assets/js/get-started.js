@@ -1560,8 +1560,41 @@
 		loadOptions();
 	}
 
+	// Public Get Started: Google connect stays disabled until the
+	// Terms / Privacy / Disclaimer agreement checkbox is ticked.
+	function initGoogleAgreement(root) {
+		var checkbox = root.querySelector('[data-gs-agreement]');
+		var connect = root.querySelector('[data-gs-google-connect]');
+		var error = root.querySelector('[data-gs-agreement-error]');
+		if (!checkbox || !connect) { return; }
+
+		function sync() {
+			var agreed = checkbox.checked;
+			connect.classList.toggle('is-disabled', !agreed);
+			connect.setAttribute('aria-disabled', agreed ? 'false' : 'true');
+			if (agreed) {
+				connect.removeAttribute('tabindex');
+				if (error) { error.hidden = true; }
+			} else {
+				connect.setAttribute('tabindex', '-1');
+			}
+		}
+
+		checkbox.addEventListener('change', sync);
+		['click', 'auxclick'].forEach(function (eventName) {
+			connect.addEventListener(eventName, function (event) {
+				if (checkbox.checked) { return; }
+				event.preventDefault();
+				if (error) { error.hidden = false; }
+				checkbox.focus();
+			});
+		});
+		sync();
+	}
+
 	function boot() {
 		document.querySelectorAll('[data-esm-get-started]').forEach(init);
+		document.querySelectorAll('[data-gs-google-agreement]').forEach(initGoogleAgreement);
 	}
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', boot);
