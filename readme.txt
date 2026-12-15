@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.67
+Stable tag: 1.20.68
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -210,7 +210,8 @@ Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
 
-= 1.20.67 =
+= 1.20.68 =
+* Bundled Sports template top bar: Login | Register removed, Free Shipping text only.
 * Network Admin Sites: status filter, owner filter, Filter button and search now one clean inline toolbar row (same height/alignment, responsive wrap on mobile). Filtering, search and pagination params unchanged.
 
 = 1.20.66 =
