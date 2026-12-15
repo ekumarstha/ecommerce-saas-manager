@@ -504,7 +504,12 @@ class NewsletterService {
 	 * @return WP_REST_Response
 	 */
 	public function rest_challenge() {
-		return rest_ensure_response( self::fresh_challenge() );
+		$response = rest_ensure_response( self::fresh_challenge() );
+		// Never cache: a cached question/token pair expires and then
+		// rejects correct answers.
+		$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0' );
+		$response->header( 'Pragma', 'no-cache' );
+		return $response;
 	}
 
 	/**
