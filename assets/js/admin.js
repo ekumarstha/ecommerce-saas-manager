@@ -1336,3 +1336,83 @@
 		}
 	} );
 })();
+
+/* Plan settings tabs (v1.20.105): General, Pricing, Resource
+   Limits, Features, Themes & Plugins and Delete each get their
+   own tab. All editable sections stay in the one save form, so
+   switching tabs never loses entered values and Save Plan
+   Settings (always visible below the panels) saves everything.
+   Without JS every panel stays visible. */
+(function () {
+	'use strict';
+	var wrap = document.querySelector( '.wrap.esm-plan-form' );
+	if ( ! wrap ) { return; }
+	var tabs = Array.prototype.slice.call( wrap.querySelectorAll( '[data-esm-plan-tab]' ) );
+	var panels = Array.prototype.slice.call( wrap.querySelectorAll( '[data-esm-plan-panel]' ) );
+	if ( ! tabs.length || ! panels.length ) { return; }
+
+	function keyFromLocation() {
+		var hash = window.location.hash.replace( /^#/, '' );
+		if ( 0 === hash.indexOf( 'plan-' ) ) { return hash.slice( 5 ); }
+		if ( 0 === hash.indexOf( 'esm-plan-panel-' ) ) { return hash.slice( 15 ); }
+		return new URLSearchParams( window.location.search ).get( 'plan_tab' ) || '';
+	}
+
+	function activate( key, focusTab, updateHash, scrollTab ) {
+		var found = tabs.some( function ( tab ) {
+			return tab.getAttribute( 'data-esm-plan-tab' ) === key;
+		} );
+		if ( ! found ) { key = tabs[0].getAttribute( 'data-esm-plan-tab' ); }
+		tabs.forEach( function ( tab ) {
+			var active = tab.getAttribute( 'data-esm-plan-tab' ) === key;
+			tab.classList.toggle( 'is-active', active );
+			tab.setAttribute( 'aria-selected', active ? 'true' : 'false' );
+			tab.tabIndex = active ? 0 : -1;
+			if ( active ) {
+				if ( focusTab ) { tab.focus(); }
+				if ( scrollTab && tab.scrollIntoView ) {
+					tab.scrollIntoView( { block: 'nearest', inline: 'nearest' } );
+				}
+			}
+		} );
+		panels.forEach( function ( panel ) {
+			panel.hidden = panel.getAttribute( 'data-esm-plan-panel' ) !== key;
+		} );
+		if ( updateHash && window.history && window.history.replaceState ) {
+			window.history.replaceState( null, '', '#plan-' + key );
+		}
+		return key;
+	}
+
+	tabs.forEach( function ( tab, index ) {
+		tab.addEventListener( 'click', function () {
+			activate( tab.getAttribute( 'data-esm-plan-tab' ), false, true, true );
+		} );
+		tab.addEventListener( 'keydown', function ( event ) {
+			var target = null;
+			if ( 'ArrowRight' === event.key ) { target = tabs[( index + 1 ) % tabs.length]; }
+			else if ( 'ArrowLeft' === event.key ) { target = tabs[( index - 1 + tabs.length ) % tabs.length]; }
+			else if ( 'Home' === event.key ) { target = tabs[0]; }
+			else if ( 'End' === event.key ) { target = tabs[tabs.length - 1]; }
+			if ( ! target ) { return; }
+			event.preventDefault();
+			activate( target.getAttribute( 'data-esm-plan-tab' ), true, true, true );
+		} );
+	} );
+
+	/* A required field in a hidden tab must not block Save
+	   silently: open its tab so the browser can show the error. */
+	wrap.addEventListener( 'invalid', function ( event ) {
+		var panel = event.target.closest ? event.target.closest( '[data-esm-plan-panel]' ) : null;
+		if ( panel && panel.hidden ) {
+			activate( panel.getAttribute( 'data-esm-plan-panel' ), false, true );
+		}
+	}, true );
+
+	window.addEventListener( 'hashchange', function () {
+		activate( keyFromLocation(), false, false );
+	} );
+
+	wrap.classList.add( 'esm-plan-tabs-ready' );
+	activate( keyFromLocation(), false, false );
+})();

@@ -72,6 +72,28 @@
 	display: block;
 }
 
+/* Plan settings: one tab per section (v1.20.105). */
+.esm-plan-tabs {
+	margin-top: 14px;
+}
+
+.esm-plan-tab {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+}
+
+.esm-plan-tab:focus-visible {
+	outline: 2px solid #0866f5;
+	outline-offset: 2px;
+}
+
+.esm-plan-panel[hidden] {
+	display: none !important;
+}
+
 /* Billing pages (Phase 3). */
 .esm-subscriptions .subsubsub,
 .esm-payments .subsubsub,

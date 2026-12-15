@@ -4,7 +4,8 @@
  *
  * Variables in scope: $aggregate (plan aggregate or null for new),
  * $plan_usage, $feature_catalog, $limit_catalog, $billing_cycles,
- * $notice. Edit opens this plan's own settings page (v1.20.104).
+ * $notice. Edit opens this plan's own settings page (v1.20.104);
+ * each settings section is its own tab (v1.20.105).
  *
  * @package EcommerceSaasManager
  */
@@ -32,6 +33,17 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 	}
 	return $default;
 };
+
+$esm_plan_tabs = array(
+	'general'  => __( 'General', 'ecommerce-saas-manager' ),
+	'pricing'  => __( 'Pricing', 'ecommerce-saas-manager' ),
+	'limits'   => __( 'Resource Limits', 'ecommerce-saas-manager' ),
+	'features' => __( 'Features', 'ecommerce-saas-manager' ),
+	'themes'   => __( 'Themes & Plugins', 'ecommerce-saas-manager' ),
+);
+if ( $plan_id && $plan ) {
+	$esm_plan_tabs['delete'] = __( 'Delete', 'ecommerce-saas-manager' );
+}
 ?>
 <div class="wrap esm-plan-form" data-esm-noun="plans">
 	<h1>
@@ -68,11 +80,23 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 		</div>
 	<?php endif; ?>
 
+	<nav class="esm-onboarding-tabs esm-plan-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Plan settings sections', 'ecommerce-saas-manager' ); ?>">
+		<?php foreach ( $esm_plan_tabs as $esm_tab_key => $esm_tab_label ) : ?>
+			<button type="button" role="tab" id="esm-plan-tab-<?php echo esc_attr( $esm_tab_key ); ?>"
+				class="esm-onboarding-tab esm-plan-tab<?php echo 'general' === $esm_tab_key ? ' is-active' : ''; ?>"
+				data-esm-plan-tab="<?php echo esc_attr( $esm_tab_key ); ?>"
+				aria-controls="esm-plan-panel-<?php echo esc_attr( $esm_tab_key ); ?>"
+				aria-selected="<?php echo 'general' === $esm_tab_key ? 'true' : 'false'; ?>"
+				tabindex="<?php echo 'general' === $esm_tab_key ? '0' : '-1'; ?>"><?php echo esc_html( $esm_tab_label ); ?></button>
+		<?php endforeach; ?>
+	</nav>
+
 	<form method="post" action="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>">
 		<?php wp_nonce_field( 'esm_save_plan' ); ?>
 		<input type="hidden" name="esm_plan_action" value="save">
 		<input type="hidden" name="plan_id" value="<?php echo esc_attr( $plan_id ); ?>">
 
+		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-general" role="tabpanel" data-esm-plan-panel="general" aria-labelledby="esm-plan-tab-general">
 		<h2><?php esc_html_e( 'General settings', 'ecommerce-saas-manager' ); ?></h2>
 		<table class="form-table" role="presentation">
 			<tr>
@@ -142,6 +166,9 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 			</tr>
 		</table>
 
+		</section>
+
+		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-pricing" role="tabpanel" data-esm-plan-panel="pricing" aria-labelledby="esm-plan-tab-pricing">
 		<h2><?php esc_html_e( 'Pricing', 'ecommerce-saas-manager' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'Enable each billing cycle this plan offers. Prices are in the plan currency; tax and trial settings apply per cycle.', 'ecommerce-saas-manager' ); ?></p>
 
@@ -218,6 +245,9 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 			</fieldset>
 		<?php endforeach; ?>
 
+		</section>
+
+		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-limits" role="tabpanel" data-esm-plan-panel="limits" aria-labelledby="esm-plan-tab-limits">
 		<h2><?php esc_html_e( 'Resource limits', 'ecommerce-saas-manager' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'Every limit is a number or unlimited. Storage and file size are in MB (1024 MB = 1 GB).', 'ecommerce-saas-manager' ); ?></p>
 		<table class="form-table" role="presentation">
@@ -237,6 +267,9 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 			<?php endforeach; ?>
 		</table>
 
+		</section>
+
+		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-features" role="tabpanel" data-esm-plan-panel="features" aria-labelledby="esm-plan-tab-features">
 		<h2><?php esc_html_e( 'Features', 'ecommerce-saas-manager' ); ?></h2>
 		<div class="esm-feature-grid">
 			<?php foreach ( $feature_catalog as $feature ) : ?>
@@ -252,6 +285,9 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 			<p class="description"><?php esc_html_e( 'The feature catalog is seeded automatically; reload this page if it is empty.', 'ecommerce-saas-manager' ); ?></p>
 		<?php endif; ?>
 
+		</section>
+
+		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-themes" role="tabpanel" data-esm-plan-panel="themes" aria-labelledby="esm-plan-tab-themes">
 		<h2><?php esc_html_e( 'Plan themes &amp; plugins', 'ecommerce-saas-manager' ); ?></h2>
 		<table class="form-table" role="presentation">
 			<tr>
@@ -270,11 +306,14 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 			</tr>
 		</table>
 
+		</section>
+
 		<?php submit_button( $plan_id ? __( 'Save Plan Settings', 'ecommerce-saas-manager' ) : __( 'Create Plan', 'ecommerce-saas-manager' ) ); ?>
 		<p><a href="<?php echo esc_url( \EcommerceSaasManager\Modules\Plans\PlansAdminPage::url() ); ?>"><?php esc_html_e( '← Back to all plans', 'ecommerce-saas-manager' ); ?></a></p>
 	</form>
 
 	<?php if ( $plan_id && $plan ) : ?>
+		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-delete" role="tabpanel" data-esm-plan-panel="delete" aria-labelledby="esm-plan-tab-delete">
 		<h2><?php esc_html_e( 'Delete this plan', 'ecommerce-saas-manager' ); ?></h2>
 		<?php if ( $plan_usage['in_use'] ) : ?>
 			<p>
@@ -300,5 +339,6 @@ $esm_plan_value = function ( $field, $default = '' ) use ( $plan ) {
 				</button>
 			</form>
 		<?php endif; ?>
+		</section>
 	<?php endif; ?>
 </div>
