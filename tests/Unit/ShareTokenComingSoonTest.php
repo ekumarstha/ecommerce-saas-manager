@@ -38,10 +38,8 @@ class ShareTokenComingSoonTest extends TestCase {
 		$src = $this->service_src();
 		// Deep Draft URLs redirect to the coming-soon page.
 		$this->assertStringContainsString( 'wp_safe_redirect( home_url( \'/\' ), 302 )', $src );
-		// WooCommerce default design when it covers whole site.
+		// Manager default design always shows (v1.20.155).
 		$this->assertStringContainsString( "get_option( 'woocommerce_coming_soon', 'no' )", $src );
-		$this->assertStringContainsString( "get_option( 'woocommerce_store_pages_only', 'no' )", $src );
-		// Manager default design fallback otherwise.
 		$this->assertStringContainsString( 'function render_default_coming_soon', $src );
 		$this->assertStringContainsString( 'esm-coming-card', $src );
 		$this->assertStringContainsString( 'noindex, nofollow', $src );

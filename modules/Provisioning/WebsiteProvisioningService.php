@@ -2767,10 +2767,10 @@ class WebsiteProvisioningService {
 	 *
 	 * With a valid share/preview token (or owner/staff/Network
 	 * Admin login) the Draft site previews normally. Everyone
-	 * else is redirected to the site home, where the default
-	 * Coming soon design shows — WooCommerce's own coming-soon
-	 * template when it covers the whole site, else the Manager
-	 * default design below. Draft content never renders.
+	 * else is redirected to the site home, where the Manager
+	 * default Coming soon design shows (centered store contact
+	 * info + Shopeyai banner at the bottom). Draft content
+	 * never renders.
 	 */
 	public function guard_preview_storefront() {
 		if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
@@ -2793,24 +2793,22 @@ class WebsiteProvisioningService {
 			wp_safe_redirect( home_url( '/' ), 302 );
 			exit;
 		}
-		// WooCommerce default Coming soon design: when coming
-		// soon covers the whole site, its template_include
-		// handler renders the (Editor-customisable) default
-		// template — let it. The exclusion filter above keeps
-		// preview visitors out of it.
-		if ( class_exists( 'WooCommerce' )
-			&& 'yes' === get_option( 'woocommerce_coming_soon', 'no' )
-			&& 'yes' !== get_option( 'woocommerce_store_pages_only', 'no' ) ) {
-			return;
-		}
+		// Manager default Coming soon design always shows for a
+		// Draft site (user directive 2026-12-15): nice centered
+		// design with the store contact info and the Shopeyai
+		// banner at the bottom, instead of WooCommerce's plain
+		// coming-soon template. Preview visitors were already
+		// let through above, so Draft content never renders.
 		$this->render_default_coming_soon( $store );
 	}
 
 	/**
-	 * Manager default Coming soon design, used when
-	 * WooCommerce's coming-soon template does not cover the
-	 * whole Draft site (store-pages-only, feature off, or
-	 * WooCommerce inactive). Self-contained, no theme needed.
+	 * Manager default Coming soon design for every Draft site
+	 * (user directive 2026-12-15): store name/logo centered,
+	 * contact info (email, phone, address, hours) in the
+	 * center, and a bottom banner inviting visitors to build
+	 * their own free website with Shopeyai.com. Self-contained,
+	 * no theme needed.
 	 *
 	 * @param object $store Store row.
 	 */
@@ -2828,6 +2826,45 @@ class WebsiteProvisioningService {
 		if ( '' === $logo && function_exists( 'get_site_icon_url' ) ) {
 			$logo = (string) get_site_icon_url( 128 );
 		}
+		// Store contact info shown in the center of the page.
+		$email = sanitize_email( (string) get_option( 'saas_business_email', '' ) );
+		if ( '' === $email ) {
+			$email = sanitize_email( (string) get_option( 'woocommerce_email_from_address', '' ) );
+		}
+		if ( '' === $email || 0 === stripos( $email, 'wordpress@' ) ) {
+			$email = sanitize_email( (string) get_option( 'admin_email', '' ) );
+		}
+		if ( 0 === stripos( $email, 'wordpress@' ) ) {
+			$email = '';
+		}
+		$phone   = sanitize_text_field( (string) get_option( 'saas_business_phone', '' ) );
+		$hours   = sanitize_textarea_field( (string) get_option( 'saas_business_hours', '' ) );
+		$address = array_filter(
+			array(
+				sanitize_text_field( (string) get_option( 'woocommerce_store_address', '' ) ),
+				sanitize_text_field( (string) get_option( 'woocommerce_store_address_2', '' ) ),
+				trim(
+					implode(
+						', ',
+						array_filter(
+							array(
+								sanitize_text_field( (string) get_option( 'woocommerce_store_city', '' ) ),
+								trim(
+									sanitize_text_field( (string) get_option( 'woocommerce_default_country', '' ) ) . ' ' . sanitize_text_field( (string) get_option( 'woocommerce_store_postcode', '' ) )
+								),
+							)
+						)
+				),
+			)
+		);
+		// WooCommerce country option is "US:CA" — show state only.
+		$address = array_map(
+			function ( $line ) {
+				return preg_replace( '/\b[A-Z]{2}:([A-Z]{2})\b/', '$1', $line );
+			},
+			$address
+		);
+		$tel_href = '' !== $phone ? 'tel:' . preg_replace( '/[^0-9+]/', '', $phone ) : '';
 		?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -2837,31 +2874,68 @@ class WebsiteProvisioningService {
 <meta name="robots" content="noindex, nofollow">
 <title><?php echo esc_html( sprintf( __( '%s — Coming Soon', 'ecommerce-saas-manager' ), $name ) ); ?></title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(135deg,#09285d 0%,#0866f5 100%);color:#102344}
-.esm-coming-card{background:#fff;border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.28);max-width:560px;width:100%;padding:48px 40px;text-align:center}
-.esm-coming-logo{max-width:200px;max-height:90px;object-fit:contain;margin:0 auto 20px;display:block}
-.esm-coming-badge{display:inline-block;background:#fff3d6;color:#8a5a00;font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;border-radius:999px;padding:6px 14px;margin-bottom:18px}
-.esm-coming-card h1{margin:0 0 12px;font-size:40px;line-height:1.1;color:#09285d}
-.esm-coming-store{margin:0 0 8px;font-size:20px;font-weight:700}
-.esm-coming-card p{margin:0 auto 14px;color:#4b5b78;font-size:16px;line-height:1.6;max-width:430px}
-.esm-coming-powered{margin-top:28px;font-size:13px;color:#7a879e}.esm-coming-powered a{color:#0866f5;text-decoration:none;font-weight:600}
-@media(max-width:560px){.esm-coming-card{padding:36px 24px}.esm-coming-card h1{font-size:32px}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(160deg,#09285d 0%,#0866f5 55%,#0aa5e8 100%);color:#102344}
+.esm-coming-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px}
+.esm-coming-card{background:#fff;border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.30);max-width:620px;width:100%;padding:52px 44px 44px;text-align:center}
+.esm-coming-logo{max-width:220px;max-height:96px;object-fit:contain;margin:0 auto 22px;display:block}
+.esm-coming-badge{display:inline-block;background:#fff3d6;color:#8a5a00;font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;border-radius:999px;padding:7px 16px;margin-bottom:20px}
+.esm-coming-card h1{margin:0 0 10px;font-size:44px;line-height:1.1;color:#09285d}
+.esm-coming-store{margin:0 0 10px;font-size:22px;font-weight:800;color:#0866f5}
+.esm-coming-card p{margin:0 auto 14px;color:#4b5b78;font-size:16px;line-height:1.65;max-width:460px}
+.esm-coming-contact{margin:26px auto 0;padding:24px 20px 6px;border-top:1px solid #e4ebf7;max-width:460px}
+.esm-coming-contact h2{margin:0 0 16px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#09285d}
+.esm-coming-contact ul{list-style:none;margin:0;padding:0}
+.esm-coming-contact li{margin:0 0 12px;font-size:16px;color:#33415e;line-height:1.55;word-break:break-word}
+.esm-coming-contact a{color:#0866f5;text-decoration:none;font-weight:700}
+.esm-coming-contact a:hover{text-decoration:underline}
+.esm-coming-ico{display:inline-block;width:22px;text-align:center;margin-right:6px}
+.esm-coming-banner{background:rgba(4,26,61,.92);color:#fff;text-align:center;padding:22px 20px 26px}
+.esm-coming-banner p{margin:0 auto 14px;font-size:18px;line-height:1.5;max-width:760px}
+.esm-coming-banner strong{color:#ffc400}
+.esm-coming-banner a.esm-coming-cta{display:inline-block;background:#16a34a;color:#fff;font-weight:800;font-size:16px;text-decoration:none;border-radius:999px;padding:13px 30px;box-shadow:0 10px 24px rgba(0,0,0,.30)}
+.esm-coming-banner a.esm-coming-cta:hover{background:#128a3e}
+.esm-coming-powered{margin:16px 0 0;font-size:13px;color:#b9cdf2}.esm-coming-powered a{color:#fff;text-decoration:none;font-weight:700}
+@media(max-width:560px){.esm-coming-card{padding:38px 24px 32px}.esm-coming-card h1{font-size:34px}.esm-coming-banner p{font-size:16px}}
 </style>
 </head>
 <body>
+<div class="esm-coming-wrap">
 <main class="esm-coming-card">
 <?php if ( '' !== $logo ) : ?>
 <img class="esm-coming-logo" src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( $name ); ?>">
 <?php endif; ?>
 <span class="esm-coming-badge"><?php esc_html_e( 'Coming Soon', 'ecommerce-saas-manager' ); ?></span>
-<h1><?php esc_html_e( 'Coming Soon', 'ecommerce-saas-manager' ); ?></h1>
-<p class="esm-coming-store"><?php echo esc_html( $name ); ?></p>
+<h1><?php echo esc_html( sprintf( __( '%s is coming soon', 'ecommerce-saas-manager' ), $name ) ); ?></h1>
 <?php if ( '' !== $tagline ) : ?>
-<p><?php echo esc_html( $tagline ); ?></p>
+<p class="esm-coming-store"><?php echo esc_html( $tagline ); ?></p>
 <?php endif; ?>
-<p><?php esc_html_e( 'This website is getting ready. Please check back shortly.', 'ecommerce-saas-manager' ); ?></p>
-<p class="esm-coming-powered"><?php echo wp_kses_post( sprintf( __( 'Powered by %s', 'ecommerce-saas-manager' ), '<a href="https://shopeyai.com/">Shopeyai.com</a>' ) ); ?></p>
+<p><?php esc_html_e( 'Our new website is getting ready. Please check back shortly — we would love to hear from you in the meantime.', 'ecommerce-saas-manager' ); ?></p>
+<?php if ( '' !== $email || '' !== $phone || ! empty( $address ) || '' !== $hours ) : ?>
+<section class="esm-coming-contact">
+<h2><?php esc_html_e( 'Contact Us', 'ecommerce-saas-manager' ); ?></h2>
+<ul>
+<?php if ( '' !== $email ) : ?>
+<li><span class="esm-coming-ico" aria-hidden="true">&#9993;</span><a href="mailto:<?php echo esc_attr( $email ); ?>"><?php echo esc_html( $email ); ?></a></li>
+<?php endif; ?>
+<?php if ( '' !== $phone ) : ?>
+<li><span class="esm-coming-ico" aria-hidden="true">&#9742;</span><a href="<?php echo esc_url( $tel_href ); ?>"><?php echo esc_html( $phone ); ?></a></li>
+<?php endif; ?>
+<?php if ( ! empty( $address ) ) : ?>
+<li><span class="esm-coming-ico" aria-hidden="true">&#9873;</span><?php echo esc_html( implode( ', ', $address ) ); ?></li>
+<?php endif; ?>
+<?php if ( '' !== $hours ) : ?>
+<li><span class="esm-coming-ico" aria-hidden="true">&#9719;</span><?php echo nl2br( esc_html( $hours ) ); ?></li>
+<?php endif; ?>
+</ul>
+</section>
+<?php endif; ?>
 </main>
+</div>
+<footer class="esm-coming-banner">
+<p><?php echo wp_kses_post( __( 'Want a website like this? <strong>Build your free eCommerce website with AI</strong> at Shopeyai.com — 1 month free trial, no card required.', 'ecommerce-saas-manager' ) ); ?></p>
+<a class="esm-coming-cta" href="https://shopeyai.com/get-started/"><?php esc_html_e( 'Build My Free Website', 'ecommerce-saas-manager' ); ?></a>
+<p class="esm-coming-powered"><?php echo wp_kses_post( sprintf( __( 'Powered by %s - Your eCommerce Website Builder with AI', 'ecommerce-saas-manager' ), '<a href="https://shopeyai.com/">Shopeyai.com</a>' ) ); ?></p>
+</footer>
 </body>
 </html>
 		<?php
