@@ -397,6 +397,12 @@ class CloudStorage {
 	 * @return bool
 	 */
 	public function is_active() {
+		// Dev copy (v1.20.159): never write to the live CDN
+		// bucket from dev unless explicitly allowed.
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev()
+			&& ! ( defined( 'SHOPEYAI_DEV_ALLOW_CLOUD' ) && SHOPEYAI_DEV_ALLOW_CLOUD ) ) {
+			return false;
+		}
 		$s = $this->stored();
 		return ! empty( $s['enabled'] )
 			&& $this->is_configured()

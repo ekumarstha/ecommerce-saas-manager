@@ -144,6 +144,11 @@ class StripeSettings {
 	 * @return string
 	 */
 	public function mode() {
+		// Dev copy (v1.20.159): a copied live database must
+		// never charge real cards — always test mode on dev.
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() ) {
+			return 'test';
+		}
 		$settings = $this->get_settings();
 		return 'live' === $settings['mode'] ? 'live' : 'test';
 	}

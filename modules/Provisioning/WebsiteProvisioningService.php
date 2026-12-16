@@ -2936,7 +2936,7 @@ class WebsiteProvisioningService {
 						)
 				),
 			)
-		);
+		));
 		// WooCommerce country option is "US:CA" — show state only.
 		$address = array_map(
 			function ( $line ) {

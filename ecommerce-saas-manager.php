@@ -3,7 +3,7 @@
  * Plugin Name: Shopeyai Manager
  * Plugin URI: https://shopeyai.com/
  * Description: Network-activated SaaS manager for the Shopeyai WordPress Multisite + WooCommerce platform. Central plans, subscriptions, websites, tenants, payments, domains and platform administration.
- * Version: 1.20.158
+ * Version: 1.20.159
  * Author: Shopeyai
  * Author URI: https://shopeyai.com/
  * Text Domain: ecommerce-saas-manager
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.158' );
+define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.159' );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_FILE', __FILE__ );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -54,6 +54,15 @@ if ( file_exists( $esm_autoload ) ) {
 		}
 	);
 }
+
+/*
+ * Dev copy guard (v1.20.159): dev.shopeyai.com runs the git
+ * `dev` branch as a private test copy — never public, never
+ * indexed, mail held, Stripe test mode. Registered at plugin
+ * load; a no-op on live hosts. Test on dev, then merge
+ * dev -> main to put the same code live.
+ */
+\EcommerceSaasManager\Core\DevEnvironment::register();
 
 register_activation_hook( __FILE__, array( 'EcommerceSaasManager\Core\Plugin', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'EcommerceSaasManager\Core\Plugin', 'deactivate' ) );

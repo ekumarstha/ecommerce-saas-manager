@@ -1,0 +1,61 @@
+<?php
+/**
+ * Dev environment guard (v1.20.159): dev.shopeyai.com is a
+ * private copy on the git `dev` branch — test on dev first,
+ * then merge dev -> main for live. Dev must never be public
+ * or indexed, and a copied DB must not email/charge/upload
+ * against live services.
+ *
+ * @package EcommerceSaasManager\Tests
+ */
+
+namespace EcommerceSaasManager\Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+
+class DevEnvironmentTest extends TestCase {
+
+	private function src( $rel ) {
+		return file_get_contents( dirname( __DIR__, 2 ) . '/' . $rel );
+	}
+
+	public function test_dev_detection_and_registration() {
+		$src = $this->src( 'includes/Core/DevEnvironment.php' );
+		$this->assertStringContainsString( "'dev.shopeyai.com' === \$host", $src );
+		$this->assertStringContainsString( "'.dev.shopeyai.com'", $src );
+		$this->assertStringContainsString( "defined( 'SHOPEYAI_ENV' )", $src );
+		$this->assertStringContainsString( "defined( 'WP_ENVIRONMENT_TYPE' )", $src );
+		$main = $this->src( 'ecommerce-saas-manager.php' );
+		$this->assertStringContainsString( 'DevEnvironment::register()', $main );
+		$this->assertStringContainsString( 'Version: 1.20.159', $main );
+	}
+
+	public function test_dev_hidden_from_public_and_search() {
+		$src = $this->src( 'includes/Core/DevEnvironment.php' );
+		$this->assertStringContainsString( "add_filter( 'pre_option_blog_public', '__return_zero'", $src );
+		$this->assertStringContainsString( "Disallow: /", $src );
+		$this->assertStringContainsString( 'X-Robots-Tag: noindex, nofollow, noarchive', $src );
+		$this->assertStringContainsString( "add_filter( 'wp_sitemaps_enabled', '__return_false'", $src );
+		$this->assertStringContainsString( 'Private development site', $src );
+		$this->assertStringContainsString( 'status_header( 401 )', $src );
+		$this->assertStringContainsString( "'esm_dev_private'", $src );
+		$this->assertStringContainsString( 'is_user_logged_in()', $src );
+	}
+
+	public function test_copied_db_cannot_act_on_live() {
+		$src = $this->src( 'includes/Core/DevEnvironment.php' );
+		$this->assertStringContainsString( "add_filter( 'pre_wp_mail'", $src );
+		$this->assertStringContainsString( 'SHOPEYAI_DEV_ALLOW_MAIL', $src );
+		$stripe = $this->src( 'modules/Payments/Stripe/StripeSettings.php' );
+		$this->assertStringContainsString( 'DevEnvironment::is_dev()', $stripe );
+		$cloud = $this->src( 'modules/Cloud/CloudStorage.php' );
+		$this->assertStringContainsString( 'SHOPEYAI_DEV_ALLOW_CLOUD', $cloud );
+	}
+
+	public function test_coming_soon_address_parse_fix() {
+		// v1.20.155-158 shipped a missing closing parenthesis
+		// that fataled live; the repo must carry the fix.
+		$src = $this->src( 'modules/Provisioning/WebsiteProvisioningService.php' );
+		$this->assertStringContainsString( "\t\t));\n\t\t// WooCommerce country option", $src );
+	}
+}
