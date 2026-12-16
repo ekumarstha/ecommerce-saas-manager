@@ -3,7 +3,7 @@
  * Store Apps (v1.20.172): Appearance > Apps (right under
  * Themes) lists the platform apps a store owner can use —
  * Google Merchant, QuickBooks Sync, Product Customizer,
- * Product Import, Shop Inline Editor, Newsletter.
+ * Product Import, Shop Inline Editor, Newsletter, Contact Form.
  *
  * The network admin decides per app (System Manager >
  * Settings > Apps tab): allowed for store owners or hidden,
@@ -124,6 +124,15 @@ final class StoreApps {
 				'plugin' => 'shopeyai-shop-inline-editor/shopeyai-shop-inline-editor.php',
 				'open'   => 'edit.php?post_type=product',
 				'pages'  => array(),
+			),
+			'contact-form'    => array(
+				'name'   => 'Contact Form',
+				'desc'   => 'Contact form messages saved as CRM leads, with thank-you settings and custom fields you can add or remove.',
+				'features' => array( 'CRM Leads menu with search and CSV export', 'Thank-you popup and email settings', 'Add or remove custom form fields' ),
+				'icon'   => 'dashicons-groups',
+				'plugin' => 'shopeyai-contact-form/shopeyai-contact-form.php',
+				'open'   => 'admin.php?page=esm-crm-leads',
+				'pages'  => array( 'esm-crm-leads' ),
 			),
 			'newsletter'      => array(
 				'name'   => 'Newsletter',
@@ -322,6 +331,7 @@ final class StoreApps {
 		// the newsletter form check these filters.
 		add_filter( 'ssie_inline_editor_enabled', array( $this, 'filter_inline_editor_enabled' ) );
 		add_filter( 'esm_newsletter_app_enabled', array( $this, 'filter_newsletter_enabled' ) );
+		add_filter( 'esm_contact_app_enabled', array( $this, 'filter_contact_enabled' ) );
 	}
 
 	/**
@@ -350,6 +360,20 @@ final class StoreApps {
 		}
 		$gated = $this->gated_apps();
 		return empty( $gated['newsletter'] );
+	}
+
+	/**
+	 * Contact form / CRM leads only while its app is usable here.
+	 *
+	 * @param bool $enabled Incoming value.
+	 * @return bool
+	 */
+	public function filter_contact_enabled( $enabled ) {
+		if ( ! $enabled || ! $this->is_store() ) {
+			return $enabled;
+		}
+		$gated = $this->gated_apps();
+		return empty( $gated['contact-form'] );
 	}
 
 	/**

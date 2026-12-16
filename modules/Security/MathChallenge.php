@@ -1,10 +1,12 @@
 <?php
 /**
- * Shared security math challenge (v1.20.175).
+ * Shared security math challenge (v1.20.176).
  *
- * Newsletter moved to the standalone Shopeyai Newsletter network
- * plugin, but contact/register captcha stays in the Manager so
- * those forms never depend on the newsletter app. Token format
+ * Newsletter and Contact Form moved to standalone network
+ * plugins (shopeyai-newsletter, shopeyai-contact-form: CRM
+ * Leads, lead storage, owner/thank-you email, custom fields),
+ * but contact/register captcha stays in the Manager so those
+ * forms never depend on either app. Token format
  * and signing secret are unchanged, so challenges issued by the
  * newsletter plugin, contact forms and register forms all verify
  * the same way they did before the split.
@@ -14,14 +16,12 @@
 
 namespace EcommerceSaasManager\Modules\Security;
 
-use EcommerceSaasManager\Modules\Provisioning\DemoSite;
-
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 /**
- * Signed math challenge + contact-form captcha/submission mail.
+ * Signed math challenge + contact-form captcha.
  */
 class MathChallenge {
 
@@ -31,7 +31,6 @@ class MathChallenge {
 	public function register() {
 		add_filter( 'saas_contact_math_challenge', array( $this, 'contact_challenge_filter' ) );
 		add_filter( 'saas_contact_math_verify', array( $this, 'contact_verify_filter' ), 10, 3 );
-		add_action( 'saas_blocks_contact_submission', array( $this, 'handle_contact_submission' ), 10, 2 );
 	}
 
 	/**
@@ -160,43 +159,5 @@ class MathChallenge {
 			return true;
 		}
 		return self::verify_challenge( (string) $token, $answer, get_current_blog_id(), time(), self::secret() );
-	}
-
-	/**
-	 * Email a valid contact-form submission to the store owner.
-	 *
-	 * @param array $submission Sanitized name/email/phone/message.
-	 * @param int   $blog_id    Site ID.
-	 */
-	public function handle_contact_submission( $submission, $blog_id ) {
-		if ( DemoSite::is_demo_blog( (int) $blog_id ) ) {
-			return; // Demo sites: contact submissions disabled, no email.
-		}
-		$to = sanitize_email( (string) get_option( 'saas_business_email', '' ) );
-		if ( ! is_email( $to ) ) {
-			$to = get_option( 'admin_email' );
-		}
-		if ( ! is_email( $to ) ) {
-			return;
-		}
-		$name    = sanitize_text_field( $submission['name'] ?? '' );
-		$email   = sanitize_email( $submission['email'] ?? '' );
-		$phone   = sanitize_text_field( $submission['phone'] ?? '' );
-		$message = sanitize_textarea_field( $submission['message'] ?? '' );
-		$body    = sprintf(
-			"Name: %s\nEmail: %s\nPhone: %s\nWebsite: %s\n\n%s",
-			$name,
-			$email,
-			$phone,
-			home_url( '/' ),
-			$message
-		);
-		$headers = is_email( $email ) ? array( 'Reply-To: ' . $name . ' <' . $email . '>' ) : array();
-		wp_mail(
-			$to,
-			sprintf( /* translators: %s: sender name */ __( '[%1$s] New contact message from %2$s', 'ecommerce-saas-manager' ), get_bloginfo( 'name' ), $name ),
-			$body,
-			$headers
-		);
 	}
 }

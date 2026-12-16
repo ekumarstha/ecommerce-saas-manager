@@ -648,8 +648,13 @@ final class Plugin {
 		// Newsletter network plugin (shopeyai-newsletter): it owns
 		// platform/store settings, subscribers, join forms and
 		// thank-you mail, reusing the same options/tables/hooks.
+		// Contact Form (v1.20.176) is likewise the standalone
+		// Shopeyai Contact Form network plugin
+		// (shopeyai-contact-form): CRM Leads menu, lead storage,
+		// owner + thank-you email, custom fields. Install +
+		// Network Activate it BEFORE this Manager update.
 		// Contact/register math stays here so those forms never
-		// depend on the newsletter app.
+		// depend on either app.
 		$math_challenge = new MathChallenge();
 		$math_challenge->register();
 		// Register guard (v1.20.87, policy v1.20.111): live user
