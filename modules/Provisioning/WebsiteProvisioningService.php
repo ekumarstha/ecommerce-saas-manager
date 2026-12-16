@@ -128,11 +128,14 @@ class WebsiteProvisioningService {
 		// status, whichever side the owner changes.
 		add_action( 'update_option_woocommerce_coming_soon', array( $this, 'sync_status_from_coming_soon' ), 10, 2 );
 		add_action( 'add_option_woocommerce_coming_soon', array( $this, 'sync_status_from_coming_soon_add' ), 10, 2 );
-		// Existing Coming soon sites (set before this sync
-		// existed) become Draft on next store-admin load.
-		// Never the reverse: a Draft build with coming-soon
-		// still off must not auto-publish.
-		add_action( 'admin_init', array( $this, 'reconcile_coming_soon_draft' ), 5 );
+		// Manual only (user directive 2026-12-15 "dont switch
+		// auto live to draft"): opening wp-admin never switches
+		// a Live website to Draft by itself. The owner opens
+		// Shop Settings > Site visibility, chooses Live /
+		// Coming soon and saves; only that save changes the
+		// status (the option hooks above, plus this after-save
+		// sync for a save that keeps the same value).
+		add_action( 'woocommerce_settings_saved', array( $this, 'sync_status_from_visibility_save' ) );
 		// Draft/preview sites stay hidden on every public surface,
 		// not only the HTML storefront: REST (WP + Woo Store API),
 		// admin-ajax and XML-RPC get the same owner/admin-only gate.
@@ -2007,12 +2010,22 @@ class WebsiteProvisioningService {
 		$this->sync_status_from_coming_soon( '', $value );
 	}
 
-	/** Coming soon already on but status not Draft: fix to Draft. */
-	public function reconcile_coming_soon_draft() {
-		if ( ! is_multisite() || is_main_site() || 'yes' !== get_option( 'woocommerce_coming_soon', 'no' ) ) {
+	/**
+	 * Owner saved Shop Settings > Site visibility: apply the
+	 * choice they just saved (Live = Live status, Coming
+	 * soon = Draft), even when the saved value equals the
+	 * stored one and the option-change hook did not fire.
+	 * Restricted to that tab so saving any other settings
+	 * page can never auto-switch Live to Draft.
+	 */
+	public function sync_status_from_visibility_save() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WooCommerce verified its settings nonce before this save hook.
+		$tab = isset( $_REQUEST['tab'] ) ? sanitize_key( wp_unslash( $_REQUEST['tab'] ) ) : '';
+		if ( 'site-visibility' !== $tab || ! is_multisite() || is_main_site() ) {
 			return;
 		}
-		$this->sync_status_from_coming_soon( 'no', 'yes' );
+		$value = get_option( 'woocommerce_coming_soon', 'no' );
+		$this->sync_status_from_coming_soon( '', is_scalar( $value ) ? (string) $value : 'no' );
 	}
 
 	/**

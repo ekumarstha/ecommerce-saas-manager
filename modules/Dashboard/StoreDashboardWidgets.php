@@ -105,9 +105,14 @@ class StoreDashboardWidgets {
 		add_action( 'admin_head', array( $this, 'hide_wp_logo_my_sites_css' ), PHP_INT_MAX );
 		add_action( 'wp_head', array( $this, 'hide_wp_logo_my_sites_css' ), PHP_INT_MAX );
 		// One top-bar status button like before (user directive
-		// 2026-12-15): Draft or Live; clicking it switches to
-		// the other. Priority 32 sits right after the site name,
-		// where WooCommerce's badge used to show. The late pass
+		// 2026-12-15): Draft or Live. Clicking it does NOT
+		// switch status automatically (user directive
+		// 2026-12-15 "dont switch auto live to draft"): it
+		// opens Shop Settings > Site visibility, and the
+		// status changes only when the owner chooses Live /
+		// Coming soon there and saves. Priority 32 sits right
+		// after the site name, where WooCommerce's badge used
+		// to show. The late pass
 		// re-asserts the button if anything removed it (or
 		// added WooCommerce's badge after us), so it always
 		// show in the store admin top bar.
@@ -724,9 +729,13 @@ class StoreDashboardWidgets {
 	 * One top-bar status button next to the site name, like
 	 * the old Live badge. It shows the current status only:
 	 * Draft (amber, Coming soon / not public) or Live (green,
-	 * public). Clicking Draft publishes Live; clicking Live
-	 * moves the site back to Draft. Replaces WooCommerce's
-	 * own badge so only this one button shows. Store
+	 * public). Clicking it never switches status by itself
+	 * (user directive 2026-12-15 "dont switch auto live to
+	 * draft"): it opens Shop Settings > Site visibility
+	 * (admin.php?page=wc-settings&tab=site-visibility), and
+	 * the status changes only when the owner chooses Live /
+	 * Coming soon on that page and saves. Replaces
+	 * WooCommerce's own badge so only this one button shows. Store
 	 * subsites only. Always shown (user directive
 	 * 2026-12-15 "i did not see"): never gated on
 	 * WooCommerce's Display-badge toggle / feature-flag
@@ -747,18 +756,17 @@ class StoreDashboardWidgets {
 		$wp_admin_bar->remove_node( 'esm-site-status-live' );
 		$draft = self::site_is_draft();
 		$key   = $draft ? 'draft' : 'live';
-		$to    = $draft ? 'live' : 'draft';
 		$wp_admin_bar->add_node(
 			array(
 				'id'     => 'esm-site-status',
 				'parent' => false,
 				'title'  => $draft ? __( 'Draft', 'ecommerce-saas-manager' ) : __( 'Live', 'ecommerce-saas-manager' ),
-				'href'   => wp_nonce_url( admin_url( 'admin-post.php?action=esm_site_visibility&to=' . $to ), 'esm_site_visibility_' . get_current_blog_id() ),
+				'href'   => admin_url( 'admin.php?page=wc-settings&tab=site-visibility' ),
 				'meta'   => array(
 					'class' => 'esm-site-status-btn esm-site-status-' . $key . ' esm-site-status-active',
 					'title' => $draft
-						? __( 'Draft — Coming soon, not public yet. Click to publish Live.', 'ecommerce-saas-manager' )
-						: __( 'Live — public to everyone. Click to move to Draft.', 'ecommerce-saas-manager' ),
+						? __( 'Draft — Coming soon, not public yet. Click to open Site visibility and choose Live to publish.', 'ecommerce-saas-manager' )
+						: __( 'Live — public to everyone. Click to open Site visibility.', 'ecommerce-saas-manager' ),
 				),
 			)
 		);
@@ -783,39 +791,19 @@ class StoreDashboardWidgets {
 	}
 
 	/**
-	 * Draft/Live top-bar button click: switch Site visibility
-	 * (Coming soon = Draft, Live = public) and Manager status
-	 * together, then return to the same admin screen.
+	 * Legacy Draft/Live toggle endpoint: never switch status
+	 * automatically (user directive 2026-12-15 "dont switch
+	 * auto live to draft"). Old button links land on Shop
+	 * Settings > Site visibility instead, where the owner
+	 * chooses Live / Coming soon and saves; only that manual
+	 * save changes the website status.
 	 */
 	public function handle_site_visibility_toggle() {
 		if ( ! is_multisite() || is_main_site() || ! is_user_logged_in()
 			|| ! ( current_user_can( 'manage_woocommerce' ) || current_user_can( 'manage_options' ) ) ) {
 			wp_die( esc_html__( 'You cannot change this website status.', 'ecommerce-saas-manager' ) );
 		}
-		check_admin_referer( 'esm_site_visibility_' . get_current_blog_id() );
-		$to    = isset( $_GET['to'] ) ? sanitize_key( wp_unslash( $_GET['to'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked above.
-		$draft = 'draft' === $to;
-		if ( ! $draft && 'live' !== $to ) {
-			wp_die( esc_html__( 'Unknown website status.', 'ecommerce-saas-manager' ) );
-		}
-		$deleted_value = get_option( 'ecommerce_saas_manager_soft_deleted_at', '' );
-		$deleted = is_scalar( $deleted_value ) && '' !== (string) $deleted_value;
-		if ( ! $draft && $deleted ) {
-			wp_safe_redirect( add_query_arg( 'esm_visibility', 'deleted', wp_get_referer() ? wp_get_referer() : admin_url() ) );
-			exit;
-		}
-		$status = $draft ? 'preview' : 'published';
-		// Flip through the opposite value when needed so the
-		// coming-soon sync hook always runs and the Manager
-		// store record, blog_public and status option agree.
-		if ( get_option( 'woocommerce_coming_soon', 'no' ) === ( $draft ? 'yes' : 'no' ) ) {
-			update_option( 'woocommerce_coming_soon', $draft ? 'no' : 'yes' );
-		}
-		update_option( 'woocommerce_coming_soon', $draft ? 'yes' : 'no' );
-		update_option( 'woocommerce_store_pages_only', 'no' );
-		update_option( 'blog_public', $draft ? 0 : 1 );
-		update_option( 'ecommerce_saas_manager_store_status', $status );
-		wp_safe_redirect( add_query_arg( 'esm_visibility', $to, wp_get_referer() ? wp_get_referer() : admin_url() ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=wc-settings&tab=site-visibility' ) );
 		exit;
 	}
 
