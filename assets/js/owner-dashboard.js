@@ -64,6 +64,19 @@
 		});
 	});
 
+	Array.prototype.forEach.call(document.querySelectorAll('[data-esm-start-trial]'), function (form) {
+		form.addEventListener('submit', function (event) {
+			var days = parseInt(form.getAttribute('data-trial-days') || '30', 10);
+			var label = days === 30 ? '1 month' : days + ' days';
+			if (!window.confirm('Start your ' + label + ' free trial instead of paying now?\n\nNo card required.')) {
+				event.preventDefault();
+				return;
+			}
+			var btn = form.querySelector('button[type="submit"]');
+			if (btn) { btn.disabled = true; btn.textContent = 'Starting trial…'; }
+		});
+	});
+
 })();
 
 /* Plans page (v1.20.16): Renew opens the dashboard Plans

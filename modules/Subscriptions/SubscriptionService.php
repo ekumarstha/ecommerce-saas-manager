@@ -39,6 +39,12 @@ class SubscriptionService {
 	const STATUS_EXPIRED   = 'expired';
 
 	/**
+	 * Max trial websites/subscriptions per owner. Paid websites
+	 * are unlimited; every plan covers one website.
+	 */
+	const MAX_TRIAL_WEBSITES = 3;
+
+	/**
 	 * Repository.
 	 *
 	 * @var SubscriptionRepository
@@ -821,6 +827,262 @@ class SubscriptionService {
 	}
 
 	/**
+	 * Whether a pending-payment subscription may instead start
+	 * the plan's free trial (pure, unit-testable).
+	 *
+	 * Only an unpaid first checkout qualifies: no payment yet, no
+	 * trial already used on this subscription, no provider
+	 * subscription/pending renewal to conflict with, the plan
+	 * price offers a no-card trial, and the owner is under the
+	 * max trial websites cap.
+	 *
+	 * @param object|null $subscription Subscription row.
+	 * @param object|null $price_row    Plan price row for its cycle.
+	 * @param int         $trial_used   Trial subscriptions owner ever started.
+	 * @return bool
+	 */
+	public static function pending_trial_eligible( $subscription, $price_row, $trial_used ) {
+		if ( ! $subscription || ! $price_row || (int) $trial_used >= self::MAX_TRIAL_WEBSITES ) {
+			return false;
+		}
+		$metadata = isset( $subscription->metadata_json ) ? json_decode( (string) $subscription->metadata_json, true ) : null;
+		$metadata = is_array( $metadata ) ? $metadata : array();
+
+		return self::STATUS_PENDING === $subscription->status
+			&& (float) $subscription->amount > 0
+			&& ! in_array( (string) $subscription->billing_cycle, array( 'free', 'one_time' ), true )
+			&& empty( $subscription->last_payment_at )
+			&& empty( $subscription->trial_started_at )
+			&& empty( $subscription->trial_ends_at )
+			&& empty( $subscription->provider_subscription_id )
+			&& empty( $metadata['pending_renewal'] )
+			&& ! empty( $price_row->trial_enabled )
+			&& (int) $price_row->trial_days > 0
+			&& empty( $price_row->trial_card_required );
+	}
+
+	/**
+	 * Free-trial days available to a pending subscription, or 0
+	 * when Start free trial should not be offered.
+	 *
+	 * @param object|null $subscription Subscription row.
+	 * @return int
+	 */
+	public function pending_trial_days( $subscription ) {
+		if ( ! $subscription || self::STATUS_PENDING !== $subscription->status ) {
+			return 0;
+		}
+		$plan = $this->plans->get_plan( (int) $subscription->plan_id );
+		if ( ! $plan || 'active' !== $plan->status ) {
+			return 0;
+		}
+		$prices    = $this->plans->get_prices( (int) $subscription->plan_id );
+		$price_row = isset( $prices[ $subscription->billing_cycle ] ) && ! empty( $prices[ $subscription->billing_cycle ]->is_active )
+			? $prices[ $subscription->billing_cycle ] : null;
+		$trial_used = $this->repository->count_trial_subscriptions_for_owner( (int) $subscription->owner_id );
+		if ( ! self::pending_trial_eligible( $subscription, $price_row, $trial_used ) ) {
+			return 0;
+		}
+		// An open provider invoice must be settled/cancelled with
+		// the provider first; never silently void it locally.
+		foreach ( $this->invoices->repository()->list_invoices( array( 'subscription_id' => (int) $subscription->id, 'limit' => 100 ) ) as $invoice ) {
+			if ( in_array( $invoice->status, array( 'unpaid', 'overdue' ), true ) && ! empty( $invoice->provider_invoice_id ) ) {
+				return 0;
+			}
+		}
+		return (int) $price_row->trial_days;
+	}
+
+	/**
+	 * Start the free trial on a pending-payment subscription
+	 * instead of paying now (owner choice from Subscriptions).
+	 *
+	 * The same subscription converts to trialing for the plan's
+	 * trial days (1 month on current plans), the unpaid first
+	 * invoice is voided and replaced with the $0 trial invoice
+	 * (a setup fee, if the plan has one, stays due), and the
+	 * status-change hook generates the saved pending-onboarding
+	 * website exactly as a confirmed payment would. Trial cap
+	 * (max 3 trial websites) is enforced here, not only in UI.
+	 *
+	 * @param int $subscription_id Subscription ID.
+	 * @param int $owner_id        Expected owner ID (0 = any caller
+	 *                             with billing access).
+	 * @return object|WP_Error Updated subscription row.
+	 */
+	public function start_trial_from_pending( $subscription_id, $owner_id = 0 ) {
+		$subscription = $this->repository->get( $subscription_id );
+		if ( ! $subscription ) {
+			return new \WP_Error( 'esm_subscription_not_found', __( 'Subscription not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( ( $owner_id && (int) $subscription->owner_id !== (int) $owner_id )
+			|| ( get_current_user_id() > 0 && ! $this->current_user_can_access( $subscription ) ) ) {
+			return new \WP_Error( 'esm_forbidden', __( 'Sorry, you cannot start a trial for another owner.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
+		}
+
+		$priced = $this->price_selection( (int) $subscription->plan_id, (string) $subscription->billing_cycle );
+		if ( is_wp_error( $priced ) ) {
+			return $priced;
+		}
+		if ( 'active' !== $priced['plan']->status ) {
+			return new \WP_Error( 'esm_plan_inactive', __( 'That plan is not available.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+		$trial_used = $this->repository->count_trial_subscriptions_for_owner( (int) $subscription->owner_id );
+		if ( ! self::pending_trial_eligible( $subscription, $priced['price_row'], $trial_used ) ) {
+			return new \WP_Error(
+				'esm_trial_not_available',
+				$trial_used >= self::MAX_TRIAL_WEBSITES
+					? sprintf(
+						/* translators: %d: max trial websites. */
+						__( 'You have used your %d trial websites. Please pay now to activate this plan — paid websites have no limit.', 'ecommerce-saas-manager' ),
+						self::MAX_TRIAL_WEBSITES
+					)
+					: __( 'A free trial is not available for this subscription. Please pay now to activate this plan.', 'ecommerce-saas-manager' ),
+				array( 'status' => 409 )
+			);
+		}
+
+		$invoices       = $this->invoices->repository()->list_invoices( array( 'subscription_id' => (int) $subscription->id, 'limit' => 100 ) );
+		$trial_invoice  = null;
+		foreach ( $invoices as $invoice ) {
+			if ( in_array( $invoice->status, array( 'unpaid', 'overdue' ), true ) && ! empty( $invoice->provider_invoice_id ) ) {
+				return new \WP_Error( 'esm_trial_provider_invoice', __( 'A provider invoice is already open for this plan. Please pay now, or contact support to cancel it before starting a trial.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+			}
+			$invoice_metadata = ! empty( $invoice->metadata_json ) ? json_decode( (string) $invoice->metadata_json, true ) : null;
+			if ( is_array( $invoice_metadata ) && ! empty( $invoice_metadata['trial_started_from_pending'] ) ) {
+				$trial_invoice = $invoice;
+			}
+		}
+
+		$trial_days  = (int) $priced['price_row']->trial_days;
+		$now         = time();
+		$trial_end   = strtotime( '+' . $trial_days . ' days', $now );
+		$period_end  = self::period_end_timestamp( (string) $subscription->billing_cycle, $trial_end );
+		$setup_fee   = round( (float) $subscription->setup_fee, 2 );
+
+		if ( ! $trial_invoice ) {
+			$items = array();
+			if ( $setup_fee > 0 ) {
+				$items[] = array(
+					'item_type'   => 'setup_fee',
+					'description' => __( 'Setup fee', 'ecommerce-saas-manager' ),
+					'amount'      => $setup_fee,
+				);
+			}
+			$items[] = array(
+				'item_type'    => 'plan',
+				'reference_id' => (int) $subscription->plan_id,
+				'description'  => sprintf(
+					/* translators: 1: plan name, 2: billing cycle. */
+					__( '%1$s plan (%2$s) — free trial', 'ecommerce-saas-manager' ),
+					$priced['plan']->name,
+					$subscription->billing_cycle
+				),
+				'amount'       => 0.00,
+				'period_start' => gmdate( 'Y-m-d H:i:s', $trial_end ),
+				'period_end'   => $period_end ? gmdate( 'Y-m-d H:i:s', $period_end ) : null,
+			);
+			$trial_invoice_id = $this->invoices->create_for_subscription(
+				$subscription,
+				$items,
+				array(
+					'status'   => $setup_fee > 0 ? 'unpaid' : 'paid',
+					'provider' => 'manual',
+					'notes'    => __( 'Free trial started instead of paying now. No payment required during the trial.', 'ecommerce-saas-manager' ),
+					'metadata' => array(
+						'trial_started_from_pending' => true,
+						'trial_days'                 => $trial_days,
+					),
+				)
+			);
+			if ( is_wp_error( $trial_invoice_id ) ) {
+				return $trial_invoice_id;
+			}
+			$trial_invoice = $this->invoices->repository()->get( (int) $trial_invoice_id );
+		}
+
+		// Void the unpaid pay-now invoice(s): the trial replaces
+		// them, so Billing never shows the plan price as due.
+		foreach ( $invoices as $invoice ) {
+			if ( $trial_invoice && (int) $invoice->id === (int) $trial_invoice->id ) {
+				continue;
+			}
+			if ( ! in_array( $invoice->status, array( 'unpaid', 'overdue' ), true ) ) {
+				continue;
+			}
+			$note = trim( (string) $invoice->notes );
+			$note = ( '' !== $note ? $note . ' ' : '' ) . __( 'Voided — owner started the free trial instead of paying now.', 'ecommerce-saas-manager' );
+			if ( ! $this->invoices->repository()->update(
+				(int) $invoice->id,
+				array(
+					'status'     => 'void',
+					'amount_due' => 0,
+					'notes'      => $note,
+				)
+			) ) {
+				return new \WP_Error( 'esm_trial_invoice_void_failed', __( 'We could not update the pending invoice. Please try again or contact support.', 'ecommerce-saas-manager' ), array( 'status' => 500 ) );
+			}
+		}
+
+		$metadata = ! empty( $subscription->metadata_json ) ? json_decode( (string) $subscription->metadata_json, true ) : array();
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		// pending_onboarding stays: the status-change hook uses
+		// it to generate the saved website on trial start.
+		$metadata['trial_days']                    = $trial_days;
+		$metadata['trial_card_required']           = false;
+		$metadata['trial_started_from_pending_at'] = current_time( 'mysql' );
+		$metadata['trial_invoice_id']              = $trial_invoice ? (int) $trial_invoice->id : 0;
+
+		$updated = $this->transition(
+			(int) $subscription->id,
+			self::STATUS_TRIALING,
+			'subscription.trial_started',
+			array(
+				'provider'              => 'manual',
+				'auto_renew'            => 0,
+				'started_at'            => gmdate( 'Y-m-d H:i:s', $now ),
+				'trial_started_at'      => gmdate( 'Y-m-d H:i:s', $now ),
+				'trial_ends_at'         => gmdate( 'Y-m-d H:i:s', $trial_end ),
+				'current_period_start'  => gmdate( 'Y-m-d H:i:s', $trial_end ),
+				'current_period_end'    => $period_end ? gmdate( 'Y-m-d H:i:s', $period_end ) : null,
+				'next_renewal_at'       => $period_end ? gmdate( 'Y-m-d H:i:s', $period_end ) : null,
+				'expires_at'            => $period_end ? gmdate( 'Y-m-d H:i:s', $period_end ) : null,
+				'cancel_at_period_end'  => 0,
+				'cancelled_at'          => null,
+				'grace_period_ends_at'  => null,
+				'failed_payment_count'  => 0,
+				'metadata_json'         => wp_json_encode( $metadata ),
+			),
+			array(
+				'source'     => 'pending_payment',
+				'trial_days' => $trial_days,
+				'invoice_id' => $trial_invoice ? (int) $trial_invoice->id : 0,
+			)
+		);
+		if ( is_wp_error( $updated ) ) {
+			return $updated;
+		}
+
+		if ( ! empty( $updated->coupon_id ) ) {
+			$coupon = $this->coupons->repository()->get( $updated->coupon_id );
+			if ( $coupon ) {
+				$this->coupons->record_usage(
+					$coupon,
+					$updated->owner_id,
+					$updated->id,
+					$updated->discount_amount,
+					$updated->currency,
+					0,
+					$trial_invoice ? (int) $trial_invoice->id : 0,
+					'coupon-' . $coupon->id . '-sub-' . $updated->id . '-initial'
+				);
+			}
+		}
+
+		return $updated;
+	}
+
+	/**
 	 * Mark past due and start the grace period (payment failure).
 	 *
 	 * @param int   $subscription_id Subscription ID.
@@ -1471,7 +1733,8 @@ class SubscriptionService {
 	 * @return array
 	 */
 	public function format_for_rest( $subscription ) {
-		$plan = $this->plans->get_plan( $subscription->plan_id );
+		$plan       = $this->plans->get_plan( $subscription->plan_id );
+		$trial_days = $this->pending_trial_days( $subscription );
 
 		return array(
 			'id'                    => (int) $subscription->id,
@@ -1496,6 +1759,8 @@ class SubscriptionService {
 			'cancelled_at'          => $subscription->cancelled_at,
 			'credit_balance'        => self::credit_balance( $subscription ),
 			'needs_payment'         => self::needs_payment( $subscription ),
+			'can_start_trial'       => $trial_days > 0,
+			'pending_trial_days'    => $trial_days,
 			'trial_expired'         => self::STATUS_TRIALING === $subscription->status && ! empty( $subscription->trial_ends_at ) && strtotime( $subscription->trial_ends_at ) <= time(),
 			'created_at'            => $subscription->created_at,
 		);

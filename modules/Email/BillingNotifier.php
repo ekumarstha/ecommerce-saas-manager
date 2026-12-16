@@ -124,6 +124,9 @@ class BillingNotifier {
 		add_action( 'ecommerce_saas_manager_website_published', array( $this, 'on_website_published' ) );
 		// Plan signup: first-invoice email + trial-started email.
 		add_action( 'ecommerce_saas_manager_subscription_created', array( $this, 'on_subscription_created' ) );
+		// Pending payment -> free trial (owner chose Start free
+		// trial instead of Pay now): trial-started + $0 invoice.
+		add_action( 'ecommerce_saas_manager_subscription_status_changed', array( $this, 'on_subscription_status_changed' ), 10, 3 );
 		// Trial expired / payment failed (context carries reason).
 		add_action( 'ecommerce_saas_manager_subscription_payment_failed', array( $this, 'on_payment_failed' ), 10, 2 );
 		// Plan expired / suspended after grace.
@@ -225,6 +228,39 @@ class BillingNotifier {
 		}
 		if ( SubscriptionService::STATUS_TRIALING !== $subscription->status ) {
 			return;
+		}
+		$this->send_for_subscription(
+			$subscription,
+			'subscription-trial-started',
+			'trial-started:' . (string) $subscription->trial_ends_at,
+			__( 'Open your dashboard', 'ecommerce-saas-manager' ),
+			home_url( '/dashboard/' )
+		);
+	}
+
+	/**
+	 * Pending payment converted to a free trial: email the
+	 * trial invoice ($0, or setup fee only) plus the
+	 * trial-started email. Deduped per invoice / trial end, so
+	 * the invoice-created hook never double-sends.
+	 *
+	 * @param object $subscription Subscription row.
+	 * @param string $old_status   Previous status.
+	 * @param string $new_status   New status.
+	 */
+	public function on_subscription_status_changed( $subscription, $old_status, $new_status ) {
+		if ( ! $subscription
+			|| SubscriptionService::STATUS_PENDING !== $old_status
+			|| SubscriptionService::STATUS_TRIALING !== $new_status ) {
+			return;
+		}
+		$invoice = $this->invoices->get_latest_for_subscription( (int) $subscription->id );
+		if ( $invoice ) {
+			$metadata = ! empty( $invoice->metadata_json ) ? json_decode( (string) $invoice->metadata_json, true ) : null;
+			if ( ( is_array( $metadata ) && ! empty( $metadata['trial_started_from_pending'] ) )
+				|| (float) $invoice->total <= 0 ) {
+				$this->send_invoice_email( $subscription, $invoice );
+			}
 		}
 		$this->send_for_subscription(
 			$subscription,

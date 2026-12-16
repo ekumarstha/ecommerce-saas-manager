@@ -669,6 +669,10 @@ class OwnerDashboardShortcode {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'Online payment is not available yet, so we could not start Stripe Checkout. Your current plan is unchanged.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'renew_failed' === $checkout_return ) {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not start Stripe Checkout for that plan. Your current plan is unchanged — please try again.', 'ecommerce-saas-manager' ) . '</div>';
+					} elseif ( 'trial_started' === $checkout_return ) {
+						echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Your free trial has started — no payment or card required. Your website is being generated, or use Create website if it is not linked yet.', 'ecommerce-saas-manager' ) . '</div>';
+					} elseif ( 'trial_unavailable' === $checkout_return ) {
+						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'A free trial is not available for that subscription (trial limit reached or trial already used). Please pay now to activate the plan.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'cancelled' === $checkout_return ) {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'Checkout was cancelled — no payment was taken. Your plan is saved below; pay when you are ready, or add a website with a free trial.', 'ecommerce-saas-manager' ) . '</div>';
 					}
@@ -1405,7 +1409,7 @@ class OwnerDashboardShortcode {
 				</div>
 			<?php else : ?>
 				<div class="table-responsive">
-					<table class="table esm-dash-table align-middle">
+					<table class="table esm-dash-table esm-dash-subscriptions-table align-middle">
 						<thead>
 							<tr>
 								<th><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></th>
@@ -1430,7 +1434,7 @@ class OwnerDashboardShortcode {
 										<?php if ( $store ) : ?>
 											<?php echo $this->website_cell( $store ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
 										<?php else : ?>
-											<span class="esm-dash-muted"><?php esc_html_e( 'Website created after payment', 'ecommerce-saas-manager' ); ?></span>
+											<span class="esm-dash-muted"><?php echo esc_html( ! empty( $sub['can_start_trial'] ) ? __( 'Website created after payment or trial', 'ecommerce-saas-manager' ) : __( 'Website created after payment', 'ecommerce-saas-manager' ) ); ?></span>
 										<?php endif; ?>
 									</td>
 									<td><?php echo $this->plan_badge( $sub['plan_name'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
@@ -1443,6 +1447,14 @@ class OwnerDashboardShortcode {
 										<div class="esm-dash-site-actions">
 										<?php if ( ! empty( $sub['needs_payment'] ) ) : ?>
 											<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
+										<?php endif; ?>
+										<?php if ( ! empty( $sub['can_start_trial'] ) ) : ?>
+											<form method="post" class="esm-dash-trial-form" data-esm-start-trial data-trial-days="<?php echo esc_attr( (int) $sub['pending_trial_days'] ); ?>">
+												<input type="hidden" name="esm_dashboard_action" value="start_trial">
+												<input type="hidden" name="subscription_id" value="<?php echo esc_attr( (int) $sub['id'] ); ?>">
+												<?php wp_nonce_field( 'esm_start_trial_' . (int) $sub['id'] ); ?>
+												<button type="submit" class="btn btn-outline-success btn-sm esm-dash-btn-small"><?php esc_html_e( 'Start free trial', 'ecommerce-saas-manager' ); ?></button>
+											</form>
 										<?php endif; ?>
 										<?php if ( ! $store && in_array( $sub['status'], array( 'active', 'trialing' ), true ) ) : ?>
 											<?php // Paid/trial plan with no website yet: create it right away, the plan is reused automatically. ?>
@@ -1809,6 +1821,22 @@ class OwnerDashboardShortcode {
 		}
 		$action = sanitize_key( wp_unslash( $_POST['esm_dashboard_action'] ) );
 
+		if ( 'start_trial' === $action ) {
+			$subscription_id = isset( $_POST['subscription_id'] ) ? absint( wp_unslash( $_POST['subscription_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.
+			check_admin_referer( 'esm_start_trial_' . $subscription_id );
+			// Owner-only: the service re-checks ownership, pending
+			// status, no-card trial offer and the max-3 trial cap.
+			$result = $subscription_id
+				? $this->subscriptions->start_trial_from_pending( $subscription_id, get_current_user_id() )
+				: new \WP_Error( 'esm_subscription_not_found' );
+			wp_safe_redirect(
+				$this->section_url(
+					'subscriptions',
+					array( 'checkout' => is_wp_error( $result ) ? 'trial_unavailable' : 'trial_started' )
+				)
+			);
+			exit;
+		}
 		if ( 'renew_plan' === $action ) {
 			check_admin_referer( 'esm_renew_plan' );
 			$subscription_id = isset( $_POST['subscription_id'] ) ? absint( wp_unslash( $_POST['subscription_id'] ) ) : 0; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint sanitizes.

@@ -47,7 +47,7 @@ class OwnerAuthService {
 	 * every plan is a single website, owners add many websites,
 	 * each with its own plan/subscription.
 	 */
-	const MAX_TRIAL_WEBSITES = 3;
+	const MAX_TRIAL_WEBSITES = SubscriptionService::MAX_TRIAL_WEBSITES;
 
 	/** @var PlanRepository */
 	private $plans;
