@@ -41,6 +41,9 @@ class WebsiteProvisioningService {
 	/** Background hook name. */
 	const JOB_HOOK = 'ecommerce_saas_manager_provision_store';
 
+	/** Cookie that keeps a password-preview visitor viewing a Draft site. */
+	const PREVIEW_PASSWORD_COOKIE = 'esm_preview_password';
+
 	/** Store statuses that consume a plan website slot. */
 	private static $quota_statuses = array( 'provisioning', 'preview', 'published', 'active', 'trial', 'suspended' );
 
@@ -118,6 +121,16 @@ class WebsiteProvisioningService {
 		// deleted so it never shows in the owner's dashboard.
 		add_action( 'wp_delete_site', array( $this, 'mark_network_deleted_store' ) );
 		add_action( 'template_redirect', array( $this, 'guard_preview_storefront' ), 1 );
+		// Share-with-password option on Shop Settings > Site
+		// visibility (user directive 2026-12-15): a random
+		// default password the owner can view/copy/regenerate
+		// or replace with their own. WooCommerce's React screen
+		// has no settings-field filter, so our card is injected
+		// with hooks only — WooCommerce files stay untouched.
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_preview_password_settings' ) );
+		add_action( 'wp_ajax_esm_preview_password_save', array( $this, 'ajax_save_preview_password' ) );
+		// Live custom domain is a safe redirect host for this store.
+		add_filter( 'allowed_redirect_hosts', array( $this, 'filter_allowed_redirect_hosts' ) );
 		// WooCommerce's default Coming soon design renders the
 		// public page; this exclusion lets the same visitors the
 		// Manager guard allows (owner/staff/Network Admin, signed
@@ -1808,12 +1821,59 @@ class WebsiteProvisioningService {
 	// -----------------------------------------------------------------
 
 	/**
-	 * Public URL of a store.
+	 * Live custom domain for a store, or '' when the custom
+	 * domain is still pending DNS/server setup. Only an
+	 * active (server-ready) custom domain counts as live;
+	 * pending domains keep the Shopeyai subdomain primary
+	 * so nothing breaks before DNS/vhost/SSL are ready.
+	 *
+	 * @param object|null $store Store row.
+	 * @return string Apex domain, e.g. yourstore.com.
+	 */
+	public static function live_custom_domain( $store ) {
+		if ( ! $store ) {
+			return '';
+		}
+		$metadata = json_decode( is_scalar( $store->metadata_json ?? '' ) ? (string) $store->metadata_json : '', true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		$state    = isset( $metadata['custom_domain_state'] ) && is_array( $metadata['custom_domain_state'] )
+			? $metadata['custom_domain_state'] : array();
+		$domain   = '';
+		if ( ! empty( $state['domain'] ) ) {
+			if ( 'active' !== ( isset( $state['status'] ) ? (string) $state['status'] : '' ) ) {
+				return '';
+			}
+			$domain = (string) $state['domain'];
+		} elseif ( ! empty( $store->custom_domain ) ) {
+			// Legacy column-only domain counts as active.
+			$domain = (string) $store->custom_domain;
+		}
+		$domain = strtolower( trim( $domain ) );
+		$domain = preg_replace( '#^https?://#', '', $domain );
+		$domain = preg_replace( '#[/?#].*$#', '', $domain );
+		$domain = preg_replace( '#:\d+$#', '', $domain );
+		if ( 0 === strpos( $domain, 'www.' ) ) {
+			$domain = substr( $domain, 4 );
+		}
+		if ( ! preg_match( '/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$/', $domain ) ) {
+			return '';
+		}
+		return $domain;
+	}
+
+	/**
+	 * Public URL of a store. A live (active/server-ready)
+	 * custom domain is the primary live address; otherwise
+	 * the Shopeyai subdomain is.
 	 *
 	 * @param object $store Store row.
 	 * @return string
 	 */
 	public function store_url( $store ) {
+		$custom_domain = self::live_custom_domain( $store );
+		if ( '' !== $custom_domain ) {
+			return 'https://' . $custom_domain . '/';
+		}
 		if ( $store && ! empty( $store->blog_id ) ) {
 			return get_site_url( (int) $store->blog_id, '/' );
 		}
@@ -2703,7 +2763,14 @@ class WebsiteProvisioningService {
 		// woo-share cookie WooCommerce sets keeps previewing
 		// while navigating. Turning the private link off, or
 		// regenerating the key, revokes both immediately.
-		return $this->woo_share_token_is_valid();
+		if ( $this->woo_share_token_is_valid() ) {
+			return true;
+		}
+		// Share-with-password preview: a visitor who entered
+		// the store password on the Coming soon page carries
+		// a signed cookie and can preview the Draft site.
+		return $this->preview_password_applies( $store )
+			&& $this->preview_password_cookie_is_valid();
 	}
 
 	/**
@@ -2756,13 +2823,584 @@ class WebsiteProvisioningService {
 			array(
 				'expires'  => time() + 90 * DAY_IN_SECONDS,
 				'path'     => defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/',
-				'domain'   => defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '',
+				'domain'   => '', // Host-only: works on subdomain and live custom domain alike.
 				'secure'   => is_ssl(),
 				'httponly' => true,
 				'samesite' => 'Lax',
 			)
 		);
 		$_COOKIE['woo-share'] = $token;
+	}
+
+	// -----------------------------------------------------------------
+	// Share with password (user directive 2026-12-15).
+	//
+	// Shop Settings > Site visibility gets a "Share your site
+	// with a password" option: ON by default with a random
+	// generated password the owner can view/copy/regenerate,
+	// or replace with their own password. A visitor who is
+	// given the password enters it on the Coming soon page
+	// and can then preview the Draft site in that browser.
+	// Turning the option off, or changing the password,
+	// revokes every password-preview cookie immediately.
+	// -----------------------------------------------------------------
+
+	/** Whether share-with-password is on for this store (default on). */
+	private function preview_password_enabled() {
+		return 'no' !== self::option_string( 'esm_preview_password_enabled', 'yes' );
+	}
+
+	/**
+	 * Random share password: 12 unambiguous uppercase/digit
+	 * characters grouped XXXX-XXXX-XXXX, easy to read out,
+	 * copy and type on a phone.
+	 *
+	 * @return string
+	 */
+	public static function generate_preview_password() {
+		$alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+		$max      = strlen( $alphabet ) - 1;
+		$groups   = array();
+		for ( $g = 0; $g < 3; $g++ ) {
+			$group = '';
+			for ( $i = 0; $i < 4; $i++ ) {
+				$index  = function_exists( 'random_int' ) ? random_int( 0, $max ) : wp_rand( 0, $max );
+				$group .= $alphabet[ $index ];
+			}
+			$groups[] = $group;
+		}
+		return implode( '-', $groups );
+	}
+
+	/**
+	 * The store share password, generating and saving the
+	 * random default the first time it is needed so the
+	 * owner always finds the same password in settings.
+	 *
+	 * @return string
+	 */
+	private function ensure_preview_password() {
+		$password = trim( self::option_string( 'esm_preview_password' ) );
+		if ( '' === $password ) {
+			$password = self::generate_preview_password();
+			update_option( 'esm_preview_password', $password );
+			add_option( 'esm_preview_password_enabled', 'yes' );
+		}
+		return $password;
+	}
+
+	/**
+	 * Whether password preview applies to this store: option
+	 * on, website Draft/Coming soon, never a deleted or
+	 * suspended site.
+	 *
+	 * @param object|null $store Store row.
+	 * @return bool
+	 */
+	private function preview_password_applies( $store ) {
+		if ( ! $store || ! $this->preview_password_enabled() ) {
+			return false;
+		}
+		if ( ! in_array( (string) ( $store->status ?? '' ), array( 'preview', 'draft' ), true ) ) {
+			return false;
+		}
+		$metadata = json_decode( is_scalar( $store->metadata_json ?? '' ) ? (string) $store->metadata_json : '', true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( ! empty( $metadata['soft_deleted_at'] ) || ! empty( $metadata['network_deleted_at'] ) ) {
+			return false;
+		}
+		return '' === self::option_string( 'ecommerce_saas_manager_soft_deleted_at' );
+	}
+
+	/** Signed cookie value for a password-preview visitor. */
+	private function preview_password_cookie_value( $expires ) {
+		$password = trim( self::option_string( 'esm_preview_password' ) );
+		$payload  = get_current_blog_id() . '|' . (int) $expires . '|' . hash( 'sha256', strtolower( $password ) );
+		return hash_hmac( 'sha256', $payload, wp_salt() ) . '.' . (int) $expires;
+	}
+
+	/** Whether this browser already entered the correct password. */
+	private function preview_password_cookie_is_valid() {
+		if ( ! isset( $_COOKIE[ self::PREVIEW_PASSWORD_COOKIE ] ) ) {
+			return false;
+		}
+		$cookie = sanitize_text_field( wp_unslash( $_COOKIE[ self::PREVIEW_PASSWORD_COOKIE ] ) );
+		$parts  = explode( '.', $cookie );
+		if ( 2 !== count( $parts ) ) {
+			return false;
+		}
+		$expires = (int) $parts[1];
+		if ( $expires < time() || $expires > time() + 31 * DAY_IN_SECONDS ) {
+			return false;
+		}
+		if ( '' === trim( self::option_string( 'esm_preview_password' ) ) ) {
+			return false;
+		}
+		return hash_equals( $this->preview_password_cookie_value( $expires ), $cookie );
+	}
+
+	/** Remember a correct password entry in this browser for 30 days. */
+	private function set_preview_password_cookie() {
+		$expires = time() + 30 * DAY_IN_SECONDS;
+		$value   = $this->preview_password_cookie_value( $expires );
+		if ( ! headers_sent() ) {
+			setcookie(
+				self::PREVIEW_PASSWORD_COOKIE,
+				$value,
+				array(
+					'expires'  => $expires,
+					'path'     => defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/',
+					'domain'   => '', // Host-only: works on subdomain and live custom domain alike.
+					'secure'   => is_ssl(),
+					'httponly' => true,
+					'samesite' => 'Lax',
+				)
+			);
+		}
+		$_COOKIE[ self::PREVIEW_PASSWORD_COOKIE ] = $value;
+	}
+
+	/** Rate-limit transient key for password attempts from this IP. */
+	private function preview_password_attempt_key() {
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		return 'esm_preview_pw_' . md5( get_current_blog_id() . '|' . $ip );
+	}
+
+	/**
+	 * Hosts this store may be viewed on: its Shopeyai
+	 * subdomain plus its live custom domain (apex + www).
+	 *
+	 * @return string[]
+	 */
+	private function preview_allowed_hosts() {
+		$hosts = array();
+		$home_host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+		if ( $home_host ) {
+			$hosts[] = strtolower( (string) $home_host );
+		}
+		$store = $this->repository->get_store_by_blog_id( get_current_blog_id() );
+		$custom = self::live_custom_domain( $store );
+		if ( '' !== $custom ) {
+			$hosts[] = $custom;
+			$hosts[] = 'www.' . $custom;
+		}
+		return array_values( array_unique( $hosts ) );
+	}
+
+	/**
+	 * Allow redirects to this store's live custom domain
+	 * (apex + www) as well as its Shopeyai subdomain, so
+	 * password-preview and Coming soon redirects stay on
+	 * the custom domain instead of bouncing to wp-admin.
+	 *
+	 * @param string[] $hosts Allowed hosts so far.
+	 * @return string[]
+	 */
+	public function filter_allowed_redirect_hosts( $hosts ) {
+		if ( ! is_multisite() || is_main_site() ) {
+			return $hosts;
+		}
+		try {
+			return array_values( array_unique( array_merge( (array) $hosts, $this->preview_allowed_hosts() ) ) );
+		} catch ( \Throwable $e ) {
+			return $hosts;
+		}
+	}
+
+	/**
+	 * Site home URL on the host the visitor is using, so
+	 * the Coming soon / password page and its cookie stay
+	 * on the live custom domain when they arrived there,
+	 * and on the subdomain otherwise.
+	 *
+	 * @return string
+	 */
+	private function preview_home_url() {
+		$home = home_url( '/' );
+		$host = isset( $_SERVER['HTTP_HOST'] ) ? strtolower( sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) ) : '';
+		$host = preg_replace( '#:\d+$#', '', $host );
+		if ( '' === $host || ! in_array( $host, $this->preview_allowed_hosts(), true ) ) {
+			return $home;
+		}
+		$path = (string) wp_parse_url( $home, PHP_URL_PATH );
+		return ( is_ssl() ? 'https://' : 'http://' ) . $host . ( '' !== $path ? $path : '/' );
+	}
+
+	/**
+	 * Safe same-site redirect target after a correct
+	 * password: the page the visitor first asked for, or
+	 * the site home. Admin/login targets never count.
+	 *
+	 * @param string $raw Raw target (path or same-host URL).
+	 * @return string
+	 */
+	private function preview_password_redirect_target( $raw ) {
+		$home = $this->preview_home_url();
+		$raw  = trim( (string) $raw );
+		if ( '' === $raw || '/' === $raw ) {
+			return $home;
+		}
+		$host = wp_parse_url( $raw, PHP_URL_HOST );
+		if ( $host && ! in_array( strtolower( (string) $host ), $this->preview_allowed_hosts(), true ) ) {
+			return $home;
+		}
+		$path = (string) wp_parse_url( $raw, PHP_URL_PATH );
+		if ( '' === $path || '/' !== $path[0] || 0 === strpos( $path, '//' ) || false !== strpos( $path, '\\' ) ) {
+			return $home;
+		}
+		if ( preg_match( '#^/(wp-admin|wp-login\.php|manage)(/|$)#', $path ) ) {
+			return $home;
+		}
+		$query = (string) wp_parse_url( $raw, PHP_URL_QUERY );
+		$home_path = (string) wp_parse_url( $home, PHP_URL_PATH );
+		if ( '/' !== $home_path && 0 === strpos( $path, $home_path ) ) {
+			$path = '/' . ltrim( substr( $path, strlen( $home_path ) ), '/' );
+		}
+		$base = rtrim( $home, '/' );
+		return $base . $path . ( '' !== $query ? '?' . $query : '' );
+	}
+
+	/**
+	 * Handle a password entry from the Coming soon page.
+	 * Correct password: set the preview cookie and open the
+	 * site. Wrong password: return an error to show on the
+	 * password page. Attempts are rate limited per IP.
+	 *
+	 * @return string Error message, or '' after redirecting.
+	 */
+	private function handle_preview_password_submit() {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified below.
+		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'esm_preview_password' ) ) {
+			return __( 'Please try again.', 'ecommerce-saas-manager' );
+		}
+		$attempt_key = $this->preview_password_attempt_key();
+		$attempts    = (int) get_transient( $attempt_key );
+		if ( $attempts >= 20 ) {
+			return __( 'Too many wrong attempts. Please wait 15 minutes and try again.', 'ecommerce-saas-manager' );
+		}
+		$entered = isset( $_POST['esm_preview_password'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['esm_preview_password'] ) ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		if ( '' === $entered ) {
+			return __( 'Please enter the password.', 'ecommerce-saas-manager' );
+		}
+		$password = $this->ensure_preview_password();
+		// Case-insensitive so a shared password typed on a
+		// phone (autocapitalise) still opens the preview.
+		if ( ! hash_equals( strtolower( $password ), strtolower( $entered ) ) ) {
+			set_transient( $attempt_key, $attempts + 1, 15 * MINUTE_IN_SECONDS );
+			return __( 'That password is not correct. Please check it and try again.', 'ecommerce-saas-manager' );
+		}
+		delete_transient( $attempt_key );
+		$this->set_preview_password_cookie();
+		$redirect = isset( $_POST['esm_preview_redirect'] ) ? sanitize_text_field( wp_unslash( $_POST['esm_preview_redirect'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above.
+		wp_safe_redirect( $this->preview_password_redirect_target( $redirect ), 302 );
+		exit;
+	}
+
+	/**
+	 * Save the share-with-password option from the Site
+	 * visibility card (owner/shop manager only).
+	 */
+	public function ajax_save_preview_password() {
+		check_ajax_referer( 'esm_preview_password_settings' );
+		if ( ! is_multisite() || is_main_site()
+			|| ! ( current_user_can( 'manage_woocommerce' ) || current_user_can( 'manage_options' ) ) ) {
+			wp_send_json_error( array( 'message' => __( 'You cannot change this setting.', 'ecommerce-saas-manager' ) ), 403 );
+		}
+		$enabled  = isset( $_POST['enabled'] ) && 'yes' === sanitize_key( wp_unslash( $_POST['enabled'] ) ) ? 'yes' : 'no';
+		$password = isset( $_POST['password'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['password'] ) ) ) : '';
+		if ( isset( $_POST['regenerate'] ) && 'yes' === sanitize_key( wp_unslash( $_POST['regenerate'] ) ) ) {
+			$password = self::generate_preview_password();
+		}
+		if ( '' === $password ) {
+			$password = self::generate_preview_password();
+		}
+		if ( strlen( $password ) < 6 ) {
+			wp_send_json_error( array( 'message' => __( 'Password must be at least 6 characters.', 'ecommerce-saas-manager' ) ), 400 );
+		}
+		if ( strlen( $password ) > 64 ) {
+			wp_send_json_error( array( 'message' => __( 'Password must be 64 characters or less.', 'ecommerce-saas-manager' ) ), 400 );
+		}
+		update_option( 'esm_preview_password_enabled', $enabled );
+		update_option( 'esm_preview_password', $password );
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.preview_password_updated', 'Share-with-password setting updated.', array( 'enabled' => $enabled ), get_current_blog_id() );
+		}
+		wp_send_json_success(
+			array(
+				'enabled'  => 'yes' === $enabled,
+				'password' => $password,
+				'message'  => __( 'Password saved. Share your site address and this password — visitors enter it to preview your site.', 'ecommerce-saas-manager' ),
+			)
+		);
+	}
+
+	/**
+	 * Load the share-with-password card on Shop Settings >
+	 * Site visibility. Also hides WooCommerce's "Display
+	 * site visibility badge in admin bar" option there
+	 * (user directive 2026-12-15) — the Draft/Live top-bar
+	 * button always shows, so that toggle is not needed.
+	 */
+	public function enqueue_preview_password_settings() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( 'wc-settings' !== $page || 'site-visibility' !== $tab
+			|| ! is_multisite() || is_main_site()
+			|| ! ( current_user_can( 'manage_woocommerce' ) || current_user_can( 'manage_options' ) ) ) {
+			return;
+		}
+		wp_register_script( 'esm-preview-password-settings', '', array(), ECOMMERCE_SAAS_MANAGER_VERSION, true );
+		wp_enqueue_script( 'esm-preview-password-settings' );
+		wp_localize_script(
+			'esm-preview-password-settings',
+			'esmPreviewPassword',
+			array(
+				'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
+				'nonce'    => wp_create_nonce( 'esm_preview_password_settings' ),
+				'enabled'  => $this->preview_password_enabled(),
+				'password' => $this->ensure_preview_password(),
+				'siteUrl'  => $this->store_url( $this->repository->get_store_by_blog_id( get_current_blog_id() ) ),
+			)
+		);
+		wp_add_inline_script( 'esm-preview-password-settings', $this->preview_password_settings_js() );
+		wp_register_style( 'esm-preview-password-settings', '', array(), ECOMMERCE_SAAS_MANAGER_VERSION );
+		wp_enqueue_style( 'esm-preview-password-settings' );
+		wp_add_inline_style( 'esm-preview-password-settings', $this->preview_password_settings_css() );
+	}
+
+	/** Card styling for the Site visibility password option. */
+	private function preview_password_settings_css() {
+		return '.esm-pw-card{background:#fff;border:1px solid #dcdcde;border-radius:10px;padding:22px 24px;margin:22px 0;max-width:860px}'
+			. '.esm-pw-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}'
+			. '.esm-pw-card h3{margin:0 0 6px;font-size:16px;color:#09285d}'
+			. '.esm-pw-card p{margin:0;color:#50575e;line-height:1.55;max-width:620px}'
+			. '.esm-pw-switch{position:relative;display:inline-block;width:52px;height:30px;flex:0 0 auto}'
+			. '.esm-pw-switch input{opacity:0;width:0;height:0}'
+			. '.esm-pw-slider{position:absolute;inset:0;background:#c3c4c7;border-radius:999px;cursor:pointer;transition:.2s}'
+			. '.esm-pw-slider:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}'
+			. '.esm-pw-switch input:checked + .esm-pw-slider{background:#0866f5}'
+			. '.esm-pw-switch input:checked + .esm-pw-slider:before{transform:translateX(22px)}'
+			. '.esm-pw-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}'
+			. '.esm-pw-row label{font-weight:700;color:#09285d;width:100%}'
+			. '.esm-pw-input{font-size:17px;font-weight:700;letter-spacing:.06em;padding:10px 14px;border:1px solid #8c8f94;border-radius:8px;min-width:min(320px,100%);flex:1 1 260px}'
+			. '.esm-pw-input:focus{border-color:#0866f5;box-shadow:0 0 0 3px rgba(8,102,245,.18);outline:none}'
+			. '.esm-pw-btn{min-height:42px;padding:0 16px;border-radius:8px;border:1px solid #0866f5;background:#fff;color:#0866f5;font-weight:700;cursor:pointer}'
+			. '.esm-pw-btn:hover{background:#eef5ff}'
+			. '.esm-pw-save{background:#16a34a;border-color:#16a34a;color:#fff}'
+			. '.esm-pw-save:hover{background:#128a3e}'
+			. '.esm-pw-btn:disabled,.esm-pw-input:disabled{opacity:.45;cursor:not-allowed}'
+			. '.esm-pw-note{margin-top:14px!important;font-size:13px}'
+			. '.esm-pw-status{margin-top:12px!important;font-weight:700;color:#128a3e;min-height:20px}'
+			. '.esm-pw-status.is-error{color:#b32d2e}';
+	}
+
+	/** Card behaviour: insert, generate, copy, save, hide badge option. */
+	private function preview_password_settings_js() {
+		return <<<'JS'
+(function(){
+  var cfg = window.esmPreviewPassword || {};
+
+  function hideBadgeOption(){
+    var phrase = 'Display site visibility badge in admin bar';
+    var nodes = document.querySelectorAll('#wpbody-content *');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el.children.length && el.textContent && el.textContent.indexOf(phrase) !== -1) {
+        var row = el;
+        for (var up = 0; up < 7 && row.parentElement; up++) {
+          var parent = row.parentElement;
+          var text = parent.textContent || '';
+          if (text.indexOf('Share your site with a private link') !== -1
+              || text.indexOf('Apply to store pages only') !== -1
+              || text.indexOf('Share your site with a password') !== -1) {
+            break;
+          }
+          row = parent;
+        }
+        if (row && row.id !== 'esm-preview-password-card' && row.style.display !== 'none') {
+          row.style.display = 'none';
+          row.setAttribute('data-esm-badge-option-hidden', '1');
+        }
+        return;
+      }
+    }
+  }
+
+  function randomPassword(){
+    var alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    var groups = [];
+    for (var g = 0; g < 3; g++) {
+      var group = '';
+      var bytes = new Uint32Array(4);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(bytes);
+      }
+      for (var i = 0; i < 4; i++) {
+        var n = bytes[i] || Math.floor(Math.random() * 4294967296);
+        group += alphabet[n % alphabet.length];
+      }
+      groups.push(group);
+    }
+    return groups.join('-');
+  }
+
+  function insertCard(){
+    hideBadgeOption();
+    if (document.getElementById('esm-preview-password-card')) {
+      return true;
+    }
+    var form = document.getElementById('mainform') || document.querySelector('form[action*="wc-settings"]');
+    var wrap = document.querySelector('#wpbody-content .wrap') || document.getElementById('wpbody-content');
+    if (!form && !wrap) {
+      return false;
+    }
+    var card = document.createElement('section');
+    card.id = 'esm-preview-password-card';
+    card.className = 'esm-pw-card';
+    card.innerHTML =
+      '<div class="esm-pw-head"><div>' +
+      '<h3>Share your site with a password</h3>' +
+      '<p>Share your site address and this password with anyone. They enter the password on the Coming soon page and can preview your site — no account needed. Use the random password, generate a new one, or type your own.</p>' +
+      '</div>' +
+      '<label class="esm-pw-switch" title="Share with password on/off">' +
+      '<input type="checkbox" class="esm-pw-enabled" aria-label="Share your site with a password">' +
+      '<span class="esm-pw-slider"></span></label></div>' +
+      '<div class="esm-pw-row">' +
+      '<label for="esm-pw-password">Password</label>' +
+      '<input id="esm-pw-password" class="esm-pw-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+      '<button type="button" class="esm-pw-btn esm-pw-generate">Generate new</button>' +
+      '<button type="button" class="esm-pw-btn esm-pw-copy">Copy</button>' +
+      '<button type="button" class="esm-pw-btn esm-pw-save">Save password</button>' +
+      '</div>' +
+      '<p class="esm-pw-note">Site address: <strong class="esm-pw-site"></strong> — changing the password or turning this off stops old password previews right away.</p>' +
+      '<p class="esm-pw-status" role="status" aria-live="polite"></p>';
+
+    var saveBtn = null;
+    var buttons = document.querySelectorAll('#wpbody-content button');
+    for (var b = 0; b < buttons.length; b++) {
+      if (buttons[b].textContent.trim() === 'Save changes') {
+        saveBtn = buttons[b];
+        break;
+      }
+    }
+    if (form && saveBtn && form.contains(saveBtn)) {
+      var before = saveBtn.closest('.submit') || saveBtn.parentElement || saveBtn;
+      if (before === form) {
+        before = saveBtn;
+      }
+      before.parentElement.insertBefore(card, before);
+    } else if (form) {
+      form.appendChild(card);
+    } else {
+      wrap.appendChild(card);
+    }
+
+    var enabled = card.querySelector('.esm-pw-enabled');
+    var input = card.querySelector('.esm-pw-input');
+    var generate = card.querySelector('.esm-pw-generate');
+    var copy = card.querySelector('.esm-pw-copy');
+    var save = card.querySelector('.esm-pw-save');
+    var status = card.querySelector('.esm-pw-status');
+    card.querySelector('.esm-pw-site').textContent = cfg.siteUrl || '';
+    enabled.checked = !!cfg.enabled;
+    input.value = cfg.password || '';
+
+    function syncDisabled(){
+      var off = !enabled.checked;
+      input.disabled = off;
+      generate.disabled = off;
+      copy.disabled = off;
+    }
+    function setStatus(message, isError){
+      status.textContent = message || '';
+      status.className = 'esm-pw-status' + (isError ? ' is-error' : '');
+    }
+    enabled.addEventListener('change', function(){
+      syncDisabled();
+      setStatus(enabled.checked ? 'Password sharing on — click Save password to apply.' : 'Password sharing off — click Save password to apply.');
+    });
+    generate.addEventListener('click', function(){
+      input.value = randomPassword();
+      setStatus('New random password generated — click Save password to use it.');
+      input.focus();
+      input.select();
+    });
+    copy.addEventListener('click', function(){
+      input.select();
+      function done(){ setStatus('Password copied. Share it with your site address.'); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(done).catch(function(){
+          document.execCommand('copy');
+          done();
+        });
+      } else {
+        document.execCommand('copy');
+        done();
+      }
+    });
+    function savePassword(){
+      save.disabled = true;
+      setStatus('Saving…');
+      var body = new FormData();
+      body.append('action', 'esm_preview_password_save');
+      body.append('_wpnonce', cfg.nonce || '');
+      body.append('enabled', enabled.checked ? 'yes' : 'no');
+      body.append('password', input.value.trim());
+      fetch(cfg.ajaxUrl, {method:'POST', credentials:'same-origin', body:body})
+        .then(function(r){ return r.json(); })
+        .then(function(res){
+          save.disabled = false;
+          if (res && res.success && res.data) {
+            input.value = res.data.password || input.value;
+            enabled.checked = !!res.data.enabled;
+            syncDisabled();
+            setStatus(res.data.message || 'Password saved.');
+          } else {
+            setStatus((res && res.data && res.data.message) || 'Could not save. Please try again.', true);
+          }
+        })
+        .catch(function(){
+          save.disabled = false;
+          setStatus('Could not save. Please try again.', true);
+        });
+    }
+    save.addEventListener('click', savePassword);
+    input.addEventListener('keydown', function(event){
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        savePassword();
+      }
+    });
+    syncDisabled();
+    return true;
+  }
+
+  var tries = 0;
+  var timer = setInterval(function(){
+    tries++;
+    if (insertCard() && tries > 4) {
+      clearInterval(timer);
+    }
+    if (tries >= 40) {
+      clearInterval(timer);
+    }
+  }, 400);
+  if (window.MutationObserver) {
+    var observer = new MutationObserver(function(){
+      hideBadgeOption();
+      if (!document.getElementById('esm-preview-password-card')) {
+        insertCard();
+      }
+    });
+    observer.observe(document.body, {childList:true, subtree:true});
+  }
+  document.addEventListener('DOMContentLoaded', insertCard);
+})();
+JS;
 	}
 
 	/**
@@ -2863,12 +3501,35 @@ class WebsiteProvisioningService {
 			$this->persist_woo_share_cookie();
 			return;
 		}
+		// Share-with-password entry from the Coming soon page:
+		// correct password opens the Draft site preview in
+		// this browser; wrong password re-shows the nice
+		// password page with an error.
+		$password_error = '';
+		if ( $this->preview_password_applies( $store )
+			&& isset( $_POST['esm_preview_password_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handler.
+			$password_error = $this->handle_preview_password_submit();
+			$this->render_default_coming_soon( $store, $password_error );
+		}
 		// Redirect every Draft URL to the coming-soon page
-		// (site home), dropping any invalid share token.
-		$home_path    = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
-		$request_path = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path only, compared below.
+		// (site home on the host the visitor used — subdomain
+		// or live custom domain), dropping any invalid share
+		// token but remembering the page they asked for so a
+		// correct password opens that page.
+		$home_url     = $this->preview_home_url();
+		$home_path    = (string) wp_parse_url( $home_url, PHP_URL_PATH );
+		$request_uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path/query only, validated on use.
+		$request_path = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
 		if ( untrailingslashit( $request_path ) !== untrailingslashit( $home_path ) ) {
-			wp_safe_redirect( home_url( '/' ), 302 );
+			$target = $home_url;
+			if ( $this->preview_password_applies( $store ) ) {
+				$query_args = array();
+				parse_str( (string) wp_parse_url( $request_uri, PHP_URL_QUERY ), $query_args );
+				unset( $query_args['woo-share'], $query_args['saas_preview_token'], $query_args['esm_preview_redirect'] );
+				$wanted = $request_path . ( $query_args ? '?' . http_build_query( $query_args ) : '' );
+				$target = add_query_arg( 'esm_preview_redirect', $wanted, $home_url );
+			}
+			wp_safe_redirect( $target, 302 );
 			exit;
 		}
 		// Manager default Coming soon design always shows for a
@@ -2890,7 +3551,7 @@ class WebsiteProvisioningService {
 	 *
 	 * @param object $store Store row.
 	 */
-	private function render_default_coming_soon( $store ) {
+	private function render_default_coming_soon( $store, $password_error = '' ) {
 		if ( ! headers_sent() ) {
 			status_header( 503 );
 			header( 'Retry-After: 3600' );
@@ -2945,6 +3606,25 @@ class WebsiteProvisioningService {
 			$address
 		);
 		$tel_href = '' !== $phone ? 'tel:' . preg_replace( '/[^0-9+]/', '', $phone ) : '';
+		// Share-with-password form (nice password page design):
+		// shown on the Coming soon card when the option is on
+		// for this Draft store. Entering the correct password
+		// opens the site preview in this browser.
+		$show_password = $store && $this->preview_password_applies( $store );
+		if ( $show_password ) {
+			$this->ensure_preview_password();
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- redirect target only, validated below.
+		$redirect_raw = '';
+		if ( isset( $_POST['esm_preview_redirect'] ) ) {
+			$redirect_raw = sanitize_text_field( wp_unslash( $_POST['esm_preview_redirect'] ) );
+		} elseif ( isset( $_GET['esm_preview_redirect'] ) ) {
+			$redirect_raw = sanitize_text_field( wp_unslash( $_GET['esm_preview_redirect'] ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$password_home   = $this->preview_home_url();
+		$password_target = $this->preview_password_redirect_target( $redirect_raw );
+		$owner_login_url = wp_login_url( $password_home );
 		?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -2956,7 +3636,7 @@ class WebsiteProvisioningService {
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(160deg,#09285d 0%,#0866f5 55%,#0aa5e8 100%);color:#102344}
 .esm-coming-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px}
-.esm-coming-card{background:#fff;border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.30);max-width:620px;width:100%;padding:52px 44px 44px;text-align:center}
+.esm-coming-card{background:#fff;border-top:6px solid #ffc400;border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.30);max-width:620px;width:100%;padding:52px 44px 44px;text-align:center}
 .esm-coming-logo{max-width:220px;max-height:96px;object-fit:contain;margin:0 auto 22px;display:block}
 .esm-coming-badge{display:inline-block;background:#fff3d6;color:#8a5a00;font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;border-radius:999px;padding:7px 16px;margin-bottom:20px}
 .esm-coming-card h1{margin:0 0 10px;font-size:44px;line-height:1.1;color:#09285d}
@@ -2975,7 +3655,24 @@ class WebsiteProvisioningService {
 .esm-coming-banner a.esm-coming-cta{display:inline-block;background:#16a34a;color:#fff;font-weight:800;font-size:16px;text-decoration:none;border-radius:999px;padding:13px 30px;box-shadow:0 10px 24px rgba(0,0,0,.30)}
 .esm-coming-banner a.esm-coming-cta:hover{background:#128a3e}
 .esm-coming-powered{margin:16px 0 0;font-size:13px;color:#b9cdf2}.esm-coming-powered a{color:#fff;text-decoration:none;font-weight:700}
-@media(max-width:560px){.esm-coming-card{padding:38px 24px 32px}.esm-coming-card h1{font-size:34px}.esm-coming-banner p{font-size:16px}}
+.esm-coming-password{margin:28px auto 0;padding:26px 24px 22px;background:linear-gradient(180deg,#eef5ff,#f8fbff);border:1px solid #cfe2ff;border-radius:18px;max-width:480px}
+.esm-coming-lock{width:54px;height:54px;margin:0 auto 14px;border-radius:50%;background:#09285d;color:#ffc400;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px rgba(9,40,93,.28)}
+.esm-coming-lock svg{width:26px;height:26px}
+.esm-coming-password h2{margin:0 0 8px;font-size:22px;color:#09285d}
+.esm-coming-password p{font-size:15px;margin-bottom:18px}
+.esm-coming-error{background:#fdecec;border:1px solid #f3b8b8;color:#8f1d1d;border-radius:10px;padding:11px 14px;font-weight:700;font-size:14px;margin:0 auto 14px;max-width:420px}
+.esm-coming-form{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.esm-coming-input-wrap{position:relative;flex:1 1 240px;max-width:320px}
+.esm-coming-input{width:100%;font-size:17px;font-weight:700;letter-spacing:.08em;text-align:center;padding:14px 46px 14px 16px;border:2px solid #b9cdf2;border-radius:12px;color:#09285d;background:#fff}
+.esm-coming-input:focus{border-color:#0866f5;box-shadow:0 0 0 4px rgba(8,102,245,.18);outline:none}
+.esm-coming-show{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#0866f5;font-weight:800;font-size:13px;cursor:pointer;padding:8px}
+.esm-coming-submit{border:0;background:#16a34a;color:#fff;font-weight:800;font-size:16px;border-radius:12px;padding:14px 26px;cursor:pointer;box-shadow:0 10px 22px rgba(22,163,74,.32)}
+.esm-coming-submit:hover{background:#128a3e}
+.esm-coming-password .esm-coming-note{font-size:13px;color:#66779a;margin:14px auto 0}
+.esm-coming-owner{margin:16px auto 0!important;font-size:14px}
+.esm-coming-owner a{color:#0866f5;font-weight:700;text-decoration:none}
+.esm-coming-owner a:hover{text-decoration:underline}
+@media(max-width:560px){.esm-coming-card{padding:38px 24px 32px}.esm-coming-card h1{font-size:34px}.esm-coming-banner p{font-size:16px}.esm-coming-form{flex-direction:column;align-items:stretch}.esm-coming-input-wrap{max-width:none}.esm-coming-submit{width:100%}}
 </style>
 </head>
 <body>
@@ -2990,6 +3687,31 @@ class WebsiteProvisioningService {
 <p class="esm-coming-store"><?php echo esc_html( $tagline ); ?></p>
 <?php endif; ?>
 <p><?php esc_html_e( 'Our new website is getting ready. Please check back shortly — we would love to hear from you in the meantime.', 'ecommerce-saas-manager' ); ?></p>
+<?php if ( $show_password ) : ?>
+<section class="esm-coming-password" aria-labelledby="esm-coming-password-title">
+<div class="esm-coming-lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"></circle></svg></div>
+<h2 id="esm-coming-password-title"><?php esc_html_e( 'Enter password to preview', 'ecommerce-saas-manager' ); ?></h2>
+<p><?php esc_html_e( 'This website is password protected while we get ready. Enter the password shared with you and the site will open for you.', 'ecommerce-saas-manager' ); ?></p>
+<?php if ( '' !== $password_error ) : ?>
+<div class="esm-coming-error" role="alert"><?php echo esc_html( $password_error ); ?></div>
+<?php endif; ?>
+<form class="esm-coming-form" method="post" action="<?php echo esc_url( $password_home ); ?>">
+<?php wp_nonce_field( 'esm_preview_password' ); ?>
+<input type="hidden" name="esm_preview_password_submit" value="1">
+<input type="hidden" name="esm_preview_redirect" value="<?php echo esc_attr( $password_target ); ?>">
+<span class="esm-coming-input-wrap">
+<input class="esm-coming-input" type="password" name="esm_preview_password" placeholder="<?php esc_attr_e( 'Password', 'ecommerce-saas-manager' ); ?>" aria-label="<?php esc_attr_e( 'Password', 'ecommerce-saas-manager' ); ?>" autocomplete="off" autocapitalize="characters" spellcheck="false" required<?php echo '' !== $password_error ? ' autofocus' : ''; ?>>
+<button class="esm-coming-show" type="button" aria-label="<?php esc_attr_e( 'Show password', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Show', 'ecommerce-saas-manager' ); ?></button>
+</span>
+<button class="esm-coming-submit" type="submit"><?php esc_html_e( 'View Site', 'ecommerce-saas-manager' ); ?></button>
+</form>
+<p class="esm-coming-note"><?php esc_html_e( 'Correct password opens the preview in this browser for 30 days.', 'ecommerce-saas-manager' ); ?></p>
+<p class="esm-coming-owner"><?php esc_html_e( 'Store owner?', 'ecommerce-saas-manager' ); ?> <a href="<?php echo esc_url( $owner_login_url ); ?>"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></a></p>
+</section>
+<script>
+(function(){var b=document.querySelector('.esm-coming-show'),i=document.querySelector('.esm-coming-input');if(!b||!i)return;b.addEventListener('click',function(){var show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Hide':'Show';i.focus();});})();
+</script>
+<?php endif; ?>
 <?php if ( '' !== $email || '' !== $phone || ! empty( $address ) || '' !== $hours ) : ?>
 <section class="esm-coming-contact">
 <h2><?php esc_html_e( 'Contact Us', 'ecommerce-saas-manager' ); ?></h2>
@@ -3340,6 +4062,9 @@ class WebsiteProvisioningService {
 			'name'                    => $store->name,
 			'subdomain'               => $store->subdomain,
 			'custom_domain'           => $store->custom_domain,
+			'custom_domain_live'      => '' !== self::live_custom_domain( $store ),
+			'custom_domain_url'       => '' !== self::live_custom_domain( $store ) ? 'https://' . self::live_custom_domain( $store ) . '/' : null,
+			'subdomain_url'           => $store->blog_id ? get_site_url( (int) $store->blog_id, '/' ) : null,
 			'url'                     => $this->store_url( $store ),
 			'dashboard_url'           => $store->blog_id ? get_admin_url( (int) $store->blog_id ) : null,
 			'plan_id'                 => $plan_id,

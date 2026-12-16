@@ -846,7 +846,7 @@ class OwnerDashboardShortcode {
 		$custom_url = $this->section_url( 'custom-domain', array( 'store_id' => (int) $store['id'] ) );
 		if ( ! empty( $state['domain'] ) ) {
 			$custom = '<br><small class="esm-dash-custom-domain">' . esc_html__( 'Custom Domain:', 'ecommerce-saas-manager' ) . ' <strong>' . esc_html( $state['domain'] ) . '</strong> '
-				. $this->badge( isset( $state['status'] ) ? $state['status'] : 'pending_dns', CustomDomainService::status_label( isset( $state['status'] ) ? $state['status'] : 'pending_dns' ) )
+				. $this->badge( isset( $state['status'] ) ? $state['status'] : 'pending_dns', ( isset( $state['status'] ) && 'active' === $state['status'] ) ? __( 'Live', 'ecommerce-saas-manager' ) : CustomDomainService::status_label( isset( $state['status'] ) ? $state['status'] : 'pending_dns' ) )
 				. ' <a href="' . esc_url( $custom_url ) . '">' . esc_html__( 'Manage', 'ecommerce-saas-manager' ) . '</a></small>';
 		} else {
 			$custom = '<br><small class="esm-dash-custom-domain">' . esc_html__( 'Custom Domain:', 'ecommerce-saas-manager' )

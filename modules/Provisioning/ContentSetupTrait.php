@@ -1092,6 +1092,13 @@ trait ContentSetupTrait {
 		update_option( 'ecommerce_saas_manager_store_status', $status );
 		update_option( 'woocommerce_coming_soon', 'published' === $status ? 'no' : 'yes' );
 		update_option( 'woocommerce_store_pages_only', 'no' );
+		// Share with password default: on, with a random
+		// generated password (owner can change it in Shop
+		// Settings > Site visibility). Demos stay public.
+		if ( ! self::is_demo_store( $ctx['store'] ) ) {
+			add_option( 'esm_preview_password_enabled', 'yes' );
+			$this->ensure_preview_password();
+		}
 		update_option( 'permalink_structure', '/%postname%/' );
 		return array( 'blog_public' => 'published' === $status ? 1 : 0, 'status' => $status );
 	}
