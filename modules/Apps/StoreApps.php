@@ -16,6 +16,9 @@
  * Everything defaults to allowed + free, so existing stores
  * do not change on deploy. Super admins are never gated.
  *
+ * The owner Apps page has search + pagination (v1.20.173)
+ * because the app list will keep growing.
+ *
  * @package EcommerceSaasManager\Modules\Apps
  */
 
@@ -36,6 +39,7 @@ final class StoreApps {
 	const PAGE_SLUG       = 'esm-apps';
 	const NETWORK_OPTION  = 'esm_apps_catalog_settings';
 	const STORE_OPTION    = 'esm_store_apps';
+	const APPS_PER_PAGE   = 9;
 
 	/**
 	 * @var StripeSettings|null
@@ -72,6 +76,7 @@ final class StoreApps {
 			'google-merchant' => array(
 				'name'   => 'Google Merchant',
 				'desc'   => 'Connect your own Google account and sync products to Google Merchant Center so they can show on Google Shopping.',
+				'features' => array( 'Connect your own Google account', 'Sync products to Merchant Center', 'Product sync status and error logs' ),
 				'icon'   => 'dashicons-google',
 				'plugin' => 'myecommercey-google-merchant/myecommercey-google-merchant.php',
 				'open'   => 'admin.php?page=mgm-google-merchant',
@@ -80,6 +85,7 @@ final class StoreApps {
 			'quickbooks'      => array(
 				'name'   => 'QuickBooks Sync',
 				'desc'   => 'Connect your QuickBooks company: orders go to QuickBooks and inventory quantities sync back to your store by SKU.',
+				'features' => array( 'Orders go to QuickBooks automatically', 'Inventory quantity syncs back by SKU', 'Connect your own QuickBooks company' ),
 				'icon'   => 'dashicons-calculator',
 				'plugin' => 'myecommercey-quickbooks-sync/myecommercey-quickbooks-sync.php',
 				'open'   => 'admin.php?page=mqbs-quickbooks-sync',
@@ -88,6 +94,7 @@ final class StoreApps {
 			'product-customizer' => array(
 				'name'   => 'Product Customizer',
 				'desc'   => 'Let customers personalize products with name, number, logo and team list options, with your own prices.',
+				'features' => array( 'Name, number, logo and sponsor options', 'Team list with sizes', 'Your own customization prices' ),
 				'icon'   => 'dashicons-art',
 				'plugin' => 'myecommercey-product-customizer/myecommercey-product-customizer.php',
 				'open'   => 'admin.php?page=mpc-settings',
@@ -96,6 +103,7 @@ final class StoreApps {
 			'product-import'  => array(
 				'name'   => 'Product Import',
 				'desc'   => 'Import products from CSV or BigCommerce, updating existing products by SKU instead of duplicating them.',
+				'features' => array( 'Import products from CSV', 'Import from BigCommerce', 'Updates existing products by SKU' ),
 				'icon'   => 'dashicons-upload',
 				'plugin' => 'myecommercey-product-import/myecommercey-product-import.php',
 				'open'   => 'admin.php?page=esm-product-import',
@@ -104,6 +112,7 @@ final class StoreApps {
 			'shop-inline-editor' => array(
 				'name'   => 'Shop Inline Editor',
 				'desc'   => 'Edit product title, SKU, price and categories inline on the Products list — changes save automatically.',
+				'features' => array( 'Edit title, SKU and price inline', 'Change categories without opening the product', 'Changes save automatically' ),
 				'icon'   => 'dashicons-edit',
 				'plugin' => 'shopeyai-shop-inline-editor/shopeyai-shop-inline-editor.php',
 				'open'   => 'edit.php?post_type=product',
@@ -112,6 +121,7 @@ final class StoreApps {
 			'newsletter'      => array(
 				'name'   => 'Newsletter',
 				'desc'   => 'Collect subscribers from your store footer and send them a branded thank-you email automatically.',
+				'features' => array( 'Collect subscribers from your store footer', 'Branded thank-you email', 'Subscriber list and CSV export' ),
 				'icon'   => 'dashicons-email-alt',
 				'plugin' => '',
 				'open'   => 'admin.php?page=esm-newsletter',
@@ -180,6 +190,67 @@ final class StoreApps {
 		}
 		$expires = isset( $state['expires'] ) ? (int) $state['expires'] : 0;
 		return $expires > (int) $now;
+	}
+
+	/**
+	 * Filter apps by a search query. Every word must match
+	 * the app key, name or description (case-insensitive),
+	 * so "google sync" and "quickbooks" both work as the
+	 * catalog grows.
+	 *
+	 * @param array<string,array<string,mixed>> $apps  Apps to filter.
+	 * @param string                            $query Search text.
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function filter_apps( $apps, $query ) {
+		$query = trim( (string) $query );
+		if ( '' === $query ) {
+			return $apps;
+		}
+		$words = preg_split( '/\s+/', function_exists( 'mb_strtolower' ) ? mb_strtolower( $query ) : strtolower( $query ) );
+		$out   = array();
+		foreach ( $apps as $key => $app ) {
+			$haystack = $key . ' ' . ( isset( $app['name'] ) ? $app['name'] : '' ) . ' ' . ( isset( $app['desc'] ) ? $app['desc'] : '' );
+			$haystack = function_exists( 'mb_strtolower' ) ? mb_strtolower( $haystack ) : strtolower( $haystack );
+			$match    = true;
+			foreach ( $words as $word ) {
+				if ( '' !== $word && false === strpos( $haystack, $word ) ) {
+					$match = false;
+					break;
+				}
+			}
+			if ( $match ) {
+				$out[ $key ] = $app;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * One page of apps plus pagination facts. The page is
+	 * clamped into range, so a stale bookmark past the end
+	 * lands on the last page instead of an empty grid.
+	 *
+	 * @param array<string,array<string,mixed>> $apps     Filtered apps.
+	 * @param int                               $page     Requested page (1-based).
+	 * @param int                               $per_page Apps per page.
+	 * @return array{items:array,total:int,total_pages:int,page:int,per_page:int,from:int,to:int}
+	 */
+	public static function paginate_apps( $apps, $page, $per_page = self::APPS_PER_PAGE ) {
+		$total       = count( $apps );
+		$per_page    = max( 1, (int) $per_page );
+		$total_pages = max( 1, (int) ceil( $total / $per_page ) );
+		$page        = max( 1, min( $total_pages, (int) $page ) );
+		$items       = array_slice( $apps, ( $page - 1 ) * $per_page, $per_page, true );
+		return array(
+			'items'       => $items,
+			'total'       => $total,
+			'total_pages' => $total_pages,
+			'page'        => $page,
+			'per_page'    => $per_page,
+			'from'        => $total > 0 ? ( $page - 1 ) * $per_page + 1 : 0,
+			'to'          => $total > 0 ? ( $page - 1 ) * $per_page + count( $items ) : 0,
+		);
 	}
 
 	/**
@@ -376,6 +447,35 @@ final class StoreApps {
 	}
 
 	/**
+	 * Apps page URL keeping the owner's search + page, so
+	 * subscribe/cancel returns to the same filtered list.
+	 *
+	 * @return string
+	 */
+	private function back_url() {
+		$args = array( 'page' => self::PAGE_SLUG );
+		if ( isset( $_POST['esm_app_return_q'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by caller; display state only.
+			$query = sanitize_text_field( wp_unslash( $_POST['esm_app_return_q'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( '' !== $query ) {
+				$args['esm_app_q'] = $query;
+			}
+		}
+		if ( isset( $_POST['esm_app_return_paged'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by caller; display state only.
+			$paged = absint( $_POST['esm_app_return_paged'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( $paged > 1 ) {
+				$args['esm_app_paged'] = $paged;
+			}
+		}
+		if ( isset( $_POST['esm_app_return_detail'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by caller; display state only.
+			$detail = sanitize_key( wp_unslash( $_POST['esm_app_return_detail'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( isset( self::catalog()[ $detail ] ) ) {
+				$args['esm_app_detail'] = $detail;
+			}
+		}
+		return add_query_arg( $args, admin_url( 'admin.php' ) );
+	}
+
+	/**
 	 * Start a monthly Stripe Checkout for one app.
 	 *
 	 * @param string $key App key.
@@ -383,7 +483,7 @@ final class StoreApps {
 	private function start_subscription( $key ) {
 		$catalog  = self::catalog();
 		$settings = self::settings();
-		$back     = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
+		$back     = $this->back_url();
 		if ( ! isset( $catalog[ $key ] ) || empty( $settings[ $key ]['allowed'] ) || $settings[ $key ]['price'] <= 0 ) {
 			wp_safe_redirect( $back );
 			exit;
@@ -501,7 +601,7 @@ final class StoreApps {
 	 * @param string $key App key.
 	 */
 	private function cancel_subscription( $key ) {
-		$back  = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
+		$back  = $this->back_url();
 		$state = $this->store_state();
 		if ( isset( $state[ $key ]['stripe_subscription_id'] ) && '' !== $state[ $key ]['stripe_subscription_id'] && $this->stripe_client ) {
 			$this->stripe_client->post(
@@ -549,7 +649,8 @@ final class StoreApps {
 	}
 
 	/**
-	 * Owner Apps page: only admin-allowed apps.
+	 * Owner Apps page: only admin-allowed apps, with search
+	 * + pagination because the app list will keep growing.
 	 */
 	public function render_page() {
 		$settings = self::settings();
@@ -559,6 +660,35 @@ final class StoreApps {
 			if ( ! empty( $state[ $key ]['subscribed'] ) ) {
 				$this->maybe_refresh_subscription( $key, $state );
 			}
+		}
+		$visible = array();
+		foreach ( $catalog as $key => $app ) {
+			if ( ! empty( $settings[ $key ]['allowed'] ) || is_super_admin() ) {
+				$visible[ $key ] = $app;
+			}
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only search/pagination state.
+		$query = isset( $_GET['esm_app_q'] ) ? substr( sanitize_text_field( wp_unslash( $_GET['esm_app_q'] ) ), 0, 100 ) : '';
+		$paged = isset( $_GET['esm_app_paged'] ) ? absint( $_GET['esm_app_paged'] ) : 1;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$listing  = self::paginate_apps( self::filter_apps( $visible, $query ), $paged );
+		$apps_url = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
+		$page_url = function ( $page ) use ( $apps_url, $query ) {
+			$args = array();
+			if ( '' !== $query ) {
+				$args['esm_app_q'] = $query;
+			}
+			if ( $page > 1 ) {
+				$args['esm_app_paged'] = $page;
+			}
+			return $args ? add_query_arg( $args, $apps_url ) : $apps_url;
+		};
+		// App detail page: same slug, ?esm_app_detail=<key>.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		$detail_key = isset( $_GET['esm_app_detail'] ) ? sanitize_key( wp_unslash( $_GET['esm_app_detail'] ) ) : '';
+		if ( '' !== $detail_key ) {
+			$this->render_detail( $detail_key, $visible, $settings, $state, $page_url( $listing['page'] ), $query, $listing['page'] );
+			return;
 		}
 		?>
 		<div class="wrap esm-apps-wrap">
@@ -576,87 +706,297 @@ final class StoreApps {
 			<?php if ( isset( $_GET['esm_app_error'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
 				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'We could not start Stripe Checkout. Please try again, or contact support if it keeps happening.', 'ecommerce-saas-manager' ); ?></p></div>
 			<?php endif; ?>
+			<form method="get" class="esm-apps-toolbar" role="search">
+				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE_SLUG ); ?>" />
+				<label class="screen-reader-text" for="esm-apps-search"><?php esc_html_e( 'Search apps', 'ecommerce-saas-manager' ); ?></label>
+				<input type="search" id="esm-apps-search" name="esm_app_q" value="<?php echo esc_attr( $query ); ?>" placeholder="<?php esc_attr_e( 'Search apps…', 'ecommerce-saas-manager' ); ?>" />
+				<button type="submit" class="button"><?php esc_html_e( 'Search', 'ecommerce-saas-manager' ); ?></button>
+				<?php if ( '' !== $query ) : ?>
+					<a class="button" href="<?php echo esc_url( $apps_url ); ?>"><?php esc_html_e( 'Clear', 'ecommerce-saas-manager' ); ?></a>
+				<?php endif; ?>
+				<span class="esm-apps-count">
+					<?php
+					printf(
+						/* translators: 1: first app number, 2: last app number, 3: total apps */
+						esc_html__( 'Showing %1$d–%2$d of %3$d apps', 'ecommerce-saas-manager' ),
+						(int) $listing['from'],
+						(int) $listing['to'],
+						(int) $listing['total']
+					);
+					?>
+				</span>
+			</form>
 			<div class="esm-apps-grid">
 				<?php
 				$shown = 0;
-				foreach ( $catalog as $key => $app ) :
-					if ( empty( $settings[ $key ]['allowed'] ) && ! is_super_admin() ) {
-						continue;
-					}
+				foreach ( $listing['items'] as $key => $app ) :
 					$shown++;
 					$price      = (float) $settings[ $key ]['price'];
 					$active     = $this->app_active( $app );
 					$subscribed = self::is_subscribed( isset( $state[ $key ] ) ? $state[ $key ] : array(), time() );
+					$detail_url = add_query_arg( 'esm_app_detail', $key, $page_url( $listing['page'] ) );
 					?>
 					<section class="esm-app-card">
 						<div class="esm-app-head">
 							<span class="dashicons <?php echo esc_attr( $app['icon'] ); ?>" aria-hidden="true"></span>
-							<h2><?php echo esc_html( $app['name'] ); ?></h2>
+							<h2><a href="<?php echo esc_url( $detail_url ); ?>"><?php echo esc_html( $app['name'] ); ?></a></h2>
 							<span class="esm-app-badge<?php echo $price > 0 ? ' is-paid' : ''; ?>"><?php echo esc_html( self::price_label( $price ) ); ?></span>
 						</div>
 						<p><?php echo esc_html( $app['desc'] ); ?></p>
-						<div class="esm-app-actions">
-							<?php if ( ! $active ) : ?>
-								<span class="esm-app-status"><?php esc_html_e( 'Not available yet', 'ecommerce-saas-manager' ); ?></span>
-							<?php elseif ( $price <= 0 || $subscribed || is_super_admin() ) : ?>
-								<a class="button button-primary" href="<?php echo esc_url( admin_url( $app['open'] ) ); ?>"><?php esc_html_e( 'Open app', 'ecommerce-saas-manager' ); ?></a>
-								<?php if ( $subscribed ) : ?>
-									<span class="esm-app-status">
-										<?php
-										printf(
-											/* translators: %s: date */
-											esc_html__( 'Active until %s', 'ecommerce-saas-manager' ),
-											esc_html( date_i18n( get_option( 'date_format' ), (int) $state[ $key ]['expires'] ) )
-										);
-										?>
-									</span>
-									<?php if ( empty( $state[ $key ]['cancel_at_period_end'] ) ) : ?>
-										<form method="post" style="display:inline" onsubmit="return confirm('<?php echo esc_js( __( 'Cancel this app subscription at the end of the month?', 'ecommerce-saas-manager' ) ); ?>')">
-											<?php wp_nonce_field( 'esm_app_action' ); ?>
-											<input type="hidden" name="esm_app" value="<?php echo esc_attr( $key ); ?>" />
-											<button type="submit" name="esm_app_cancel" value="1" class="button"><?php esc_html_e( 'Cancel', 'ecommerce-saas-manager' ); ?></button>
-										</form>
-									<?php endif; ?>
-								<?php elseif ( $price <= 0 ) : ?>
-									<span class="esm-app-status"><?php esc_html_e( 'Included free', 'ecommerce-saas-manager' ); ?></span>
-								<?php endif; ?>
-							<?php else : ?>
-								<form method="post" style="display:inline">
-									<?php wp_nonce_field( 'esm_app_action' ); ?>
-									<input type="hidden" name="esm_app" value="<?php echo esc_attr( $key ); ?>" />
-									<button type="submit" name="esm_app_subscribe" value="1" class="button button-primary">
-										<?php
-										printf(
-											/* translators: %s: price label like $9.99/month */
-											esc_html__( 'Subscribe %s', 'ecommerce-saas-manager' ),
-											esc_html( self::price_label( $price ) )
-										);
-										?>
-									</button>
-								</form>
-								<span class="esm-app-status"><?php esc_html_e( 'Pay by Stripe, cancel anytime', 'ecommerce-saas-manager' ); ?></span>
-							<?php endif; ?>
-						</div>
+						<?php $this->render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $listing['page'] ); ?>
+						<p class="esm-app-details-link"><a href="<?php echo esc_url( $detail_url ); ?>"><?php esc_html_e( 'View details', 'ecommerce-saas-manager' ); ?> &rsaquo;</a></p>
 					</section>
 				<?php endforeach; ?>
-				<?php if ( 0 === $shown ) : ?>
+				<?php if ( 0 === $shown && '' !== $query ) : ?>
+					<p>
+						<?php
+						printf(
+							/* translators: %s: search text */
+							esc_html__( 'No apps match “%s”.', 'ecommerce-saas-manager' ),
+							esc_html( $query )
+						);
+						?>
+						<a href="<?php echo esc_url( $apps_url ); ?>"><?php esc_html_e( 'Show all apps', 'ecommerce-saas-manager' ); ?></a>
+					</p>
+				<?php elseif ( 0 === $shown ) : ?>
 					<p><?php esc_html_e( 'No apps are available for your store yet.', 'ecommerce-saas-manager' ); ?></p>
 				<?php endif; ?>
 			</div>
-			<style>
-			.esm-apps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:16px;max-width:1180px}
-			.esm-app-card{background:#fff;border:1px solid #dbe2ee;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(9,40,93,.06)}
-			.esm-app-head{display:flex;align-items:center;gap:10px}
-			.esm-app-head .dashicons{font-size:28px;width:28px;height:28px;color:#0866f5}
-			.esm-app-head h2{margin:0;font-size:17px;color:#09285d;flex:1}
-			.esm-app-badge{background:#e7f6ec;color:#137333;font-weight:700;font-size:12px;padding:3px 10px;border-radius:999px;white-space:nowrap}
-			.esm-app-badge.is-paid{background:#eef3ff;color:#0866f5}
-			.esm-app-card p{color:#3c4a63;line-height:1.55;min-height:66px}
-			.esm-app-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-			.esm-app-status{color:#5b6b85;font-size:13px}
-			@media(max-width:782px){.esm-app-card p{min-height:0}}
-			</style>
+			<?php if ( $listing['total_pages'] > 1 ) : ?>
+				<nav class="esm-apps-pagination" aria-label="<?php esc_attr_e( 'Apps pages', 'ecommerce-saas-manager' ); ?>">
+					<?php if ( $listing['page'] > 1 ) : ?>
+						<a class="button" href="<?php echo esc_url( $page_url( $listing['page'] - 1 ) ); ?>">&lsaquo; <?php esc_html_e( 'Prev', 'ecommerce-saas-manager' ); ?></a>
+					<?php else : ?>
+						<span class="button disabled" aria-disabled="true">&lsaquo; <?php esc_html_e( 'Prev', 'ecommerce-saas-manager' ); ?></span>
+					<?php endif; ?>
+					<?php
+					$window = array();
+					for ( $p = 1; $p <= $listing['total_pages']; $p++ ) {
+						if ( 1 === $p || $listing['total_pages'] === $p || abs( $p - $listing['page'] ) <= 2 ) {
+							$window[] = $p;
+						}
+					}
+					$previous = 0;
+					foreach ( $window as $p ) :
+						if ( $previous && $p > $previous + 1 ) :
+							?>
+							<span class="esm-apps-ellipsis" aria-hidden="true">&hellip;</span>
+							<?php
+						endif;
+						$previous = $p;
+						if ( $p === $listing['page'] ) :
+							?>
+							<span class="button button-primary" aria-current="page"><?php echo esc_html( $p ); ?></span>
+							<?php
+						else :
+							?>
+							<a class="button" href="<?php echo esc_url( $page_url( $p ) ); ?>"><?php echo esc_html( $p ); ?></a>
+							<?php
+						endif;
+					endforeach;
+					?>
+					<?php if ( $listing['page'] < $listing['total_pages'] ) : ?>
+						<a class="button" href="<?php echo esc_url( $page_url( $listing['page'] + 1 ) ); ?>"><?php esc_html_e( 'Next', 'ecommerce-saas-manager' ); ?> &rsaquo;</a>
+					<?php else : ?>
+						<span class="button disabled" aria-disabled="true"><?php esc_html_e( 'Next', 'ecommerce-saas-manager' ); ?> &rsaquo;</span>
+					<?php endif; ?>
+				</nav>
+			<?php endif; ?>
+			<?php $this->render_apps_style(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Open / Subscribe / Cancel actions, shared by the app
+	 * card and the app detail page.
+	 *
+	 * @param string $key        App key.
+	 * @param array  $app        Catalog definition.
+	 * @param float  $price      Monthly price (0 = free).
+	 * @param bool   $active     Plugin installed and active.
+	 * @param bool   $subscribed Store subscription active.
+	 * @param array  $state      Per-store app state.
+	 * @param string $query      Search text to return to.
+	 * @param int    $paged      Listing page to return to.
+	 * @param string $return_detail App key when returning to its detail page.
+	 */
+	private function render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $paged, $return_detail = '' ) {
+		?>
+			<div class="esm-app-actions">
+				<?php if ( ! $active ) : ?>
+					<span class="esm-app-status"><?php esc_html_e( 'Not available yet', 'ecommerce-saas-manager' ); ?></span>
+				<?php elseif ( $price <= 0 || $subscribed || is_super_admin() ) : ?>
+					<a class="button button-primary" href="<?php echo esc_url( admin_url( $app['open'] ) ); ?>"><?php esc_html_e( 'Open app', 'ecommerce-saas-manager' ); ?></a>
+					<?php if ( $subscribed ) : ?>
+						<span class="esm-app-status">
+							<?php
+							printf(
+								/* translators: %s: date */
+								esc_html__( 'Active until %s', 'ecommerce-saas-manager' ),
+								esc_html( date_i18n( get_option( 'date_format' ), (int) $state[ $key ]['expires'] ) )
+							);
+							?>
+						</span>
+						<?php if ( empty( $state[ $key ]['cancel_at_period_end'] ) ) : ?>
+							<form method="post" style="display:inline" onsubmit="return confirm('<?php echo esc_js( __( 'Cancel this app subscription at the end of the month?', 'ecommerce-saas-manager' ) ); ?>')">
+								<?php wp_nonce_field( 'esm_app_action' ); ?>
+								<input type="hidden" name="esm_app" value="<?php echo esc_attr( $key ); ?>" />
+							<input type="hidden" name="esm_app_return_q" value="<?php echo esc_attr( $query ); ?>" />
+							<input type="hidden" name="esm_app_return_paged" value="<?php echo esc_attr( $paged ); ?>" />
+							<?php if ( '' !== $return_detail ) : ?><input type="hidden" name="esm_app_return_detail" value="<?php echo esc_attr( $return_detail ); ?>" /><?php endif; ?>
+								<button type="submit" name="esm_app_cancel" value="1" class="button"><?php esc_html_e( 'Cancel', 'ecommerce-saas-manager' ); ?></button>
+							</form>
+						<?php endif; ?>
+					<?php elseif ( $price <= 0 ) : ?>
+						<span class="esm-app-status"><?php esc_html_e( 'Included free', 'ecommerce-saas-manager' ); ?></span>
+					<?php endif; ?>
+				<?php else : ?>
+					<form method="post" style="display:inline">
+						<?php wp_nonce_field( 'esm_app_action' ); ?>
+						<input type="hidden" name="esm_app" value="<?php echo esc_attr( $key ); ?>" />
+							<input type="hidden" name="esm_app_return_q" value="<?php echo esc_attr( $query ); ?>" />
+							<input type="hidden" name="esm_app_return_paged" value="<?php echo esc_attr( $paged ); ?>" />
+							<?php if ( '' !== $return_detail ) : ?><input type="hidden" name="esm_app_return_detail" value="<?php echo esc_attr( $return_detail ); ?>" /><?php endif; ?>
+						<button type="submit" name="esm_app_subscribe" value="1" class="button button-primary">
+							<?php
+							printf(
+								/* translators: %s: price label like $9.99/month */
+								esc_html__( 'Subscribe %s', 'ecommerce-saas-manager' ),
+								esc_html( self::price_label( $price ) )
+							);
+							?>
+						</button>
+					</form>
+					<span class="esm-app-status"><?php esc_html_e( 'Pay by Stripe, cancel anytime', 'ecommerce-saas-manager' ); ?></span>
+				<?php endif; ?>
+			</div>
+		<?php
+	}
+
+	/**
+	 * App detail page: full description, features, plan and
+	 * status, with the same actions as the card. Hidden apps
+	 * stay hidden; a paid app can be viewed before subscribing.
+	 *
+	 * @param string $key      App key.
+	 * @param array  $visible  Apps this owner may see.
+	 * @param array  $settings Network catalog settings.
+	 * @param array  $state    Per-store app state.
+	 * @param string $back_url Apps listing URL (search/page kept).
+	 * @param string $query    Search text to return to.
+	 * @param int    $paged    Listing page to return to.
+	 */
+	private function render_detail( $key, $visible, $settings, $state, $back_url, $query, $paged ) {
+		?>
+		<div class="wrap esm-apps-wrap">
+			<p><a href="<?php echo esc_url( $back_url ); ?>">&lsaquo; <?php esc_html_e( 'Back to Apps', 'ecommerce-saas-manager' ); ?></a></p>
+			<?php if ( isset( $_GET['esm_app_active'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Subscription active — the app is ready to use.', 'ecommerce-saas-manager' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( isset( $_GET['esm_app_cancelled'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Subscription will cancel at the end of the current month. The app stays active until then.', 'ecommerce-saas-manager' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( isset( $_GET['esm_app_error'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'We could not start Stripe Checkout. Please try again, or contact support if it keeps happening.', 'ecommerce-saas-manager' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( ! isset( $visible[ $key ] ) ) : ?>
+				<h1><?php esc_html_e( 'App not available', 'ecommerce-saas-manager' ); ?></h1>
+				<p><?php esc_html_e( 'This app is not available for your store.', 'ecommerce-saas-manager' ); ?></p>
+			<?php else : ?>
+				<?php
+				$app        = $visible[ $key ];
+				$price      = (float) $settings[ $key ]['price'];
+				$active     = $this->app_active( $app );
+				$subscribed = self::is_subscribed( isset( $state[ $key ] ) ? $state[ $key ] : array(), time() );
+				?>
+				<section class="esm-app-card esm-app-detail">
+					<div class="esm-app-head">
+						<span class="dashicons <?php echo esc_attr( $app['icon'] ); ?>" aria-hidden="true"></span>
+						<h1><?php echo esc_html( $app['name'] ); ?></h1>
+						<span class="esm-app-badge<?php echo $price > 0 ? ' is-paid' : ''; ?>"><?php echo esc_html( self::price_label( $price ) ); ?></span>
+					</div>
+					<p class="esm-app-detail-desc"><?php echo esc_html( $app['desc'] ); ?></p>
+					<?php if ( ! empty( $app['features'] ) && is_array( $app['features'] ) ) : ?>
+						<h2><?php esc_html_e( 'What it does', 'ecommerce-saas-manager' ); ?></h2>
+						<ul class="esm-app-features">
+							<?php foreach ( $app['features'] as $feature ) : ?>
+								<li><span class="dashicons dashicons-yes" aria-hidden="true"></span><?php echo esc_html( $feature ); ?></li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+					<table class="esm-app-detail-meta">
+						<tr>
+							<th><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></th>
+							<td><?php echo esc_html( $price > 0 ? self::price_label( $price ) : __( 'Free — included in your plan', 'ecommerce-saas-manager' ) ); ?></td>
+						</tr>
+						<tr>
+							<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
+							<td>
+								<?php
+								if ( ! $active ) {
+									esc_html_e( 'Not available yet', 'ecommerce-saas-manager' );
+								} elseif ( $subscribed ) {
+									printf(
+										/* translators: %s: date */
+										esc_html__( 'Active until %s', 'ecommerce-saas-manager' ),
+										esc_html( date_i18n( get_option( 'date_format' ), (int) $state[ $key ]['expires'] ) )
+									);
+								} elseif ( $price > 0 && ! is_super_admin() ) {
+									esc_html_e( 'Not subscribed yet', 'ecommerce-saas-manager' );
+								} else {
+									esc_html_e( 'Ready to use', 'ecommerce-saas-manager' );
+								}
+								?>
+							</td>
+						</tr>
+					</table>
+					<?php $this->render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $paged, $key ); ?>
+				</section>
+			<?php endif; ?>
+			<?php $this->render_apps_style(); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Shared Apps listing/detail styles.
+	 */
+	private function render_apps_style() {
+		?>
+		<style>
+.esm-apps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:16px;max-width:1180px}
+.esm-app-card{background:#fff;border:1px solid #dbe2ee;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(9,40,93,.06)}
+.esm-app-head{display:flex;align-items:center;gap:10px}
+.esm-app-head .dashicons{font-size:28px;width:28px;height:28px;color:#0866f5}
+.esm-app-head h2{margin:0;font-size:17px;color:#09285d;flex:1}
+.esm-app-badge{background:#e7f6ec;color:#137333;font-weight:700;font-size:12px;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.esm-app-badge.is-paid{background:#eef3ff;color:#0866f5}
+.esm-app-card p{color:#3c4a63;line-height:1.55;min-height:66px}
+.esm-app-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.esm-app-status{color:#5b6b85;font-size:13px}
+@media(max-width:782px){.esm-app-card p{min-height:0}}
+.esm-apps-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;max-width:1180px}
+.esm-apps-toolbar input[type=search]{min-width:260px;padding:6px 10px;border:1px solid #c3cddc;border-radius:8px}
+.esm-apps-count{color:#5b6b85;font-size:13px;margin-left:auto}
+.esm-apps-pagination{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:18px}
+.esm-apps-ellipsis{color:#5b6b85;padding:0 2px}
+.esm-app-head h2 a{color:#09285d;text-decoration:none}
+.esm-app-head h2 a:hover{color:#0866f5;text-decoration:underline}
+.esm-app-details-link{margin:12px 0 0;min-height:0}
+.esm-app-detail{max-width:820px;margin-top:8px}
+.esm-app-detail .esm-app-head .dashicons{font-size:40px;width:40px;height:40px}
+.esm-app-detail .esm-app-head h1{margin:0;font-size:26px;color:#09285d;flex:1;padding:0}
+.esm-app-detail-desc{font-size:15px;min-height:0}
+.esm-app-detail h2{font-size:16px;color:#09285d;margin:20px 0 8px}
+.esm-app-features{margin:0;padding:0;list-style:none}
+.esm-app-features li{display:flex;align-items:center;gap:8px;padding:5px 0;color:#3c4a63}
+.esm-app-features .dashicons{color:#137333}
+.esm-app-detail-meta{border-collapse:collapse;margin:20px 0}
+.esm-app-detail-meta th,.esm-app-detail-meta td{text-align:left;padding:7px 28px 7px 0;border-bottom:1px solid #eef1f7;color:#3c4a63}
+.esm-app-detail-meta th{color:#09285d}
+@media(max-width:782px){.esm-apps-toolbar input[type=search]{min-width:0;flex:1}.esm-apps-count{margin-left:0;width:100%}}
+		</style>
 		<?php
 	}
 
