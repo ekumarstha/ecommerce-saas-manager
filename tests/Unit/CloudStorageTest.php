@@ -54,11 +54,61 @@ class CloudStorageTest extends TestCase {
 		$this->assertStringContainsString( 'new CloudStorage', $plugin );
 	}
 
+	public function test_parse_account_id_accepts_pasted_endpoint() {
+		$account = '0123456789abcdef0123456789abcdef';
+		$this->assertSame( $account, CloudStorage::parse_account_id( $account )['account_id'] );
+		$this->assertSame( $account, CloudStorage::parse_account_id( 'https://' . $account . '.r2.cloudflarestorage.com' )['account_id'] );
+		$this->assertSame( $account, CloudStorage::parse_account_id( 'https://shopeyai-images.' . $account . '.r2.cloudflarestorage.com/' )['account_id'] );
+		$eu = CloudStorage::parse_account_id( 'https://' . $account . '.eu.r2.cloudflarestorage.com' );
+		$this->assertSame( $account, $eu['account_id'] );
+		$this->assertSame( 'eu', $eu['jurisdiction'] );
+		$this->assertSame( $account, CloudStorage::parse_account_id( 'https://dash.cloudflare.com/' . $account . '/r2/overview' )['account_id'] );
+		$this->assertSame( $account . '.eu.r2.cloudflarestorage.com', CloudStorage::endpoint_host( $account, 'eu' ) );
+		$this->assertSame( $account . '.r2.cloudflarestorage.com', CloudStorage::endpoint_host( $account, '' ) );
+	}
+
+	public function test_normalize_bucket_accepts_pasted_url() {
+		$account = '0123456789abcdef0123456789abcdef';
+		$this->assertSame( 'shopeyai-images', CloudStorage::normalize_bucket( 'shopeyai-images' ) );
+		$this->assertSame( 'shopeyai-images', CloudStorage::normalize_bucket( 'https://' . $account . '.r2.cloudflarestorage.com/shopeyai-images' ) );
+		$this->assertSame( 'shopeyai-images', CloudStorage::normalize_bucket( 'https://shopeyai-images.' . $account . '.r2.cloudflarestorage.com/' ) );
+	}
+
+	public function test_normalize_credentials_repairs_paste_mistakes() {
+		$access = str_repeat( 'a', 32 );
+		$secret = str_repeat( 'b', 64 );
+		$pair   = CloudStorage::normalize_credentials( $access, $secret );
+		$this->assertSame( $access, $pair['access_key_id'] );
+		$this->assertSame( $secret, $pair['secret'] );
+		// Swapped fields.
+		$pair = CloudStorage::normalize_credentials( $secret, $access );
+		$this->assertSame( $access, $pair['access_key_id'] );
+		$this->assertSame( $secret, $pair['secret'] );
+		// Raw token value pasted as secret -> SHA-256 hash.
+		$pair = CloudStorage::normalize_credentials( ' ' . $access . ' ', 'cfat_example-token-value' );
+		$this->assertSame( $access, $pair['access_key_id'] );
+		$this->assertSame( hash( 'sha256', 'cfat_example-token-value' ), $pair['secret'] );
+	}
+
+	public function test_parse_r2_error_surfaces_code() {
+		$body  = '<?xml version="1.0" encoding="UTF-8"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>';
+		$error = CloudStorage::parse_r2_error( $body );
+		$this->assertSame( 'AccessDenied', $error['code'] );
+		$this->assertSame( 'Access Denied', $error['message'] );
+		$this->assertStringContainsString( 'Object Read & Write', CloudStorage::r2_error_hint( 'AccessDenied' ) );
+		$this->assertStringContainsString( 'Secret Access Key', CloudStorage::r2_error_hint( 'SignatureDoesNotMatch' ) );
+	}
+
 	public function test_auto_upload_hooks_present() {
 		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Cloud/CloudStorage.php' );
 		$this->assertStringContainsString( 'wp_generate_attachment_metadata', $src );
 		$this->assertStringContainsString( 'wp_get_attachment_url', $src );
 		$this->assertStringContainsString( 'r2.cloudflarestorage.com', $src );
 		$this->assertStringContainsString( 'AWS4-HMAC-SHA256', $src );
+		// v1.20.115: test works before Enable/CDN, Cache-Control
+		// is signed, R2 error code is surfaced to the admin.
+		$this->assertStringContainsString( 'is_configured()', $src );
+		$this->assertStringContainsString( "'cache-control'", $src );
+		$this->assertStringContainsString( 'parse_r2_error', $src );
 	}
 }

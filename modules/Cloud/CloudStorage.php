@@ -78,10 +78,11 @@ class CloudStorage {
 	public function stored() {
 		$stored = get_site_option( self::OPTION, array() );
 		$stored = is_array( $stored ) ? $stored : array();
-		return array_merge(
+		$s      = array_merge(
 			array(
 				'enabled'          => 0,
 				'account_id'       => '',
+				'jurisdiction'     => '',
 				'bucket'           => '',
 				'access_key_id'    => '',
 				'secret_encrypted' => '',
@@ -90,6 +91,248 @@ class CloudStorage {
 			),
 			$stored
 		);
+		// Normalize on read too, so values already saved in a
+		// pasted-endpoint / pasted-URL form start working after
+		// update without the admin having to re-save (v1.20.115,
+		// R2 test returned HTTP 403 with no usable detail).
+		$parsed            = self::parse_account_id( $s['account_id'] );
+		$s['account_id']   = $parsed['account_id'];
+		$s['jurisdiction'] = self::normalize_jurisdiction( $s['jurisdiction'] );
+		if ( '' === $s['jurisdiction'] ) {
+			$s['jurisdiction'] = $parsed['jurisdiction'];
+		}
+		$s['bucket']        = self::normalize_bucket( $s['bucket'] );
+		$s['access_key_id'] = self::normalize_credential_value( $s['access_key_id'] );
+		$s['public_url']    = self::normalize_public_url( $s['public_url'] );
+		$s['path_prefix']   = trim( (string) $s['path_prefix'], '/' );
+		return $s;
+	}
+
+	/**
+	 * Jurisdictions with their own R2 endpoint host.
+	 *
+	 * @return string[]
+	 */
+	public static function jurisdictions() {
+		return array( 'eu', 'us', 'fedramp' );
+	}
+
+	/**
+	 * Normalize a jurisdiction value ('' = default endpoint).
+	 *
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	public static function normalize_jurisdiction( $value ) {
+		$value = strtolower( trim( (string) $value ) );
+		return in_array( $value, self::jurisdictions(), true ) ? $value : '';
+	}
+
+	/**
+	 * Parse an Account ID field that may contain a pasted S3
+	 * endpoint URL (https://<account>[.<jurisdiction>].
+	 * r2.cloudflarestorage.com), a bucket-hosted endpoint
+	 * (https://<bucket>.<account>.r2.cloudflarestorage.com), a
+	 * dashboard URL, or the bare account ID.
+	 *
+	 * @param string $raw Raw field value.
+	 * @return array{account_id:string,jurisdiction:string}
+	 */
+	public static function parse_account_id( $raw ) {
+		$value = trim( (string) $raw, " \t\n\r\0\x0B\"'" );
+		$value = preg_replace( '/\s+/', '', $value );
+		if ( '' === $value ) {
+			return array(
+				'account_id'   => '',
+				'jurisdiction' => '',
+			);
+		}
+		$host = $value;
+		$path = '';
+		if ( preg_match( '#^https?://#i', $value ) ) {
+			$parts = parse_url( $value );
+			$host  = isset( $parts['host'] ) ? $parts['host'] : '';
+			$path  = isset( $parts['path'] ) ? trim( $parts['path'], '/' ) : '';
+		} else {
+			$slash = strpos( $value, '/' );
+			if ( false !== $slash ) {
+				$host = substr( $value, 0, $slash );
+				$path = trim( substr( $value, $slash + 1 ), '/' );
+			}
+		}
+		$host = strtolower( trim( preg_replace( '/:\d+$/', '', $host ), '.' ) );
+		// Dashboard URL: dash.cloudflare.com/<account-id>/...
+		if ( 'dash.cloudflare.com' === $host && '' !== $path ) {
+			$first = explode( '/', $path )[0];
+			return array(
+				'account_id'   => strtolower( $first ),
+				'jurisdiction' => '',
+			);
+		}
+		$suffix = '.r2.cloudflarestorage.com';
+		if ( substr( $host, -strlen( $suffix ) ) === $suffix ) {
+			$labels = explode( '.', substr( $host, 0, -strlen( $suffix ) ) );
+			$last   = end( $labels );
+			if ( in_array( $last, self::jurisdictions(), true ) && count( $labels ) >= 2 ) {
+				return array(
+					'account_id'   => $labels[ count( $labels ) - 2 ],
+					'jurisdiction' => $last,
+				);
+			}
+			return array(
+				'account_id'   => $last,
+				'jurisdiction' => '',
+			);
+		}
+		// Bare "<account>.<jurisdiction>" or plain account ID.
+		$labels = explode( '.', $host );
+		if ( 2 === count( $labels ) && in_array( $labels[1], self::jurisdictions(), true ) ) {
+			return array(
+				'account_id'   => $labels[0],
+				'jurisdiction' => $labels[1],
+			);
+		}
+		return array(
+			'account_id'   => $labels[0],
+			'jurisdiction' => '',
+		);
+	}
+
+	/**
+	 * Normalize a bucket field that may contain a pasted bucket
+	 * URL / endpoint instead of the bare bucket name.
+	 *
+	 * @param string $raw Raw field value.
+	 * @return string
+	 */
+	public static function normalize_bucket( $raw ) {
+		$value = trim( (string) $raw, " \t\n\r\0\x0B\"'" );
+		$value = preg_replace( '/\s+/', '', $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		if ( preg_match( '#^https?://#i', $value ) || false !== strpos( $value, '.r2.cloudflarestorage.com' ) ) {
+			$url   = preg_match( '#^https?://#i', $value ) ? $value : 'https://' . $value;
+			$parts = parse_url( $url );
+			$host  = isset( $parts['host'] ) ? strtolower( $parts['host'] ) : '';
+			$path  = isset( $parts['path'] ) ? trim( $parts['path'], '/' ) : '';
+			$suffix = '.r2.cloudflarestorage.com';
+			if ( substr( $host, -strlen( $suffix ) ) === $suffix ) {
+				$labels = explode( '.', substr( $host, 0, -strlen( $suffix ) ) );
+				// <bucket>.<account>[.<jurisdiction>] hosted style.
+				$strip = in_array( end( $labels ), self::jurisdictions(), true ) ? 2 : 1;
+				if ( count( $labels ) > $strip ) {
+					return $labels[0];
+				}
+				// <account>.r2.../<bucket> path style.
+				return '' !== $path ? strtolower( explode( '/', $path )[0] ) : '';
+			}
+			if ( '' !== $path ) {
+				return strtolower( explode( '/', $path )[0] );
+			}
+			return explode( '.', $host )[0];
+		}
+		return strtolower( trim( explode( '/', $value )[0], '.' ) );
+	}
+
+	/**
+	 * Clean a pasted credential (whitespace/quotes removed).
+	 *
+	 * @param string $raw Raw value.
+	 * @return string
+	 */
+	public static function normalize_credential_value( $raw ) {
+		return trim( preg_replace( '/\s+/', '', (string) $raw ), "\"'" );
+	}
+
+	/**
+	 * Normalize the Access Key ID / Secret Access Key pair.
+	 *
+	 * R2 S3 credentials are a 32-char hex Access Key ID (the API
+	 * token ID) and a 64-char hex Secret Access Key (the SHA-256
+	 * hash of the API token value). Two paste mistakes caused
+	 * HTTP 403 in the field and are repaired here: the pair
+	 * pasted into each other's fields, and the raw Cloudflare
+	 * API token value pasted as the secret (hashed to derive
+	 * the real Secret Access Key, per Cloudflare's R2 auth docs).
+	 *
+	 * @param string $access_key_id Raw access key.
+	 * @param string $secret        Raw secret.
+	 * @return array{access_key_id:string,secret:string}
+	 */
+	public static function normalize_credentials( $access_key_id, $secret ) {
+		$access = self::normalize_credential_value( $access_key_id );
+		$secret = self::normalize_credential_value( $secret );
+		if ( preg_match( '/^[a-f0-9]{64}$/i', $access ) && preg_match( '/^[a-f0-9]{32}$/i', $secret ) ) {
+			$swap   = $access;
+			$access = $secret;
+			$secret = $swap;
+		}
+		if ( '' !== $secret && ! preg_match( '/^[a-f0-9]{64}$/i', $secret ) ) {
+			$secret = hash( 'sha256', $secret );
+		}
+		return array(
+			'access_key_id' => $access,
+			'secret'        => strtolower( $secret ),
+		);
+	}
+
+	/**
+	 * S3 endpoint host for the account (+ jurisdiction).
+	 *
+	 * @param string $account_id   Account ID.
+	 * @param string $jurisdiction Jurisdiction ('' = default).
+	 * @return string
+	 */
+	public static function endpoint_host( $account_id, $jurisdiction = '' ) {
+		$jurisdiction = self::normalize_jurisdiction( $jurisdiction );
+		return $account_id . ( '' !== $jurisdiction ? '.' . $jurisdiction : '' ) . '.r2.cloudflarestorage.com';
+	}
+
+	/**
+	 * Extract the S3 error code/message from an R2 XML body.
+	 *
+	 * @param string $body Response body.
+	 * @return array{code:string,message:string}
+	 */
+	public static function parse_r2_error( $body ) {
+		$code    = '';
+		$message = '';
+		if ( is_string( $body ) && '' !== $body ) {
+			if ( preg_match( '#<Code>([^<]+)</Code>#', $body, $m ) ) {
+				$code = trim( $m[1] );
+			}
+			if ( preg_match( '#<Message>([^<]+)</Message>#', $body, $m ) ) {
+				$message = trim( html_entity_decode( $m[1], ENT_QUOTES, 'UTF-8' ) );
+			}
+		}
+		return array(
+			'code'    => substr( $code, 0, 80 ),
+			'message' => substr( $message, 0, 200 ),
+		);
+	}
+
+	/**
+	 * Plain-language fix hint for a known R2 error code.
+	 *
+	 * @param string $error_code S3 error code.
+	 * @return string
+	 */
+	public static function r2_error_hint( $error_code ) {
+		switch ( $error_code ) {
+			case 'SignatureDoesNotMatch':
+				return __( 'The Secret Access Key does not match. Re-copy the 64-character Secret Access Key from the R2 API token (or paste the token value — it is converted automatically), and check the Account ID.', 'ecommerce-saas-manager' );
+			case 'InvalidAccessKeyId':
+				return __( 'The Access Key ID was not found. Re-copy the 32-character Access Key ID, or create a new R2 API token and save both keys again.', 'ecommerce-saas-manager' );
+			case 'AccessDenied':
+				return __( 'The API token cannot write to this bucket. In Cloudflare, the token needs Object Read & Write permission scoped to this exact bucket; also check the bucket name and jurisdiction.', 'ecommerce-saas-manager' );
+			case 'NoSuchBucket':
+				return __( 'Bucket not found on this account. Check the bucket name, Account ID, and jurisdiction (EU/US/FedRAMP buckets need their jurisdiction selected).', 'ecommerce-saas-manager' );
+			case 'InvalidBucketName':
+				return __( 'The bucket name is not valid. Enter only the bucket name, for example shopeyai-images.', 'ecommerce-saas-manager' );
+			default:
+				return __( 'Check Account ID, bucket name, jurisdiction, and that the token has Object Read & Write on this bucket.', 'ecommerce-saas-manager' );
+		}
 	}
 
 	/**
@@ -107,6 +350,29 @@ class CloudStorage {
 	}
 
 	/**
+	 * Normalized S3 credential pair actually used for signing.
+	 *
+	 * @return array{access_key_id:string,secret:string}
+	 */
+	public function credentials() {
+		return self::normalize_credentials( $this->stored()['access_key_id'], $this->secret() );
+	}
+
+	/**
+	 * Whether account/bucket/keys are present (enough to test).
+	 * The connection test must work before enabling uploads or
+	 * setting the CDN URL, so it does not require either.
+	 *
+	 * @return bool
+	 */
+	public function is_configured() {
+		$s           = $this->stored();
+		$credentials = $this->credentials();
+		return '' !== $s['account_id'] && '' !== $s['bucket']
+			&& '' !== $credentials['access_key_id'] && '' !== $credentials['secret'];
+	}
+
+	/**
 	 * Whether cloud upload is enabled and fully configured.
 	 *
 	 * @return bool
@@ -114,8 +380,7 @@ class CloudStorage {
 	public function is_active() {
 		$s = $this->stored();
 		return ! empty( $s['enabled'] )
-			&& '' !== $s['account_id'] && '' !== $s['bucket']
-			&& '' !== $s['access_key_id'] && '' !== $this->secret()
+			&& $this->is_configured()
 			&& '' !== $s['public_url'];
 	}
 
@@ -187,8 +452,9 @@ class CloudStorage {
 	 * @return true|\WP_Error
 	 */
 	private function r2_request( $method, $key, $body = '', $content_type = 'application/octet-stream' ) {
-		$s       = $this->stored();
-		$host    = $s['account_id'] . '.r2.cloudflarestorage.com';
+		$s           = $this->stored();
+		$credentials = $this->credentials();
+		$host        = self::endpoint_host( $s['account_id'], $s['jurisdiction'] );
 		$path    = '/' . $s['bucket'] . ( '' !== $key ? '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $key ) ) ) : '' );
 		$url     = 'https://' . $host . $path;
 		$now     = time();
@@ -202,7 +468,10 @@ class CloudStorage {
 			'x-amz-date'           => $amzdate,
 		);
 		if ( 'PUT' === $method ) {
-			$headers['content-type'] = $content_type;
+			// Sign every header we send (Cache-Control included)
+			// so nothing on the wire differs from the signature.
+			$headers['cache-control'] = 'public, max-age=31536000, immutable';
+			$headers['content-type']  = $content_type;
 		}
 		ksort( $headers );
 		$canonical_headers = '';
@@ -214,21 +483,21 @@ class CloudStorage {
 		$scope          = $date . '/auto/s3/aws4_request';
 		$string_to_sign = implode( "\n", array( 'AWS4-HMAC-SHA256', $amzdate, $scope, hash( 'sha256', $canonical ) ) );
 
-		$k_date    = hash_hmac( 'sha256', $date, 'AWS4' . $this->secret(), true );
+		$k_date    = hash_hmac( 'sha256', $date, 'AWS4' . $credentials['secret'], true );
 		$k_region  = hash_hmac( 'sha256', 'auto', $k_date, true );
 		$k_service = hash_hmac( 'sha256', 's3', $k_region, true );
 		$k_signing = hash_hmac( 'sha256', 'aws4_request', $k_service, true );
 		$signature = hash_hmac( 'sha256', $string_to_sign, $k_signing );
 
 		$request_headers = array(
-			'Authorization'        => 'AWS4-HMAC-SHA256 Credential=' . $s['access_key_id'] . '/' . $scope
+			'Authorization'        => 'AWS4-HMAC-SHA256 Credential=' . $credentials['access_key_id'] . '/' . $scope
 				. ', SignedHeaders=' . $signed_headers . ', Signature=' . $signature,
 			'x-amz-content-sha256' => $hash,
 			'x-amz-date'           => $amzdate,
 		);
 		if ( 'PUT' === $method ) {
-			$request_headers['Content-Type']  = $content_type;
-			$request_headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+			$request_headers['Content-Type']  = $headers['content-type'];
+			$request_headers['Cache-Control'] = $headers['cache-control'];
 		}
 
 		$response = wp_remote_request(
@@ -245,12 +514,21 @@ class CloudStorage {
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( $code < 200 || $code >= 300 ) {
+			// Surface R2's own S3 error code/message — a bare
+			// "HTTP 403" gave the admin nothing to act on.
+			$error   = self::parse_r2_error( wp_remote_retrieve_body( $response ) );
+			$detail  = '' !== $error['code'] ? $error['code'] : __( 'unknown error', 'ecommerce-saas-manager' );
+			if ( '' !== $error['message'] && $error['message'] !== $error['code'] ) {
+				$detail .= ': ' . $error['message'];
+			}
 			return new \WP_Error(
 				'esm_cloud_http_' . $code,
 				sprintf(
-					/* translators: %d: HTTP status code. */
-					__( 'Cloudflare R2 returned HTTP %d. Check account ID, bucket and keys.', 'ecommerce-saas-manager' ),
-					$code
+					/* translators: 1: HTTP status code, 2: R2 error code/message, 3: fix hint. */
+					__( 'Cloudflare R2 returned HTTP %1$d (%2$s). %3$s', 'ecommerce-saas-manager' ),
+					$code,
+					$detail,
+					self::r2_error_hint( $error['code'] )
 				)
 			);
 		}
@@ -438,14 +716,20 @@ class CloudStorage {
 					exit;
 				}
 			}
-			$public_url = self::normalize_public_url( isset( $in['public_url'] ) ? $in['public_url'] : '' );
+			$public_url   = self::normalize_public_url( isset( $in['public_url'] ) ? $in['public_url'] : '' );
+			$parsed       = self::parse_account_id( isset( $in['account_id'] ) ? sanitize_text_field( $in['account_id'] ) : '' );
+			$jurisdiction = self::normalize_jurisdiction( isset( $in['jurisdiction'] ) ? sanitize_key( $in['jurisdiction'] ) : '' );
+			if ( '' === $jurisdiction ) {
+				$jurisdiction = $parsed['jurisdiction'];
+			}
 			update_site_option(
 				self::OPTION,
 				array(
 					'enabled'          => empty( $in['enabled'] ) ? 0 : 1,
-					'account_id'       => isset( $in['account_id'] ) ? sanitize_text_field( $in['account_id'] ) : '',
-					'bucket'           => isset( $in['bucket'] ) ? sanitize_text_field( $in['bucket'] ) : '',
-					'access_key_id'    => isset( $in['access_key_id'] ) ? sanitize_text_field( $in['access_key_id'] ) : '',
+					'account_id'       => $parsed['account_id'],
+					'jurisdiction'     => $jurisdiction,
+					'bucket'           => self::normalize_bucket( isset( $in['bucket'] ) ? sanitize_text_field( $in['bucket'] ) : '' ),
+					'access_key_id'    => self::normalize_credential_value( isset( $in['access_key_id'] ) ? sanitize_text_field( $in['access_key_id'] ) : '' ),
 					'secret_encrypted' => $encrypted,
 					'public_url'       => $public_url,
 					'path_prefix'      => isset( $in['path_prefix'] ) ? trim( sanitize_text_field( $in['path_prefix'] ), '/' ) : 'images',
@@ -456,7 +740,7 @@ class CloudStorage {
 		}
 
 		if ( 'test' === $action ) {
-			if ( ! $this->is_active() ) {
+			if ( ! $this->is_configured() ) {
 				wp_safe_redirect( add_query_arg( 'esm_cloud', 'not-configured', $redirect ) );
 				exit;
 			}
@@ -505,7 +789,7 @@ class CloudStorage {
 			$error = get_site_transient( 'esm_cloud_test_error' );
 			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $error ? $error : __( 'Connection test failed.', 'ecommerce-saas-manager' ) ) . '</p></div>';
 		} elseif ( 'not-configured' === $notice ) {
-			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Enable cloud storage and fill every field, then save before testing.', 'ecommerce-saas-manager' ) . '</p></div>';
+			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Fill Account ID, bucket, Access Key ID and Secret Access Key, then Save before testing. (Enable and CDN URL are not needed for the test.)', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'encrypt-error' === $notice ) {
 			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Could not encrypt the secret key. Settings were not saved.', 'ecommerce-saas-manager' ) . '</p></div>';
 		}
@@ -516,18 +800,38 @@ class CloudStorage {
 			$active ? 'is-on' : 'is-warn',
 			esc_html( $active ? __( 'Active — images go to R2', 'ecommerce-saas-manager' ) : __( 'Not active', 'ecommerce-saas-manager' ) )
 		);
+		if ( '' !== $s['account_id'] && '' !== $s['bucket'] ) {
+			printf(
+				'<p class="description">%s <code>https://%s/%s</code></p>',
+				esc_html__( 'R2 endpoint used for uploads/test:', 'ecommerce-saas-manager' ),
+				esc_html( self::endpoint_host( $s['account_id'], $s['jurisdiction'] ) ),
+				esc_html( $s['bucket'] )
+			);
+		}
 
 		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=cloud-r2' ) ) . '" autocomplete="off">';
 		wp_nonce_field( 'esm_cloud_settings' );
 		echo '<input type="hidden" name="esm_cloud_action" value="save" />';
 		echo '<table class="form-table" role="presentation"><tbody>';
 		$this->field_checkbox( 'enabled', __( 'Enable cloud image storage', 'ecommerce-saas-manager' ), ! empty( $s['enabled'] ), __( 'Auto-upload all new images (admin + every store) to Cloudflare R2.', 'ecommerce-saas-manager' ) );
-		$this->field_text( 'account_id', __( 'Cloudflare Account ID', 'ecommerce-saas-manager' ), $s['account_id'], __( 'Cloudflare dashboard > R2 > Account ID (also in the S3 API endpoint).', 'ecommerce-saas-manager' ) );
-		$this->field_text( 'bucket', __( 'R2 Bucket name', 'ecommerce-saas-manager' ), $s['bucket'], __( 'Example: shopeyai-images', 'ecommerce-saas-manager' ) );
-		$this->field_text( 'access_key_id', __( 'R2 Access Key ID', 'ecommerce-saas-manager' ), $s['access_key_id'], __( 'R2 > Manage API Tokens > Create token (Object Read & Write).', 'ecommerce-saas-manager' ) );
+		$this->field_text( 'account_id', __( 'Cloudflare Account ID', 'ecommerce-saas-manager' ), $s['account_id'], __( 'Cloudflare dashboard > R2 > Account ID. Pasting the full S3 endpoint URL also works — it is cleaned automatically.', 'ecommerce-saas-manager' ) );
+		$this->field_select(
+			'jurisdiction',
+			__( 'Bucket jurisdiction', 'ecommerce-saas-manager' ),
+			$s['jurisdiction'],
+			array(
+				''        => __( 'Default (most buckets)', 'ecommerce-saas-manager' ),
+				'eu'      => __( 'European Union (EU)', 'ecommerce-saas-manager' ),
+				'us'      => __( 'United States (US)', 'ecommerce-saas-manager' ),
+				'fedramp' => __( 'FedRAMP', 'ecommerce-saas-manager' ),
+			),
+			__( 'Only change this if the bucket was created in a jurisdiction — those buckets reject the default endpoint.', 'ecommerce-saas-manager' )
+		);
+		$this->field_text( 'bucket', __( 'R2 Bucket name', 'ecommerce-saas-manager' ), $s['bucket'], __( 'Bucket name only, example: shopeyai-images. A pasted bucket URL is cleaned automatically.', 'ecommerce-saas-manager' ) );
+		$this->field_text( 'access_key_id', __( 'R2 Access Key ID', 'ecommerce-saas-manager' ), $s['access_key_id'], __( '32 characters. R2 > Manage API Tokens > Create Account API token, permission Object Read & Write, scoped to this bucket.', 'ecommerce-saas-manager' ) );
 		echo '<tr><th scope="row"><label for="esm-cloud-secret">' . esc_html__( 'R2 Secret Access Key', 'ecommerce-saas-manager' ) . '</label></th><td>';
 		echo '<input type="password" id="esm-cloud-secret" name="cloud[secret_access_key]" value="" class="regular-text" autocomplete="new-password" placeholder="' . esc_attr( '' !== $s['secret_encrypted'] ? __( 'Saved (encrypted) — leave blank to keep', 'ecommerce-saas-manager' ) : '' ) . '" />';
-		echo '<p class="description">' . esc_html__( 'Stored encrypted and never shown again.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
+		echo '<p class="description">' . esc_html__( '64 characters, shown once when the token is created. Pasting the Cloudflare token value instead also works — it is converted automatically. Stored encrypted and never shown again.', 'ecommerce-saas-manager' ) . '</p></td></tr>';
 		$this->field_text( 'public_url', __( 'CDN Image URL (public)', 'ecommerce-saas-manager' ), $s['public_url'], __( 'Custom domain connected to the bucket, e.g. https://images.shopeyai.com — or the bucket r2.dev URL. Images are served from this URL.', 'ecommerce-saas-manager' ) );
 		$this->field_text( 'path_prefix', __( 'Folder prefix in bucket', 'ecommerce-saas-manager' ), $s['path_prefix'], __( 'Images save under prefix/sites/<site-id>/…', 'ecommerce-saas-manager' ) );
 		echo '</tbody></table>';
@@ -560,6 +864,32 @@ class CloudStorage {
 			esc_attr( $value ),
 			esc_html( $help )
 		);
+	}
+
+	/**
+	 * Select field row.
+	 *
+	 * @param string $key     Field key.
+	 * @param string $label   Label.
+	 * @param string $value   Selected value.
+	 * @param array  $options Value => label.
+	 * @param string $help    Help text.
+	 */
+	private function field_select( $key, $label, $value, $options, $help ) {
+		printf(
+			'<tr><th scope="row"><label for="esm-cloud-%1$s">%2$s</label></th><td><select id="esm-cloud-%1$s" name="cloud[%1$s]">',
+			esc_attr( $key ),
+			esc_html( $label )
+		);
+		foreach ( $options as $option_value => $option_label ) {
+			printf(
+				'<option value="%s"%s>%s</option>',
+				esc_attr( $option_value ),
+				selected( $value, $option_value, false ),
+				esc_html( $option_label )
+			);
+		}
+		printf( '</select><p class="description">%s</p></td></tr>', esc_html( $help ) );
 	}
 
 	/**
