@@ -69,6 +69,21 @@ namespace EcommerceSaasManager\Tests\Unit {
 				'https://shopeyai.com/manage/?action=logout&_wpnonce=xyz&redirect_to=https%3A%2F%2Fshopeyai.com%2F',
 				shopeyai_login_rewrite_url( 'https://shopeyai.com/wp-login.php?action=logout&_wpnonce=xyz&redirect_to=https%3A%2F%2Fshopeyai.com%2F' )
 			);
+			// Logout regression: slash after .com, never
+			// https://shopeyai.commanage/?action=logout…
+			$this->assertSame(
+				'https://shopeyai.com/manage/?action=logout&redirect_to=https%3A%2F%2Fshopeyai.com%2F&_wpnonce=xyz',
+				shopeyai_login_rewrite_url( 'https://shopeyai.com/wp-login.php?action=logout&redirect_to=https%3A%2F%2Fshopeyai.com%2F&_wpnonce=xyz' )
+			);
+			$this->assertSame(
+				'//shopeyai.com/manage/?action=logout&_wpnonce=xyz',
+				shopeyai_login_rewrite_url( '//shopeyai.com/wp-login.php?action=logout&_wpnonce=xyz' )
+			);
+			$this->assertSame( '/manage/', shopeyai_login_rewrite_url( '/wp-login.php' ) );
+			$this->assertSame(
+				'https://shopeyai.com/store/manage/?action=logout&_wpnonce=xyz',
+				shopeyai_login_rewrite_url( 'https://shopeyai.com/store/wp-login.php?action=logout&_wpnonce=xyz' )
+			);
 			$this->assertSame( 'manage/', shopeyai_login_rewrite_url( 'wp-login.php' ) );
 		}
 
