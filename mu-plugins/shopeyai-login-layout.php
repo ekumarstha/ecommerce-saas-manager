@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Login Layout
  * Description: Login page left information / right form split layout for the main site and every store. Install in wp-content/mu-plugins/ so it always loads and WordPress/plugin/theme updates can never override it.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -18,6 +18,11 @@
  * popup and every login action (login, register,
  * lost/reset password) keep working unchanged. If the
  * script does not run, the normal centered login shows.
+ *
+ * Content wrapper: the whole split sits inside the
+ * normal 1180px content wrapper with margin around it
+ * (never edge-to-edge / touching the screen edges),
+ * as one rounded card. Mobile keeps side margin too.
  *
  * Left panel: site logo in a white chip, site name,
  * welcome text, benefits and contact details (store
@@ -125,8 +130,8 @@ function shopeyai_login_layout_info() {
  */
 function shopeyai_login_layout_css() {
 	$css = '
-body.login.shopeyai-login-split{background:#eef2f7!important;display:flex;align-items:stretch;min-height:100vh;margin:0;padding:0}
-.shopeyai-login-wrap{display:flex;flex:1 1 auto;width:100%;min-height:100vh}
+body.login.shopeyai-login-split{background:#eef2f7!important;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:36px 20px;box-sizing:border-box}
+.shopeyai-login-wrap{display:flex;width:min(1180px,100%);margin:0 auto;background:#f8fafc;border:1px solid #dbe4f0;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(9,40,93,.14);box-sizing:border-box}
 .shopeyai-login-info{flex:0 0 44%;max-width:640px;background:linear-gradient(160deg,#09285d 0%,#0866f5 130%);color:#fff;display:flex;flex-direction:column;justify-content:center;padding:48px 52px;box-sizing:border-box}
 .shopeyai-login-info .sll-logo{display:inline-block;background:#fff;border-radius:14px;padding:12px 18px;align-self:flex-start;max-width:100%;box-sizing:border-box}
 .shopeyai-login-info .sll-logo img{display:block;max-width:280px;max-height:84px;width:auto;height:auto;object-fit:contain}
@@ -150,7 +155,8 @@ body.login.shopeyai-login-split #nav a,body.login.shopeyai-login-split #backtobl
 body.login.shopeyai-login-split #nav a:hover,body.login.shopeyai-login-split #backtoblog a:hover{color:#0866f5!important}
 body.login.shopeyai-login-split .language-switcher{position:fixed;right:18px;bottom:14px;z-index:5}
 @media (max-width:900px){
-.shopeyai-login-wrap{flex-direction:column;min-height:0}
+body.login.shopeyai-login-split{padding:20px 14px;align-items:flex-start}
+.shopeyai-login-wrap{flex-direction:column;min-height:0;border-radius:16px}
 .shopeyai-login-info{flex:0 0 auto;max-width:none;padding:26px 22px 22px}
 .shopeyai-login-info .sll-logo img{max-width:200px;max-height:60px}
 .shopeyai-login-info .sll-site{margin-top:16px}
