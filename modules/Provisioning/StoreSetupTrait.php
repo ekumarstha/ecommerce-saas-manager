@@ -17,6 +17,7 @@ namespace EcommerceSaasManager\Modules\Provisioning;
 use EcommerceSaasManager\Modules\Customers\CustomerSettings;
 use EcommerceSaasManager\Modules\Customers\CustomerTables;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeCatalog;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -143,19 +144,22 @@ trait StoreSetupTrait {
 	}
 
 	/**
-	 * Step: activate the template's theme (Storefront, or Sports for sports sites).
+	 * Step: activate the template's child theme.
 	 *
 	 * @param array $ctx Provisioning context (by reference).
 	 * @return array Step context.
 	 * @throws \RuntimeException When the theme is not installed.
 	 */
 	private function step_activate_theme( &$ctx ) {
-		// Template may map to its own theme (Sports Modern design ->
-		// Shopeyai Sports child theme, selectable in onboarding and
-		// Appearance). Fall back to Storefront if it is not installed.
+		// Every website-type template maps to its own child theme of
+		// Storefront (manifest "theme", see
+		// WebsiteTypeCatalog::child_theme_slug()), selectable in
+		// onboarding and Appearance > Themes; the template demo site
+		// runs the same child theme. Fall back to Storefront if the
+		// child theme is not installed yet (deploy order safety).
 		$stylesheet = 'saas-storefront';
 		$mapped     = isset( $ctx['manifest']['theme'] ) ? sanitize_title( (string) $ctx['manifest']['theme'] ) : '';
-		if ( in_array( $mapped, array( 'saas-storefront', 'myecommercey-sports' ), true ) ) {
+		if ( in_array( $mapped, WebsiteTypeCatalog::owner_theme_slugs(), true ) ) {
 			$candidate = wp_get_theme( $mapped );
 			if ( $candidate && $candidate->exists() ) {
 				$stylesheet = $mapped;
@@ -166,16 +170,17 @@ trait StoreSetupTrait {
 			throw new \RuntimeException( __( 'The saas-storefront theme is not installed on the network.', 'ecommerce-saas-manager' ) );
 		}
 
-		// Make sure Storefront + Sports are network-enabled in multisite
-		// (allowedthemes is a network/site option, not per-blog), so
-		// owners can select either in Appearance > Themes.
+		// Make sure Storefront + every website-type child theme are
+		// network-enabled in multisite (allowedthemes is a
+		// network/site option, not per-blog), so owners can select
+		// any of them in Appearance > Themes.
 		if ( is_multisite() ) {
 			$allowed = get_site_option( 'allowedthemes', array() );
 			if ( ! is_array( $allowed ) ) {
 				$allowed = array();
 			}
 			$changed = false;
-			foreach ( array( 'saas-storefront', 'myecommercey-sports', $stylesheet ) as $slug ) {
+			foreach ( WebsiteTypeCatalog::owner_theme_slugs() as $slug ) {
 				$candidate = wp_get_theme( $slug );
 				if ( $candidate && $candidate->exists() && empty( $allowed[ $slug ] ) ) {
 					$allowed[ $slug ] = true;

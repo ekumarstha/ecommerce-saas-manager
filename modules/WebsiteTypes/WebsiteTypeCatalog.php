@@ -18,6 +18,53 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WebsiteTypeCatalog {
 
 	/**
+	 * Child theme slug for a bundled template (website-type design).
+	 *
+	 * Every template has its own child theme of Shopeyai Storefront
+	 * (shopeyai-child-themes repo) so owners see/select it in
+	 * Appearance > Themes and the template demo site runs the same
+	 * theme. Sports Modern keeps its existing child theme.
+	 *
+	 * @param string $template_slug Template slug.
+	 * @return string Theme stylesheet slug.
+	 */
+	public static function child_theme_slug( $template_slug ) {
+		$map = array(
+			'general-modern'         => 'shopeyai-general-modern',
+			'general-classic'        => 'shopeyai-general-classic',
+			'general-bold'           => 'shopeyai-general-bold',
+			'restaurant-modern'      => 'shopeyai-restaurant-modern',
+			'restaurant-traditional' => 'shopeyai-restaurant-traditional',
+			'restaurant-elegant'     => 'shopeyai-restaurant-elegant',
+			'indian-restaurant'      => 'shopeyai-indian-restaurant',
+			'pizza-restaurant'       => 'shopeyai-pizza-restaurant',
+			'fashion-modern'         => 'shopeyai-fashion-modern',
+			'fashion-luxury'         => 'shopeyai-fashion-luxury',
+			'fashion-minimal'        => 'shopeyai-fashion-minimal',
+			'grocery-modern'         => 'shopeyai-grocery-modern',
+			'grocery-fresh'          => 'shopeyai-grocery-fresh',
+			'digital-modern'         => 'shopeyai-digital-modern',
+			'digital-creator'        => 'shopeyai-digital-creator',
+			'sports-modern'          => 'myecommercey-sports',
+		);
+		return isset( $map[ $template_slug ] ) ? $map[ $template_slug ] : 'saas-storefront';
+	}
+
+	/**
+	 * Every theme slug a store owner may see/select: the parent
+	 * Storefront plus all website-type child themes.
+	 *
+	 * @return string[]
+	 */
+	public static function owner_theme_slugs() {
+		$slugs = array( 'saas-storefront' );
+		foreach ( self::templates() as $definition ) {
+			$slugs[] = self::child_theme_slug( $definition['slug'] );
+		}
+		return array_values( array_unique( $slugs ) );
+	}
+
+	/**
 	 * The 20 default website types.
 	 *
 	 * @return array[]

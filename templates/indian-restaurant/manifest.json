@@ -7,7 +7,7 @@
   "categories": [
     "indian"
   ],
-  "theme": "saas-storefront",
+  "theme": "shopeyai-indian-restaurant",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

@@ -8,7 +8,7 @@
     "general",
     "retail"
   ],
-  "theme": "saas-storefront",
+  "theme": "shopeyai-general-bold",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

@@ -11,7 +11,7 @@
     "software",
     "general"
   ],
-  "theme": "saas-storefront",
+  "theme": "shopeyai-digital-modern",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

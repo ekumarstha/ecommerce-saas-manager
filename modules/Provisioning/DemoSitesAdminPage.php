@@ -19,6 +19,8 @@
 
 namespace EcommerceSaasManager\Modules\Provisioning;
 
+use EcommerceSaasManager\Modules\WebsiteTypes\WebsiteTypeCatalog;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -241,6 +243,9 @@ class DemoSitesAdminPage {
 				'description' => $definition['description'],
 				'premium'     => $definition['premium'],
 				'preview_image' => self::preview_image_for( $definition['template_slug'] ),
+				// Child theme this template's demo runs and owners can
+				// select in Appearance > Themes.
+				'theme_slug'  => WebsiteTypeCatalog::child_theme_slug( $definition['template_slug'] ),
 				'demo_url'    => 'https://' . $definition['subdomain'] . '.' . $domain . '/',
 			);
 		}

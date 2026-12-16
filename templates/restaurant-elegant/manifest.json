@@ -9,7 +9,7 @@
     "nepali",
     "general"
   ],
-  "theme": "saas-storefront",
+  "theme": "shopeyai-restaurant-elegant",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

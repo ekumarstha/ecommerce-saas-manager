@@ -10,7 +10,7 @@
     "pizza",
     "general"
   ],
-  "theme": "saas-storefront",
+  "theme": "shopeyai-restaurant-modern",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

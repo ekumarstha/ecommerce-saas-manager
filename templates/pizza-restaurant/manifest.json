@@ -7,7 +7,7 @@
   "categories": [
     "pizza"
   ],
-  "theme": "saas-storefront",
+  "theme": "shopeyai-pizza-restaurant",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

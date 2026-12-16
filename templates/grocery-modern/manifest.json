@@ -9,7 +9,7 @@
     "organic",
     "general"
   ],
-  "theme": "saas-storefront",
+  "theme": "shopeyai-grocery-modern",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

@@ -357,6 +357,12 @@ class WebsiteTypeService {
 
 		foreach ( WebsiteTypeCatalog::templates() as $definition ) {
 			if ( $this->repository->get_template_by_slug( $definition['slug'] ) ) {
+				// Point existing template rows at their website-type
+				// child theme (admin name/description edits untouched).
+				$this->repository->update_template_by_slug(
+					$definition['slug'],
+					array( 'theme_slug' => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ) )
+				);
 				// Sports Modern must stay free, active and selectable
 				// for every Sports subtype on existing installs too.
 				if ( 'sports-modern' === $definition['slug'] ) {
@@ -384,7 +390,7 @@ class WebsiteTypeService {
 					'description'       => $definition['description'],
 					'website_type_slug' => $definition['website_type_slug'],
 					'categories_json'   => wp_json_encode( $definition['categories'] ),
-					'theme_slug'        => isset( $definition['theme_slug'] ) ? $definition['theme_slug'] : 'saas-storefront',
+					'theme_slug'        => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ),
 					'version'           => '1.0.0',
 					'is_premium'        => (int) $definition['is_premium'],
 					'manifest_json'     => wp_json_encode(
@@ -392,7 +398,7 @@ class WebsiteTypeService {
 							'id'           => $definition['slug'],
 							'website_type' => $definition['website_type_slug'],
 							'categories'   => $definition['categories'],
-							'theme'        => isset( $definition['theme_slug'] ) ? $definition['theme_slug'] : 'saas-storefront',
+							'theme'        => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ),
 						)
 					),
 					'display_order'     => (int) $definition['display_order'],

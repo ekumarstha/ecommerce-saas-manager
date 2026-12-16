@@ -894,6 +894,10 @@ trait ContentSetupTrait {
 			)
 		);
 		if ( $existing ) {
+			// Keep the part applicable after a theme switch (e.g. demo
+			// refresh moving Storefront -> website-type child theme):
+			// link it to the current stylesheet too.
+			wp_set_object_terms( (int) $existing[0], get_stylesheet(), 'wp_theme', true );
 			return (int) $existing[0];
 		}
 
@@ -1117,7 +1121,9 @@ trait ContentSetupTrait {
 			'label'  => __( 'Website exists', 'ecommerce-saas-manager' ),
 		);
 		$checks['theme'] = array(
-			'passed' => 'saas-storefront' === get_stylesheet(),
+			// Parent template check: Storefront itself or any of its
+			// website-type child themes passes.
+			'passed' => 'saas-storefront' === get_template(),
 			'label'  => __( 'Universal storefront theme active', 'ecommerce-saas-manager' ),
 		);
 		$checks['woocommerce'] = array(
