@@ -142,7 +142,7 @@ namespace EcommerceSaasManager\Tests\Unit {
 
 		public function test_router_wiring_and_home_redirect() {
 			$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-login-layout.php' );
-			$this->assertStringContainsString( 'Version: 1.3.2', $src );
+			$this->assertStringContainsString( 'Version: 1.3.3', $src );
 			$this->assertStringContainsString( "add_action( 'wp_loaded', 'shopeyai_login_url_router', 0 )", $src );
 			$this->assertStringContainsString( "wp_safe_redirect( home_url( '/' ), 302 )", $src );
 			$this->assertStringNotContainsString( 'status_header( 404 )', $src );
@@ -150,11 +150,13 @@ namespace EcommerceSaasManager\Tests\Unit {
 			$this->assertStringContainsString( 'width:min(1080px,100%)', $src );
 			$this->assertStringContainsString( 'padding:52px 48px!important', $src );
 			// Centered card with clear space above/below: never touches top/bottom.
-			$this->assertStringContainsString( '--sll-page-gap:clamp(40px,9vh,96px)', $src );
-			$this->assertStringContainsString( 'display:grid;place-items:center', $src );
-			$this->assertStringContainsString( 'padding:var(--sll-page-gap) 20px', $src );
-			$this->assertStringContainsString( 'min-height:min(620px,calc(100dvh - (var(--sll-page-gap) * 2)))', $src );
-			$this->assertStringContainsString( '--sll-page-gap:24px', $src );
+			$this->assertStringContainsString( '--sll-page-gap:clamp(36px,7vh,72px)', $src );
+			$this->assertStringContainsString( 'display:flex;min-height:100vh', $src );
+			$this->assertStringContainsString( 'margin:auto;background:#fff', $src );
+			$this->assertStringNotContainsString( 'place-items:center', $src );
+			$this->assertStringContainsString( 'padding:var(--sll-page-gap) 24px', $src );
+			$this->assertStringContainsString( 'min-height:min(560px,calc(100dvh - (var(--sll-page-gap) * 2)))', $src );
+			$this->assertStringContainsString( '--sll-page-gap:28px', $src );
 			$this->assertStringContainsString( "require ABSPATH . 'wp-login.php'", $src );
 			foreach ( array( 'login_url', 'register_url', 'lostpassword_url', 'logout_url', 'site_url', 'network_site_url' ) as $filter ) {
 				$this->assertStringContainsString( "add_filter( '" . $filter . "'", $src );

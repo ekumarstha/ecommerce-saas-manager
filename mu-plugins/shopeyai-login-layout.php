@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Login Layout
  * Description: Shopeyai wp-admin login at /manage/ (direct wp-login.php and logged-out wp-admin redirect to the home page) with left information / right form split layout for the main site and every store. Install in wp-content/mu-plugins/ so it always loads and WordPress/plugin/theme updates can never override it.
- * Version: 1.3.2
+ * Version: 1.3.3
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -406,22 +406,22 @@ function shopeyai_login_layout_info() {
  */
 function shopeyai_login_layout_css() {
 	$css = '
-body.login.shopeyai-login-split{--sll-page-gap:clamp(40px,9vh,96px);background:#eef2f7!important;display:grid;place-items:center;min-height:100vh;min-height:100dvh;margin:0;padding:var(--sll-page-gap) 20px;box-sizing:border-box}
-.shopeyai-login-wrap{display:flex;align-items:stretch;width:min(1080px,100%);min-height:min(620px,calc(100dvh - (var(--sll-page-gap) * 2)));margin:auto;background:#fff;border:0;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(9,40,93,.18);box-sizing:border-box}
-.shopeyai-login-wrap .shopeyai-login-info{flex:0 0 46%;min-width:0;align-self:stretch;background:linear-gradient(160deg,#09285d 0%,#0866f5 135%);color:#fff;display:flex;flex-direction:column;padding:52px 48px!important;box-sizing:border-box}
+html:has(body.login.shopeyai-login-split){height:auto}body.login.shopeyai-login-split{--sll-page-gap:clamp(36px,7vh,72px);background:#eef2f7!important;display:flex;min-height:100vh;min-height:100dvh;height:auto;margin:0;padding:var(--sll-page-gap) 24px;box-sizing:border-box}
+.shopeyai-login-wrap{display:flex;align-items:stretch;width:min(1080px,100%);min-height:min(560px,calc(100dvh - (var(--sll-page-gap) * 2)));margin:auto;background:#fff;border:0;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(9,40,93,.18);box-sizing:border-box}
+.shopeyai-login-wrap .shopeyai-login-info{flex:0 0 46%;min-width:0;align-self:stretch;background:linear-gradient(160deg,#09285d 0%,#0866f5 135%);color:#fff;display:flex;flex-direction:column;padding:40px 44px!important;box-sizing:border-box}
 .shopeyai-login-info .sll-logo{display:inline-block;background:#fff;border-radius:14px;padding:12px 18px;align-self:flex-start;max-width:100%;box-sizing:border-box}
-.shopeyai-login-info .sll-logo img{display:block;max-width:250px;max-height:76px;width:auto;height:auto;object-fit:contain}
-.shopeyai-login-info .sll-site{margin:30px 0 0;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#bcd6ff}
-.shopeyai-login-info h2{margin:8px 0 0;font-size:36px;line-height:1.15;font-weight:800;color:#fff}
-.shopeyai-login-info .sll-sub{margin:14px 0 0;font-size:16px;line-height:1.6;color:#dbe9ff;max-width:38ch}
-.shopeyai-login-info ul{margin:28px 0 0;padding:0;list-style:none}
-.shopeyai-login-info li{position:relative;margin:0 0 14px;padding-left:32px;font-size:15px;line-height:1.5;color:#fff}
+.shopeyai-login-info .sll-logo img{display:block;max-width:230px;max-height:60px;width:auto;height:auto;object-fit:contain}
+.shopeyai-login-info .sll-site{margin:22px 0 0;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#bcd6ff}
+.shopeyai-login-info h2{margin:6px 0 0;font-size:32px;line-height:1.15;font-weight:800;color:#fff}
+.shopeyai-login-info .sll-sub{margin:10px 0 0;font-size:16px;line-height:1.6;color:#dbe9ff;max-width:38ch}
+.shopeyai-login-info ul{margin:20px 0 0;padding:0;list-style:none}
+.shopeyai-login-info li{position:relative;margin:0 0 10px;padding-left:32px;font-size:15px;line-height:1.5;color:#fff}
 .shopeyai-login-info li::before{content:"✓";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:#16a34a;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
-.shopeyai-login-info .sll-contact{margin-top:auto;padding-top:26px;border-top:1px solid rgba(255,255,255,.25);font-size:15px;line-height:1.9;color:#dbe9ff}
+.shopeyai-login-info .sll-contact{margin-top:auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.25);font-size:15px;line-height:1.7;color:#dbe9ff}
 .shopeyai-login-info .sll-contact a{color:#fff;text-decoration:none;font-weight:600}
 .shopeyai-login-info .sll-contact a:hover{text-decoration:underline}
-.shopeyai-login-info .sll-footer{margin:14px 0 0;font-size:13px;line-height:1.5;color:#bcd6ff}
-.shopeyai-login-wrap .shopeyai-login-form-side{flex:1 1 auto;min-width:0;align-self:stretch;background:#fff;display:flex;align-items:center;justify-content:center;padding:52px 48px!important;box-sizing:border-box}
+.shopeyai-login-info .sll-footer{margin:10px 0 0;font-size:13px;line-height:1.5;color:#bcd6ff}
+.shopeyai-login-wrap .shopeyai-login-form-side{flex:1 1 auto;min-width:0;align-self:stretch;background:#fff;display:flex;align-items:center;justify-content:center;padding:40px 44px!important;box-sizing:border-box}
 body.login.shopeyai-login-split #login{width:min(400px,100%);padding:0;margin:0}
 body.login.shopeyai-login-split #login h1{display:none}
 body.login.shopeyai-login-split .login form,body.login.shopeyai-login-split form#loginform,body.login.shopeyai-login-split form#registerform,body.login.shopeyai-login-split form#lostpasswordform,body.login.shopeyai-login-split form#resetpassform{background:#fff;border:0;box-shadow:none;padding:0;margin-top:0}
@@ -437,7 +437,7 @@ body.login.shopeyai-login-split #nav a:hover,body.login.shopeyai-login-split #ba
 body.login.shopeyai-login-split .privacy-policy-page-link{text-align:center}
 body.login.shopeyai-login-split .language-switcher{position:fixed;right:18px;bottom:14px;z-index:5}
 @media (max-width:900px){
-body.login.shopeyai-login-split{--sll-page-gap:24px;padding:var(--sll-page-gap) 14px;place-items:center}
+body.login.shopeyai-login-split{--sll-page-gap:28px;padding:var(--sll-page-gap) 14px}
 .shopeyai-login-wrap{flex-direction:column;min-height:0;border-radius:18px}
 .shopeyai-login-wrap .shopeyai-login-info{flex:0 0 auto;padding:30px 26px 26px!important}
 .shopeyai-login-info .sll-logo img{max-width:200px;max-height:60px}
