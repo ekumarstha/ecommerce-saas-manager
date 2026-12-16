@@ -1,0 +1,32 @@
+<?php
+/**
+ * Coming soon = Draft top-bar button, Live = Live (v1.20.151).
+ */
+use PHPUnit\Framework\TestCase;
+
+class ComingSoonDraftBadgeTest extends TestCase {
+	private function src( $file ) {
+		return file_get_contents( dirname( __DIR__, 2 ) . '/' . $file );
+	}
+
+	public function test_top_bar_draft_live_badge() {
+		$widgets = $this->src( 'modules/Dashboard/StoreDashboardWidgets.php' );
+		$this->assertStringContainsString( "add_action( 'admin_bar_menu', array( \$this, 'add_site_status_badge' ), 32 )", $widgets );
+		$this->assertStringContainsString( "remove_node( 'woocommerce-site-visibility-badge' )", $widgets );
+		$this->assertStringContainsString( "'esm-site-status-badge'", $widgets );
+		$this->assertStringContainsString( "__( 'Draft', 'ecommerce-saas-manager' )", $widgets );
+		$this->assertStringContainsString( "__( 'Live', 'ecommerce-saas-manager' )", $widgets );
+		$this->assertStringContainsString( "'yes' === get_option( 'woocommerce_coming_soon', 'no' )", $widgets );
+		$this->assertStringContainsString( 'tab=site-visibility', $widgets );
+	}
+
+	public function test_visibility_sync_both_ways() {
+		$service = $this->src( 'modules/Provisioning/WebsiteProvisioningService.php' );
+		$this->assertStringContainsString( "add_action( 'update_option_woocommerce_coming_soon'", $service );
+		$this->assertStringContainsString( "add_action( 'admin_init', array( \$this, 'reconcile_coming_soon_draft' ), 5 )", $service );
+		$this->assertStringContainsString( "\$status = \$draft ? 'preview' : 'published';", $service );
+		$this->assertStringContainsString( "update_blog_option( (int) \$blog_id, 'woocommerce_coming_soon', \$draft ? 'yes' : 'no' )", $service );
+		$this->assertStringContainsString( "\$this->sync_visibility_options( (int) \$store->blog_id, 'published' )", $service );
+		$this->assertStringContainsString( "\$this->sync_visibility_options_current( 'preview' )", $service );
+	}
+}

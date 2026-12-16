@@ -1090,6 +1090,8 @@ trait ContentSetupTrait {
 		$status = $this->built_status_for_store( $ctx['store'] );
 		update_option( 'blog_public', 'published' === $status ? 1 : 0 );
 		update_option( 'ecommerce_saas_manager_store_status', $status );
+		update_option( 'woocommerce_coming_soon', 'published' === $status ? 'no' : 'yes' );
+		update_option( 'woocommerce_store_pages_only', 'no' );
 		update_option( 'permalink_structure', '/%postname%/' );
 		return array( 'blog_public' => 'published' === $status ? 1 : 0, 'status' => $status );
 	}

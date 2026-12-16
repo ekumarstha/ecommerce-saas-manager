@@ -95,6 +95,13 @@ class StoreDashboardWidgets {
 		// Remove the WordPress "W" icon from the admin bar
 		// (user directive 2026-12-15) — white-label admin.
 		add_action( 'admin_bar_menu', array( $this, 'remove_wp_logo' ), 999 );
+		// Top-bar status button like before (user directive
+		// 2026-12-15): Coming soon shows Draft, Live shows Live.
+		// Priority 32 sits right after WooCommerce's badge (31),
+		// which we replace so only one status button shows.
+		add_action( 'admin_bar_menu', array( $this, 'add_site_status_badge' ), 32 );
+		add_action( 'admin_head', array( $this, 'site_status_badge_css' ) );
+		add_action( 'wp_head', array( $this, 'site_status_badge_css' ) );
 		// Same late priority: core account menu already built, so
 		// we can slot User Dashboard in before Log Out.
 		add_action( 'admin_bar_menu', array( $this, 'add_user_dashboard_menu' ), 999 );
@@ -621,6 +628,77 @@ class StoreDashboardWidgets {
 	 */
 	public function remove_wp_logo( $wp_admin_bar ) {
 		$wp_admin_bar->remove_node( 'wp-logo' );
+	}
+
+	/**
+	 * Is this store Draft (Coming soon) right now?
+	 *
+	 * Coming soon in Shop Settings, a Draft/preview Manager
+	 * status, or a soft-delete marker all mean Draft. Anything
+	 * else is Live.
+	 *
+	 * @return bool
+	 */
+	public static function site_is_draft() {
+		if ( 'yes' === get_option( 'woocommerce_coming_soon', 'no' ) ) {
+			return true;
+		}
+		if ( '' !== (string) get_option( 'ecommerce_saas_manager_soft_deleted_at', '' ) ) {
+			return true;
+		}
+		return in_array(
+			(string) get_option( 'ecommerce_saas_manager_store_status', '' ),
+			array( 'preview', 'draft', 'provisioning', 'suspended', 'archived', 'failed', 'deleted' ),
+			true
+		);
+	}
+
+	/**
+	 * Top-bar status button next to the site name, like the
+	 * old Live badge: Coming soon reads Draft (amber), Live
+	 * reads Live (green). Replaces WooCommerce's own badge
+	 * (Coming soon / Store coming soon / Live) so owners see
+	 * exactly one clear status. Click opens Site visibility.
+	 * Store subsites only; respects the Display badge toggle.
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
+	 */
+	public function add_site_status_badge( $wp_admin_bar ) {
+		if ( ! is_multisite() || is_main_site() || ! is_user_logged_in() ) {
+			return;
+		}
+		$wp_admin_bar->remove_node( 'woocommerce-site-visibility-badge' );
+		if ( 'no' === get_option( 'woocommerce_site_visibility_badge', '' )
+			|| 'no' === get_option( 'woocommerce_feature_site_visibility_badge_enabled', '' ) ) {
+			return;
+		}
+		$draft = self::site_is_draft();
+		$wp_admin_bar->add_node(
+			array(
+				'id'    => 'esm-site-status-badge',
+				'title' => $draft ? __( 'Draft', 'ecommerce-saas-manager' ) : __( 'Live', 'ecommerce-saas-manager' ),
+				'href'  => admin_url( 'admin.php?page=wc-settings&tab=site-visibility' ),
+				'meta'  => array(
+					'class' => 'esm-site-status-badge-' . ( $draft ? 'draft' : 'live' ),
+					'title' => $draft
+						? __( 'Draft — Coming soon, not public yet. Click to change site visibility.', 'ecommerce-saas-manager' )
+						: __( 'Live — public to everyone. Click to change site visibility.', 'ecommerce-saas-manager' ),
+				),
+			)
+		);
+	}
+
+	/** Pill styling for the Draft/Live top-bar status button. */
+	public function site_status_badge_css() {
+		if ( ! is_multisite() || is_main_site() || ! is_user_logged_in() ) {
+			return;
+		}
+		echo '<style id="esm-site-status-badge">'
+			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-badge{padding:7px 0}'
+			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-badge a.ab-item{height:18px!important;line-height:18px!important;padding:0 10px!important;margin:0 2px;border-radius:999px;font-size:12px;font-weight:700}'
+			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-badge.esm-site-status-badge-live a.ab-item{background:#d9f7e3!important;color:#0b6e2f!important}'
+			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-badge.esm-site-status-badge-draft a.ab-item{background:#fdeec9!important;color:#8a5a00!important}'
+			. '</style>' . "\n";
 	}
 
 	/**

@@ -118,6 +118,16 @@ class WebsiteProvisioningService {
 		// deleted so it never shows in the owner's dashboard.
 		add_action( 'wp_delete_site', array( $this, 'mark_network_deleted_store' ) );
 		add_action( 'template_redirect', array( $this, 'guard_preview_storefront' ), 1 );
+		// Shop Settings Site visibility sync (user directive
+		// 2026-12-15): Coming soon = Draft status, Live = Live
+		// status, whichever side the owner changes.
+		add_action( 'update_option_woocommerce_coming_soon', array( $this, 'sync_status_from_coming_soon' ), 10, 2 );
+		add_action( 'add_option_woocommerce_coming_soon', array( $this, 'sync_status_from_coming_soon_add' ), 10, 2 );
+		// Existing Coming soon sites (set before this sync
+		// existed) become Draft on next store-admin load.
+		// Never the reverse: a Draft build with coming-soon
+		// still off must not auto-publish.
+		add_action( 'admin_init', array( $this, 'reconcile_coming_soon_draft' ), 5 );
 		// Draft/preview sites stay hidden on every public surface,
 		// not only the HTML storefront: REST (WP + Woo Store API),
 		// admin-ajax and XML-RPC get the same owner/admin-only gate.
@@ -1743,6 +1753,7 @@ class WebsiteProvisioningService {
 		if ( ! empty( $store->blog_id ) ) {
 			update_blog_option( (int) $store->blog_id, 'blog_public', 'published' === $status ? 1 : 0 );
 			update_blog_option( (int) $store->blog_id, 'ecommerce_saas_manager_store_status', $status );
+			$this->sync_visibility_options( (int) $store->blog_id, $status );
 			$this->purge_blog_page_cache( (int) $store->blog_id );
 		}
 		return $this->repository->get_store( (int) $store->id );
@@ -1896,6 +1907,108 @@ class WebsiteProvisioningService {
 	}
 
 	/**
+	 * Keep WooCommerce Site visibility in step with Manager
+	 * status: Draft/preview = Coming soon (whole site), Live/
+	 * published = Live. The top-bar button then reads Draft
+	 * for Coming soon and Live for Live, like before.
+	 *
+	 * @param int    $blog_id Blog ID.
+	 * @param string $status Manager store status.
+	 */
+	private function sync_visibility_options( $blog_id, $status ) {
+		if ( ! $blog_id ) {
+			return;
+		}
+		$draft = in_array( $status, array( 'preview', 'draft', 'provisioning', 'suspended', 'archived', 'failed', 'deleted' ), true );
+		update_blog_option( (int) $blog_id, 'woocommerce_coming_soon', $draft ? 'yes' : 'no' );
+		update_blog_option( (int) $blog_id, 'woocommerce_store_pages_only', 'no' );
+	}
+
+	/** Same sync for the current blog (inside switch_to_blog). */
+	private function sync_visibility_options_current( $status ) {
+		$draft = in_array( $status, array( 'preview', 'draft', 'provisioning', 'suspended', 'archived', 'failed', 'deleted' ), true );
+		update_option( 'woocommerce_coming_soon', $draft ? 'yes' : 'no' );
+		update_option( 'woocommerce_store_pages_only', 'no' );
+	}
+
+	/**
+	 * Owner changed Site visibility in Shop Settings:
+	 * Coming soon makes the website Draft, Live publishes it
+	 * Live. Guarded against loops from our own sync writes
+	 * and never resurrects a deleted website.
+	 *
+	 * @param mixed $old_value Old option value.
+	 * @param mixed $value New option value.
+	 */
+	public function sync_status_from_coming_soon( $old_value, $value ) {
+		static $syncing = false;
+		if ( $syncing || ! is_multisite() || is_main_site() ) {
+			return;
+		}
+		$store = $this->repository->get_store_by_blog_id( get_current_blog_id() );
+		if ( ! $store ) {
+			return;
+		}
+		$metadata = json_decode( (string) ( $store->metadata_json ?? '' ), true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( ! empty( $metadata['soft_deleted_at'] ) || ! empty( $metadata['network_deleted_at'] ) || 'deleted' === $store->status ) {
+			return;
+		}
+		$draft  = 'yes' === $value;
+		$status = $draft ? 'preview' : 'published';
+		if ( $status === $store->status
+			&& (string) get_option( 'ecommerce_saas_manager_store_status', '' ) === $status ) {
+			return;
+		}
+		$syncing = true;
+		try {
+			$now = gmdate( 'Y-m-d H:i:s' );
+			if ( $draft ) {
+				$metadata['moved_to_draft_at'] = $now;
+			} else {
+				unset( $metadata['built_draft_at'], $metadata['trial_draft_at'], $metadata['moved_to_draft_at'] );
+				$metadata['published_live_at'] = $now;
+			}
+			$this->repository->update_store(
+				(int) $store->id,
+				array(
+					'status'           => $status,
+					'published_at'     => $draft ? $store->published_at : ( ! empty( $store->published_at ) ? $store->published_at : $now ),
+					'last_activity_at' => $now,
+					'metadata_json'    => wp_json_encode( $metadata ),
+				)
+			);
+			update_option( 'blog_public', $draft ? 0 : 1 );
+			update_option( 'ecommerce_saas_manager_store_status', $status );
+			update_option( 'woocommerce_store_pages_only', 'no' );
+			$this->purge_blog_page_cache( get_current_blog_id() );
+			if ( $this->logger ) {
+				$this->logger->audit( $draft ? 'website.moved_to_draft' : 'website.published_live', $draft ? 'Coming soon selected: website is Draft.' : 'Live selected: website is Live.', array( 'store_id' => (int) $store->id ), get_current_blog_id() );
+			}
+		} finally {
+			$syncing = false;
+		}
+	}
+
+	/**
+	 * First save of the coming-soon option (add_option form).
+	 *
+	 * @param string $option Option name.
+	 * @param mixed  $value New option value.
+	 */
+	public function sync_status_from_coming_soon_add( $option, $value ) {
+		$this->sync_status_from_coming_soon( '', $value );
+	}
+
+	/** Coming soon already on but status not Draft: fix to Draft. */
+	public function reconcile_coming_soon_draft() {
+		if ( ! is_multisite() || is_main_site() || 'yes' !== get_option( 'woocommerce_coming_soon', 'no' ) ) {
+			return;
+		}
+		$this->sync_status_from_coming_soon( 'no', 'yes' );
+	}
+
+	/**
 	 * Owner clicked Publish Live: make a Draft website public
 	 * in one click (status Live/published, indexable, cache
 	 * purged). This is the explicit go-live action for the
@@ -1946,6 +2059,7 @@ class WebsiteProvisioningService {
 		);
 		update_blog_option( (int) $store->blog_id, 'blog_public', 1 );
 		update_blog_option( (int) $store->blog_id, 'ecommerce_saas_manager_store_status', 'published' );
+		$this->sync_visibility_options( (int) $store->blog_id, 'published' );
 		$this->purge_blog_page_cache( (int) $store->blog_id );
 		if ( $this->logger ) {
 			$this->logger->audit( 'website.published_live', 'Draft website published live by owner click.', array( 'store_id' => (int) $store->id ), (int) $store->blog_id );
@@ -2009,6 +2123,7 @@ class WebsiteProvisioningService {
 			}
 			update_option( 'blog_public', 1 );
 			update_option( 'ecommerce_saas_manager_store_status', 'published' );
+			$this->sync_visibility_options_current( 'published' );
 			if ( function_exists( 'wp_cache_flush' ) ) {
 				wp_cache_flush();
 			}
@@ -2057,6 +2172,7 @@ class WebsiteProvisioningService {
 			try {
 				update_option( 'blog_public', 0 );
 				update_option( 'ecommerce_saas_manager_store_status', 'preview' );
+				$this->sync_visibility_options_current( 'preview' );
 			} finally {
 				restore_current_blog();
 			}
@@ -2239,6 +2355,7 @@ class WebsiteProvisioningService {
 				update_option( 'blog_public', 0 );
 				update_option( 'ecommerce_saas_manager_store_status', 'preview' );
 				update_option( 'ecommerce_saas_manager_soft_deleted_at', $metadata['soft_deleted_at'] );
+				$this->sync_visibility_options_current( 'preview' );
 			} finally {
 				restore_current_blog();
 			}
@@ -2324,6 +2441,7 @@ class WebsiteProvisioningService {
 				update_option( 'blog_public', in_array( $status, array( 'published', 'active', 'trial' ), true ) ? 1 : 0 );
 				update_option( 'ecommerce_saas_manager_store_status', $status );
 				delete_option( 'ecommerce_saas_manager_soft_deleted_at' );
+				$this->sync_visibility_options_current( $status );
 				if ( function_exists( 'wp_cache_flush' ) ) {
 					wp_cache_flush();
 				}
@@ -2402,6 +2520,7 @@ class WebsiteProvisioningService {
 		if ( $fresh->blog_id ) {
 			update_blog_option( (int) $fresh->blog_id, 'ecommerce_saas_manager_store_status', $fresh->status );
 			update_blog_option( (int) $fresh->blog_id, 'blog_public', 'published' === $fresh->status ? 1 : 0 );
+			$this->sync_visibility_options( (int) $fresh->blog_id, $fresh->status );
 		}
 		if ( $this->logger ) {
 			$this->logger->audit( 'website.' . $action, 'Website status changed.', array( 'store_id' => (int) $store_id, 'status' => $fresh->status ), $fresh->blog_id ? (int) $fresh->blog_id : 0 );
