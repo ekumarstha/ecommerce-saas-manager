@@ -78,6 +78,25 @@ class GetStartedShortcode {
 	public function register() {
 		add_shortcode( 'saas_get_started', array( $this, 'render' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
+		add_action( 'template_redirect', array( $this, 'hide_page_heading' ) );
+	}
+
+	/**
+	 * The Get Started panel carries its own heading, so the theme
+	 * page title ("Get Started") above it is removed (v1.20.120).
+	 * Belt-and-suspenders with the theme, which also skips it.
+	 */
+	public function hide_page_heading() {
+		if ( ! is_page( 'get-started' ) ) {
+			return;
+		}
+		add_filter( 'body_class', static function ( $classes ) {
+			$classes[] = 'esm-get-started-page';
+			return $classes;
+		} );
+		add_action( 'wp_head', static function () {
+			echo '<style>.esm-get-started-page .page-header{display:none!important}</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
+		} );
 	}
 
 	/**
