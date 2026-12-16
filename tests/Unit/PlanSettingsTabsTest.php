@@ -81,6 +81,12 @@ class PlanSettingsTabsTest extends TestCase {
 		// Badge follows the enable checkbox live.
 		$this->assertStringContainsString( '[data-esm-price-enabled]', $js );
 
+		// Network-active plugins are auto for all plans: hidden
+		// from the picker and stripped on save (v1.20.179).
+		$this->assertStringContainsString( 'function network_plugin_slugs', $page );
+		$this->assertStringContainsString( 'Hide network-active plugins: auto for every plan.', $page );
+		$this->assertStringContainsString( 'included automatically for all plans, so they are not shown here', $form );
+
 		$css = $this->src( 'assets/css/admin.css' );
 		$this->assertStringContainsString( '.esm-price-subtab.is-active', $css );
 		$this->assertStringContainsString( '.esm-price-panel[hidden]', $css );

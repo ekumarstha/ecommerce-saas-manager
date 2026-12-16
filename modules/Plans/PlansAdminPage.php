@@ -276,13 +276,35 @@ class PlansAdminPage {
 	private function slug_list_from_post( $key ) {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions().
 		if ( isset( $_POST[ $key ] ) && is_array( $_POST[ $key ] ) ) {
-			return array_map( 'sanitize_text_field', wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized per item here, validated in PlanService.
+			$slugs = array_map( 'sanitize_text_field', wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized per item here, validated in PlanService.
+		} elseif ( ! empty( $_POST[ $key . '_present' ] ) ) {
+			$slugs = array();
+		} else {
+			return isset( $_POST[ $key . '_text' ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key . '_text' ] ) ) : '';
 		}
-		if ( ! empty( $_POST[ $key . '_present' ] ) ) {
-			return array();
-		}
-		return isset( $_POST[ $key . '_text' ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key . '_text' ] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		// Network-active plugins are auto-included for every plan
+		// (v1.20.179): never store them in a plan's allowed list,
+		// even from a stale form that still shows them.
+		if ( 'plugins' === $key ) {
+			$slugs = array_values( array_diff( $slugs, $this->network_plugin_slugs() ) );
+		}
+		return $slugs;
+	}
+
+	/**
+	 * Slugs of network-active plugins. They run on every store
+	 * automatically, so the plan Plugins tab hides them and a
+	 * plan never needs to allow them (v1.20.179).
+	 *
+	 * @return string[]
+	 */
+	private function network_plugin_slugs() {
+		$slugs = array();
+		foreach ( array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) as $file ) {
+			$slugs[] = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
+		}
+		return array_values( array_unique( $slugs ) );
 	}
 
 	/**
@@ -311,8 +333,10 @@ class PlansAdminPage {
 
 	/**
 	 * Installed plugins for the plan Plugins tab, selected first.
-	 * Slug is the plugin folder (file name for single-file
-	 * plugins), matching the stored allowed-plugin slugs.
+	 * Network-active plugins are hidden (v1.20.179): they are
+	 * auto-included for every plan/store, so there is nothing
+	 * to allow. Slug is the plugin folder (file name for
+	 * single-file plugins), matching the stored allowed slugs.
 	 *
 	 * @param string[] $selected Allowed plugin slugs.
 	 * @return array[] {slug,name,version,status,selected}
@@ -322,14 +346,19 @@ class PlansAdminPage {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 		$network = (array) get_site_option( 'active_sitewide_plugins', array() );
-		$items   = array();
+		// Previously saved network slugs must not reappear as
+		// "Not installed" rows; they are auto for all plans.
+		$selected = array_values( array_diff( (array) $selected, $this->network_plugin_slugs() ) );
+		$items    = array();
 		foreach ( get_plugins() as $file => $plugin ) {
+			// Hide network-active plugins: auto for every plan.
+			if ( isset( $network[ $file ] ) ) {
+				continue;
+			}
 			$slug   = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
-			$status = isset( $network[ $file ] )
-				? __( 'Network active', 'ecommerce-saas-manager' )
-				: ( is_plugin_active( $file ) ? __( 'Active', 'ecommerce-saas-manager' ) : __( 'Inactive', 'ecommerce-saas-manager' ) );
-			// One row per slug; a network-active file wins.
-			if ( isset( $items[ $slug ] ) && isset( $network[ $file ] ) === false ) {
+			$status = is_plugin_active( $file ) ? __( 'Active', 'ecommerce-saas-manager' ) : __( 'Inactive', 'ecommerce-saas-manager' );
+			// One row per slug.
+			if ( isset( $items[ $slug ] ) ) {
 				continue;
 			}
 			$items[ $slug ] = array(
