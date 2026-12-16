@@ -107,6 +107,7 @@ class CloudStorage {
 				'secret_encrypted' => '',
 				'public_url'       => '',
 				'path_prefix'      => 'images',
+				'environment'      => '', // 'dev-test' when saved on dev (v1.20.160).
 			),
 			$stored
 		);
@@ -124,6 +125,31 @@ class CloudStorage {
 		$s['access_key_id'] = self::normalize_credential_value( $s['access_key_id'] );
 		$s['public_url']    = self::normalize_public_url( $s['public_url'] );
 		$s['path_prefix']   = trim( (string) $s['path_prefix'], '/' );
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() ) {
+			// Dev (v1.20.160): copied live R2 credentials read as
+			// removed. Only a separate dev-test bucket saved while
+			// on dev (environment marker) is honored, and never
+			// the live bucket / live CDN host. Saving on dev
+			// deletes the copied live credentials from the dev DB.
+			$public_host = strtolower( (string) parse_url( $s['public_url'], PHP_URL_HOST ) );
+			$is_dev_test = isset( $s['environment'] ) && 'dev-test' === $s['environment']
+				&& 'shopeyai' !== $s['bucket']
+				&& 'image.shopeyai.com' !== $public_host;
+			if ( ! $is_dev_test ) {
+				$s['enabled']          = 0;
+				$s['account_id']       = '';
+				$s['jurisdiction']     = '';
+				$s['bucket']           = '';
+				$s['access_key_id']    = '';
+				$s['secret_encrypted'] = '';
+				$s['public_url']       = '';
+				$s['environment']      = '';
+			} else {
+				// Dev objects never share the live folder prefix.
+				$base_prefix      = preg_replace( '/^(dev-)+/', '', ltrim( $s['path_prefix'], '/' ) );
+				$s['path_prefix'] = 'dev-' . ( '' !== $base_prefix ? $base_prefix : 'images' );
+			}
+		}
 		return $s;
 	}
 
@@ -397,12 +423,10 @@ class CloudStorage {
 	 * @return bool
 	 */
 	public function is_active() {
-		// Dev copy (v1.20.159): never write to the live CDN
-		// bucket from dev unless explicitly allowed.
-		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev()
-			&& ! ( defined( 'SHOPEYAI_DEV_ALLOW_CLOUD' ) && SHOPEYAI_DEV_ALLOW_CLOUD ) ) {
-			return false;
-		}
+		// Dev copy (v1.20.160): stored() blanks copied live
+		// credentials, so this is only true with a separate
+		// dev-test bucket saved on dev. No constant can make
+		// dev write to the live bucket.
 		$s = $this->stored();
 		return ! empty( $s['enabled'] )
 			&& $this->is_configured()
@@ -818,6 +842,11 @@ class CloudStorage {
 	 * @return string
 	 */
 	public function filter_attachment_url( $url, $attachment_id ) {
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() && ! $this->is_active() ) {
+			// Copied attachment meta points at the live CDN;
+			// dev serves its own local copies instead.
+			return $url;
+		}
 		$cloud = get_post_meta( $attachment_id, self::META_URL, true );
 		return $cloud ? $cloud : $url;
 	}
@@ -1373,17 +1402,32 @@ class CloudStorage {
 			// A saved settings change makes any previous test
 			// result stale; hide it until Test is run again.
 			delete_site_option( self::TEST_RESULT );
+			$bucket      = self::normalize_bucket( isset( $in['bucket'] ) ? sanitize_text_field( $in['bucket'] ) : '' );
+			$environment = '';
+			if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() ) {
+				// Dev save marks a dev-test bucket; the live bucket
+				// / live CDN host can never be saved on dev, which
+				// also removes copied live credentials from the DB.
+				$environment = 'dev-test';
+				if ( 'shopeyai' === $bucket ) {
+					$bucket = '';
+				}
+				if ( 'image.shopeyai.com' === strtolower( (string) parse_url( $public_url, PHP_URL_HOST ) ) ) {
+					$public_url = '';
+				}
+			}
 			update_site_option(
 				self::OPTION,
 				array(
 					'enabled'          => empty( $in['enabled'] ) ? 0 : 1,
 					'account_id'       => $parsed['account_id'],
 					'jurisdiction'     => $jurisdiction,
-					'bucket'           => self::normalize_bucket( isset( $in['bucket'] ) ? sanitize_text_field( $in['bucket'] ) : '' ),
+					'bucket'           => $bucket,
 					'access_key_id'    => self::normalize_credential_value( isset( $in['access_key_id'] ) ? sanitize_text_field( $in['access_key_id'] ) : '' ),
 					'secret_encrypted' => $encrypted,
 					'public_url'       => $public_url,
 					'path_prefix'      => isset( $in['path_prefix'] ) ? trim( sanitize_text_field( $in['path_prefix'] ), '/' ) : 'images',
+					'environment'      => $environment,
 				)
 			);
 			wp_safe_redirect( add_query_arg( 'esm_r2', 'saved', $redirect ) );
@@ -1507,6 +1551,9 @@ class CloudStorage {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Deleted-site cloud cleanup batch ran. Refresh this tab to see progress below.', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'backfill-setup' === $notice ) {
 			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Enable cloud image storage, save, and pass Test Connection before starting the backfill.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() ) {
+			echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'DEV site:', 'ecommerce-saas-manager' ) . '</strong> ' . esc_html__( 'live Cloud R2 credentials are removed here. Save only a separate dev-test bucket with its own token; the live bucket and live CDN URL cannot be saved on dev.', 'ecommerce-saas-manager' ) . '</p></div>';
 		}
 		echo '<p>' . esc_html__( 'Cloudflare R2 storage for images. When enabled, every image uploaded by admin or any store owner is copied to R2 automatically (original + sizes) and served from the CDN image URL below. Local files remain as fallback.', 'ecommerce-saas-manager' ) . '</p>';
 		printf(

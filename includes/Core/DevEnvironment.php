@@ -10,10 +10,12 @@
  * - robots.txt disallows everything, every response carries
  *   X-Robots-Tag: noindex, blog_public reads as 0, sitemaps off.
  * - A copied database must not act on the real world: outgoing
- *   mail is held (unless SHOPEYAI_DEV_ALLOW_MAIL), Stripe is
- *   forced to test mode, cloud image uploads are off (unless
- *   SHOPEYAI_DEV_ALLOW_CLOUD) so dev cannot overwrite live
- *   CDN images.
+ *   mail is held (unless SHOPEYAI_DEV_ALLOW_MAIL), Stripe and
+ *   QuickBooks are forced to test/sandbox with live keys removed,
+ *   and Cloud R2 only accepts a separate dev-test bucket saved
+ *   on dev (copied live bucket credentials are removed) so dev
+ *   cannot charge cards, write a live QuickBooks company, or
+ *   overwrite live CDN images (v1.20.160).
  *
  * Detection (any one is enough): SHOPEYAI_ENV constant set to
  * dev/development/staging/test, WP_ENVIRONMENT_TYPE set to
@@ -93,6 +95,18 @@ class DevEnvironment {
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'maybe_block_rest' ), 0, 3 );
 		// Copied DB must not act on the real world.
 		add_filter( 'pre_wp_mail', array( __CLASS__, 'maybe_hold_mail' ), 0, 2 );
+		// Test keys only (v1.20.160): live Stripe / QuickBooks
+		// credentials copied from live are blanked on read and
+		// stripped on save, so they are removed from the dev DB
+		// the next time each settings form is saved.
+		add_filter( 'site_option_mqbs_platform_settings', array( __CLASS__, 'sanitize_quickbooks_platform' ), PHP_INT_MAX );
+		add_filter( 'pre_update_site_option_mqbs_platform_settings', array( __CLASS__, 'sanitize_quickbooks_platform' ), PHP_INT_MAX );
+		add_filter( 'option_mqbs_platform_settings', array( __CLASS__, 'sanitize_quickbooks_platform' ), PHP_INT_MAX );
+		add_filter( 'pre_update_option_mqbs_platform_settings', array( __CLASS__, 'sanitize_quickbooks_platform' ), PHP_INT_MAX );
+		add_filter( 'option_mqbs_settings', array( __CLASS__, 'sanitize_quickbooks_store' ), PHP_INT_MAX );
+		add_filter( 'pre_update_option_mqbs_settings', array( __CLASS__, 'sanitize_quickbooks_store' ), PHP_INT_MAX );
+		add_filter( 'option_woocommerce_stripe_settings', array( __CLASS__, 'sanitize_woo_stripe' ), PHP_INT_MAX );
+		add_filter( 'pre_update_option_woocommerce_stripe_settings', array( __CLASS__, 'sanitize_woo_stripe' ), PHP_INT_MAX );
 		add_filter( 'wp_mail', array( __CLASS__, 'prefix_dev_mail' ), 5 );
 		// Make it obvious where you are.
 		add_action( 'admin_notices', array( __CLASS__, 'admin_notice' ) );
@@ -238,10 +252,83 @@ class DevEnvironment {
 	}
 
 	/**
+	 * QuickBooks platform keys on dev: sandbox (Test) only.
+	 * Production (Live) client id/secret + webhook verifier are
+	 * removed; the legacy mirror follows the sandbox pair.
+	 *
+	 * @param mixed $value Stored option value.
+	 * @return mixed Sanitized value.
+	 */
+	public static function sanitize_quickbooks_platform( $value ) {
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+		$value['environment']                 = 'sandbox';
+		$value['production_client_id']        = '';
+		$value['production_client_secret']    = '';
+		$value['production_webhook_verifier'] = '';
+		$value['client_id']                   = isset( $value['sandbox_client_id'] ) ? $value['sandbox_client_id'] : '';
+		$value['client_secret']               = isset( $value['sandbox_client_secret'] ) ? $value['sandbox_client_secret'] : '';
+		return $value;
+	}
+
+	/**
+	 * Per-store QuickBooks connection on dev: a copied live
+	 * (production) company connection is disconnected — realm,
+	 * tokens and legacy store keys removed — so dev can only
+	 * connect a sandbox company with the sandbox platform keys.
+	 * An existing sandbox connection is kept.
+	 *
+	 * @param mixed $value Stored option value.
+	 * @return mixed Sanitized value.
+	 */
+	public static function sanitize_quickbooks_store( $value ) {
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+		if ( isset( $value['environment'] ) && 'production' === $value['environment'] ) {
+			foreach ( array( 'realm_id', 'company_name', 'access_token', 'refresh_token', 'connection_method', 'connection_keys_source', 'client_id', 'client_secret' ) as $field ) {
+				$value[ $field ] = '';
+			}
+			$value['token_expires_at']   = 0;
+			$value['refresh_expires_at'] = 0;
+			$value['connected_at']       = 0;
+		}
+		$value['environment'] = 'sandbox';
+		return $value;
+	}
+
+	/**
+	 * Store WooCommerce Stripe gateway on dev: test mode only.
+	 * Live publishable/secret/webhook keys are removed, and a
+	 * live key pasted into a test field is dropped too.
+	 *
+	 * @param mixed $value Stored option value.
+	 * @return mixed Sanitized value.
+	 */
+	public static function sanitize_woo_stripe( $value ) {
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+		$value['testmode'] = 'yes';
+		foreach ( array( 'publishable_key', 'secret_key', 'webhook_secret', 'live_publishable_key', 'live_secret_key', 'live_webhook_secret' ) as $field ) {
+			if ( isset( $value[ $field ] ) ) {
+				$value[ $field ] = '';
+			}
+		}
+		foreach ( array( 'test_publishable_key' => 'pk_test_', 'test_secret_key' => 'sk_test_' ) as $field => $prefix ) {
+			if ( isset( $value[ $field ] ) && '' !== (string) $value[ $field ] && 0 !== strpos( (string) $value[ $field ], $prefix ) && 0 !== strpos( (string) $value[ $field ], 'rk_test_' ) ) {
+				$value[ $field ] = '';
+			}
+		}
+		return $value;
+	}
+
+	/**
 	 * Admin notice: you are on dev, test here then go live.
 	 */
 	public static function admin_notice() {
-		echo '<div class="notice notice-warning"><p><strong>DEV site</strong> — private test copy of Shopeyai (git <code>dev</code> branch). Not public, not indexed, mail held, Stripe test mode. Test here first, then merge <code>dev</code> to <code>main</code> for live.</p></div>';
+		echo '<div class="notice notice-warning"><p><strong>DEV site</strong> — private test copy of Shopeyai (git <code>dev</code> branch). Not public, not indexed, mail held, Stripe + QuickBooks test keys only (live keys removed), Cloud R2 dev-test bucket only. Test here first, then merge <code>dev</code> to <code>main</code> for live.</p></div>';
 	}
 
 	/**

@@ -27,7 +27,7 @@ class DevEnvironmentTest extends TestCase {
 		$this->assertStringContainsString( "defined( 'WP_ENVIRONMENT_TYPE' )", $src );
 		$main = $this->src( 'ecommerce-saas-manager.php' );
 		$this->assertStringContainsString( 'DevEnvironment::register()', $main );
-		$this->assertStringContainsString( 'Version: 1.20.159', $main );
+		$this->assertStringContainsString( 'Version: 1.20.160', $main );
 	}
 
 	public function test_dev_hidden_from_public_and_search() {
@@ -49,7 +49,30 @@ class DevEnvironmentTest extends TestCase {
 		$stripe = $this->src( 'modules/Payments/Stripe/StripeSettings.php' );
 		$this->assertStringContainsString( 'DevEnvironment::is_dev()', $stripe );
 		$cloud = $this->src( 'modules/Cloud/CloudStorage.php' );
-		$this->assertStringContainsString( 'SHOPEYAI_DEV_ALLOW_CLOUD', $cloud );
+		$this->assertStringNotContainsString( 'SHOPEYAI_DEV_ALLOW_CLOUD', $cloud );
+	}
+
+	public function test_dev_test_keys_only_live_removed() {
+		$src = $this->src( 'includes/Core/DevEnvironment.php' );
+		$this->assertStringContainsString( 'sanitize_quickbooks_platform', $src );
+		$this->assertStringContainsString( "'production_client_secret']    = ''", $src );
+		$this->assertStringContainsString( "'production_webhook_verifier'] = ''", $src );
+		$this->assertStringContainsString( 'sanitize_quickbooks_store', $src );
+		$this->assertStringContainsString( "'refresh_token'", $src );
+		$this->assertStringContainsString( 'sanitize_woo_stripe', $src );
+		$this->assertStringContainsString( "$value['testmode'] = 'yes'", $src );
+		$stripe = $this->src( 'modules/Payments/Stripe/StripeSettings.php' );
+		$this->assertStringContainsString( "$settings['publishable_key_live'] = ''", $stripe );
+		$this->assertStringContainsString( "$secrets['secret_key_live']     = ''", $stripe );
+		$this->assertStringContainsString( "'pk_test_'", $stripe );
+		$this->assertStringContainsString( "'sk_test_'", $stripe );
+		$cloud = $this->src( 'modules/Cloud/CloudStorage.php' );
+		$this->assertStringContainsString( "'dev-test' === $s['environment']", $cloud );
+		$this->assertStringContainsString( "'shopeyai' !== $s['bucket']", $cloud );
+		$this->assertStringContainsString( "'image.shopeyai.com' !== $public_host", $cloud );
+		$this->assertStringContainsString( "$environment = 'dev-test'", $cloud );
+		$docs = $this->src( 'docs/dev-environment.md' );
+		$this->assertStringContainsString( 'Remove live keys, test keys only', $docs );
 	}
 
 	public function test_coming_soon_address_parse_fix() {

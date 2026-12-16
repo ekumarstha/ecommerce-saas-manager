@@ -93,14 +93,15 @@ class StripeSettings {
 		$settings['secret_key_test_masked']    = self::mask_secret( $secrets['secret_key_test'] );
 		$settings['secret_key_live_masked']    = self::mask_secret( $secrets['secret_key_live'] );
 		$settings['webhook_secret_masked']     = self::mask_secret( $secrets['webhook_secret'] );
-		$settings['webhook_secret_test_masked'] = self::mask_secret( '' !== $secrets['webhook_secret_test'] ? $secrets['webhook_secret_test'] : $secrets['webhook_secret'] );
+		$test_webhook_secret = \EcommerceSaasManager\Core\DevEnvironment::is_dev() ? $secrets['webhook_secret_test'] : ( '' !== $secrets['webhook_secret_test'] ? $secrets['webhook_secret_test'] : $secrets['webhook_secret'] );
+		$settings['webhook_secret_test_masked'] = self::mask_secret( $test_webhook_secret );
 		$settings['webhook_secret_live_masked'] = self::mask_secret( '' !== $secrets['webhook_secret_live'] ? $secrets['webhook_secret_live'] : $secrets['webhook_secret'] );
 		$settings['has_secret_key_test']       = '' !== $secrets['secret_key_test'];
 		$settings['has_secret_key_live']       = '' !== $secrets['secret_key_live'];
 		$settings['has_webhook_secret']        = '' !== $this->get_webhook_secret();
-		$settings['has_webhook_secret_test']   = '' !== $secrets['webhook_secret_test'] || '' !== $secrets['webhook_secret'];
+		$settings['has_webhook_secret_test']   = '' !== $test_webhook_secret;
 		$settings['has_webhook_secret_live']   = '' !== $secrets['webhook_secret_live'] || '' !== $secrets['webhook_secret'];
-		$settings['webhook_endpoint']          = 'https://shopeyai.com/wp-json/saas/v1/webhooks/stripe';
+		$settings['webhook_endpoint']          = home_url( '/wp-json/saas/v1/webhooks/stripe' );
 		$settings['webhook_endpoint_legacy']   = 'https://myecommercey.com/wp-json/saas/v1/webhooks/stripe';
 		$settings['is_configured']             = $this->is_configured();
 
@@ -123,6 +124,17 @@ class StripeSettings {
 			}
 			$settings['enabled'] = (int) $row->is_enabled;
 			$settings['mode']    = $row->mode ? $row->mode : $settings['mode'];
+		}
+
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() ) {
+			// Dev (v1.20.160): test keys only — copied live keys
+			// read as removed, and a live key in a test field is
+			// dropped. Saving on dev deletes them from the dev DB.
+			$settings['mode']                 = 'test';
+			$settings['publishable_key_live'] = '';
+			if ( 0 !== strpos( (string) $settings['publishable_key_test'], 'pk_test_' ) ) {
+				$settings['publishable_key_test'] = '';
+			}
 		}
 
 		return $settings;
@@ -182,6 +194,11 @@ class StripeSettings {
 	public function get_webhook_secret() {
 		$secrets = $this->get_secrets();
 		$secret  = 'live' === $this->mode() ? $secrets['webhook_secret_live'] : $secrets['webhook_secret_test'];
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() ) {
+			// Dev: only the test webhook secret; the legacy single
+			// secret may be the copied live one, never use it.
+			return $secrets['webhook_secret_test'];
+		}
 		// Legacy single webhook secret (pre-v1.20.1) still works
 		// until a mode-specific secret is saved.
 		return '' !== $secret ? $secret : $secrets['webhook_secret'];
@@ -228,6 +245,23 @@ class StripeSettings {
 				$secrets[ $field ] = '';
 			} elseif ( isset( $input[ $field ] ) && '' !== trim( (string) $input[ $field ] ) ) {
 				$secrets[ $field ] = sanitize_text_field( trim( (string) $input[ $field ] ) );
+			}
+		}
+
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() ) {
+			// Dev save (v1.20.160): live keys are removed from the
+			// dev database, mode is locked to test, and only real
+			// test keys (pk_test_/sk_test_/rk_test_) are kept.
+			$settings['mode']                 = 'test';
+			$settings['publishable_key_live'] = '';
+			if ( 0 !== strpos( (string) $settings['publishable_key_test'], 'pk_test_' ) ) {
+				$settings['publishable_key_test'] = '';
+			}
+			$secrets['secret_key_live']     = '';
+			$secrets['webhook_secret']      = '';
+			$secrets['webhook_secret_live'] = '';
+			if ( 0 !== strpos( (string) $secrets['secret_key_test'], 'sk_test_' ) && 0 !== strpos( (string) $secrets['secret_key_test'], 'rk_test_' ) ) {
+				$secrets['secret_key_test'] = '';
 			}
 		}
 
@@ -289,6 +323,15 @@ class StripeSettings {
 			if ( ! empty( $stored[ $field ] ) ) {
 				$decrypted = $this->security->decrypt( $stored[ $field ] );
 				$secrets[ $field ] = false === $decrypted ? '' : $decrypted;
+			}
+		}
+
+		if ( \EcommerceSaasManager\Core\DevEnvironment::is_dev() ) {
+			$secrets['secret_key_live']     = '';
+			$secrets['webhook_secret']      = '';
+			$secrets['webhook_secret_live'] = '';
+			if ( 0 !== strpos( (string) $secrets['secret_key_test'], 'sk_test_' ) && 0 !== strpos( (string) $secrets['secret_key_test'], 'rk_test_' ) ) {
+				$secrets['secret_key_test'] = '';
 			}
 		}
 
