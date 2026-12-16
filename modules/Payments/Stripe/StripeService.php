@@ -130,9 +130,20 @@ class StripeService {
 			return new \WP_Error( 'esm_owner_not_found', __( 'Business owner not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
 		}
 
-		$existing = get_user_meta( $owner_id, 'esm_stripe_customer_id', true );
+		$mode_key = 'esm_stripe_customer_id_' . $this->settings->mode();
+		$existing = get_user_meta( $owner_id, $mode_key, true );
+		if ( ! is_string( $existing ) || '' === $existing ) {
+			$existing = get_user_meta( $owner_id, 'esm_stripe_customer_id', true );
+		}
 		if ( is_string( $existing ) && '' !== $existing ) {
-			return $existing;
+			// A customer saved in test mode does not exist in live
+			// mode (and vice versa); that stale ID made Checkout
+			// fail instead of sending the owner to the Stripe link.
+			$found = $this->client->get( 'customers/' . rawurlencode( $existing ) );
+			if ( ! is_wp_error( $found ) && empty( $found['deleted'] ) ) {
+				update_user_meta( $owner_id, $mode_key, $existing );
+				return $existing;
+			}
 		}
 
 		$customer = $this->client->post(
@@ -148,6 +159,7 @@ class StripeService {
 			return $customer;
 		}
 
+		update_user_meta( $owner_id, $mode_key, $customer['id'] );
 		update_user_meta( $owner_id, 'esm_stripe_customer_id', $customer['id'] );
 		return $customer['id'];
 	}
@@ -200,7 +212,23 @@ class StripeService {
 
 		$row = $priced['price_row'];
 		if ( ! empty( $row->provider_price_id ) ) {
-			return $row->provider_price_id;
+			// Reuse only if the saved Stripe price still matches
+			// this plan amount/currency/cycle/mode. Prices changed
+			// in admin (or a test-mode price after going live) left
+			// a stale ID that broke / mis-priced Checkout.
+			$found    = $this->client->get( 'prices/' . rawurlencode( $row->provider_price_id ) );
+			$interval = $this->recurring_interval( $billing_cycle );
+			$matches  = ! is_wp_error( $found )
+				&& ! empty( $found['active'] )
+				&& ( isset( $found['livemode'] ) ? (bool) $found['livemode'] : false ) === ( 'live' === $this->settings->mode() )
+				&& isset( $found['unit_amount'] ) && (int) $found['unit_amount'] === StripeClient::to_minor_units( $priced['subtotal'], $priced['currency'] )
+				&& isset( $found['currency'] ) && strtolower( $found['currency'] ) === strtolower( $priced['currency'] )
+				&& ( ! $interval || ( isset( $found['recurring']['interval'], $found['recurring']['interval_count'] )
+					&& $found['recurring']['interval'] === $interval['interval']
+					&& (int) $found['recurring']['interval_count'] === (int) $interval['interval_count'] ) );
+			if ( $matches ) {
+				return $row->provider_price_id;
+			}
 		}
 
 		$product_id = $this->ensure_product( $priced['plan'] );

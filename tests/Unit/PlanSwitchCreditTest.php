@@ -157,5 +157,11 @@ class PlanSwitchCreditTest extends TestCase {
 		$this->assertStringContainsString( 'function create_one_time_checkout', $stripe );
 		$this->assertStringContainsString( "'mode'                 => 'payment'", $stripe );
 		$this->assertStringContainsString( "pending['credit_balance']", $stripe );
+		// Pay by Stripe always opens a Stripe Checkout link for
+		// the due amount (one-time), stale customer/price healed.
+		$this->assertStringContainsString( 'Pay by Stripe always sends the owner to a Stripe', $dashboard );
+		$this->assertStringNotContainsString( 'create_checkout_session(', $dashboard );
+		$this->assertStringContainsString( 'esm_stripe_customer_id_', $stripe );
+		$this->assertStringContainsString( "client->get( 'prices/'", $stripe );
 	}
 }

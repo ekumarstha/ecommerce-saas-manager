@@ -1779,7 +1779,6 @@ class OwnerDashboardShortcode {
 				wp_safe_redirect( $fallback );
 				exit;
 			}
-			$row        = $priced['price_row'];
 			$taxable    = max( 0.0, $priced['subtotal'] );
 			$tax        = $priced['tax_inclusive'] ? round( $taxable - ( $taxable / ( 1 + $priced['tax_rate'] / 100 ) ), 2 ) : round( $taxable * $priced['tax_rate'] / 100, 2 );
 			$amount     = $priced['tax_inclusive'] ? $taxable : round( $taxable + $tax, 2 );
@@ -1804,17 +1803,21 @@ class OwnerDashboardShortcode {
 				wp_safe_redirect( $this->section_url( 'plans', array( 'subscription_id' => $subscription_id, 'checkout' => 'renew_unavailable' ) ) );
 				exit;
 			}
-			// Trial only when this subscription never had one;
-			// renewals of trialing/active/expired plans pay now.
-			$trial_days = empty( $subscription->trial_started_at ) && ! empty( $row->trial_enabled ) ? (int) $row->trial_days : 0;
 			$metadata   = json_decode( (string) $subscription->metadata_json, true );
 			$metadata   = is_array( $metadata ) ? $metadata : array();
-			// Extra-amount switch / credit-partial renewal: one-time
-			// Stripe payment for the due amount only. Full-price
-			// renewal with no credit keeps the recurring checkout.
+			// Pay by Stripe always sends the owner to a Stripe
+			// Checkout link for the exact due amount (full plan,
+			// upgrade extra, or renewal remainder after credit) as
+			// a one-time payment — no automatic charge later, and
+			// no stale recurring Stripe price can block the link.
 			$extra_only = 'upgrade' === $quote['kind'] || $quote['credit_used'] > 0.005;
+			if ( empty( $quote['period_end'] ) && in_array( $quote['kind'], array( 'renewal', 'switch' ), true ) ) {
+				$period_end_ts = ! empty( $subscription->current_period_end ) ? strtotime( (string) $subscription->current_period_end ) : 0;
+				$quote['period_start'] = ( 'renewal' === $quote['kind'] && $period_end_ts > time() && ! empty( $subscription->last_payment_at ) ) ? $period_end_ts : time();
+				$quote['period_end']   = SubscriptionService::period_end_timestamp( $cycle, $quote['period_start'] );
+			}
 			$invoice_id = 0;
-			if ( $extra_only && $this->invoices ) {
+			if ( $this->invoices ) {
 				$created_invoice = $this->invoices->create_for_subscription(
 					$subscription,
 					array(
@@ -1823,7 +1826,7 @@ class OwnerDashboardShortcode {
 							'reference_id' => $plan_id,
 							'description'  => sprintf(
 								/* translators: %s: plan name. */
-								__( '%s plan switch — extra amount due', 'ecommerce-saas-manager' ),
+								$extra_only ? __( '%s plan switch — extra amount due', 'ecommerce-saas-manager' ) : __( '%s plan switch / renewal', 'ecommerce-saas-manager' ),
 								$priced['plan']->name
 							),
 							'amount'       => $quote['due_now'],
@@ -1839,7 +1842,7 @@ class OwnerDashboardShortcode {
 								number_format_i18n( $quote['credit_used'], 2 ),
 								$priced['currency']
 							)
-							: __( 'Extra amount for upgrading plan for the remaining time.', 'ecommerce-saas-manager' ),
+							: ( $extra_only ? __( 'Extra amount for upgrading plan for the remaining time.', 'ecommerce-saas-manager' ) : __( 'Plan switch / renewal paid by Stripe.', 'ecommerce-saas-manager' ) ),
 						'metadata' => array( 'switch_quote' => $quote ),
 					)
 				);
@@ -1855,7 +1858,7 @@ class OwnerDashboardShortcode {
 				'subtotal'       => $priced['subtotal'],
 				'tax_amount'     => $tax,
 				'currency'       => $priced['currency'],
-				'trial_days'     => $extra_only ? 0 : $trial_days,
+				'trial_days'     => 0,
 				'due_amount'     => $quote['due_now'],
 				'credit_balance' => $quote['new_credit_balance'],
 				'period_start'   => $quote['period_start'],
@@ -1865,35 +1868,22 @@ class OwnerDashboardShortcode {
 				'requested_at'   => current_time( 'mysql' ),
 			);
 			$this->subscriptions_repository->update( $subscription_id, array( 'metadata_json' => wp_json_encode( $metadata ) ) );
-			if ( $extra_only ) {
-				$checkout = $this->stripe_service->create_one_time_checkout(
-					$this->subscriptions_repository->get( $subscription_id ),
-					$quote['due_now'],
-					$priced['currency'],
-					sprintf(
-						/* translators: %s: plan name. */
-						__( '%s plan — extra amount', 'ecommerce-saas-manager' ),
-						$priced['plan']->name
-					),
-					array(
-						'plan_id'       => $plan_id,
-						'billing_cycle' => $cycle,
-						'success_url'   => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=switched&esm_credit=' . $quote['new_credit_balance'] ),
-						'cancel_url'    => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=cancelled' ),
-					)
-				);
-			} else {
-				$checkout = $this->stripe_service->create_checkout_session(
-					$this->subscriptions_repository->get( $subscription_id ),
-					array(
-						'plan_id'       => $plan_id,
-						'billing_cycle' => $cycle,
-						'trial_days'    => $trial_days,
-						'success_url'   => home_url( '/dashboard/?section=websites&checkout=success' ),
-						'cancel_url'    => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=cancelled' ),
-					)
-				);
-			}
+			$checkout = $this->stripe_service->create_one_time_checkout(
+				$this->subscriptions_repository->get( $subscription_id ),
+				$quote['due_now'],
+				$priced['currency'],
+				sprintf(
+					/* translators: %s: plan name. */
+					$extra_only ? __( '%s plan — extra amount', 'ecommerce-saas-manager' ) : __( '%s plan switch', 'ecommerce-saas-manager' ),
+					$priced['plan']->name
+				),
+				array(
+					'plan_id'       => $plan_id,
+					'billing_cycle' => $cycle,
+					'success_url'   => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=switched&esm_credit=' . $quote['new_credit_balance'] ),
+					'cancel_url'    => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=cancelled' ),
+				)
+			);
 			if ( is_wp_error( $checkout ) || empty( $checkout['checkout_url'] ) ) {
 				if ( $invoice_id && $this->invoices ) {
 					$this->invoices->repository()->update( $invoice_id, array( 'status' => 'void', 'amount_due' => 0 ) );
