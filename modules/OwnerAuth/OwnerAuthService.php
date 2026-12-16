@@ -1433,7 +1433,7 @@ class OwnerAuthService {
 		}
 		$checkout = isset( $_GET['checkout'] ) ? sanitize_key( wp_unslash( $_GET['checkout'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flag.
 		$esm      = isset( $_GET['esm_checkout'] ) ? sanitize_key( wp_unslash( $_GET['esm_checkout'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flag.
-		if ( 'success' !== $checkout && 'success' !== $esm ) {
+		if ( ! in_array( $checkout, array( 'success', 'switched' ), true ) && 'success' !== $esm ) {
 			return;
 		}
 		if ( ! $this->stripe_configured() ) {
@@ -1465,7 +1465,14 @@ class OwnerAuthService {
 			wp_safe_redirect( home_url( '/dashboard/?section=' . $section . '&checkout=success' ) );
 			exit;
 		}
-		wp_safe_redirect( home_url( '/dashboard/?section=' . $section . '&checkout=success&checkout_verified=1' ) );
+		$done_args = array( 'section' => $section, 'checkout' => 'switched' === $checkout ? 'switched' : 'success', 'checkout_verified' => 1 );
+		if ( ! empty( $_GET['subscription_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- redirect target only.
+			$done_args['subscription_id'] = absint( wp_unslash( $_GET['subscription_id'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint sanitizes.
+		}
+		if ( isset( $_GET['esm_credit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only amount.
+			$done_args['esm_credit'] = (float) wp_unslash( $_GET['esm_credit'] );
+		}
+		wp_safe_redirect( add_query_arg( $done_args, home_url( '/dashboard/' ) ) );
 		exit;
 	}
 

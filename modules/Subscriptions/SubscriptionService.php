@@ -200,6 +200,243 @@ class SubscriptionService {
 	}
 
 	/**
+	 * Account credit balance stored on a subscription (money left
+	 * over from a downgrade, auto-applied to the next renewal).
+	 *
+	 * @param object $subscription Subscription row.
+	 * @return float
+	 */
+	public static function credit_balance( $subscription ) {
+		$metadata = isset( $subscription->metadata_json ) ? json_decode( (string) $subscription->metadata_json, true ) : null;
+		return is_array( $metadata ) && isset( $metadata['credit_balance'] )
+			? max( 0.0, round( (float) $metadata['credit_balance'], 2 ) ) : 0.0;
+	}
+
+	/**
+	 * Quote a plan switch / renewal with credit (pure, testable).
+	 *
+	 * Rules the owner asked for:
+	 * - Trial switch: free, trial end unchanged (no Stripe needed).
+	 * - Downgrade mid-period: switch now; the unused money from
+	 *   the old plan (minus the new plan for the remaining time)
+	 *   becomes account credit for the next month/year renewal.
+	 * - Upgrade mid-period: pay only the extra for the remaining
+	 *   time (sent to Stripe); period end unchanged.
+	 * - Cycle change mid-period: full new cycle price minus the
+	 *   unused old money and any credit balance.
+	 * - Renewal: credit balance is used first; only the rest is
+	 *   due (nothing due when credit covers the whole renewal).
+	 *
+	 * @param object   $subscription Current subscription row.
+	 * @param int      $new_plan_id Selected plan ID.
+	 * @param string   $new_cycle Selected billing cycle.
+	 * @param float    $new_amount Full selected plan amount (with tax).
+	 * @param int|null $now Timestamp (default now).
+	 * @return array{kind:string,due_now:float,credit_used:float,new_credit_balance:float,unused_credit:float,prorated_charge:float,immediate:bool,period_start:int|null,period_end:int|null}
+	 */
+	public static function switch_quote( $subscription, $new_plan_id, $new_cycle, $new_amount, $now = null ) {
+		$now       = null === $now ? time() : (int) $now;
+		$balance   = self::credit_balance( $subscription );
+		$new_amount = round( max( 0.0, (float) $new_amount ), 2 );
+		$same      = (int) $new_plan_id === (int) $subscription->plan_id
+			&& strtolower( trim( (string) $new_cycle ) ) === strtolower( trim( (string) $subscription->billing_cycle ) );
+		$period_end   = ! empty( $subscription->current_period_end ) ? strtotime( (string) $subscription->current_period_end ) : 0;
+		$period_start = ! empty( $subscription->current_period_start ) ? strtotime( (string) $subscription->current_period_start ) : 0;
+		if ( $period_end > $now && ( ! $period_start || $period_start >= $period_end ) ) {
+			$period_start = strtotime( 'yearly' === $subscription->billing_cycle ? '-1 year' : '-1 month', $period_end );
+		}
+		$trialing = self::STATUS_TRIALING === $subscription->status
+			&& ( ( ! empty( $subscription->trial_ends_at ) && strtotime( (string) $subscription->trial_ends_at ) > $now ) || $period_end > $now );
+		$paid_remaining = ! $trialing
+			&& in_array( $subscription->status, array( self::STATUS_ACTIVE, self::STATUS_PAST_DUE ), true )
+			&& ! empty( $subscription->last_payment_at )
+			&& $period_end > $now
+			&& (float) $subscription->amount > 0;
+		$ratio  = $paid_remaining ? max( 0.0, min( 1.0, ( $period_end - $now ) / max( 1, $period_end - $period_start ) ) ) : 0.0;
+		$unused = $paid_remaining ? round( (float) $subscription->amount * $ratio, 2 ) : 0.0;
+
+		$quote = array(
+			'kind'               => 'renewal',
+			'due_now'            => $new_amount,
+			'credit_used'        => 0.0,
+			'new_credit_balance' => $balance,
+			'unused_credit'      => $unused,
+			'prorated_charge'    => $new_amount,
+			'immediate'          => false,
+			'period_start'       => null,
+			'period_end'         => null,
+		);
+
+		if ( $same ) {
+			$used                      = min( $balance, $new_amount );
+			$quote['credit_used']        = round( $used, 2 );
+			$quote['due_now']            = round( $new_amount - $used, 2 );
+			$quote['new_credit_balance'] = round( $balance - $used, 2 );
+			$quote['immediate']          = $quote['due_now'] <= 0.005 && $balance > 0;
+			if ( $quote['immediate'] || $balance > 0 ) {
+				$quote['period_start'] = $paid_remaining ? $period_end : $now;
+				$quote['period_end']   = self::period_end_timestamp( $new_cycle, $quote['period_start'] );
+			}
+			return $quote;
+		}
+
+		if ( $trialing ) {
+			$quote['kind']      = 'trial_switch';
+			$quote['due_now']   = 0.0;
+			$quote['immediate'] = true;
+			return $quote;
+		}
+
+		if ( $paid_remaining ) {
+			$cycle_changes             = strtolower( trim( (string) $new_cycle ) ) !== strtolower( trim( (string) $subscription->billing_cycle ) );
+			$charge                    = $cycle_changes ? $new_amount : round( $new_amount * $ratio, 2 );
+			$net                       = round( $charge - $unused - $balance, 2 );
+			$quote['kind']               = $net > 0.005 ? 'upgrade' : 'downgrade';
+			$quote['prorated_charge']    = $charge;
+			$quote['credit_used']        = round( min( $balance, max( 0.0, $charge - $unused ) ), 2 );
+			$quote['due_now']            = round( max( 0.0, $net ), 2 );
+			$quote['new_credit_balance'] = round( max( 0.0, -$net ), 2 );
+			$quote['immediate']          = $quote['due_now'] <= 0.005;
+			if ( $cycle_changes ) {
+				$quote['period_start'] = $now;
+				$quote['period_end']   = self::period_end_timestamp( $new_cycle, $now );
+			}
+			return $quote;
+		}
+
+		// Expired / pending / never paid: full new plan, credit first.
+		$used                      = min( $balance, $new_amount );
+		$quote['kind']               = 'switch';
+		$quote['credit_used']        = round( $used, 2 );
+		$quote['due_now']            = round( $new_amount - $used, 2 );
+		$quote['new_credit_balance'] = round( $balance - $used, 2 );
+		$quote['immediate']          = $quote['due_now'] <= 0.005 && $balance > 0;
+		if ( $quote['immediate'] || $balance > 0 ) {
+			$quote['period_start'] = $now;
+			$quote['period_end']   = self::period_end_timestamp( $new_cycle, $now );
+		}
+		return $quote;
+	}
+
+	/**
+	 * Apply a plan switch / credit renewal locally (no Stripe
+	 * charge): downgrade credit, trial switch, or a renewal fully
+	 * covered by credit. Also used after a paid extra-amount
+	 * Stripe checkout confirms.
+	 *
+	 * @param int   $subscription_id Subscription ID.
+	 * @param int   $plan_id New plan ID.
+	 * @param string $cycle New billing cycle.
+	 * @param array $priced From price_selection().
+	 * @param float $amount Full new plan amount (with tax).
+	 * @param float $tax Tax amount.
+	 * @param array $quote From switch_quote().
+	 * @return object|WP_Error Updated subscription row.
+	 */
+	public function apply_switch( $subscription_id, $plan_id, $cycle, $priced, $amount, $tax, $quote ) {
+		$subscription = $this->repository->get( $subscription_id );
+		if ( ! $subscription ) {
+			return new \WP_Error( 'esm_subscription_not_found', __( 'Subscription not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		$metadata = json_decode( (string) $subscription->metadata_json, true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		unset( $metadata['pending_renewal'] );
+		$metadata['credit_balance'] = round( max( 0.0, (float) $quote['new_credit_balance'] ), 2 );
+		$metadata['credit_updated_at'] = current_time( 'mysql' );
+
+		$version = $this->plans->get_latest_version( $plan_id );
+		$fields  = array(
+			'plan_id'         => (int) $plan_id,
+			'plan_version_id' => $version ? (int) $version->id : $subscription->plan_version_id,
+			'billing_cycle'   => sanitize_key( (string) $cycle ),
+			'amount'          => round( (float) $amount, 2 ),
+			'currency'        => $priced['currency'],
+			'subtotal_amount' => $priced['subtotal'],
+			'discount_amount' => 0,
+			'tax_amount'      => round( (float) $tax, 2 ),
+			'metadata_json'   => wp_json_encode( $metadata ),
+		);
+		if ( 'trial_switch' !== $quote['kind'] ) {
+			$fields['status'] = self::STATUS_ACTIVE;
+		}
+		if ( ! empty( $quote['period_end'] ) ) {
+			$fields['current_period_start'] = gmdate( 'Y-m-d H:i:s', (int) $quote['period_start'] );
+			$fields['current_period_end']   = gmdate( 'Y-m-d H:i:s', (int) $quote['period_end'] );
+			$fields['next_renewal_at']      = gmdate( 'Y-m-d H:i:s', (int) $quote['period_end'] );
+			$fields['expires_at']           = gmdate( 'Y-m-d H:i:s', (int) $quote['period_end'] );
+		}
+		$this->repository->update( $subscription_id, $fields );
+		$updated = $this->repository->get( $subscription_id );
+		$this->sync_items(
+			$subscription_id,
+			$priced['plan'],
+			$cycle,
+			$priced,
+			0,
+			! empty( $quote['period_start'] ) ? (int) $quote['period_start'] : time(),
+			! empty( $quote['period_end'] ) ? (int) $quote['period_end'] : ( $updated->current_period_end ? strtotime( $updated->current_period_end ) : null )
+		);
+
+		// Paid $0 record so Billing shows the credit movement.
+		if ( $quote['new_credit_balance'] > 0.005 || $quote['credit_used'] > 0.005 || 'trial_switch' !== $quote['kind'] ) {
+			$credit_note = $quote['new_credit_balance'] > 0.005
+				? sprintf(
+					/* translators: 1: credit amount, 2: currency. */
+					__( 'Plan switched. %1$s %2$s credit saved — it will be used automatically on your next renewal.', 'ecommerce-saas-manager' ),
+					number_format_i18n( (float) $quote['new_credit_balance'], 2 ),
+					$priced['currency']
+				)
+				: __( 'Plan switched / renewed using account credit.', 'ecommerce-saas-manager' );
+			$this->invoices->create_for_subscription(
+				$updated,
+				array(
+					array(
+						'item_type'    => 'proration',
+						'reference_id' => (int) $plan_id,
+						'description'  => sprintf(
+							/* translators: %s: plan name. */
+							__( '%s plan switch (credit applied)', 'ecommerce-saas-manager' ),
+							$priced['plan']->name
+						),
+						'amount'       => 0,
+					),
+				),
+				array(
+					'status'   => 'paid',
+					'provider' => $subscription->provider,
+					'notes'    => $credit_note,
+					'metadata' => array( 'switch_quote' => $quote ),
+				)
+			);
+		}
+
+		$this->repository->insert_history(
+			array(
+				'subscription_id' => $subscription_id,
+				'owner_id'        => (int) $subscription->owner_id,
+				'event_type'      => 'subscription.plan_switch',
+				'from_status'     => $subscription->status,
+				'to_status'       => $updated->status,
+				'from_plan_id'    => (int) $subscription->plan_id,
+				'to_plan_id'      => (int) $plan_id,
+				'amount'          => round( (float) $quote['due_now'], 2 ),
+				'currency'        => $priced['currency'],
+				'actor_user_id'   => get_current_user_id(),
+				'provider'        => $subscription->provider,
+				'message'         => sprintf(
+					/* translators: 1: switch kind, 2: credit balance, 3: currency. */
+					__( 'Plan switch (%1$s). Credit balance now %2$s %3$s for next renewal.', 'ecommerce-saas-manager' ),
+					$quote['kind'],
+					number_format_i18n( (float) $quote['new_credit_balance'], 2 ),
+					$priced['currency']
+				),
+				'context'         => array( 'switch_quote' => $quote ),
+			)
+		);
+		return $updated;
+	}
+
+	/**
 	 * Period end for a billing cycle starting at a timestamp.
 	 *
 	 * @param string $billing_cycle Cycle key.
@@ -1257,6 +1494,7 @@ class SubscriptionService {
 			'expires_at'            => isset( $subscription->expires_at ) ? $subscription->expires_at : null,
 			'grace_period_ends_at'  => isset( $subscription->grace_period_ends_at ) ? $subscription->grace_period_ends_at : null,
 			'cancelled_at'          => $subscription->cancelled_at,
+			'credit_balance'        => self::credit_balance( $subscription ),
 			'needs_payment'         => self::needs_payment( $subscription ),
 			'trial_expired'         => self::STATUS_TRIALING === $subscription->status && ! empty( $subscription->trial_ends_at ) && strtotime( $subscription->trial_ends_at ) <= time(),
 			'created_at'            => $subscription->created_at,

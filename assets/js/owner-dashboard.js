@@ -93,10 +93,17 @@
 		if (radio && summary) {
 			var card = radio.closest('[data-esm-plan-card]');
 			var price = card.querySelector('[data-esm-price="' + cycle + '"]');
+			var quote = card.querySelector('[data-esm-quote="' + cycle + '"]');
 			var name = card.querySelector('strong').textContent;
+			var quoteText = quote ? quote.textContent.trim() : '';
 			summary.textContent = price
-				? 'Selected: ' + name + ' — ' + price.childNodes[0].textContent.trim() + ' / ' + (cycle === 'monthly' ? 'month' : 'year') + '. Click Pay by Stripe to continue.'
+				? 'Selected: ' + name + ' — ' + price.childNodes[0].textContent.trim() + ' / ' + (cycle === 'monthly' ? 'month' : 'year') + '.' + (quoteText ? ' ' + quoteText + '.' : ' Click Pay by Stripe to continue.')
 				: 'Selected: ' + name + ' (' + cycle + ' price not available).';
+			var payBtn = page.querySelector('[data-esm-renew-pay]');
+			if (payBtn && quote) {
+				var due = parseFloat(quote.getAttribute('data-due') || '0');
+				payBtn.textContent = due <= 0 ? 'Switch plan' : (quoteText.indexOf('extra') !== -1 ? 'Pay extra by Stripe' : 'Pay by Stripe');
+			}
 		}
 	}
 	Array.prototype.forEach.call(page.querySelectorAll('[data-esm-cycle]'), function (btn) {

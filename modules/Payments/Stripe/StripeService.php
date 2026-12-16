@@ -433,6 +433,104 @@ class StripeService {
 	}
 
 	/**
+	 * Create a one-time Checkout session for a plan-switch extra
+	 * amount (upgrade difference, or renewal remainder after
+	 * account credit). The pending_renewal payload on the local
+	 * subscription is applied only after payment confirms
+	 * (webhook / success-return verification / reconciliation).
+	 *
+	 * @param object $subscription Local subscription row.
+	 * @param float  $amount Due amount (major units, > 0).
+	 * @param string $currency Currency code.
+	 * @param string $description Line item name shown at Stripe.
+	 * @param array  $args plan_id, billing_cycle, success_url, cancel_url.
+	 * @return array|WP_Error {checkout_url, session_id}
+	 */
+	public function create_one_time_checkout( $subscription, $amount, $currency, $description, $args = array() ) {
+		if ( ! $this->settings->is_configured() ) {
+			return new \WP_Error( 'esm_stripe_not_configured', __( 'Stripe is not configured yet.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+		if ( (float) $amount < 0.50 ) {
+			return new \WP_Error( 'esm_stripe_amount_too_small', __( 'Amount is below the Stripe minimum.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
+		}
+		$customer_id = $this->ensure_customer( $subscription->owner_id );
+		if ( is_wp_error( $customer_id ) ) {
+			return $customer_id;
+		}
+		$plan_id = ! empty( $args['plan_id'] ) ? absint( $args['plan_id'] ) : (int) $subscription->plan_id;
+		$cycle   = ! empty( $args['billing_cycle'] ) ? sanitize_key( $args['billing_cycle'] ) : $subscription->billing_cycle;
+		$settings    = $this->settings->get_settings();
+		$success_url = ! empty( $args['success_url'] ) ? esc_url_raw( $args['success_url'] )
+			: ( ! empty( $settings['checkout_success_url'] ) ? $settings['checkout_success_url'] : home_url( '/?esm_checkout=success' ) );
+		$success_url  = remove_query_arg( 'session_id', $success_url );
+		$return_token = strtolower( wp_generate_password( 16, false, false ) );
+		$success_url  = add_query_arg( 'rt', $return_token, $success_url );
+		set_site_transient(
+			'esm_srt_' . hash( 'sha256', $return_token ),
+			array(
+				'subscription_id' => (int) $subscription->id,
+				'owner_id'        => (int) $subscription->owner_id,
+				'plan_id'         => $plan_id,
+				'billing_cycle'   => $cycle,
+				'session_id'      => '',
+				'created'         => time(),
+			),
+			DAY_IN_SECONDS
+		);
+		$cancel_url = ! empty( $args['cancel_url'] ) ? esc_url_raw( $args['cancel_url'] )
+			: ( ! empty( $settings['checkout_cancel_url'] ) ? $settings['checkout_cancel_url'] : home_url( '/?esm_checkout=cancelled' ) );
+		$metadata = array(
+			'local_subscription_id' => (string) $subscription->id,
+			'owner_id'              => (string) $subscription->owner_id,
+			'plan_id'               => (string) $plan_id,
+			'billing_cycle'         => $cycle,
+			'renewal'               => '1',
+			'plan_switch'           => '1',
+			'return_token'          => $return_token,
+		);
+		$session = $this->client->post(
+			'checkout/sessions',
+			array(
+				'mode'                 => 'payment',
+				'customer'             => $customer_id,
+				'line_items'           => array(
+					array(
+						'price_data' => array(
+							'currency'     => strtolower( (string) $currency ),
+							'unit_amount'  => StripeClient::to_minor_units( $amount, $currency ),
+							'product_data' => array( 'name' => sanitize_text_field( $description ) ),
+						),
+						'quantity'   => 1,
+					),
+				),
+				'success_url'          => $success_url,
+				'cancel_url'           => $cancel_url,
+				'client_reference_id'  => (string) $subscription->id,
+				'metadata'             => $metadata,
+				'payment_intent_data'  => array( 'metadata' => $metadata ),
+				'allow_promotion_codes' => false,
+			),
+			'esm-switch-sub-' . (int) $subscription->id . '-' . wp_generate_uuid4()
+		);
+		if ( is_wp_error( $session ) ) {
+			return $session;
+		}
+		$this->subscriptions->repository()->update(
+			$subscription->id,
+			array( 'provider_customer_id' => $customer_id )
+		);
+		$return_map = get_site_transient( 'esm_srt_' . hash( 'sha256', $return_token ) );
+		if ( is_array( $return_map ) ) {
+			$return_map['session_id'] = isset( $session['id'] ) ? $session['id'] : '';
+			set_site_transient( 'esm_srt_' . hash( 'sha256', $return_token ), $return_map, DAY_IN_SECONDS );
+		}
+		return array(
+			'checkout_url' => isset( $session['url'] ) ? $session['url'] : '',
+			'session_id'   => isset( $session['id'] ) ? $session['id'] : '',
+		);
+	}
+
+	/**
 	 * Create a Stripe subscription directly (existing payment method
 	 * or trial without card). Checkout is the normal signup path.
 	 *
@@ -928,19 +1026,37 @@ class StripeService {
 		$pending = $metadata['pending_renewal'];
 		unset( $metadata['pending_renewal'] );
 		$metadata['trial_days'] = isset( $pending['trial_days'] ) ? (int) $pending['trial_days'] : 0;
-		$this->subscriptions->repository()->update(
-			(int) $local->id,
-			array(
-				'plan_id'         => absint( $pending['plan_id'] ),
-				'billing_cycle'   => sanitize_key( $pending['billing_cycle'] ),
-				'amount'          => isset( $pending['amount'] ) ? (float) $pending['amount'] : $local->amount,
-				'subtotal_amount' => isset( $pending['subtotal'] ) ? (float) $pending['subtotal'] : $local->subtotal_amount,
-				'tax_amount'      => isset( $pending['tax_amount'] ) ? (float) $pending['tax_amount'] : $local->tax_amount,
-				'currency'        => isset( $pending['currency'] ) ? sanitize_text_field( $pending['currency'] ) : $local->currency,
-				'provider'        => 'stripe',
-				'metadata_json'   => wp_json_encode( $metadata ),
-			)
+		// Plan switch paid by one-time extra checkout: carry the
+		// credit balance the quote computed (downgrade leftover /
+		// credit already spent on this renewal).
+		if ( isset( $pending['credit_balance'] ) ) {
+			$metadata['credit_balance']    = round( max( 0.0, (float) $pending['credit_balance'] ), 2 );
+			$metadata['credit_updated_at'] = current_time( 'mysql' );
+		}
+		$fields = array(
+			'plan_id'         => absint( $pending['plan_id'] ),
+			'billing_cycle'   => sanitize_key( $pending['billing_cycle'] ),
+			'amount'          => isset( $pending['amount'] ) ? (float) $pending['amount'] : $local->amount,
+			'subtotal_amount' => isset( $pending['subtotal'] ) ? (float) $pending['subtotal'] : $local->subtotal_amount,
+			'tax_amount'      => isset( $pending['tax_amount'] ) ? (float) $pending['tax_amount'] : $local->tax_amount,
+			'currency'        => isset( $pending['currency'] ) ? sanitize_text_field( $pending['currency'] ) : $local->currency,
+			'provider'        => 'stripe',
+			'metadata_json'   => wp_json_encode( $metadata ),
 		);
+		// Switch/credit renewals carry their own period (upgrade
+		// keeps the old end date; cycle change / credit renewal
+		// starts the new period) — no Stripe subscription object
+		// exists for a one-time payment to set it.
+		if ( ! empty( $pending['period_end'] ) ) {
+			$fields['current_period_start'] = gmdate( 'Y-m-d H:i:s', (int) $pending['period_start'] );
+			$fields['current_period_end']   = gmdate( 'Y-m-d H:i:s', (int) $pending['period_end'] );
+			$fields['next_renewal_at']      = gmdate( 'Y-m-d H:i:s', (int) $pending['period_end'] );
+			$fields['expires_at']           = gmdate( 'Y-m-d H:i:s', (int) $pending['period_end'] );
+		}
+		$this->subscriptions->repository()->update( (int) $local->id, $fields );
+		if ( ! empty( $pending['invoice_id'] ) ) {
+			$this->invoices->mark_paid( absint( $pending['invoice_id'] ) );
+		}
 		$updated = $this->subscriptions->repository()->get( (int) $local->id );
 		return $updated ? $updated : $local;
 	}
@@ -1326,10 +1442,14 @@ class StripeService {
 		}
 
 		if ( $local && $succeeded ) {
+			// One-time plan-switch extra payment: apply the pending
+			// switch here too (consumed once, so checkout/invoice
+			// events landing later never double-apply).
+			$local     = $this->apply_pending_renewal( $local );
 			$activated = $this->subscriptions->activate(
 				$local->id,
 				array(),
-				array( 'payment_received' => true, 'payment_id' => $payment_id )
+				array( 'payment_received' => true, 'payment_id' => $payment_id, 'force_active' => true )
 			);
 			if ( $amount > 0 ) {
 				// Thank-you email from this event too (deduped

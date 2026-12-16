@@ -621,7 +621,20 @@ class OwnerDashboardShortcode {
 					// the webhook to confirm before status flips active;
 					// cancel keeps the pending plan for a retry.
 					$checkout_return = isset( $_GET['checkout'] ) ? sanitize_key( wp_unslash( $_GET['checkout'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
-					if ( 'success' === $checkout_return ) {
+					if ( 'switched' === $checkout_return ) {
+						$credit_left = isset( $_GET['esm_credit'] ) ? (float) wp_unslash( $_GET['esm_credit'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only amount.
+						echo '<div class="alert alert-success" role="alert">' . esc_html(
+							$credit_left > 0.005
+								? sprintf(
+									/* translators: %s: credit amount. */
+									__( 'Plan switched. Your remaining money — %s credit — is saved and will be used automatically on your next renewal.', 'ecommerce-saas-manager' ),
+									number_format_i18n( $credit_left, 2 )
+								)
+								: __( 'Plan switched successfully.', 'ecommerce-saas-manager' )
+						) . '</div>';
+					} elseif ( 'credit_renewed' === $checkout_return ) {
+						echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Renewed using your account credit — no payment needed. Your plan is active.', 'ecommerce-saas-manager' ) . '</div>';
+					} elseif ( 'success' === $checkout_return ) {
 						$sub_status = ! empty( $data['subscription']['status'] ) ? $data['subscription']['status'] : '';
 						if ( in_array( $sub_status, array( 'active', 'trialing' ), true ) ) {
 							echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Payment confirmed — your plan is active and your website is being generated.', 'ecommerce-saas-manager' ) . '</div>';
@@ -1244,6 +1257,8 @@ class OwnerDashboardShortcode {
 			return;
 		}
 		$store        = $this->store_for_subscription( $data, $subscription['id'] );
+		$raw_sub      = $this->subscriptions_repository->get( (int) $subscription['id'] );
+		$credit_bal   = $raw_sub ? SubscriptionService::credit_balance( $raw_sub ) : 0.0;
 		$current_plan = (int) $subscription['plan_id'];
 		$cycle        = 'yearly' === $subscription['billing_cycle'] ? 'yearly' : 'monthly';
 		$stripe_ready = $this->stripe_settings && method_exists( $this->stripe_settings, 'is_configured' ) && $this->stripe_settings->is_configured();
@@ -1255,6 +1270,15 @@ class OwnerDashboardShortcode {
 				<?php echo esc_html( $subscription['plan_name'] ); ?>
 				(<?php echo esc_html( $this->money( $subscription['amount'], $subscription['currency'] ) ); ?>/<?php echo esc_html( 'yearly' === $cycle ? __( 'year', 'ecommerce-saas-manager' ) : __( 'month', 'ecommerce-saas-manager' ) ); ?>)
 			</p>
+			<?php if ( $credit_bal > 0.005 ) : ?>
+				<p class="alert alert-success"><?php echo esc_html( sprintf(
+					/* translators: 1: credit amount, 2: currency. */
+					__( 'You have %1$s %2$s credit. It will be used automatically on your next renewal — you only pay the rest.', 'ecommerce-saas-manager' ),
+					number_format_i18n( $credit_bal, 2 ),
+					$subscription['currency']
+				) ); ?></p>
+			<?php endif; ?>
+			<p class="esm-dash-muted"><?php esc_html_e( 'Switch anytime: downgrading saves your remaining money as credit for the next renewal; upgrading only asks the extra amount for the remaining time, paid securely by Stripe.', 'ecommerce-saas-manager' ); ?></p>
 			<p class="esm-dash-muted"><?php esc_html_e( '6 months free trial for new customers — no permanent free plan. No payment required during the trial, and no automatic charge without your authorization. Upgrade or downgrade anytime. Each product or variant SKU counts as one Product SKU.', 'ecommerce-saas-manager' ); ?></p>
 			<div class="esm-renew-toggle" role="tablist" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
 				<button type="button" class="<?php echo 'monthly' === $cycle ? 'is-active' : ''; ?>" data-esm-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
@@ -1281,6 +1305,21 @@ class OwnerDashboardShortcode {
 									<?php if ( ! empty( $row->trial_enabled ) && (int) $row->trial_days > 0 ) : ?>
 										<small class="esm-renew-trial"><?php echo esc_html( 180 === (int) $row->trial_days ? __( '6 months free trial for new plans', 'ecommerce-saas-manager' ) : sprintf( __( '%d-day free trial for new plans', 'ecommerce-saas-manager' ), (int) $row->trial_days ) ); ?></small>
 									<?php endif; ?>
+									<?php if ( $raw_sub ) : $taxed = ! empty( $row->tax_inclusive ) ? $amount : round( $amount + $amount * (float) $row->tax_rate / 100, 2 ); $quote = SubscriptionService::switch_quote( $raw_sub, (int) $plan->id, $price_cycle, $taxed ); ?>
+									<small class="esm-renew-quote" data-esm-quote="<?php echo esc_attr( $price_cycle ); ?>" data-due="<?php echo esc_attr( $quote['due_now'] ); ?>" data-credit="<?php echo esc_attr( $quote['new_credit_balance'] ); ?>">
+										<?php
+										if ( $quote['immediate'] && $quote['new_credit_balance'] > 0.005 && 'renewal' !== $quote['kind'] ) {
+											echo esc_html( sprintf( __( 'Switch now — %s credit saved for next renewal', 'ecommerce-saas-manager' ), $this->money( $quote['new_credit_balance'], $row->currency ) ) );
+										} elseif ( $quote['immediate'] ) {
+											esc_html_e( 'Switch now — no payment needed', 'ecommerce-saas-manager' );
+										} elseif ( 'upgrade' === $quote['kind'] ) {
+											echo esc_html( sprintf( __( 'Pay only %s extra by Stripe', 'ecommerce-saas-manager' ), $this->money( $quote['due_now'], $row->currency ) ) );
+										} elseif ( $quote['credit_used'] > 0.005 ) {
+											echo esc_html( sprintf( __( 'Credit applied — pay %s by Stripe', 'ecommerce-saas-manager' ), $this->money( $quote['due_now'], $row->currency ) ) );
+										}
+										?>
+									</small>
+									<?php endif; ?>
 								</span>
 							<?php endif; ?>
 						<?php endforeach; ?>
@@ -1291,11 +1330,11 @@ class OwnerDashboardShortcode {
 				</div>
 				<p class="esm-renew-summary" data-esm-renew-summary></p>
 				<?php if ( ! $stripe_ready ) : ?>
-					<p class="alert alert-warning"><?php esc_html_e( 'Online payment is not available yet. Your current plan stays unchanged.', 'ecommerce-saas-manager' ); ?></p>
+					<p class="alert alert-warning"><?php esc_html_e( 'Online payment is not available yet. Free plan switches and credit still work; paid upgrades need Stripe.', 'ecommerce-saas-manager' ); ?></p>
 				<?php endif; ?>
 				<div class="esm-renew-actions">
 					<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'subscriptions' ) ); ?>"><?php esc_html_e( 'Cancel', 'ecommerce-saas-manager' ); ?></a>
-					<button type="submit" class="btn btn-primary esm-dash-btn-primary" data-esm-renew-pay<?php echo $stripe_ready ? '' : ' disabled'; ?>><?php esc_html_e( 'Pay by Stripe', 'ecommerce-saas-manager' ); ?></button>
+					<button type="submit" class="btn btn-primary esm-dash-btn-primary" data-esm-renew-pay><?php esc_html_e( 'Pay by Stripe', 'ecommerce-saas-manager' ); ?></button>
 				</div>
 			</form>
 		</div>
@@ -1735,10 +1774,6 @@ class OwnerDashboardShortcode {
 				wp_safe_redirect( $fallback );
 				exit;
 			}
-			if ( ! $this->stripe_service || ! $this->stripe_settings || ! $this->stripe_settings->is_configured() ) {
-				wp_safe_redirect( $this->section_url( 'plans', array( 'subscription_id' => $subscription_id, 'checkout' => 'renew_unavailable' ) ) );
-				exit;
-			}
 			$priced = $this->subscriptions->price_selection( $plan_id, $cycle );
 			if ( is_wp_error( $priced ) || 'active' !== $priced['plan']->status || empty( $priced['plan']->is_public ) ) {
 				wp_safe_redirect( $fallback );
@@ -1748,36 +1783,121 @@ class OwnerDashboardShortcode {
 			$taxable    = max( 0.0, $priced['subtotal'] );
 			$tax        = $priced['tax_inclusive'] ? round( $taxable - ( $taxable / ( 1 + $priced['tax_rate'] / 100 ) ), 2 ) : round( $taxable * $priced['tax_rate'] / 100, 2 );
 			$amount     = $priced['tax_inclusive'] ? $taxable : round( $taxable + $tax, 2 );
+			// Plan switch with credit: downgrade saves remaining
+			// money as credit, upgrade pays only the extra, credit
+			// is used first on renewal, trial switch is free.
+			$quote = SubscriptionService::switch_quote( $subscription, $plan_id, $cycle, $amount );
+			if ( $quote['immediate'] ) {
+				$result = $this->subscriptions->apply_switch( $subscription_id, $plan_id, $cycle, $priced, $amount, $tax, $quote );
+				if ( is_wp_error( $result ) ) {
+					wp_safe_redirect( $fallback );
+					exit;
+				}
+				wp_safe_redirect( $this->section_url( 'plans', array(
+					'subscription_id' => $subscription_id,
+					'checkout'        => 'renewal' === $quote['kind'] ? 'credit_renewed' : 'switched',
+					'esm_credit'      => $quote['new_credit_balance'],
+				) ) );
+				exit;
+			}
+			if ( ! $this->stripe_service || ! $this->stripe_settings || ! $this->stripe_settings->is_configured() ) {
+				wp_safe_redirect( $this->section_url( 'plans', array( 'subscription_id' => $subscription_id, 'checkout' => 'renew_unavailable' ) ) );
+				exit;
+			}
 			// Trial only when this subscription never had one;
 			// renewals of trialing/active/expired plans pay now.
 			$trial_days = empty( $subscription->trial_started_at ) && ! empty( $row->trial_enabled ) ? (int) $row->trial_days : 0;
 			$metadata   = json_decode( (string) $subscription->metadata_json, true );
 			$metadata   = is_array( $metadata ) ? $metadata : array();
+			// Extra-amount switch / credit-partial renewal: one-time
+			// Stripe payment for the due amount only. Full-price
+			// renewal with no credit keeps the recurring checkout.
+			$extra_only = 'upgrade' === $quote['kind'] || $quote['credit_used'] > 0.005;
+			$invoice_id = 0;
+			if ( $extra_only && $this->invoices ) {
+				$created_invoice = $this->invoices->create_for_subscription(
+					$subscription,
+					array(
+						array(
+							'item_type'    => 'proration',
+							'reference_id' => $plan_id,
+							'description'  => sprintf(
+								/* translators: %s: plan name. */
+								__( '%s plan switch — extra amount due', 'ecommerce-saas-manager' ),
+								$priced['plan']->name
+							),
+							'amount'       => $quote['due_now'],
+						),
+					),
+					array(
+						'status'   => 'unpaid',
+						'provider' => 'stripe',
+						'notes'    => $quote['credit_used'] > 0.005
+							? sprintf(
+								/* translators: 1: credit amount, 2: currency. */
+								__( 'Account credit of %1$s %2$s applied; only the rest is due.', 'ecommerce-saas-manager' ),
+								number_format_i18n( $quote['credit_used'], 2 ),
+								$priced['currency']
+							)
+							: __( 'Extra amount for upgrading plan for the remaining time.', 'ecommerce-saas-manager' ),
+						'metadata' => array( 'switch_quote' => $quote ),
+					)
+				);
+				$invoice_id = is_wp_error( $created_invoice ) ? 0 : (int) $created_invoice;
+			}
 			// Pending renewal: current plan/record stays untouched
-			// until Stripe webhook confirms payment (then plan,
+			// until Stripe confirms payment (then plan,
 			// subscription, invoice + payment records update).
 			$metadata['pending_renewal'] = array(
-				'plan_id'       => $plan_id,
-				'billing_cycle' => $cycle,
-				'amount'        => $amount,
-				'subtotal'      => $priced['subtotal'],
-				'tax_amount'    => $tax,
-				'currency'      => $priced['currency'],
-				'trial_days'    => $trial_days,
-				'requested_at'  => current_time( 'mysql' ),
+				'plan_id'        => $plan_id,
+				'billing_cycle'  => $cycle,
+				'amount'         => $amount,
+				'subtotal'       => $priced['subtotal'],
+				'tax_amount'     => $tax,
+				'currency'       => $priced['currency'],
+				'trial_days'     => $extra_only ? 0 : $trial_days,
+				'due_amount'     => $quote['due_now'],
+				'credit_balance' => $quote['new_credit_balance'],
+				'period_start'   => $quote['period_start'],
+				'period_end'     => $quote['period_end'],
+				'invoice_id'     => $invoice_id,
+				'switch_kind'    => $quote['kind'],
+				'requested_at'   => current_time( 'mysql' ),
 			);
 			$this->subscriptions_repository->update( $subscription_id, array( 'metadata_json' => wp_json_encode( $metadata ) ) );
-			$checkout = $this->stripe_service->create_checkout_session(
-				$this->subscriptions_repository->get( $subscription_id ),
-				array(
-					'plan_id'       => $plan_id,
-					'billing_cycle' => $cycle,
-					'trial_days'    => $trial_days,
-					'success_url'   => home_url( '/dashboard/?section=websites&checkout=success' ),
-					'cancel_url'    => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=cancelled' ),
-				)
-			);
+			if ( $extra_only ) {
+				$checkout = $this->stripe_service->create_one_time_checkout(
+					$this->subscriptions_repository->get( $subscription_id ),
+					$quote['due_now'],
+					$priced['currency'],
+					sprintf(
+						/* translators: %s: plan name. */
+						__( '%s plan — extra amount', 'ecommerce-saas-manager' ),
+						$priced['plan']->name
+					),
+					array(
+						'plan_id'       => $plan_id,
+						'billing_cycle' => $cycle,
+						'success_url'   => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=switched&esm_credit=' . $quote['new_credit_balance'] ),
+						'cancel_url'    => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=cancelled' ),
+					)
+				);
+			} else {
+				$checkout = $this->stripe_service->create_checkout_session(
+					$this->subscriptions_repository->get( $subscription_id ),
+					array(
+						'plan_id'       => $plan_id,
+						'billing_cycle' => $cycle,
+						'trial_days'    => $trial_days,
+						'success_url'   => home_url( '/dashboard/?section=websites&checkout=success' ),
+						'cancel_url'    => home_url( '/dashboard/?section=plans&subscription_id=' . $subscription_id . '&checkout=cancelled' ),
+					)
+				);
+			}
 			if ( is_wp_error( $checkout ) || empty( $checkout['checkout_url'] ) ) {
+				if ( $invoice_id && $this->invoices ) {
+					$this->invoices->repository()->update( $invoice_id, array( 'status' => 'void', 'amount_due' => 0 ) );
+				}
 				wp_safe_redirect( $fallback );
 				exit;
 			}
