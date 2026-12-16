@@ -29,6 +29,7 @@ class CloudStorage {
 
 	const PAGE_SLUG   = 'saas-cloud-settings';
 	const OPTION      = 'esm_cloud_settings';
+	const TEST_RESULT = 'esm_cloud_last_test_result';
 	const META_KEY    = '_esm_cloud_key';
 	const META_URL    = '_esm_cloud_url';
 	const META_SIZES  = '_esm_cloud_sizes';
@@ -722,6 +723,9 @@ class CloudStorage {
 			if ( '' === $jurisdiction ) {
 				$jurisdiction = $parsed['jurisdiction'];
 			}
+			// A saved settings change makes any previous test
+			// result stale; hide it until Test is run again.
+			delete_site_option( self::TEST_RESULT );
 			update_site_option(
 				self::OPTION,
 				array(
@@ -741,15 +745,21 @@ class CloudStorage {
 
 		if ( 'test' === $action ) {
 			if ( ! $this->is_configured() ) {
-				wp_safe_redirect( add_query_arg( 'esm_r2', 'setup', $redirect ) );
+				$this->record_test_result( 'setup', __( 'Fill Account ID, bucket, Access Key ID and Secret Access Key, then Save before testing. (Enable and CDN URL are not needed for the test.)', 'ecommerce-saas-manager' ) );
+				wp_safe_redirect( add_query_arg( 'esm_r2', 'setup', $redirect ) . '#esm-r2-test-result' );
 				exit;
 			}
 			$result = $this->test_connection();
 			if ( is_wp_error( $result ) ) {
+				// Persist the exact error (not only a short-lived
+				// transient) so it stays clearly visible on the
+				// Cloud R2 tab until settings are saved/tested again.
+				$this->record_test_result( 'failed', $result->get_error_message() );
 				set_site_transient( 'esm_cloud_test_error', $result->get_error_message(), 300 );
-				wp_safe_redirect( add_query_arg( 'esm_r2', 'failed', $redirect ) );
+				wp_safe_redirect( add_query_arg( 'esm_r2', 'failed', $redirect ) . '#esm-r2-test-result' );
 			} else {
-				wp_safe_redirect( add_query_arg( 'esm_r2', 'ok', $redirect ) );
+				$this->record_test_result( 'ok', __( 'Connection OK — test file uploaded to R2 and removed.', 'ecommerce-saas-manager' ) );
+				wp_safe_redirect( add_query_arg( 'esm_r2', 'ok', $redirect ) . '#esm-r2-test-result' );
 			}
 			exit;
 		}
@@ -803,7 +813,11 @@ class CloudStorage {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Connection OK — test file uploaded to R2 and removed.', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'failed' === $notice ) {
 			$error = get_site_transient( 'esm_cloud_test_error' );
-			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $error ? $error : __( 'Connection test failed.', 'ecommerce-saas-manager' ) ) . '</p></div>';
+			if ( ! $error ) {
+				$last  = $this->last_test_result();
+				$error = ! empty( $last['message'] ) ? $last['message'] : '';
+			}
+			echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'R2 connection test failed:', 'ecommerce-saas-manager' ) . '</strong> ' . esc_html( $error ? $error : __( 'Connection test failed.', 'ecommerce-saas-manager' ) ) . '</p></div>';
 		} elseif ( 'setup' === $notice ) {
 			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Fill Account ID, bucket, Access Key ID and Secret Access Key, then Save before testing. (Enable and CDN URL are not needed for the test.)', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'secret' === $notice ) {
@@ -854,6 +868,7 @@ class CloudStorage {
 		submit_button( __( 'Save Cloud Settings', 'ecommerce-saas-manager' ) );
 		echo '</form>';
 
+		$this->render_last_test_result();
 		echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=cloud-r2' ) ) . '">';
 		wp_nonce_field( 'esm_cloud_settings' );
 		echo '<input type="hidden" name="esm_cloud_action" value="test" />';
@@ -862,6 +877,68 @@ class CloudStorage {
 		if ( ! $embedded ) {
 			echo '</div>';
 		}
+	}
+
+	/**
+	 * Save the latest Test Connection result so the exact
+	 * success/error stays visible on the tab (v1.20.117).
+	 *
+	 * @param string $status  ok|failed|setup.
+	 * @param string $message Exact result message.
+	 */
+	private function record_test_result( $status, $message ) {
+		update_site_option(
+			self::TEST_RESULT,
+			array(
+				'status'  => sanitize_key( $status ),
+				'message' => sanitize_text_field( $message ),
+				'time'    => time(),
+			)
+		);
+	}
+
+	/**
+	 * Latest saved Test Connection result.
+	 *
+	 * @return array{status:string,message:string,time:int}
+	 */
+	private function last_test_result() {
+		$result = get_site_option( self::TEST_RESULT, array() );
+		$result = is_array( $result ) ? $result : array();
+		return array(
+			'status'  => isset( $result['status'] ) ? sanitize_key( $result['status'] ) : '',
+			'message' => isset( $result['message'] ) ? sanitize_text_field( $result['message'] ) : '',
+			'time'    => isset( $result['time'] ) ? (int) $result['time'] : 0,
+		);
+	}
+
+	/**
+	 * Prominent, non-dismissible last-test result directly above
+	 * the Test Connection button, so an R2 error cannot be
+	 * missed or disappear with a transient/notice dismissal.
+	 */
+	private function render_last_test_result() {
+		$result = $this->last_test_result();
+		if ( '' === $result['status'] || '' === $result['message'] ) {
+			return;
+		}
+		$failed = 'ok' !== $result['status'];
+		$title  = $failed
+			? __( 'R2 connection test failed — error:', 'ecommerce-saas-manager' )
+			: __( 'R2 connection test passed:', 'ecommerce-saas-manager' );
+		$style  = $failed
+			? 'background:#fcf0f1;border:1px solid #d63638;border-left:6px solid #d63638;color:#7a0c12;'
+			: 'background:#edfaef;border:1px solid #00a32a;border-left:6px solid #00a32a;color:#14532d;';
+		echo '<div id="esm-r2-test-result" role="' . ( $failed ? 'alert' : 'status' ) . '" style="' . esc_attr( $style ) . 'padding:14px 16px;margin:18px 0;font-size:15px;line-height:1.55;max-width:980px;overflow-wrap:anywhere;">';
+		echo '<strong>' . esc_html( $title ) . '</strong> ' . esc_html( $result['message'] );
+		if ( $result['time'] > 0 ) {
+			printf(
+				'<div style="margin-top:6px;font-size:13px;">%s %s</div>',
+				esc_html__( 'Last tested:', 'ecommerce-saas-manager' ),
+				esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $result['time'] ) )
+			);
+		}
+		echo '</div>';
 	}
 
 	/**

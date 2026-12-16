@@ -115,5 +115,12 @@ class CloudStorageTest extends TestCase {
 		$this->assertStringContainsString( "add_query_arg( 'esm_r2', 'failed'", $src );
 		$this->assertStringContainsString( "add_query_arg( 'esm_r2', 'ok'", $src );
 		$this->assertStringNotContainsString( "add_query_arg( 'esm_cloud'", $src );
+		// v1.20.117: exact test error persists and renders in a
+		// prominent non-dismissible box above Test Connection.
+		$this->assertStringContainsString( "const TEST_RESULT = 'esm_cloud_last_test_result'", $src );
+		$this->assertStringContainsString( 'record_test_result', $src );
+		$this->assertStringContainsString( 'render_last_test_result', $src );
+		$this->assertStringContainsString( 'esm-r2-test-result', $src );
+		$this->assertStringContainsString( 'R2 connection test failed — error:', $src );
 	}
 }
