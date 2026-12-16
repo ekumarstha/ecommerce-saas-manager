@@ -925,6 +925,7 @@ final class FontSettings {
 			. '.esm-global-actions{display:flex;gap:8px;padding:14px 16px 0}'
 			. '.esm-global-status{padding:8px 16px 0;font-size:12px}'
 			. '.esm-global-note{padding:0 16px;font-size:12px;color:#757575}'
+			. '.esm-global-group-description{margin:0 0 12px;font-size:12px;line-height:1.5;color:#757575}'
 			. '.esm-global-color-row{margin:0 0 6px}'
 			. '.esm-global-color-row .esm-global-color{margin:2px 0 12px 44px}'
 			. '.esm-global-custom-css textarea{font-family:Menlo,Consolas,monospace;font-size:12px;line-height:1.5;white-space:pre}'

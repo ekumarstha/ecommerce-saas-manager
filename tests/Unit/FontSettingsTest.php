@@ -278,15 +278,27 @@ class FontSettingsTest extends TestCase {
 	public function test_global_tab_script_ships_with_editor() {
 		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/global-settings-editor.js' );
 		$this->assertStringContainsString( "textContent = 'Global'", $js );
-		$this->assertStringContainsString( 'Global Colors', $js );
-		$this->assertStringContainsString( 'Global Fonts', $js );
+		// Colors grouped like the store: Site / Header / Footer /
+		// Buttons group panels, not one flat Global Colors list.
+		$this->assertStringContainsString( 'COLOR_GROUPS', $js );
+		$this->assertStringContainsString( 'COLOR_GROUPS.map( colorGroupPanel )', $js );
+		$this->assertStringContainsString( "title: 'Site'", $js );
+		$this->assertStringContainsString( "title: 'Header'", $js );
+		$this->assertStringContainsString( "title: 'Footer'", $js );
+		$this->assertStringContainsString( "title: 'Buttons'", $js );
+		$this->assertStringNotContainsString( 'Global Colors', $js );
+		// Header behavior lives in the Header group and button
+		// shape in the Buttons group.
+		$this->assertStringContainsString( 'groupExtras', $js );
+		$this->assertStringContainsString( "'sticky_header', 'Sticky header'", $js );
+		$this->assertStringContainsString( "'button_style'", $js );
 		// Default vs choose-my-own, each color own toggle,
 		// header/footer/background, per-store custom CSS.
 		$this->assertStringContainsString( 'Use default settings', $js );
 		$this->assertStringContainsString( 'Choose my own', $js );
 		$this->assertStringContainsString( 'Theme color', $js );
-		$this->assertStringContainsString( 'Header background', $js );
-		$this->assertStringContainsString( 'Footer background', $js );
+		$this->assertStringContainsString( "'header_background', 'Background color'", $js );
+		$this->assertStringContainsString( "'footer_background', 'Background color'", $js );
 		$this->assertStringContainsString( 'Custom CSS', $js );
 		$this->assertStringContainsString( 'custom_css_enabled', $js );
 		$this->assertStringContainsString( 'esm_global_settings_save', $js );

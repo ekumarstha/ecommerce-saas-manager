@@ -3,10 +3,10 @@
  *
  * Adds a third "Global" tab next to Page / Block. The owner
  * either uses the default (theme) settings or chooses their
- * own: theme color, font color, background, header and footer
- * colors each on its own toggle, plus fonts, layout and
- * per-store custom CSS. Changes preview live in the editor
- * canvas; Save applies them site-wide on that store only
+ * own, grouped like the store itself: Site, Header, Footer
+ * and Buttons color groups (each color on its own toggle),
+ * plus Fonts, Layout and per-store custom CSS. Changes
+ * preview live in the editor canvas; Save applies them site-wide on that store only
  * (the same settings the frontend CSS is generated from).
  */
 ( function () {
@@ -68,21 +68,54 @@
 		custom_css: ''
 	};
 	var FONT_DEFAULTS = { heading: 'theme', body: 'theme', size: 16, weight: 700 };
-	// Each color has its own toggle: off = theme default for
-	// that part, on = the color chosen here.
-	var COLORS = [
-		[ 'primary', 'Theme color' ],
-		[ 'text', 'Font / text color' ],
-		[ 'heading_color', 'Heading color' ],
-		[ 'background', 'Background color' ],
-		[ 'header_background', 'Header background' ],
-		[ 'header_text', 'Header text color' ],
-		[ 'footer_background', 'Footer background' ],
-		[ 'footer_text', 'Footer text color' ],
-		[ 'accent', 'Accent / price color' ],
-		[ 'button', 'Button color' ],
-		[ 'button_text', 'Button text color' ]
+	// Colors are grouped like the store itself — Site, Header,
+	// Footer, Buttons — instead of one long flat list. Each
+	// color has its own toggle: off = theme default for that
+	// part, on = the color chosen here. The setting keys are
+	// unchanged, so saved values carry over as-is.
+	var COLOR_GROUPS = [
+		{
+			title: 'Site',
+			description: 'Main store colors: theme, text, headings, page background and prices.',
+			colors: [
+				[ 'primary', 'Theme color' ],
+				[ 'text', 'Font / text color' ],
+				[ 'heading_color', 'Heading color' ],
+				[ 'background', 'Background color' ],
+				[ 'accent', 'Accent / price color' ]
+			]
+		},
+		{
+			title: 'Header',
+			description: 'Top bar, logo row and menu colors, plus header behavior.',
+			colors: [
+				[ 'header_background', 'Background color' ],
+				[ 'header_text', 'Text color' ]
+			]
+		},
+		{
+			title: 'Footer',
+			description: 'Bottom footer area colors.',
+			colors: [
+				[ 'footer_background', 'Background color' ],
+				[ 'footer_text', 'Text color' ]
+			]
+		},
+		{
+			title: 'Buttons',
+			description: 'Button colors and shape across the store.',
+			colors: [
+				[ 'button', 'Background color' ],
+				[ 'button_text', 'Text color' ]
+			]
+		}
 	];
+	var COLOR_KEYS = [];
+	COLOR_GROUPS.forEach( function ( group ) {
+		group.colors.forEach( function ( row ) {
+			COLOR_KEYS.push( row[ 0 ] );
+		} );
+	} );
 
 	// Keep the latest (possibly unsaved) state outside React so
 	// closing/reopening the sidebar does not lose edits.
@@ -395,12 +428,27 @@
 					settings.layout_enabled = true;
 				}
 			}
+			// Turning any group color on turns the colors master
+			// on too, so Header/Footer/Buttons work without first
+			// hunting for the master switch in the Site group.
+			if ( value && COLOR_KEYS.indexOf( key.replace( /_enabled$/, '' ) ) >= 0
+				&& /_enabled$/.test( key ) ) {
+				settings.colors_enabled = true;
+			}
+			// Header/button/layout controls live in their own
+			// groups now; using one turns the layout master on.
+			if ( [ 'sticky_header', 'header_shadow', 'link_underline' ].indexOf( key ) >= 0
+				? value
+				: [ 'button_style', 'corner_radius', 'content_width' ].indexOf( key ) >= 0 ) {
+				settings.layout_enabled = true;
+			}
 			update( { settings: settings, fonts: fonts } );
 		}
 		function setFont( key, value ) {
 			var nextFonts = Object.assign( {}, fonts );
 			nextFonts[ key ] = value;
-			update( { settings: s, fonts: nextFonts } );
+			var settings = Object.assign( {}, s, { fonts_enabled: true } );
+			update( { settings: settings, fonts: nextFonts } );
 		}
 		function toggle( key, label, help ) {
 			return h( ToggleControl, {
@@ -449,6 +497,100 @@
 			return { value: font.value, label: font.label };
 		} );
 
+		function colorRow( groupTitle, row ) {
+			var key = row[ 0 ];
+			var colorOn = !! s[ key + '_enabled' ];
+			return h(
+				'div',
+				{ className: 'esm-global-color-row', key: key },
+				toggle( key + '_enabled', row[ 1 ] ),
+				colorOn ? h(
+					'div',
+					{ className: 'esm-global-color' },
+					h( 'input', {
+						id: 'esm-global-' + key,
+						type: 'color',
+						value: /^#[0-9a-fA-F]{6}$/.test( s[ key ] ) ? s[ key ] : DEFAULTS[ key ],
+						disabled: ! s.enabled,
+						'aria-label': groupTitle + ' ' + row[ 1 ].toLowerCase(),
+						onChange: function ( event ) {
+							setSetting( key, event.target.value );
+						}
+					} ),
+					h( 'input', {
+						type: 'text',
+						value: /^#[0-9a-fA-F]{6}$/.test( s[ key ] ) ? s[ key ] : DEFAULTS[ key ],
+						disabled: ! s.enabled,
+						'aria-label': groupTitle + ' ' + row[ 1 ].toLowerCase() + ' hex value',
+						onChange: function ( event ) {
+							setSetting( key, event.target.value );
+						}
+					} )
+				) : null
+			);
+		}
+
+		// Non-color controls that belong to a group: header
+		// behavior under Header, button shape under Buttons.
+		function groupExtras( title ) {
+			if ( 'Header' === title ) {
+				return h(
+					Fragment,
+					null,
+					toggle( 'sticky_header', 'Sticky header', 'Keep the header visible while scrolling.' ),
+					toggle( 'header_shadow', 'Header shadow' )
+				);
+			}
+			if ( 'Buttons' === title ) {
+				return h(
+					Fragment,
+					null,
+					h( SelectControl, {
+						label: 'Button style',
+						value: s.button_style,
+						options: [
+							{ value: 'rounded', label: 'Rounded' },
+							{ value: 'pill', label: 'Pill' },
+							{ value: 'square', label: 'Square' }
+						],
+						disabled: ! s.enabled,
+						onChange: function ( value ) {
+							setSetting( 'button_style', value );
+						}
+					} ),
+					h( RangeControl, {
+						label: 'Corner radius (px)',
+						value: Number( s.corner_radius ),
+						min: 0,
+						max: 32,
+						disabled: ! s.enabled,
+						onChange: function ( value ) {
+							setSetting( 'corner_radius', value );
+						}
+					} )
+				);
+			}
+			return null;
+		}
+
+		function colorGroupPanel( group ) {
+			return h(
+				PanelBody,
+				{ title: group.title, initialOpen: true, key: group.title },
+				h( 'p', { className: 'esm-global-group-description' }, group.description ),
+				'Site' === group.title
+					? toggle( 'colors_enabled', 'Use my colors', 'Master switch for the Site, Header, Footer and Buttons colors. Turn each color on to choose it, or leave it off to keep the theme default for that part.' )
+					: null,
+				s.colors_enabled
+					? group.colors.map( function ( row ) {
+						return colorRow( group.title, row );
+					} )
+					: h( 'p', { className: 'esm-global-group-description' },
+						'Colors are off. Turn on "Use my colors" in the Site group to choose ' + group.title.toLowerCase() + ' colors.' ),
+				groupExtras( group.title )
+			);
+		}
+
 		return h(
 			'div',
 			{ className: 'esm-global-panel' },
@@ -479,50 +621,10 @@
 						? 'Changes preview here instantly. Click Save to apply site-wide on this store only.'
 						: 'Your store is using the theme default settings. Choose "Choose my own" to change colors, fonts, header, footer, background or add custom CSS.' )
 			),
+			COLOR_GROUPS.map( colorGroupPanel ),
 			h(
 				PanelBody,
-				{ title: 'Global Colors', initialOpen: true },
-				toggle( 'colors_enabled', 'Use my colors', 'Turn each color on to choose it, or leave it off to keep the theme default for that part.' ),
-				s.colors_enabled ? h(
-					Fragment,
-					null,
-					COLORS.map( function ( row ) {
-						var key = row[ 0 ];
-						var colorOn = !! s[ key + '_enabled' ];
-						return h(
-							'div',
-							{ className: 'esm-global-color-row', key: key },
-							toggle( key + '_enabled', row[ 1 ] ),
-							colorOn ? h(
-								'div',
-								{ className: 'esm-global-color' },
-								h( 'input', {
-									id: 'esm-global-' + key,
-									type: 'color',
-									value: /^#[0-9a-fA-F]{6}$/.test( s[ key ] ) ? s[ key ] : DEFAULTS[ key ],
-									disabled: ! s.enabled,
-									'aria-label': row[ 1 ],
-									onChange: function ( event ) {
-										setSetting( key, event.target.value );
-									}
-								} ),
-								h( 'input', {
-									type: 'text',
-									value: /^#[0-9a-fA-F]{6}$/.test( s[ key ] ) ? s[ key ] : DEFAULTS[ key ],
-									disabled: ! s.enabled,
-									'aria-label': row[ 1 ] + ' hex value',
-									onChange: function ( event ) {
-										setSetting( key, event.target.value );
-									}
-								} )
-							) : null
-						);
-					} )
-				) : null
-			),
-			h(
-				PanelBody,
-				{ title: 'Global Fonts', initialOpen: true },
+				{ title: 'Fonts', initialOpen: true },
 				toggle( 'fonts_enabled', 'Use my fonts' ),
 				s.fonts_enabled ? h(
 					Fragment,
@@ -574,7 +676,9 @@
 			),
 			h(
 				PanelBody,
-				{ title: 'Layout & Buttons', initialOpen: true },
+				{ title: 'Layout', initialOpen: true },
+				h( 'p', { className: 'esm-global-group-description' },
+					'Page width and links. Header behavior is in the Header group; button shape is in the Buttons group.' ),
 				toggle( 'layout_enabled', 'Use my layout' ),
 				s.layout_enabled ? h(
 					Fragment,
@@ -590,31 +694,6 @@
 							setSetting( 'content_width', value );
 						}
 					} ),
-					h( RangeControl, {
-						label: 'Corner radius (px)',
-						value: Number( s.corner_radius ),
-						min: 0,
-						max: 32,
-						disabled: ! s.enabled,
-						onChange: function ( value ) {
-							setSetting( 'corner_radius', value );
-						}
-					} ),
-					h( SelectControl, {
-						label: 'Button style',
-						value: s.button_style,
-						options: [
-							{ value: 'rounded', label: 'Rounded' },
-							{ value: 'pill', label: 'Pill' },
-							{ value: 'square', label: 'Square' }
-						],
-						disabled: ! s.enabled,
-						onChange: function ( value ) {
-							setSetting( 'button_style', value );
-						}
-					} ),
-					toggle( 'sticky_header', 'Sticky header' ),
-					toggle( 'header_shadow', 'Header shadow' ),
 					toggle( 'link_underline', 'Underline links' )
 				) : null
 			),
