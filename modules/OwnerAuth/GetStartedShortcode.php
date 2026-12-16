@@ -83,7 +83,8 @@ class GetStartedShortcode {
 
 	/**
 	 * The Get Started panel carries its own heading, so the theme
-	 * page title ("Get Started") above it is removed (v1.20.120).
+	 * page title ("Get Started") above it is removed (v1.20.120),
+	 * and the panel is full width with no top/bottom padding (v1.20.121).
 	 * Belt-and-suspenders with the theme, which also skips it.
 	 */
 	public function hide_page_heading() {
@@ -95,7 +96,8 @@ class GetStartedShortcode {
 			return $classes;
 		} );
 		add_action( 'wp_head', static function () {
-			echo '<style>.esm-get-started-page .page-header{display:none!important}</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
+			// No page title, full width, no top/bottom padding (v1.20.121).
+			echo '<style>.esm-get-started-page .page-header{display:none!important}.esm-get-started-page .page-wrap{padding:0!important}.esm-get-started-page .page-wrap>.container{width:100%!important;max-width:none!important}.esm-get-started-page .entry-content>p{margin:0!important}</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
 		} );
 	}
 

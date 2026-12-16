@@ -542,3 +542,24 @@
 .esm-gs-notice-actions .esm-gs-btn{padding:10px 16px;font-size:14px}
 .esm-gs-plan-trial.is-premium-blocked{background:#fdecef;color:#8c1224}
 @media(max-width:640px){.esm-gs-notice-actions .esm-gs-btn{flex:1}}
+
+/* Public Get Started page only (body class): full width, flush
+   top/bottom — no padding around the panel. Dashboard-embedded
+   wizard (.esm-gs-embedded, no body class) is unchanged. */
+body.esm-get-started-page .esm-gs {
+	width: 100%;
+	max-width: none;
+	padding: 0;
+	margin: 0;
+	left: auto;
+	transform: none;
+}
+body.esm-get-started-page .esm-gs-grid {
+	border-left: 0;
+	border-right: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+@media (max-width: 820px) {
+	body.esm-get-started-page .esm-gs-google-only { padding: 0; }
+}
