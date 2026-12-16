@@ -676,7 +676,12 @@ final class FontSettings {
 		}
 		$screen    = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$post_type = $screen && isset( $screen->post_type ) ? (string) $screen->post_type : '';
-		if ( ! in_array( $post_type, array( 'page', 'post' ), true ) ) {
+		$screen_id = $screen && isset( $screen->id ) ? (string) $screen->id : '';
+		if ( '' === $post_type && function_exists( 'get_post_type' ) ) {
+			$post_type = (string) get_post_type();
+		}
+		if ( ! in_array( $post_type, array( 'page', 'post' ), true )
+			&& ! in_array( $screen_id, array( 'page', 'post' ), true ) ) {
 			return;
 		}
 		$catalog = array();
@@ -715,7 +720,9 @@ final class FontSettings {
 		wp_add_inline_style(
 			'esm-global-settings',
 			'.esm-global-tab{font-weight:500}'
-			. '.esm-global-tab.is-active{box-shadow:inset 0 -3px 0 #1e1e1e;font-weight:600}'
+			. '.esm-global-tab.is-active,.esm-global-tab[aria-selected="true"]{box-shadow:inset 0 -3px 0 #1e1e1e;font-weight:600}'
+			. '.esm-global-tab-row{display:flex;padding:0 8px;border-bottom:1px solid #e0e0e0}'
+			. '.esm-global-tab-row .esm-global-tab{background:none;border:0;padding:12px 10px;cursor:pointer;font-size:13px;color:#1e1e1e}'
 			. '.esm-global-panel{padding:4px 0 16px}'
 			. '.esm-global-panel .components-panel__body{border-top:1px solid #e0e0e0}'
 			. '.esm-global-color{display:flex;align-items:center;gap:10px;margin:0 0 12px}'

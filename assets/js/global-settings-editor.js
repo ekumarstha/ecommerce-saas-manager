@@ -469,49 +469,165 @@
 	}
 
 	// --- Inject the Global tab next to Page / Block. ---
+	// The editor sidebar markup changed across WordPress
+	// versions (TabPanel -> Tabs component), so detection is
+	// deliberately generic: any tablist holding Page/Post +
+	// Block tabs, with a standalone-button fallback inside the
+	// editor settings sidebar so Global always shows.
 	var globalActive = false;
 	var renderedInto = null;
 
+	function tabLabel( button ) {
+		return ( button.textContent || '' ).replace( /\s+/g, ' ' ).trim();
+	}
+
+	function nativeTabs( list ) {
+		var tabs = [];
+		list.querySelectorAll( 'button, [role="tab"]' ).forEach( function ( button ) {
+			if ( tabs.indexOf( button ) < 0
+				&& ! button.classList.contains( 'esm-global-tab' ) ) {
+				tabs.push( button );
+			}
+		} );
+		return tabs;
+	}
+
+	function isInspectorTabList( list ) {
+		var labels = nativeTabs( list ).map( tabLabel );
+		return labels.indexOf( 'Block' ) >= 0
+			&& ( labels.indexOf( 'Page' ) >= 0 || labels.indexOf( 'Post' ) >= 0 );
+	}
+
 	function findInspectorTabs() {
-		var lists = document.querySelectorAll( '.components-tab-panel__tabs' );
+		var lists = document.querySelectorAll(
+			'.components-tab-panel__tabs, .components-tabs__tablist, [role="tablist"]'
+		);
 		for ( var i = 0; i < lists.length; i++ ) {
-			var buttons = lists[ i ].querySelectorAll( 'button' );
-			var labels = [];
-			buttons.forEach( function ( button ) {
-				labels.push( ( button.textContent || '' ).trim() );
-			} );
-			if ( labels.indexOf( 'Block' ) >= 0
-				&& ( labels.indexOf( 'Page' ) >= 0 || labels.indexOf( 'Post' ) >= 0 ) ) {
+			if ( isInspectorTabList( lists[ i ] ) ) {
 				return lists[ i ];
+			}
+		}
+		// Last resort: a Block button whose parent also holds
+		// the Page/Post button, whatever the classes are.
+		var buttons = document.querySelectorAll( 'button, [role="tab"]' );
+		for ( var j = 0; j < buttons.length; j++ ) {
+			if ( 'Block' === tabLabel( buttons[ j ] )
+				&& buttons[ j ].parentElement
+				&& isInspectorTabList( buttons[ j ].parentElement ) ) {
+				return buttons[ j ].parentElement;
 			}
 		}
 		return null;
 	}
 
+	function sidebarRoot( node ) {
+		var root = node && node.closest
+			? node.closest( '.interface-complementary-area, .editor-sidebar' )
+			: null;
+		return root || ( node ? node.parentElement : null );
+	}
+
+	function settingsSidebar() {
+		var areas = document.querySelectorAll(
+			'.interface-complementary-area, .editor-sidebar'
+		);
+		for ( var i = 0; i < areas.length; i++ ) {
+			var label = ( areas[ i ].getAttribute( 'aria-label' ) || '' ).toLowerCase();
+			if ( label.indexOf( 'setting' ) >= 0 || areas[ i ].classList.contains( 'editor-sidebar' ) ) {
+				return areas[ i ];
+			}
+		}
+		return null;
+	}
+
+	function nativePanels( root ) {
+		var panels = [];
+		if ( ! root ) {
+			return panels;
+		}
+		root.querySelectorAll(
+			'[role="tabpanel"], .components-tab-panel__tab-content, .components-tabs__tab-panel'
+		).forEach( function ( panel ) {
+			if ( panels.indexOf( panel ) < 0
+				&& ! panel.classList.contains( 'esm-global-container' ) ) {
+				panels.push( panel );
+			}
+		} );
+		return panels;
+	}
+
 	function ensureTab() {
 		var tabs = findInspectorTabs();
-		if ( ! tabs ) {
+		var root = tabs ? sidebarRoot( tabs ) : settingsSidebar();
+		if ( ! root ) {
 			return;
 		}
-		var panel = tabs.parentElement;
-		if ( ! panel ) {
-			return;
+		// Header row = direct child of the sidebar that holds
+		// the tablist (or the first child in fallback mode).
+		var header = tabs;
+		while ( header && header.parentElement !== root ) {
+			header = header.parentElement;
 		}
-		var content = panel.querySelector( ':scope > .components-tab-panel__tab-content' );
-		var tab = tabs.querySelector( '.esm-global-tab' );
+		if ( ! header ) {
+			header = root.firstElementChild;
+		}
+
+		var tab = root.querySelector( '.esm-global-tab' );
+		if ( tabs && tab && tab.parentElement !== tabs ) {
+			tab.remove();
+			tab = null;
+		}
 		if ( ! tab ) {
 			tab = document.createElement( 'button' );
 			tab.type = 'button';
-			tab.className = 'components-button components-tab-panel__tabs-item esm-global-tab';
+			// Clone the Block tab's classes so Global looks
+			// native in both the old and new sidebar markup.
+			var blockTab = null;
+			if ( tabs ) {
+				nativeTabs( tabs ).forEach( function ( button ) {
+					if ( 'Block' === tabLabel( button ) ) {
+						blockTab = button;
+					}
+				} );
+			}
+			tab.className = blockTab
+				? blockTab.className.replace( /\bis-active\b/g, '' ).trim() + ' esm-global-tab'
+				: 'components-button esm-global-tab';
 			tab.setAttribute( 'role', 'tab' );
 			tab.textContent = 'Global';
 			tab.addEventListener( 'click', function () {
 				globalActive = true;
 				ensureTab();
 			} );
-			tabs.appendChild( tab );
-			// Clicking Page / Block returns to the native inspector.
-			tabs.querySelectorAll( 'button:not(.esm-global-tab)' ).forEach( function ( button ) {
+			if ( tabs ) {
+				// Right after Block.
+				if ( blockTab && blockTab.nextSibling ) {
+					tabs.insertBefore( tab, blockTab.nextSibling );
+				} else {
+					tabs.appendChild( tab );
+				}
+			} else if ( header ) {
+				// Fallback: own row under the sidebar header.
+				var row = document.createElement( 'div' );
+				row.className = 'esm-global-tab-row';
+				row.appendChild( tab );
+				if ( header.nextSibling ) {
+					root.insertBefore( row, header.nextSibling );
+				} else {
+					root.appendChild( row );
+				}
+			}
+		}
+		// Drop the fallback row once the real tablist is found.
+		if ( tabs ) {
+			root.querySelectorAll( '.esm-global-tab-row' ).forEach( function ( row ) {
+				row.remove();
+			} );
+		}
+		// Clicking Page / Block returns to the native inspector.
+		// Re-bind every pass: React may replace the buttons.
+		if ( tabs ) {
+			nativeTabs( tabs ).forEach( function ( button ) {
 				if ( button.dataset.esmGlobalBound ) {
 					return;
 				}
@@ -522,16 +638,21 @@
 				} );
 			} );
 		}
-		var container = panel.querySelector( ':scope > .esm-global-container' );
+
+		var container = root.querySelector( ':scope > .esm-global-container' );
 		if ( ! container ) {
 			container = document.createElement( 'div' );
 			container.className = 'esm-global-container';
-			if ( content && content.nextSibling ) {
-				panel.insertBefore( container, content.nextSibling );
+		}
+		var anchor = root.querySelector( '.esm-global-tab-row' ) || header;
+		if ( anchor && container.previousSibling !== anchor ) {
+			if ( anchor.nextSibling ) {
+				root.insertBefore( container, anchor.nextSibling );
 			} else {
-				panel.appendChild( container );
+				root.appendChild( container );
 			}
 		}
+
 		var selected = globalActive ? 'true' : 'false';
 		if ( tab.getAttribute( 'aria-selected' ) !== selected ) {
 			tab.setAttribute( 'aria-selected', selected );
@@ -539,9 +660,29 @@
 		if ( tab.classList.contains( 'is-active' ) !== globalActive ) {
 			tab.classList.toggle( 'is-active', globalActive );
 		}
-		if ( content && content.style.display !== ( globalActive ? 'none' : '' ) ) {
-			content.style.display = globalActive ? 'none' : '';
+		// While Global is open, visually deselect Page/Block
+		// (React restores them when they are clicked).
+		if ( globalActive && tabs ) {
+			nativeTabs( tabs ).forEach( function ( button ) {
+				if ( 'true' === button.getAttribute( 'aria-selected' ) ) {
+					button.setAttribute( 'aria-selected', 'false' );
+				}
+				button.classList.remove( 'is-active' );
+			} );
 		}
+		nativePanels( root ).forEach( function ( panel ) {
+			if ( globalActive ) {
+				if ( 'none' !== panel.style.display ) {
+					panel.style.display = 'none';
+					panel.dataset.esmGlobalHidden = '1';
+				}
+			} else if ( panel.dataset.esmGlobalHidden ) {
+				// Restore only panels we hid, once — never
+				// force the inactive native panel visible.
+				panel.style.display = '';
+				delete panel.dataset.esmGlobalHidden;
+			}
+		} );
 		if ( container.style.display !== ( globalActive ? '' : 'none' ) ) {
 			container.style.display = globalActive ? '' : 'none';
 		}

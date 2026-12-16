@@ -173,6 +173,13 @@ class FontSettingsTest extends TestCase {
 		$this->assertStringContainsString( 'Global Colors', $js );
 		$this->assertStringContainsString( 'Global Fonts', $js );
 		$this->assertStringContainsString( 'esm_global_settings_save', $js );
+		// Sidebar markup changed across WP versions: detection
+		// must cover the new Tabs component + a fallback row so
+		// the Global tab always shows after Block.
+		$this->assertStringContainsString( '.components-tabs__tablist', $js );
+		$this->assertStringContainsString( '[role="tablist"]', $js );
+		$this->assertStringContainsString( 'esm-global-tab-row', $js );
+		$this->assertStringContainsString( 'findInspectorTabs', $js );
 		$php = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Design/FontSettings.php' );
 		$this->assertStringContainsString( 'maybe_enqueue_global_settings', $php );
 		$this->assertStringContainsString( 'ajax_save_global_settings', $php );
