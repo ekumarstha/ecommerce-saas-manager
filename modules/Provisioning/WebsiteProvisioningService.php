@@ -118,6 +118,11 @@ class WebsiteProvisioningService {
 		// deleted so it never shows in the owner's dashboard.
 		add_action( 'wp_delete_site', array( $this, 'mark_network_deleted_store' ) );
 		add_action( 'template_redirect', array( $this, 'guard_preview_storefront' ), 1 );
+		// WooCommerce's default Coming soon design renders the
+		// public page; this exclusion lets the same visitors the
+		// Manager guard allows (owner/staff/Network Admin, signed
+		// preview link, WooCommerce private share link) preview.
+		add_filter( 'woocommerce_coming_soon_exclude', array( $this, 'exclude_from_coming_soon' ) );
 		// Shop Settings Site visibility sync (user directive
 		// 2026-12-15): Coming soon = Draft status, Live = Live
 		// status, whichever side the owner changes.
@@ -2659,7 +2664,91 @@ class WebsiteProvisioningService {
 			}
 		}
 		$token = isset( $_GET['saas_preview_token'] ) ? sanitize_text_field( wp_unslash( $_GET['saas_preview_token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- signed preview link.
-		return '' !== $token && ! empty( $store->id ) && $this->preview_token_is_valid( $store, $token );
+		if ( '' !== $token && ! empty( $store->id ) && $this->preview_token_is_valid( $store, $token ) ) {
+			return true;
+		}
+		// WooCommerce private share link (Shop Settings > Site
+		// visibility > "Share your site with a private link"):
+		// ?woo-share=<key> previews the Draft site, and the
+		// woo-share cookie WooCommerce sets keeps previewing
+		// while navigating. Turning the private link off, or
+		// regenerating the key, revokes both immediately.
+		return $this->woo_share_token_is_valid();
+	}
+
+	/**
+	 * Whether the request carries WooCommerce's private share
+	 * token (query string or persisted cookie) for this store.
+	 *
+	 * @return bool
+	 */
+	private function woo_share_token_is_valid() {
+		if ( 'yes' !== get_option( 'woocommerce_private_link', 'no' ) ) {
+			return false;
+		}
+		$share_key = (string) get_option( 'woocommerce_share_key', '' );
+		if ( '' === $share_key ) {
+			return false;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- private share link token.
+		$candidates = array();
+		if ( isset( $_GET['woo-share'] ) ) {
+			$candidates[] = sanitize_text_field( wp_unslash( $_GET['woo-share'] ) );
+		}
+		if ( isset( $_COOKIE['woo-share'] ) ) {
+			$candidates[] = sanitize_text_field( wp_unslash( $_COOKIE['woo-share'] ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		foreach ( $candidates as $candidate ) {
+			if ( '' !== $candidate && hash_equals( $share_key, $candidate ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Persist a valid ?woo-share= token as the 90-day cookie
+	 * (same name/lifetime WooCommerce uses) so preview keeps
+	 * working across pages, REST and AJAX after the first hit.
+	 */
+	private function persist_woo_share_cookie() {
+		if ( headers_sent() || ! isset( $_GET['woo-share'] ) || ! $this->woo_share_token_is_valid() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- private share link token.
+			return;
+		}
+		$token = sanitize_text_field( wp_unslash( $_GET['woo-share'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- private share link token.
+		if ( isset( $_COOKIE['woo-share'] ) && hash_equals( $token, sanitize_text_field( wp_unslash( $_COOKIE['woo-share'] ) ) ) ) {
+			return;
+		}
+		setcookie(
+			'woo-share',
+			$token,
+			array(
+				'expires'  => time() + 90 * DAY_IN_SECONDS,
+				'path'     => defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/',
+				'domain'   => defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '',
+				'secure'   => is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+		$_COOKIE['woo-share'] = $token;
+	}
+
+	/**
+	 * WooCommerce coming-soon exclusion: whoever may preview
+	 * the Draft site here also bypasses WooCommerce's default
+	 * Coming soon design.
+	 *
+	 * @param bool $excluded Excluded so far.
+	 * @return bool
+	 */
+	public function exclude_from_coming_soon( $excluded ) {
+		if ( $excluded || is_admin() ) {
+			return $excluded;
+		}
+		$store = $this->current_non_public_store();
+		return $store ? $this->visitor_can_preview( $store ) : $excluded;
 	}
 
 	/**
@@ -2675,6 +2764,13 @@ class WebsiteProvisioningService {
 
 	/**
 	 * Coming-soon gate for preview/suspended/archived stores.
+	 *
+	 * With a valid share/preview token (or owner/staff/Network
+	 * Admin login) the Draft site previews normally. Everyone
+	 * else is redirected to the site home, where the default
+	 * Coming soon design shows — WooCommerce's own coming-soon
+	 * template when it covers the whole site, else the Manager
+	 * default design below. Draft content never renders.
 	 */
 	public function guard_preview_storefront() {
 		if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
@@ -2686,14 +2782,90 @@ class WebsiteProvisioningService {
 		}
 		$this->prevent_non_public_caching();
 		if ( $this->visitor_can_preview( $store ) ) {
+			$this->persist_woo_share_cookie();
 			return;
 		}
+		// Redirect every Draft URL to the coming-soon page
+		// (site home), dropping any invalid share token.
+		$home_path    = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
+		$request_path = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path only, compared below.
+		if ( untrailingslashit( $request_path ) !== untrailingslashit( $home_path ) ) {
+			wp_safe_redirect( home_url( '/' ), 302 );
+			exit;
+		}
+		// WooCommerce default Coming soon design: when coming
+		// soon covers the whole site, its template_include
+		// handler renders the (Editor-customisable) default
+		// template — let it. The exclusion filter above keeps
+		// preview visitors out of it.
+		if ( class_exists( 'WooCommerce' )
+			&& 'yes' === get_option( 'woocommerce_coming_soon', 'no' )
+			&& 'yes' !== get_option( 'woocommerce_store_pages_only', 'no' ) ) {
+			return;
+		}
+		$this->render_default_coming_soon( $store );
+	}
+
+	/**
+	 * Manager default Coming soon design, used when
+	 * WooCommerce's coming-soon template does not cover the
+	 * whole Draft site (store-pages-only, feature off, or
+	 * WooCommerce inactive). Self-contained, no theme needed.
+	 *
+	 * @param object $store Store row.
+	 */
+	private function render_default_coming_soon( $store ) {
 		status_header( 503 );
-		wp_die(
-			esc_html__( 'This website is coming soon. Please check back shortly.', 'ecommerce-saas-manager' ),
-			esc_html( $store->name ),
-			array( 'response' => 503 )
-		);
+		header( 'Retry-After: 3600' );
+		header( 'Content-Type: text/html; charset=UTF-8' );
+		$name    = $store && ! empty( $store->name ) ? (string) $store->name : get_bloginfo( 'name' );
+		$tagline = (string) get_bloginfo( 'description' );
+		$logo    = '';
+		$logo_id = (int) get_theme_mod( 'custom_logo' );
+		if ( $logo_id ) {
+			$logo = (string) wp_get_attachment_image_url( $logo_id, 'medium' );
+		}
+		if ( '' === $logo && function_exists( 'get_site_icon_url' ) ) {
+			$logo = (string) get_site_icon_url( 128 );
+		}
+		?>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+<meta charset="<?php bloginfo( 'charset' ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title><?php echo esc_html( sprintf( __( '%s — Coming Soon', 'ecommerce-saas-manager' ), $name ) ); ?></title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(135deg,#09285d 0%,#0866f5 100%);color:#102344}
+.esm-coming-card{background:#fff;border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.28);max-width:560px;width:100%;padding:48px 40px;text-align:center}
+.esm-coming-logo{max-width:200px;max-height:90px;object-fit:contain;margin:0 auto 20px;display:block}
+.esm-coming-badge{display:inline-block;background:#fff3d6;color:#8a5a00;font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;border-radius:999px;padding:6px 14px;margin-bottom:18px}
+.esm-coming-card h1{margin:0 0 12px;font-size:40px;line-height:1.1;color:#09285d}
+.esm-coming-store{margin:0 0 8px;font-size:20px;font-weight:700}
+.esm-coming-card p{margin:0 auto 14px;color:#4b5b78;font-size:16px;line-height:1.6;max-width:430px}
+.esm-coming-powered{margin-top:28px;font-size:13px;color:#7a879e}.esm-coming-powered a{color:#0866f5;text-decoration:none;font-weight:600}
+@media(max-width:560px){.esm-coming-card{padding:36px 24px}.esm-coming-card h1{font-size:32px}}
+</style>
+</head>
+<body>
+<main class="esm-coming-card">
+<?php if ( '' !== $logo ) : ?>
+<img class="esm-coming-logo" src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( $name ); ?>">
+<?php endif; ?>
+<span class="esm-coming-badge"><?php esc_html_e( 'Coming Soon', 'ecommerce-saas-manager' ); ?></span>
+<h1><?php esc_html_e( 'Coming Soon', 'ecommerce-saas-manager' ); ?></h1>
+<p class="esm-coming-store"><?php echo esc_html( $name ); ?></p>
+<?php if ( '' !== $tagline ) : ?>
+<p><?php echo esc_html( $tagline ); ?></p>
+<?php endif; ?>
+<p><?php esc_html_e( 'This website is getting ready. Please check back shortly.', 'ecommerce-saas-manager' ); ?></p>
+<p class="esm-coming-powered"><?php echo wp_kses_post( sprintf( __( 'Powered by %s', 'ecommerce-saas-manager' ), '<a href="https://shopeyai.com/">Shopeyai.com</a>' ) ); ?></p>
+</main>
+</body>
+</html>
+		<?php
+		exit;
 	}
 
 	/**
