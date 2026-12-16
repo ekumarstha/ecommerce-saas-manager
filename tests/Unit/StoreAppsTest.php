@@ -15,7 +15,7 @@ class StoreAppsTest extends TestCase {
 
 	public function test_catalog_has_named_apps() {
 		$catalog = StoreApps::catalog();
-		foreach ( array( 'google-merchant', 'quickbooks', 'product-customizer', 'product-import', 'shop-inline-editor', 'newsletter', 'contact-form' ) as $key ) {
+		foreach ( array( 'google-merchant', 'quickbooks', 'product-customizer', 'product-import', 'shop-inline-editor', 'newsletter', 'contact-form', 'seo' ) as $key ) {
 			$this->assertArrayHasKey( $key, $catalog );
 			$this->assertNotSame( '', $catalog[ $key ]['name'] );
 			$this->assertNotSame( '', $catalog[ $key ]['open'] );
@@ -90,6 +90,8 @@ class StoreAppsTest extends TestCase {
 		// Contact Form is a separate network plugin app (CRM Leads).
 		$this->assertSame( 'shopeyai-contact-form/shopeyai-contact-form.php', $catalog['contact-form']['plugin'] );
 		$this->assertSame( 'admin.php?page=esm-crm-leads', $catalog['contact-form']['open'] );
+		$this->assertSame( 'shopeyai-seo/shopeyai-seo.php', $catalog['seo']['plugin'] );
+		$this->assertSame( 'admin.php?page=esm-seo', $catalog['seo']['open'] );
 		$this->assertSame( 'builtin', StoreApps::activation_level_for( false, false, false, true ) );
 		$this->assertTrue( StoreApps::can_deactivate_level( 'builtin' ) );
 		// Network-activated: owner cannot deactivate.

@@ -3,7 +3,8 @@
  * Store Apps (v1.20.172): Appearance > Apps (right under
  * Themes) lists the platform apps a store owner can use —
  * Google Merchant, QuickBooks Sync, Product Customizer,
- * Product Import, Shop Inline Editor, Newsletter, Contact Form.
+ * Product Import, Shop Inline Editor, Newsletter, Contact Form,
+ * SEO (v1.20.181).
  *
  * The network admin decides per app (System Manager >
  * Settings > Apps tab): allowed for store owners or hidden,
@@ -133,6 +134,15 @@ final class StoreApps {
 				'plugin' => 'shopeyai-contact-form/shopeyai-contact-form.php',
 				'open'   => 'admin.php?page=esm-crm-leads',
 				'pages'  => array( 'esm-crm-leads' ),
+			),
+			'seo'             => array(
+				'name'   => 'SEO',
+				'desc'   => 'Built-in SEO for your store: SEO titles and meta descriptions, social cards, schema and an XML sitemap for Google — no extra SEO plugin needed.',
+				'features' => array( 'SEO title and description for every page and product', 'XML sitemap with products and categories', 'Schema and social share cards for Google and Facebook' ),
+				'icon'   => 'dashicons-chart-line',
+				'plugin' => 'shopeyai-seo/shopeyai-seo.php',
+				'open'   => 'admin.php?page=esm-seo',
+				'pages'  => array( 'esm-seo' ),
 			),
 			'newsletter'      => array(
 				'name'   => 'Newsletter',
@@ -332,6 +342,7 @@ final class StoreApps {
 		add_filter( 'ssie_inline_editor_enabled', array( $this, 'filter_inline_editor_enabled' ) );
 		add_filter( 'esm_newsletter_app_enabled', array( $this, 'filter_newsletter_enabled' ) );
 		add_filter( 'esm_contact_app_enabled', array( $this, 'filter_contact_enabled' ) );
+		add_filter( 'esm_seo_app_enabled', array( $this, 'filter_seo_enabled' ) );
 	}
 
 	/**
@@ -374,6 +385,22 @@ final class StoreApps {
 		}
 		$gated = $this->gated_apps();
 		return empty( $gated['contact-form'] );
+	}
+
+	/**
+	 * SEO output only while its app is usable here. Demo
+	 * and Draft sites stay noindex inside the SEO plugin
+	 * itself, whatever this filter says.
+	 *
+	 * @param bool $enabled Incoming value.
+	 * @return bool
+	 */
+	public function filter_seo_enabled( $enabled ) {
+		if ( ! $enabled || ! $this->is_store() ) {
+			return $enabled;
+		}
+		$gated = $this->gated_apps();
+		return empty( $gated['seo'] );
 	}
 
 	/**
