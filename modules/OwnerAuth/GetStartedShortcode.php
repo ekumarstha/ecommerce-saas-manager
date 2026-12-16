@@ -96,8 +96,8 @@ class GetStartedShortcode {
 			return $classes;
 		} );
 		add_action( 'wp_head', static function () {
-			// No page title, full width, no top/bottom padding (v1.20.121).
-			echo '<style>.esm-get-started-page .page-header{display:none!important}.esm-get-started-page .page-wrap{padding:0!important}.esm-get-started-page .page-wrap>.container{width:100%!important;max-width:none!important}.esm-get-started-page .entry-content>p{margin:0!important}</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
+			// No page title, inside content wrapper, no top/bottom padding (v1.20.122).
+			echo '<style>.esm-get-started-page .page-header{display:none!important}.esm-get-started-page .page-wrap{padding:0!important}.esm-get-started-page .entry-content>p{margin:0!important}</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
 		} );
 	}
 
