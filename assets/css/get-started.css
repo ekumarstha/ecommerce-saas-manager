@@ -544,7 +544,7 @@
 @media(max-width:640px){.esm-gs-notice-actions .esm-gs-btn{flex:1}}
 
 /* Public Get Started page only (body class): inside the theme
-   content wrapper, flush top/bottom. Dashboard-embedded wizard
+   content wrapper, margin above/below (footer not touched). Dashboard-embedded wizard
    (.esm-gs-embedded, no body class) is unchanged. */
 body.esm-get-started-page .esm-gs {
 	width: 100%;
