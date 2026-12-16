@@ -118,6 +118,13 @@ class WebsiteProvisioningService {
 		// deleted so it never shows in the owner's dashboard.
 		add_action( 'wp_delete_site', array( $this, 'mark_network_deleted_store' ) );
 		add_action( 'template_redirect', array( $this, 'guard_preview_storefront' ), 1 );
+		// Draft/preview sites stay hidden on every public surface,
+		// not only the HTML storefront: REST (WP + Woo Store API),
+		// admin-ajax and XML-RPC get the same owner/admin-only gate.
+		// Default (published/active/trial) stores stay public.
+		add_filter( 'rest_pre_dispatch', array( $this, 'block_non_public_rest' ), 1, 3 );
+		add_action( 'admin_init', array( $this, 'guard_non_public_ajax' ), 1 );
+		add_filter( 'xmlrpc_enabled', array( $this, 'filter_xmlrpc_enabled' ) );
 		add_filter( 'wp_robots', array( $this, 'filter_robots' ) );
 		add_filter( 'woocommerce_is_purchasable', array( $this, 'filter_purchasable' ), 20, 2 );
 		add_action( 'woocommerce_checkout_process', array( $this, 'block_preview_checkout' ) );
@@ -1858,6 +1865,7 @@ class WebsiteProvisioningService {
 				'last_activity_at' => gmdate( 'Y-m-d H:i:s' ),
 			)
 		);
+		$this->purge_blog_page_cache( (int) $store->blog_id );
 		if ( $this->logger ) {
 			$this->logger->audit( 'website.published', 'Website published.', array( 'store_id' => (int) $store->id ), (int) $store->blog_id );
 		}
@@ -1891,6 +1899,7 @@ class WebsiteProvisioningService {
 			}
 		}
 		$this->repository->update_store( (int) $store->id, array( 'status' => 'preview' ) );
+		$this->purge_blog_page_cache( (int) $store->blog_id );
 		return $this->format_store( $this->repository->get_store( $store_id ) );
 	}
 
@@ -1947,6 +1956,68 @@ class WebsiteProvisioningService {
 		// the owner = admin delete, hide it.
 		$by = isset( $metadata['soft_deleted_by'] ) ? (int) $metadata['soft_deleted_by'] : 0;
 		return $by > 0 && $by !== (int) $owner_id;
+	}
+
+	/**
+	 * Whether a store is public/live (pure).
+	 *
+	 * Default stores are public: published, active and trial
+	 * stores (and a site with no store record / no status yet)
+	 * stay live for everyone — they are never made Draft by
+	 * default. Only a site the owner/admin moved to Draft
+	 * (preview/draft status, soft-delete marker, or the site's
+	 * own preview/soft-deleted options) and other non-live
+	 * states (provisioning, suspended, archived, failed,
+	 * deleted) are hidden from the public; the owner, store
+	 * staff and Network Admin can still view them logged in.
+	 *
+	 * @param string $status Store row status.
+	 * @param array  $metadata Store metadata.
+	 * @param string $site_status Site option status mirror.
+	 * @param string $soft_deleted_at Site option soft-delete marker.
+	 * @return bool
+	 */
+	public static function store_is_public( $status, $metadata = array(), $site_status = '', $soft_deleted_at = '' ) {
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( ! empty( $metadata['soft_deleted_at'] )
+			|| ! empty( $metadata['network_deleted_at'] )
+			|| ! empty( $metadata['admin_deleted_at'] )
+			|| '' !== trim( (string) $soft_deleted_at ) ) {
+			return false;
+		}
+		$site_status = strtolower( trim( (string) $site_status ) );
+		if ( in_array( $site_status, array( 'preview', 'draft', 'provisioning', 'suspended', 'archived', 'failed', 'deleted' ), true ) ) {
+			return false;
+		}
+		$status = strtolower( trim( (string) $status ) );
+		if ( '' === $status ) {
+			// Default site with no lifecycle status: public.
+			return true;
+		}
+		return in_array( $status, array( 'published', 'active', 'trial' ), true );
+	}
+
+	/**
+	 * Purge a store blog's page cache after a live/Draft
+	 * transition, so a cached live homepage can never keep
+	 * serving a Draft site to the public (and vice versa).
+	 *
+	 * @param int $blog_id Blog ID.
+	 */
+	private function purge_blog_page_cache( $blog_id ) {
+		if ( ! $blog_id ) {
+			return;
+		}
+		switch_to_blog( (int) $blog_id );
+		try {
+			do_action( 'litespeed_purge_all' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed hook.
+			do_action( 'saas_purge_page_cache' );
+			if ( function_exists( 'wp_cache_flush' ) ) {
+				wp_cache_flush();
+			}
+		} finally {
+			restore_current_blog();
+		}
 	}
 
 	/**
@@ -2016,6 +2087,7 @@ class WebsiteProvisioningService {
 				'metadata_json' => wp_json_encode( $metadata ),
 			)
 		);
+		$this->purge_blog_page_cache( (int) $store->blog_id );
 		if ( $this->logger ) {
 			$this->logger->audit( 'website.soft_deleted', 'Website soft-deleted to Draft (backend kept).', array( 'store_id' => (int) $store_id ), $store->blog_id ? (int) $store->blog_id : 0 );
 		}
@@ -2086,7 +2158,7 @@ class WebsiteProvisioningService {
 		if ( $store->blog_id ) {
 			switch_to_blog( (int) $store->blog_id );
 			try {
-				update_option( 'blog_public', in_array( $status, array( 'published', 'active' ), true ) ? 1 : 0 );
+				update_option( 'blog_public', in_array( $status, array( 'published', 'active', 'trial' ), true ) ? 1 : 0 );
 				update_option( 'ecommerce_saas_manager_store_status', $status );
 				delete_option( 'ecommerce_saas_manager_soft_deleted_at' );
 				if ( function_exists( 'wp_cache_flush' ) ) {
@@ -2104,6 +2176,7 @@ class WebsiteProvisioningService {
 				'last_activity_at' => gmdate( 'Y-m-d H:i:s' ),
 			)
 		);
+		$this->purge_blog_page_cache( (int) $store->blog_id );
 		if ( $this->logger ) {
 			$this->logger->audit( 'website.restored', 'Soft-deleted website restored live.', array( 'store_id' => (int) $store_id, 'status' => $status ), $store->blog_id ? (int) $store->blog_id : 0 );
 		}
@@ -2255,9 +2328,24 @@ class WebsiteProvisioningService {
 		if ( ! is_multisite() || is_main_site() ) {
 			return null;
 		}
-		$store = $this->repository->get_store_by_blog_id( get_current_blog_id() );
-		if ( ! $store || 'published' === $store->status || 'active' === $store->status ) {
+		$store       = $this->repository->get_store_by_blog_id( get_current_blog_id() );
+		$metadata    = $store ? json_decode( (string) ( $store->metadata_json ?? '' ), true ) : array();
+		$site_status = (string) get_option( 'ecommerce_saas_manager_store_status', '' );
+		$soft_at     = (string) get_option( 'ecommerce_saas_manager_soft_deleted_at', '' );
+		if ( self::store_is_public( $store ? (string) $store->status : '', is_array( $metadata ) ? $metadata : array(), $site_status, $soft_at ) ) {
+			// Default/live store: public for everyone.
 			return null;
+		}
+		if ( ! $store ) {
+			// Draft marker on the site itself, no store row:
+			// still hidden from the public.
+			$store = (object) array(
+				'id'       => 0,
+				'blog_id'  => get_current_blog_id(),
+				'owner_id' => 0,
+				'name'     => get_bloginfo( 'name' ),
+				'status'   => '' !== $site_status ? $site_status : 'preview',
+			);
 		}
 		return $store;
 	}
@@ -2269,14 +2357,38 @@ class WebsiteProvisioningService {
 	 * @return bool
 	 */
 	private function visitor_can_preview( $store ) {
+		// Network Admin / platform admin login: always.
 		if ( is_super_admin() || $this->capabilities->can_manage_platform() ) {
 			return true;
 		}
-		if ( get_current_user_id() > 0 && (int) $store->owner_id === get_current_user_id() ) {
-			return true;
+		$user_id = get_current_user_id();
+		if ( $user_id > 0 ) {
+			// Store owner login: always.
+			if ( (int) $store->owner_id === $user_id ) {
+				return true;
+			}
+			// Store staff login (shop manager / editor / admin
+			// of this store). Customers and other logged-in
+			// users do not count.
+			if ( function_exists( 'is_user_member_of_blog' )
+				&& is_user_member_of_blog( $user_id, get_current_blog_id() )
+				&& current_user_can( 'edit_posts' ) ) {
+				return true;
+			}
 		}
 		$token = isset( $_GET['saas_preview_token'] ) ? sanitize_text_field( wp_unslash( $_GET['saas_preview_token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- signed preview link.
-		return '' !== $token && $this->preview_token_is_valid( $store, $token );
+		return '' !== $token && ! empty( $store->id ) && $this->preview_token_is_valid( $store, $token );
+	}
+
+	/**
+	 * Never let a Draft/preview page be page-cached: an owner
+	 * preview must not become a cached public page.
+	 */
+	private function prevent_non_public_caching() {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- page-cache convention.
+		}
+		nocache_headers();
 	}
 
 	/**
@@ -2287,16 +2399,79 @@ class WebsiteProvisioningService {
 			return;
 		}
 		$store = $this->current_non_public_store();
+		if ( ! $store ) {
+			return;
+		}
+		$this->prevent_non_public_caching();
+		if ( $this->visitor_can_preview( $store ) ) {
+			return;
+		}
+		status_header( 503 );
+		wp_die(
+			esc_html__( 'This website is coming soon. Please check back shortly.', 'ecommerce-saas-manager' ),
+			esc_html( $store->name ),
+			array( 'response' => 503 )
+		);
+	}
+
+	/**
+	 * Draft/preview gate for REST: WP REST and the WooCommerce
+	 * Store API must not expose a Draft site's pages/products
+	 * to the public. Owner/staff/Network Admin (authenticated)
+	 * and signed preview links still work.
+	 *
+	 * @param mixed $result Dispatch result so far.
+	 * @param mixed $server REST server.
+	 * @param mixed $request REST request.
+	 * @return mixed
+	 */
+	public function block_non_public_rest( $result, $server = null, $request = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature.
+		if ( null !== $result ) {
+			return $result;
+		}
+		$store = $this->current_non_public_store();
+		if ( ! $store || $this->visitor_can_preview( $store ) ) {
+			return $result;
+		}
+		return new \WP_Error(
+			'esm_site_not_live',
+			__( 'This website is not live yet.', 'ecommerce-saas-manager' ),
+			array( 'status' => 503 )
+		);
+	}
+
+	/**
+	 * Draft/preview gate for admin-ajax public actions.
+	 */
+	public function guard_non_public_ajax() {
+		if ( ! wp_doing_ajax() ) {
+			return;
+		}
+		$store = $this->current_non_public_store();
 		if ( ! $store || $this->visitor_can_preview( $store ) ) {
 			return;
 		}
 		status_header( 503 );
 		nocache_headers();
 		wp_die(
-			esc_html__( 'This website is coming soon. Please check back shortly.', 'ecommerce-saas-manager' ),
+			esc_html__( 'This website is not live yet.', 'ecommerce-saas-manager' ),
 			esc_html( $store->name ),
 			array( 'response' => 503 )
 		);
+	}
+
+	/**
+	 * Draft/preview gate for XML-RPC.
+	 *
+	 * @param bool $enabled Whether XML-RPC is enabled.
+	 * @return bool
+	 */
+	public function filter_xmlrpc_enabled( $enabled ) {
+		$store = $this->current_non_public_store();
+		if ( $store && ! $this->visitor_can_preview( $store ) ) {
+			return false;
+		}
+		return $enabled;
 	}
 
 	/**
