@@ -26,6 +26,7 @@ use EcommerceSaasManager\Modules\Dashboard\StoreAnalyticsAdminPage;
 use EcommerceSaasManager\Modules\Dashboard\StoreDashboardWidgets;
 use EcommerceSaasManager\Modules\Dashboard\StoreOwnerPermissions;
 use EcommerceSaasManager\Modules\Design\ColorPatterns;
+use EcommerceSaasManager\Modules\Apps\StoreApps;
 use EcommerceSaasManager\Modules\Design\FontSettings;
 use EcommerceSaasManager\Modules\Email\BillingNotifier;
 use EcommerceSaasManager\Modules\Email\EmailWrapper;
@@ -660,6 +661,12 @@ final class Plugin {
 		// Gutenberg page (block) editor.
 		$font_settings = new FontSettings();
 		$font_settings->register();
+		// Store Apps (v1.20.172): Appearance > Apps under
+		// Themes; network admin allows/hides each app and
+		// sets free or monthly price (Settings > Apps tab);
+		// paid apps subscribe by Stripe monthly Checkout.
+		$store_apps = new StoreApps( $this->stripe_settings, new StripeClient( $this->stripe_settings, $this->logger ) );
+		$store_apps->register();
 		// Help & Support (v1.20.97): store contact form (info
 		// left, form right) saves requests + emails support;
 		// Network System Manager > Help Requests lists them

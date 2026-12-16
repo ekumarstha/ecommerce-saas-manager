@@ -46,7 +46,7 @@ class PlatformAdminPages {
 		$settings_tab = '';
 		if ( 'saas-settings' === $slug ) {
 			$requested = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant', 'quickbooks' ), true ) ? $requested : 'general';
+			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant', 'quickbooks', 'apps' ), true ) ? $requested : 'general';
 			if ( 'payments' === $settings_tab ) {
 				$slug = 'saas-payments-settings';
 			} elseif ( 'email-smtp' === $settings_tab ) {
@@ -61,6 +61,8 @@ class PlatformAdminPages {
 				$slug = 'saas-google-merchant';
 			} elseif ( 'quickbooks' === $settings_tab ) {
 				$slug = 'saas-quickbooks';
+			} elseif ( 'apps' === $settings_tab ) {
+				$slug = 'saas-apps-settings';
 			}
 		}
 
@@ -79,6 +81,7 @@ class PlatformAdminPages {
 				'cloud-r2'        => 'Cloud R2',
 				'google-merchant' => 'Google Merchant',
 				'quickbooks'      => 'QuickBooks',
+				'apps'            => 'Apps',
 			);
 			echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Settings tabs', 'ecommerce-saas-manager' ) . '">';
 			foreach ( $tabs as $tab_key => $tab_label ) {
@@ -141,6 +144,19 @@ class PlatformAdminPages {
 				do_action( 'esm_settings_quickbooks_tab' );
 			} else {
 				echo '<p>' . esc_html__( 'Activate the Shopeyai QuickBooks Sync plugin to manage platform QuickBooks keys here.', 'ecommerce-saas-manager' ) . '</p>';
+			}
+			echo '</div>';
+			return;
+		}
+
+		if ( 'saas-apps-settings' === $slug ) {
+			// Apps tab (v1.20.172): allow/hide each store app
+			// and set free or monthly price; rendered by the
+			// StoreApps module via hook.
+			if ( has_action( 'esm_settings_apps_tab' ) ) {
+				do_action( 'esm_settings_apps_tab' );
+			} else {
+				echo '<p>' . esc_html__( 'Apps settings are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
 			}
 			echo '</div>';
 			return;
