@@ -21,11 +21,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class PlanCatalog {
 
-	/** 6 months free trial for new customers (no permanent free plan). */
-	const TRIAL_DAYS = 180;
+	/** 1 month free trial for new customers (no permanent free plan). */
+	const TRIAL_DAYS = 30;
 
 	/** Catalog revision; bump to re-sync existing plan rows once. */
-	const CATALOG_VERSION = '2026-12-15-plans-v2';
+	const CATALOG_VERSION = '2026-12-15-plans-v3';
 
 	/**
 	 * Billing cycles a plan price can use (spec section 11).
@@ -169,7 +169,7 @@ class PlanCatalog {
 	/**
 	 * The four plans (2026-12-15 pricing): Starter $14.99/mo,
 	 * Professional $29.99/mo, Business $79.99/mo, Enterprise custom
-	 * pricing. 6 months (180 days) free trial for new customers, no
+	 * pricing. 1 month (30 days) free trial for new customers, no
 	 * permanent free plan, no payment/card required during trial and
 	 * no automatic charge without customer authorization
 	 * (trial_card_required=0, auto_renew=0). Product limits count
@@ -212,7 +212,7 @@ class PlanCatalog {
 			array(
 				'name'              => 'Starter',
 				'slug'              => 'starter',
-				'short_description' => __( '1 online store, 500 Product SKUs, basic templates. 6 months free trial.', 'ecommerce-saas-manager' ),
+				'short_description' => __( '1 online store, 500 Product SKUs, basic templates. 1 month free trial.', 'ecommerce-saas-manager' ),
 				'description'       => __( "1 Online Store\n500 Product SKUs\nBasic Website Templates\nCustom Domain\nWebsite Hosting & SSL\nPayment Gateway Integration\nInventory Management\nBasic SEO Tools\nSales Analytics\nEmail Support", 'ecommerce-saas-manager' ),
 				'display_order'     => 10,
 				'is_recommended'    => 0,
@@ -235,7 +235,7 @@ class PlanCatalog {
 			array(
 				'name'              => 'Professional',
 				'slug'              => 'professional',
-				'short_description' => __( '1 online store, 5,000 Product SKUs, premium templates and AI Website Builder. 6 months free trial.', 'ecommerce-saas-manager' ),
+				'short_description' => __( '1 online store, 5,000 Product SKUs, premium templates and AI Website Builder. 1 month free trial.', 'ecommerce-saas-manager' ),
 				'description'       => __( "1 Online Store\n5,000 Product SKUs\nPremium Website Templates\nAI Website Builder\nCustom Domain\nAdvanced SEO Tools\nInventory Management\nDiscount & Coupon Management\nAbandoned Cart Recovery\nMarketing Integrations\nAdvanced Sales Analytics\nPriority Support", 'ecommerce-saas-manager' ),
 				'display_order'     => 20,
 				'is_recommended'    => 1,
@@ -258,7 +258,7 @@ class PlanCatalog {
 			array(
 				'name'              => 'Business',
 				'slug'              => 'business',
-				'short_description' => __( '1 online store, 25,000 Product SKUs, everything in Professional plus API access. 6 months free trial.', 'ecommerce-saas-manager' ),
+				'short_description' => __( '1 online store, 25,000 Product SKUs, everything in Professional plus API access. 1 month free trial.', 'ecommerce-saas-manager' ),
 				'description'       => __( "1 Online Store\n25,000 Product SKUs\nEverything in Professional\nMultiple Staff Accounts\nAdvanced Reports\nAPI Access\nBulk Product Import & Export\nAdvanced Shipping Rules\nMulti-Currency Support\nAdvanced Marketing Tools\nPriority Support", 'ecommerce-saas-manager' ),
 				'display_order'     => 30,
 				'is_recommended'    => 0,

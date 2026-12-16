@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Login Layout
  * Description: Shopeyai wp-admin login at /manage/ (direct wp-login.php and logged-out wp-admin redirect to the home page) with left information / right form split layout for the main site and every store. Install in wp-content/mu-plugins/ so it always loads and WordPress/plugin/theme updates can never override it.
- * Version: 1.3.4
+ * Version: 1.3.5
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -361,7 +361,7 @@ function shopeyai_login_layout_info() {
 			'sub'      => __( 'Sign in to manage your online store — design, products, orders and all.', 'shopeyai-login-layout' ),
 			'benefits' => array(
 				__( 'Ready-made design for your business category', 'shopeyai-login-layout' ),
-				__( '6 months free trial — no permanent free plan', 'shopeyai-login-layout' ),
+				__( '1 month free trial — no permanent free plan', 'shopeyai-login-layout' ),
 				__( 'No coding, no plugins to install, no hosting to manage', 'shopeyai-login-layout' ),
 				__( 'Edit everything yourself with the visual builder', 'shopeyai-login-layout' ),
 			),

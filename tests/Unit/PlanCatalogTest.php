@@ -36,13 +36,13 @@ class PlanCatalogTest extends TestCase {
 		// Enterprise is custom pricing: no self-serve price rows.
 		$this->assertSame( array(), $plans['enterprise']['prices'] );
 
-		// 6 months free trial, no payment/card, no automatic charge,
+		// 1 month free trial, no payment/card, no automatic charge,
 		// and no permanent free plan on any plan.
 		foreach ( array( 'starter', 'professional', 'business' ) as $slug ) {
 			foreach ( array( 'monthly', 'yearly' ) as $cycle ) {
 				$price = $plans[ $slug ]['prices'][ $cycle ];
 				$this->assertSame( 1, $price['trial_enabled'] );
-				$this->assertSame( 180, $price['trial_days'] );
+				$this->assertSame( 30, $price['trial_days'] );
 				$this->assertSame( 0, $price['trial_card_required'] );
 				$this->assertSame( 0, $price['auto_renew'] );
 			}
@@ -136,7 +136,7 @@ class PlanCatalogTest extends TestCase {
 
 	public function test_subscribe_area_shows_trial_policy(): void {
 		$dash = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Dashboard/OwnerDashboardShortcode.php' );
-		$this->assertStringContainsString( '6 months free trial for new customers', $dash );
+		$this->assertStringContainsString( '1 month free trial for new customers', $dash );
 		$this->assertStringContainsString( 'no permanent free plan', $dash );
 		$this->assertStringContainsString( 'Each product or variant SKU counts as one Product SKU', $dash );
 	}

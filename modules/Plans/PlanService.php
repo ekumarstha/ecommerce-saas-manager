@@ -474,7 +474,7 @@ class PlanService {
 	 * One-time sync of PlanCatalog::default_plans() into existing
 	 * plan rows when CATALOG_VERSION changes. Updates name,
 	 * descriptions, display order, monthly/yearly prices, trial
-	 * (6 months, no card, no auto-charge), limits and features for
+	 * (1 month, no card, no auto-charge), limits and features for
 	 * the four catalog slugs; removes any permanent "free" price
 	 * row (no permanent free plan) and all Enterprise self-serve
 	 * prices (custom pricing). Other admin-configured billing

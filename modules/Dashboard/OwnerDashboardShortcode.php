@@ -1324,7 +1324,7 @@ class OwnerDashboardShortcode {
 				) ); ?></p>
 			<?php endif; ?>
 			<p class="esm-dash-muted"><?php esc_html_e( 'Switch anytime: downgrading saves your remaining money as credit for the next renewal; upgrading only asks the extra amount for the remaining time, paid securely by Stripe.', 'ecommerce-saas-manager' ); ?></p>
-			<p class="esm-dash-muted"><?php esc_html_e( '6 months free trial for new customers — no permanent free plan. No payment required during the trial, and no automatic charge without your authorization. Upgrade or downgrade anytime. Each product or variant SKU counts as one Product SKU.', 'ecommerce-saas-manager' ); ?></p>
+			<p class="esm-dash-muted"><?php esc_html_e( '1 month free trial for new customers — no permanent free plan. No payment required during the trial, and no automatic charge without your authorization. Upgrade or downgrade anytime. Each product or variant SKU counts as one Product SKU.', 'ecommerce-saas-manager' ); ?></p>
 			<div class="esm-renew-toggle" role="tablist" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
 				<button type="button" class="<?php echo 'monthly' === $cycle ? 'is-active' : ''; ?>" data-esm-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
 				<button type="button" class="<?php echo 'yearly' === $cycle ? 'is-active' : ''; ?>" data-esm-cycle="yearly"><?php esc_html_e( 'Yearly', 'ecommerce-saas-manager' ); ?></button>
@@ -1348,7 +1348,7 @@ class OwnerDashboardShortcode {
 								<span class="esm-renew-price" data-esm-price="<?php echo esc_attr( $price_cycle ); ?>" data-amount="<?php echo esc_attr( $amount ); ?>" data-currency="<?php echo esc_attr( $row->currency ); ?>"<?php echo $price_cycle === $cycle ? '' : ' hidden'; ?>>
 									<?php echo esc_html( $this->money( $amount, $row->currency ) ); ?><small>/<?php echo esc_html( 'monthly' === $price_cycle ? __( 'month', 'ecommerce-saas-manager' ) : __( 'year', 'ecommerce-saas-manager' ) ); ?></small>
 									<?php if ( ! empty( $row->trial_enabled ) && (int) $row->trial_days > 0 ) : ?>
-										<small class="esm-renew-trial"><?php echo esc_html( 180 === (int) $row->trial_days ? __( '6 months free trial for new plans', 'ecommerce-saas-manager' ) : sprintf( __( '%d-day free trial for new plans', 'ecommerce-saas-manager' ), (int) $row->trial_days ) ); ?></small>
+										<small class="esm-renew-trial"><?php echo esc_html( 30 === (int) $row->trial_days ? __( '1 month free trial for new plans', 'ecommerce-saas-manager' ) : sprintf( __( '%d-day free trial for new plans', 'ecommerce-saas-manager' ), (int) $row->trial_days ) ); ?></small>
 									<?php endif; ?>
 									<?php if ( $raw_sub ) : $taxed = ! empty( $row->tax_inclusive ) ? $amount : round( $amount + $amount * (float) $row->tax_rate / 100, 2 ); $quote = SubscriptionService::switch_quote( $raw_sub, (int) $plan->id, $price_cycle, $taxed ); ?>
 									<small class="esm-renew-quote" data-esm-quote="<?php echo esc_attr( $price_cycle ); ?>" data-due="<?php echo esc_attr( $quote['due_now'] ); ?>" data-credit="<?php echo esc_attr( $quote['new_credit_balance'] ); ?>">

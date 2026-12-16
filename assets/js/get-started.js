@@ -60,7 +60,7 @@
 		marketing_integrations: 'Marketing Integrations'
 	};
 	function trialLabel(days) {
-		return Number(days) === 180 ? '6 months free trial' : days + '-day free trial';
+		return Number(days) === 30 ? '1 month free trial' : days + '-day free trial';
 	}
 
 	function esc(value) {
@@ -696,7 +696,7 @@
 				'<p class="esm-gs-start-title">How do you want to start?</p>' +
 				'<div class="esm-gs-start-options">' +
 				'<button type="button" class="esm-gs-start-option' + (state.startMode === 'trial' ? ' is-selected' : '') + '" data-gs-start="trial" aria-pressed="' + (state.startMode === 'trial') + '"' + (trialOk ? '' : ' disabled') + '>' +
-				'<strong>Start free trial</strong><small>' + (trialOk ? (Number(price.trialDays) === 180 ? '6 months free' : price.trialDays + ' days free') + ' · No payment or card needed' : (trialCapped ? 'Max ' + (addContext.trial_limit || 3) + ' trial websites used' : (price ? 'No free trial on this plan' : 'Custom pricing — contact us'))) + '</small></button>' +
+				'<strong>Start free trial</strong><small>' + (trialOk ? (Number(price.trialDays) === 30 ? '1 month free' : price.trialDays + ' days free') + ' · No payment or card needed' : (trialCapped ? 'Max ' + (addContext.trial_limit || 3) + ' trial websites used' : (price ? 'No free trial on this plan' : 'Custom pricing — contact us'))) + '</small></button>' +
 				'<button type="button" class="esm-gs-start-option' + (state.startMode === 'paid' ? ' is-selected' : '') + '" data-gs-start="paid" aria-pressed="' + (state.startMode === 'paid') + '"' + (paidOk ? '' : ' disabled') + '>' +
 				'<strong>Pay now</strong><small>' + (paidOk ? 'Secure Stripe Checkout' + (stripe.mode === 'test' ? ' (test mode)' : '') : 'Online payment is not available yet') + '</small></button>' +
 				'</div>';
