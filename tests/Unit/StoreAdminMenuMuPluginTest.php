@@ -36,6 +36,7 @@ class StoreAdminMenuMuPluginTest extends TestCase {
 				'admin.php?page=wc-orders',
 				'edit.php?post_type=product',
 				'admin.php?page=esm-store-customers',
+				'esm-crm-leads',
 				'esm-store-analytics',
 				'esm-store-marketing',
 				'edit.php?post_type=shop_coupon',

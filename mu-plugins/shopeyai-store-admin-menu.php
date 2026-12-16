@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Store Admin Menu
  * Description: Grouped store-owner admin menu (Shop / Website / Administration) plus Shopeyai navy/blue/red admin colours. Install in wp-content/mu-plugins/ so it always loads and plugin/theme updates can never override it.
- * Version: 1.0.11
+ * Version: 1.0.12
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -13,8 +13,8 @@
  * Menu (store owners on store subsites only; super admins
  * and the main site keep the default menu):
  *   Dashboard
- *   SHOP MANAGEMENT: Orders, Products, Customers, Analytics,
- *     Marketing, Coupons, Shop Settings (WooCommerce Settings)
+ *   SHOP MANAGEMENT: Orders, Products, Customers, CRM Leads,
+ *     Analytics, Marketing, Coupons, Shop Settings
  *   WEBSITE MANAGEMENT: Appearance, Pages, Posts, Media, Comments
  *   ADMINISTRATION: Users, Subscription, Billing & Invoices,
  *     Settings, Tools, Help & Support
@@ -50,6 +50,7 @@ function shopeyai_store_menu_order_slugs() {
 		'admin.php?page=wc-orders',
 		'edit.php?post_type=product',
 		'admin.php?page=esm-store-customers',
+		'esm-crm-leads',
 		'esm-store-analytics',
 		'esm-store-marketing',
 		'edit.php?post_type=shop_coupon',
