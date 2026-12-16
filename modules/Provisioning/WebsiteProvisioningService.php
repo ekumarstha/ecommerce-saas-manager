@@ -114,6 +114,9 @@ class WebsiteProvisioningService {
 	 */
 	public function register_hooks() {
 		add_action( self::JOB_HOOK, array( $this, 'run_scheduled_job' ), 10, 1 );
+		// Permanent Network Admin delete: mark the store record
+		// deleted so it never shows in the owner's dashboard.
+		add_action( 'wp_delete_site', array( $this, 'mark_network_deleted_store' ) );
 		add_action( 'template_redirect', array( $this, 'guard_preview_storefront' ), 1 );
 		add_filter( 'wp_robots', array( $this, 'filter_robots' ) );
 		add_filter( 'woocommerce_is_purchasable', array( $this, 'filter_purchasable' ), 20, 2 );
@@ -399,13 +402,20 @@ class WebsiteProvisioningService {
 				'offset'   => isset( $args['offset'] ) ? absint( $args['offset'] ) : 0,
 			)
 		);
-		$stores = array();
+		$is_admin = $this->current_user_is_platform_admin();
+		$stores   = array();
 		foreach ( $rows as $row ) {
-			$stores[] = $this->format_store( $row );
+			$store = $this->format_store( $row );
+			// Admin/network-deleted websites never show to the
+			// owner (their own Draft deletes still do, for Restore).
+			if ( ! $is_admin && ! empty( $store['hidden_from_owner'] ) ) {
+				continue;
+			}
+			$stores[] = $store;
 		}
 		return array(
 			'stores' => $stores,
-			'total'  => $this->repository->count_stores( $owner_id, $statuses ),
+			'total'  => $is_admin ? $this->repository->count_stores( $owner_id, $statuses ) : count( $stores ),
 		);
 	}
 
@@ -1892,16 +1902,51 @@ class WebsiteProvisioningService {
 	 * @param string $status Current store status.
 	 * @param int    $user_id Actor user ID.
 	 * @param string $now UTC datetime.
+	 * @param string $via owner|network_admin (who deleted it).
 	 * @return array
 	 */
-	public static function soft_delete_metadata( $metadata, $status, $user_id, $now ) {
+	public static function soft_delete_metadata( $metadata, $status, $user_id, $now, $via = 'owner' ) {
 		$metadata = is_array( $metadata ) ? $metadata : array();
 		if ( empty( $metadata['soft_deleted_at'] ) ) {
 			$metadata['status_before_soft_delete'] = (string) $status;
 		}
-		$metadata['soft_deleted_at'] = (string) $now;
-		$metadata['soft_deleted_by'] = (int) $user_id;
+		$metadata['soft_deleted_at']  = (string) $now;
+		$metadata['soft_deleted_by']  = (int) $user_id;
+		$metadata['soft_deleted_via'] = in_array( $via, array( 'network_admin', 'admin' ), true ) ? 'network_admin' : 'owner';
 		return $metadata;
+	}
+
+	/**
+	 * Whether a store must be hidden from its owner's dashboard
+	 * (pure). Admin/network deletes are hidden; the owner's own
+	 * soft delete stays visible as Draft so they can restore it.
+	 * A store whose blog was permanently deleted from Network
+	 * Admin (blog gone) is always hidden.
+	 *
+	 * @param array  $metadata Store metadata.
+	 * @param int    $owner_id Store owner user ID.
+	 * @param string $status Store status.
+	 * @param bool   $blog_exists False when the blog no longer exists.
+	 * @return bool
+	 */
+	public static function store_hidden_from_owner( $metadata, $owner_id, $status = '', $blog_exists = true ) {
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( ! $blog_exists || 'deleted' === (string) $status ) {
+			return true;
+		}
+		if ( ! empty( $metadata['network_deleted_at'] ) || ! empty( $metadata['admin_deleted_at'] ) ) {
+			return true;
+		}
+		if ( empty( $metadata['soft_deleted_at'] ) ) {
+			return false;
+		}
+		if ( isset( $metadata['soft_deleted_via'] ) && 'network_admin' === $metadata['soft_deleted_via'] ) {
+			return true;
+		}
+		// Legacy rows (no via): deleted by someone other than
+		// the owner = admin delete, hide it.
+		$by = isset( $metadata['soft_deleted_by'] ) ? (int) $metadata['soft_deleted_by'] : 0;
+		return $by > 0 && $by !== (int) $owner_id;
 	}
 
 	/**
@@ -1937,10 +1982,11 @@ class WebsiteProvisioningService {
 	 * coming-soon + noindex) so the owner can restore it live
 	 * later. Never drops tables or the store record.
 	 *
-	 * @param int $store_id Store ID.
+	 * @param int    $store_id Store ID.
+	 * @param string $deleted_via owner|network_admin.
 	 * @return array|WP_Error Formatted store.
 	 */
-	public function soft_delete_store( $store_id ) {
+	public function soft_delete_store( $store_id, $deleted_via = 'owner' ) {
 		$store = $this->get_store_for_current_user( $store_id );
 		if ( ! $store ) {
 			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
@@ -1950,7 +1996,8 @@ class WebsiteProvisioningService {
 			is_array( $metadata ) ? $metadata : array(),
 			(string) $store->status,
 			get_current_user_id(),
-			gmdate( 'Y-m-d H:i:s' )
+			gmdate( 'Y-m-d H:i:s' ),
+			$deleted_via
 		);
 		if ( $store->blog_id ) {
 			switch_to_blog( (int) $store->blog_id );
@@ -1976,6 +2023,40 @@ class WebsiteProvisioningService {
 	}
 
 	/**
+	 * Permanent delete from Network Admin (wp_delete_site):
+	 * mark the store record deleted so it never shows in the
+	 * owner's dashboard. The record itself is kept for admin
+	 * history/billing; cloud-image cleanup runs separately.
+	 *
+	 * @param object|int $site WP_Site being deleted (or blog ID).
+	 */
+	public function mark_network_deleted_store( $site ) {
+		$blog_id = is_object( $site ) ? (int) $site->blog_id : (int) $site;
+		if ( $blog_id <= 1 ) {
+			return;
+		}
+		$store = $this->repository->get_store_by_blog_id( $blog_id );
+		if ( ! $store ) {
+			return;
+		}
+		$metadata = json_decode( (string) $store->metadata_json, true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		$metadata['network_deleted_at']  = gmdate( 'Y-m-d H:i:s' );
+		$metadata['network_deleted_by']  = get_current_user_id();
+		$metadata['network_deleted_via'] = 'network_admin';
+		$this->repository->update_store(
+			(int) $store->id,
+			array(
+				'status'        => 'deleted',
+				'metadata_json' => wp_json_encode( $metadata ),
+			)
+		);
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.network_deleted', 'Website permanently deleted from Network Admin; hidden from owner dashboard.', array( 'store_id' => (int) $store->id ), $blog_id );
+		}
+	}
+
+	/**
 	 * Restore a soft-deleted (Draft) store back live: previous
 	 * status, indexable again, soft-delete marker cleared.
 	 *
@@ -1992,8 +2073,14 @@ class WebsiteProvisioningService {
 		if ( empty( $metadata['soft_deleted_at'] ) ) {
 			return new \WP_Error( 'esm_store_not_soft_deleted', __( 'This website is not in deleted Draft state.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
 		}
+		// Admin/network-deleted websites are hidden from the
+		// owner and only an admin can restore them.
+		if ( self::store_hidden_from_owner( $metadata, (int) $store->owner_id, (string) $store->status )
+			&& ! $this->current_user_is_platform_admin() ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
 		$status = self::restore_status_from_metadata( $metadata, $store->published_at );
-		unset( $metadata['soft_deleted_at'], $metadata['soft_deleted_by'], $metadata['status_before_soft_delete'] );
+		unset( $metadata['soft_deleted_at'], $metadata['soft_deleted_by'], $metadata['soft_deleted_via'], $metadata['status_before_soft_delete'] );
 		$metadata['restored_at'] = gmdate( 'Y-m-d H:i:s' );
 		$metadata['restored_by'] = get_current_user_id();
 		if ( $store->blog_id ) {
@@ -2453,6 +2540,9 @@ class WebsiteProvisioningService {
 		$owner        = get_userdata( (int) $store->owner_id );
 		$metadata     = json_decode( (string) ( $store->metadata_json ?? '' ), true );
 		$metadata     = is_array( $metadata ) ? $metadata : array();
+		// A blog permanently deleted from Network Admin leaves
+		// the store row behind; treat it as deleted/hidden.
+		$blog_exists  = ! $store->blog_id || ! function_exists( 'get_site' ) || (bool) get_site( (int) $store->blog_id );
 
 		return array(
 			'id'                      => (int) $store->id,
@@ -2480,6 +2570,11 @@ class WebsiteProvisioningService {
 			'status'                  => $store->status,
 			'is_soft_deleted'         => ! empty( $metadata['soft_deleted_at'] ),
 			'soft_deleted_at'         => ! empty( $metadata['soft_deleted_at'] ) ? $metadata['soft_deleted_at'] : null,
+			'soft_deleted_by'         => ! empty( $metadata['soft_deleted_by'] ) ? (int) $metadata['soft_deleted_by'] : null,
+			'soft_deleted_via'        => ! empty( $metadata['soft_deleted_via'] ) ? $metadata['soft_deleted_via'] : null,
+			'network_deleted_at'      => ! empty( $metadata['network_deleted_at'] ) ? $metadata['network_deleted_at'] : null,
+			'blog_exists'             => $blog_exists,
+			'hidden_from_owner'       => self::store_hidden_from_owner( $metadata, (int) $store->owner_id, (string) $store->status, $blog_exists ),
 			'created_at'              => $store->created_at,
 			'published_at'            => $store->published_at,
 			'expires_at'              => $store->expires_at,

@@ -207,8 +207,10 @@ class WebsitesAdminPage {
 					$this->redirect_with_notice( $detail, true, __( 'Tick the confirmation box to move this website to Draft.', 'ecommerce-saas-manager' ) );
 				}
 				// Soft delete only: backend site/data kept as Draft.
-				$result  = $this->provisioning->soft_delete_store( $store_id );
-				$message = __( 'Website moved to Draft. Backend site and data are kept; restore it live any time.', 'ecommerce-saas-manager' );
+				// Admin/network delete: hidden from the owner's
+				// dashboard (only owner-deleted Drafts show there).
+				$result  = $this->provisioning->soft_delete_store( $store_id, 'network_admin' );
+				$message = __( 'Website moved to Draft and hidden from the owner dashboard. Backend site and data are kept; restore it live any time.', 'ecommerce-saas-manager' );
 				break;
 			case 'restore':
 				$result  = $this->provisioning->restore_store( $store_id );

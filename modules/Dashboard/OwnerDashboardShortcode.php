@@ -384,6 +384,12 @@ class OwnerDashboardShortcode {
 		$expired_count = 0;
 		foreach ( $store_rows as $row ) {
 			$store = $this->provisioning->format_store( $row );
+			// Admin/network-deleted websites never show to the
+			// user (not in the list, not in the counts). The
+			// owner's own Draft delete still shows for Restore.
+			if ( ! empty( $store['hidden_from_owner'] ) ) {
+				continue;
+			}
 			$sub   = ! empty( $store['subscription_id'] ) && isset( $subscriptions_by_id[ $store['subscription_id'] ] )
 				? $subscriptions_by_id[ $store['subscription_id'] ] : null;
 			$store['subscription'] = $sub;

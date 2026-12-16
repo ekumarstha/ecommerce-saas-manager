@@ -48,11 +48,41 @@ class SoftDeleteStoreTest extends TestCase {
 		);
 	}
 
+	public function test_admin_network_delete_hidden_from_owner() {
+		// Owner's own soft delete stays visible (Draft + Restore).
+		$own = WebsiteProvisioningService::soft_delete_metadata( array(), 'published', 7, '2026-12-15 20:41:00', 'owner' );
+		$this->assertSame( 'owner', $own['soft_deleted_via'] );
+		$this->assertFalse( WebsiteProvisioningService::store_hidden_from_owner( $own, 7, 'preview', true ) );
+		// Admin/network soft delete is hidden, even when the
+		// admin is also the owner.
+		$admin = WebsiteProvisioningService::soft_delete_metadata( array(), 'published', 7, '2026-12-15 20:41:00', 'network_admin' );
+		$this->assertSame( 'network_admin', $admin['soft_deleted_via'] );
+		$this->assertTrue( WebsiteProvisioningService::store_hidden_from_owner( $admin, 7, 'preview', true ) );
+		// Legacy rows: deleted by someone else = admin delete.
+		$this->assertTrue( WebsiteProvisioningService::store_hidden_from_owner(
+			array( 'soft_deleted_at' => '2026-12-15 20:41:00', 'soft_deleted_by' => 1 ), 7, 'preview', true
+		) );
+		$this->assertFalse( WebsiteProvisioningService::store_hidden_from_owner(
+			array( 'soft_deleted_at' => '2026-12-15 20:41:00', 'soft_deleted_by' => 7 ), 7, 'preview', true
+		) );
+		// Permanent Network Admin delete: marked, status, or blog gone.
+		$this->assertTrue( WebsiteProvisioningService::store_hidden_from_owner(
+			array( 'network_deleted_at' => '2026-12-15 20:41:00' ), 7, 'deleted', false
+		) );
+		$this->assertTrue( WebsiteProvisioningService::store_hidden_from_owner( array(), 7, 'published', false ) );
+		$this->assertTrue( WebsiteProvisioningService::store_hidden_from_owner( array(), 7, 'deleted', true ) );
+		// Live website is never hidden.
+		$this->assertFalse( WebsiteProvisioningService::store_hidden_from_owner( array(), 7, 'published', true ) );
+	}
+
 	public function test_delete_never_drops_backend() {
 		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Provisioning/WebsiteProvisioningService.php' );
 		$this->assertStringNotContainsString( 'wpmu_delete_blog', $src );
 		$this->assertStringContainsString( 'function soft_delete_store', $src );
 		$this->assertStringContainsString( 'function restore_store', $src );
+		$this->assertStringContainsString( "add_action( 'wp_delete_site', array( \$this, 'mark_network_deleted_store' ) )", $src );
+		$dash = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Dashboard/OwnerDashboardShortcode.php' );
+		$this->assertStringContainsString( 'hidden_from_owner', $dash );
 		$page = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Provisioning/SoftDeleteSitePage.php' );
 		$this->assertStringContainsString( 'ms-delete-site.php', $page );
 		$this->assertStringContainsString( 'Restore Live', $page );
