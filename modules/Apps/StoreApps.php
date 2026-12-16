@@ -19,6 +19,13 @@
  * The owner Apps page has search + pagination (v1.20.173)
  * because the app list will keep growing.
  *
+ * App detail is two columns (v1.20.174): info on the left,
+ * plan + status + activate/deactivate on the right. An app
+ * activated at network level cannot be deactivated by a
+ * store owner (button disabled, with a note); site-level
+ * and built-in apps can be deactivated for that store only
+ * and activated again from the same page.
+ *
  * @package EcommerceSaasManager\Modules\Apps
  */
 
@@ -193,6 +200,54 @@ final class StoreApps {
 	}
 
 	/**
+	 * Activation level of an app: 'builtin' (part of the
+	 * Manager), 'network' (network-activated plugin — a
+	 * store owner cannot deactivate it), 'site'
+	 * (site-activated plugin), 'inactive' (installed but
+	 * not active) or 'missing' (not installed).
+	 *
+	 * @param bool $has_plugin     App is a separate plugin.
+	 * @param bool $network_active Plugin is network-activated.
+	 * @param bool $site_active    Plugin is site-activated.
+	 * @param bool $plugin_exists  Plugin file is installed.
+	 * @return string
+	 */
+	public static function activation_level_for( $has_plugin, $network_active, $site_active, $plugin_exists ) {
+		if ( ! $has_plugin ) {
+			return 'builtin';
+		}
+		if ( $network_active ) {
+			return 'network';
+		}
+		if ( $site_active ) {
+			return 'site';
+		}
+		return $plugin_exists ? 'inactive' : 'missing';
+	}
+
+	/**
+	 * Whether a store owner may deactivate an app at this
+	 * activation level. Network-activated apps stay active
+	 * for every store until the network admin changes them.
+	 *
+	 * @param string $level Activation level.
+	 * @return bool
+	 */
+	public static function can_deactivate_level( $level ) {
+		return 'site' === $level || 'builtin' === $level;
+	}
+
+	/**
+	 * Whether the owner deactivated this app for their store.
+	 *
+	 * @param mixed $state Stored per-app state.
+	 * @return bool
+	 */
+	public static function is_deactivated( $state ) {
+		return is_array( $state ) && ! empty( $state['deactivated'] );
+	}
+
+	/**
 	 * Filter apps by a search query. Every word must match
 	 * the app key, name or description (case-insensitive),
 	 * so "google sync" and "quickbooks" both work as the
@@ -262,6 +317,39 @@ final class StoreApps {
 		// Network Settings > Apps tab (rendered by
 		// PlatformAdminPages through this hook, like Cloud R2).
 		add_action( 'esm_settings_apps_tab', array( $this, 'render_network_tab' ) );
+		// Deactivated / gated apps really stop working, not
+		// just hide their menu: inline editor pencils and
+		// the newsletter form check these filters.
+		add_filter( 'ssie_inline_editor_enabled', array( $this, 'filter_inline_editor_enabled' ) );
+		add_filter( 'esm_newsletter_app_enabled', array( $this, 'filter_newsletter_enabled' ) );
+	}
+
+	/**
+	 * Inline editor only while its app is usable here.
+	 *
+	 * @param bool $enabled Incoming value.
+	 * @return bool
+	 */
+	public function filter_inline_editor_enabled( $enabled ) {
+		if ( ! $enabled || ! $this->is_store() ) {
+			return $enabled;
+		}
+		$gated = $this->gated_apps();
+		return empty( $gated['shop-inline-editor'] );
+	}
+
+	/**
+	 * Newsletter form only while its app is usable here.
+	 *
+	 * @param bool $enabled Incoming value.
+	 * @return bool
+	 */
+	public function filter_newsletter_enabled( $enabled ) {
+		if ( ! $enabled || ! $this->is_store() ) {
+			return $enabled;
+		}
+		$gated = $this->gated_apps();
+		return empty( $gated['newsletter'] );
 	}
 
 	/**
@@ -323,9 +411,15 @@ final class StoreApps {
 		$state    = $this->store_state();
 		$gated    = array();
 		foreach ( self::catalog() as $key => $app ) {
+			$app_state = isset( $state[ $key ] ) ? $state[ $key ] : array();
 			if ( empty( $settings[ $key ]['allowed'] ) ) {
 				$gated[ $key ] = true;
-			} elseif ( $settings[ $key ]['price'] > 0 && ! self::is_subscribed( isset( $state[ $key ] ) ? $state[ $key ] : array(), time() ) ) {
+			} elseif ( $settings[ $key ]['price'] > 0 && ! self::is_subscribed( $app_state, time() ) ) {
+				$gated[ $key ] = true;
+			} elseif ( self::is_deactivated( $app_state ) && self::can_deactivate_level( $this->activation_level( $app ) ) ) {
+				// Owner deactivated it for this store. A
+				// network-activated app ignores the flag:
+				// only the network admin can turn it off.
 				$gated[ $key ] = true;
 			}
 		}
@@ -379,19 +473,35 @@ final class StoreApps {
 	}
 
 	/**
+	 * Activation level of an app on this store.
+	 *
+	 * @param array $app Catalog definition.
+	 * @return string builtin|network|site|inactive|missing
+	 */
+	private function activation_level( $app ) {
+		if ( empty( $app['plugin'] ) ) {
+			return self::activation_level_for( false, false, false, true );
+		}
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$exists = defined( 'WP_PLUGIN_DIR' ) && file_exists( WP_PLUGIN_DIR . '/' . $app['plugin'] );
+		return self::activation_level_for(
+			true,
+			is_plugin_active_for_network( $app['plugin'] ),
+			is_plugin_active( $app['plugin'] ),
+			$exists
+		);
+	}
+
+	/**
 	 * Whether an app plugin is installed and active.
 	 *
 	 * @param array $app Catalog definition.
 	 * @return bool
 	 */
 	private function app_active( $app ) {
-		if ( empty( $app['plugin'] ) ) {
-			return true;
-		}
-		if ( ! function_exists( 'is_plugin_active' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-		return is_plugin_active( $app['plugin'] ) || is_plugin_active_for_network( $app['plugin'] );
+		return in_array( $this->activation_level( $app ), array( 'builtin', 'network', 'site' ), true );
 	}
 
 	/**
@@ -420,7 +530,7 @@ final class StoreApps {
 			$this->handle_stripe_return( sanitize_text_field( wp_unslash( $_GET['rt'] ) ) );
 		}
 
-		if ( isset( $_POST['esm_app_subscribe'] ) || isset( $_POST['esm_app_cancel'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified below.
+		if ( isset( $_POST['esm_app_subscribe'] ) || isset( $_POST['esm_app_cancel'] ) || isset( $_POST['esm_app_activate'] ) || isset( $_POST['esm_app_deactivate'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified below.
 			if ( ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'edit_theme_options' ) ) {
 				return;
 			}
@@ -428,8 +538,10 @@ final class StoreApps {
 			$key = isset( $_POST['esm_app'] ) ? sanitize_key( wp_unslash( $_POST['esm_app'] ) ) : '';
 			if ( isset( $_POST['esm_app_subscribe'] ) ) {
 				$this->start_subscription( $key );
-			} else {
+			} elseif ( isset( $_POST['esm_app_cancel'] ) ) {
 				$this->cancel_subscription( $key );
+			} else {
+				$this->toggle_app( $key, isset( $_POST['esm_app_activate'] ) );
 			}
 			return;
 		}
@@ -473,6 +585,62 @@ final class StoreApps {
 			}
 		}
 		return add_query_arg( $args, admin_url( 'admin.php' ) );
+	}
+
+	/**
+	 * Activate / deactivate an app for this store only.
+	 * Network-activated apps cannot be deactivated by the
+	 * owner; site-level and built-in apps toggle a per-store
+	 * flag that gates their menus, screens and features.
+	 * An installed-but-inactive plugin is activated on this
+	 * store for real.
+	 *
+	 * @param string $key      App key.
+	 * @param bool   $activate True to activate, false to deactivate.
+	 */
+	private function toggle_app( $key, $activate ) {
+		$catalog  = self::catalog();
+		$settings = self::settings();
+		$back     = $this->back_url();
+		if ( ! isset( $catalog[ $key ] ) || ( empty( $settings[ $key ]['allowed'] ) && ! is_super_admin() ) ) {
+			wp_safe_redirect( $back );
+			exit;
+		}
+		$app   = $catalog[ $key ];
+		$level = $this->activation_level( $app );
+		$state = $this->store_state();
+		if ( ! $activate && 'network' === $level ) {
+			wp_safe_redirect( add_query_arg( 'esm_app_network', $key, $back ) );
+			exit;
+		}
+		if ( $activate ) {
+			$subscribed = self::is_subscribed( isset( $state[ $key ] ) ? $state[ $key ] : array(), time() );
+			if ( $settings[ $key ]['price'] > 0 && ! $subscribed && ! is_super_admin() ) {
+				wp_safe_redirect( add_query_arg( 'esm_app_locked', $key, $back ) );
+				exit;
+			}
+			if ( 'missing' === $level ) {
+				wp_safe_redirect( add_query_arg( 'esm_app_error', 'missing', $back ) );
+				exit;
+			}
+			if ( 'inactive' === $level ) {
+				if ( ! function_exists( 'activate_plugin' ) ) {
+					require_once ABSPATH . 'wp-admin/includes/plugin.php';
+				}
+				$result = activate_plugin( $app['plugin'] );
+				if ( is_wp_error( $result ) ) {
+					wp_safe_redirect( add_query_arg( 'esm_app_error', 'activate', $back ) );
+					exit;
+				}
+			}
+		}
+		if ( ! isset( $state[ $key ] ) || ! is_array( $state[ $key ] ) ) {
+			$state[ $key ] = array();
+		}
+		$state[ $key ]['deactivated'] = $activate ? 0 : 1;
+		update_option( self::STORE_OPTION, $state );
+		wp_safe_redirect( add_query_arg( $activate ? 'esm_app_activated' : 'esm_app_deactivated', $key, $back ) );
+		exit;
 	}
 
 	/**
@@ -649,6 +817,35 @@ final class StoreApps {
 	}
 
 	/**
+	 * Shared Apps notices (listing + detail).
+	 */
+	private function render_app_notices() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- notice flags only.
+		if ( isset( $_GET['esm_app_active'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Subscription active — the app is ready to use.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['esm_app_activated'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'App activated for your store.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['esm_app_deactivated'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'App deactivated for your store. You can activate it again anytime.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['esm_app_network'] ) ) {
+			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'This app is activated at network level by the platform admin, so it cannot be deactivated for one store.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['esm_app_cancelled'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Subscription will cancel at the end of the current month. The app stays active until then.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['esm_app_locked'] ) ) {
+			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Subscribe to this app to use it in your store.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['esm_app_error'] ) ) {
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Something went wrong. Please try again, or contact support if it keeps happening.', 'ecommerce-saas-manager' ) . '</p></div>';
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
 	 * Owner Apps page: only admin-allowed apps, with search
 	 * + pagination because the app list will keep growing.
 	 */
@@ -694,18 +891,7 @@ final class StoreApps {
 		<div class="wrap esm-apps-wrap">
 			<h1><?php esc_html_e( 'Apps', 'ecommerce-saas-manager' ); ?></h1>
 			<p class="description"><?php esc_html_e( 'Apps for your store. Free apps are included in your plan; paid apps are a monthly subscription you can cancel anytime.', 'ecommerce-saas-manager' ); ?></p>
-			<?php if ( isset( $_GET['esm_app_active'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Subscription active — the app is ready to use.', 'ecommerce-saas-manager' ); ?></p></div>
-			<?php endif; ?>
-			<?php if ( isset( $_GET['esm_app_cancelled'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Subscription will cancel at the end of the current month. The app stays active until then.', 'ecommerce-saas-manager' ); ?></p></div>
-			<?php endif; ?>
-			<?php if ( isset( $_GET['esm_app_locked'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
-				<div class="notice notice-warning is-dismissible"><p><?php esc_html_e( 'Subscribe to this app to use it in your store.', 'ecommerce-saas-manager' ); ?></p></div>
-			<?php endif; ?>
-			<?php if ( isset( $_GET['esm_app_error'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
-				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'We could not start Stripe Checkout. Please try again, or contact support if it keeps happening.', 'ecommerce-saas-manager' ); ?></p></div>
-			<?php endif; ?>
+			<?php $this->render_app_notices(); ?>
 			<form method="get" class="esm-apps-toolbar" role="search">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE_SLUG ); ?>" />
 				<label class="screen-reader-text" for="esm-apps-search"><?php esc_html_e( 'Search apps', 'ecommerce-saas-manager' ); ?></label>
@@ -732,8 +918,10 @@ final class StoreApps {
 				foreach ( $listing['items'] as $key => $app ) :
 					$shown++;
 					$price      = (float) $settings[ $key ]['price'];
-					$active     = $this->app_active( $app );
+					$level      = $this->activation_level( $app );
+					$active     = in_array( $level, array( 'builtin', 'network', 'site' ), true );
 					$subscribed = self::is_subscribed( isset( $state[ $key ] ) ? $state[ $key ] : array(), time() );
+					$deactivated = self::is_deactivated( isset( $state[ $key ] ) ? $state[ $key ] : array() ) && self::can_deactivate_level( $level );
 					$detail_url = add_query_arg( 'esm_app_detail', $key, $page_url( $listing['page'] ) );
 					?>
 					<section class="esm-app-card">
@@ -743,7 +931,7 @@ final class StoreApps {
 							<span class="esm-app-badge<?php echo $price > 0 ? ' is-paid' : ''; ?>"><?php echo esc_html( self::price_label( $price ) ); ?></span>
 						</div>
 						<p><?php echo esc_html( $app['desc'] ); ?></p>
-						<?php $this->render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $listing['page'] ); ?>
+						<?php $this->render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $listing['page'], '', $level, $deactivated ); ?>
 						<p class="esm-app-details-link"><a href="<?php echo esc_url( $detail_url ); ?>"><?php esc_html_e( 'View details', 'ecommerce-saas-manager' ); ?> &rsaquo;</a></p>
 					</section>
 				<?php endforeach; ?>
@@ -808,25 +996,91 @@ final class StoreApps {
 	}
 
 	/**
-	 * Open / Subscribe / Cancel actions, shared by the app
-	 * card and the app detail page.
+	 * Hidden return-state fields for app action forms.
 	 *
-	 * @param string $key        App key.
-	 * @param array  $app        Catalog definition.
-	 * @param float  $price      Monthly price (0 = free).
-	 * @param bool   $active     Plugin installed and active.
-	 * @param bool   $subscribed Store subscription active.
-	 * @param array  $state      Per-store app state.
-	 * @param string $query      Search text to return to.
-	 * @param int    $paged      Listing page to return to.
+	 * @param string $query         Search text to return to.
+	 * @param int    $paged         Listing page to return to.
 	 * @param string $return_detail App key when returning to its detail page.
 	 */
-	private function render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $paged, $return_detail = '' ) {
+	private function render_return_fields( $query, $paged, $return_detail ) {
+		?>
+		<input type="hidden" name="esm_app_return_q" value="<?php echo esc_attr( $query ); ?>" />
+		<input type="hidden" name="esm_app_return_paged" value="<?php echo esc_attr( $paged ); ?>" />
+		<?php if ( '' !== $return_detail ) : ?><input type="hidden" name="esm_app_return_detail" value="<?php echo esc_attr( $return_detail ); ?>" /><?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * One app action form button (subscribe / cancel /
+	 * activate / deactivate).
+	 *
+	 * @param string $key           App key.
+	 * @param string $field         POST field name.
+	 * @param string $label         Button label.
+	 * @param string $class         Button CSS class.
+	 * @param string $query         Search text to return to.
+	 * @param int    $paged         Listing page to return to.
+	 * @param string $return_detail App key when returning to its detail page.
+	 * @param string $confirm       Optional confirm() message.
+	 */
+	private function render_action_button( $key, $field, $label, $class, $query, $paged, $return_detail, $confirm = '' ) {
+		?>
+		<form method="post" class="esm-app-action-form"<?php echo '' !== $confirm ? ' onsubmit="return confirm(\'' . esc_js( $confirm ) . '\')"' : ''; ?>>
+			<?php wp_nonce_field( 'esm_app_action' ); ?>
+			<input type="hidden" name="esm_app" value="<?php echo esc_attr( $key ); ?>" />
+			<?php $this->render_return_fields( $query, $paged, $return_detail ); ?>
+			<button type="submit" name="<?php echo esc_attr( $field ); ?>" value="1" class="button <?php echo esc_attr( $class ); ?>"><?php echo esc_html( $label ); ?></button>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Open / Subscribe / Activate / Deactivate / Cancel
+	 * actions, shared by the app card and the detail page
+	 * right column. A network-activated app shows a disabled
+	 * Deactivate button: only the network admin can turn it
+	 * off. Site-level and built-in apps can be deactivated
+	 * for this store and activated again.
+	 *
+	 * @param string $key           App key.
+	 * @param array  $app           Catalog definition.
+	 * @param float  $price         Monthly price (0 = free).
+	 * @param bool   $active        Plugin installed and active.
+	 * @param bool   $subscribed    Store subscription active.
+	 * @param array  $state         Per-store app state.
+	 * @param string $query         Search text to return to.
+	 * @param int    $paged         Listing page to return to.
+	 * @param string $return_detail App key when returning to its detail page.
+	 * @param string $level         Activation level.
+	 * @param bool   $deactivated   Owner deactivated it for this store.
+	 */
+	private function render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $paged, $return_detail = '', $level = 'site', $deactivated = false ) {
+		$paid_locked = $price > 0 && ! $subscribed && ! is_super_admin();
 		?>
 			<div class="esm-app-actions">
-				<?php if ( ! $active ) : ?>
+				<?php if ( 'missing' === $level ) : ?>
 					<span class="esm-app-status"><?php esc_html_e( 'Not available yet', 'ecommerce-saas-manager' ); ?></span>
-				<?php elseif ( $price <= 0 || $subscribed || is_super_admin() ) : ?>
+				<?php elseif ( $paid_locked ) : ?>
+					<?php
+					$this->render_action_button(
+						$key,
+						'esm_app_subscribe',
+						sprintf(
+							/* translators: %s: price label like $9.99/month */
+							__( 'Subscribe %s', 'ecommerce-saas-manager' ),
+							self::price_label( $price )
+						),
+						'button-primary',
+						$query,
+						$paged,
+						$return_detail
+					);
+					?>
+					<span class="esm-app-status"><?php esc_html_e( 'Pay by Stripe, cancel anytime', 'ecommerce-saas-manager' ); ?></span>
+				<?php elseif ( $deactivated || 'inactive' === $level ) : ?>
+					<?php $this->render_action_button( $key, 'esm_app_activate', __( 'Activate', 'ecommerce-saas-manager' ), 'button-primary', $query, $paged, $return_detail ); ?>
+					<span class="esm-app-status"><?php echo esc_html( $deactivated ? __( 'Deactivated for your store', 'ecommerce-saas-manager' ) : __( 'Installed, not active yet', 'ecommerce-saas-manager' ) ); ?></span>
+				<?php else : ?>
 					<a class="button button-primary" href="<?php echo esc_url( admin_url( $app['open'] ) ); ?>"><?php esc_html_e( 'Open app', 'ecommerce-saas-manager' ); ?></a>
 					<?php if ( $subscribed ) : ?>
 						<span class="esm-app-status">
@@ -839,45 +1093,50 @@ final class StoreApps {
 							?>
 						</span>
 						<?php if ( empty( $state[ $key ]['cancel_at_period_end'] ) ) : ?>
-							<form method="post" style="display:inline" onsubmit="return confirm('<?php echo esc_js( __( 'Cancel this app subscription at the end of the month?', 'ecommerce-saas-manager' ) ); ?>')">
-								<?php wp_nonce_field( 'esm_app_action' ); ?>
-								<input type="hidden" name="esm_app" value="<?php echo esc_attr( $key ); ?>" />
-							<input type="hidden" name="esm_app_return_q" value="<?php echo esc_attr( $query ); ?>" />
-							<input type="hidden" name="esm_app_return_paged" value="<?php echo esc_attr( $paged ); ?>" />
-							<?php if ( '' !== $return_detail ) : ?><input type="hidden" name="esm_app_return_detail" value="<?php echo esc_attr( $return_detail ); ?>" /><?php endif; ?>
-								<button type="submit" name="esm_app_cancel" value="1" class="button"><?php esc_html_e( 'Cancel', 'ecommerce-saas-manager' ); ?></button>
-							</form>
+							<?php $this->render_action_button( $key, 'esm_app_cancel', __( 'Cancel subscription', 'ecommerce-saas-manager' ), '', $query, $paged, $return_detail, __( 'Cancel this app subscription at the end of the month?', 'ecommerce-saas-manager' ) ); ?>
 						<?php endif; ?>
 					<?php elseif ( $price <= 0 ) : ?>
 						<span class="esm-app-status"><?php esc_html_e( 'Included free', 'ecommerce-saas-manager' ); ?></span>
 					<?php endif; ?>
-				<?php else : ?>
-					<form method="post" style="display:inline">
-						<?php wp_nonce_field( 'esm_app_action' ); ?>
-						<input type="hidden" name="esm_app" value="<?php echo esc_attr( $key ); ?>" />
-							<input type="hidden" name="esm_app_return_q" value="<?php echo esc_attr( $query ); ?>" />
-							<input type="hidden" name="esm_app_return_paged" value="<?php echo esc_attr( $paged ); ?>" />
-							<?php if ( '' !== $return_detail ) : ?><input type="hidden" name="esm_app_return_detail" value="<?php echo esc_attr( $return_detail ); ?>" /><?php endif; ?>
-						<button type="submit" name="esm_app_subscribe" value="1" class="button button-primary">
-							<?php
-							printf(
-								/* translators: %s: price label like $9.99/month */
-								esc_html__( 'Subscribe %s', 'ecommerce-saas-manager' ),
-								esc_html( self::price_label( $price ) )
-							);
-							?>
-						</button>
-					</form>
-					<span class="esm-app-status"><?php esc_html_e( 'Pay by Stripe, cancel anytime', 'ecommerce-saas-manager' ); ?></span>
+					<?php if ( 'network' === $level ) : ?>
+						<button type="button" class="button" disabled aria-disabled="true" title="<?php esc_attr_e( 'Activated at network level by the platform admin', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Deactivate', 'ecommerce-saas-manager' ); ?></button>
+						<span class="esm-app-status"><?php esc_html_e( 'Network activated — only the platform admin can deactivate it.', 'ecommerce-saas-manager' ); ?></span>
+					<?php elseif ( self::can_deactivate_level( $level ) ) : ?>
+						<?php $this->render_action_button( $key, 'esm_app_deactivate', __( 'Deactivate', 'ecommerce-saas-manager' ), '', $query, $paged, $return_detail, __( 'Deactivate this app for your store? You can activate it again anytime.', 'ecommerce-saas-manager' ) ); ?>
+					<?php endif; ?>
 				<?php endif; ?>
 			</div>
 		<?php
 	}
 
 	/**
-	 * App detail page: full description, features, plan and
-	 * status, with the same actions as the card. Hidden apps
-	 * stay hidden; a paid app can be viewed before subscribing.
+	 * Human label for an activation level.
+	 *
+	 * @param string $level Activation level.
+	 * @return string
+	 */
+	private function activation_label( $level ) {
+		switch ( $level ) {
+			case 'network':
+				return __( 'Network activated', 'ecommerce-saas-manager' );
+			case 'site':
+				return __( 'Activated for this store', 'ecommerce-saas-manager' );
+			case 'builtin':
+				return __( 'Built in', 'ecommerce-saas-manager' );
+			case 'inactive':
+				return __( 'Installed, not active', 'ecommerce-saas-manager' );
+			default:
+				return __( 'Not installed', 'ecommerce-saas-manager' );
+		}
+	}
+
+	/**
+	 * App detail page, two columns: left info (description +
+	 * what it does), right plan / status / activate /
+	 * deactivate. Hidden apps stay hidden; a paid app can be
+	 * viewed before subscribing. A network-activated app
+	 * shows Deactivate disabled — only the platform admin
+	 * can turn it off.
 	 *
 	 * @param string $key      App key.
 	 * @param array  $visible  Apps this owner may see.
@@ -891,68 +1150,79 @@ final class StoreApps {
 		?>
 		<div class="wrap esm-apps-wrap">
 			<p><a href="<?php echo esc_url( $back_url ); ?>">&lsaquo; <?php esc_html_e( 'Back to Apps', 'ecommerce-saas-manager' ); ?></a></p>
-			<?php if ( isset( $_GET['esm_app_active'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Subscription active — the app is ready to use.', 'ecommerce-saas-manager' ); ?></p></div>
-			<?php endif; ?>
-			<?php if ( isset( $_GET['esm_app_cancelled'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Subscription will cancel at the end of the current month. The app stays active until then.', 'ecommerce-saas-manager' ); ?></p></div>
-			<?php endif; ?>
-			<?php if ( isset( $_GET['esm_app_error'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
-				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'We could not start Stripe Checkout. Please try again, or contact support if it keeps happening.', 'ecommerce-saas-manager' ); ?></p></div>
-			<?php endif; ?>
+			<?php $this->render_app_notices(); ?>
 			<?php if ( ! isset( $visible[ $key ] ) ) : ?>
 				<h1><?php esc_html_e( 'App not available', 'ecommerce-saas-manager' ); ?></h1>
 				<p><?php esc_html_e( 'This app is not available for your store.', 'ecommerce-saas-manager' ); ?></p>
 			<?php else : ?>
 				<?php
-				$app        = $visible[ $key ];
-				$price      = (float) $settings[ $key ]['price'];
-				$active     = $this->app_active( $app );
-				$subscribed = self::is_subscribed( isset( $state[ $key ] ) ? $state[ $key ] : array(), time() );
+				$app         = $visible[ $key ];
+				$price       = (float) $settings[ $key ]['price'];
+				$level       = $this->activation_level( $app );
+				$active      = in_array( $level, array( 'builtin', 'network', 'site' ), true );
+				$subscribed  = self::is_subscribed( isset( $state[ $key ] ) ? $state[ $key ] : array(), time() );
+				$deactivated = self::is_deactivated( isset( $state[ $key ] ) ? $state[ $key ] : array() ) && self::can_deactivate_level( $level );
+				if ( 'missing' === $level ) {
+					$status = __( 'Not available yet', 'ecommerce-saas-manager' );
+				} elseif ( $deactivated ) {
+					$status = __( 'Deactivated', 'ecommerce-saas-manager' );
+				} elseif ( 'inactive' === $level ) {
+					$status = __( 'Not active', 'ecommerce-saas-manager' );
+				} elseif ( $price > 0 && ! $subscribed && ! is_super_admin() ) {
+					$status = __( 'Not subscribed yet', 'ecommerce-saas-manager' );
+				} else {
+					$status = __( 'Active', 'ecommerce-saas-manager' );
+				}
+				$status_active = $active && ! $deactivated && ! ( $price > 0 && ! $subscribed && ! is_super_admin() );
 				?>
-				<section class="esm-app-card esm-app-detail">
-					<div class="esm-app-head">
-						<span class="dashicons <?php echo esc_attr( $app['icon'] ); ?>" aria-hidden="true"></span>
-						<h1><?php echo esc_html( $app['name'] ); ?></h1>
-						<span class="esm-app-badge<?php echo $price > 0 ? ' is-paid' : ''; ?>"><?php echo esc_html( self::price_label( $price ) ); ?></span>
-					</div>
-					<p class="esm-app-detail-desc"><?php echo esc_html( $app['desc'] ); ?></p>
-					<?php if ( ! empty( $app['features'] ) && is_array( $app['features'] ) ) : ?>
-						<h2><?php esc_html_e( 'What it does', 'ecommerce-saas-manager' ); ?></h2>
-						<ul class="esm-app-features">
-							<?php foreach ( $app['features'] as $feature ) : ?>
-								<li><span class="dashicons dashicons-yes" aria-hidden="true"></span><?php echo esc_html( $feature ); ?></li>
-							<?php endforeach; ?>
-						</ul>
-					<?php endif; ?>
-					<table class="esm-app-detail-meta">
-						<tr>
-							<th><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></th>
-							<td><?php echo esc_html( $price > 0 ? self::price_label( $price ) : __( 'Free — included in your plan', 'ecommerce-saas-manager' ) ); ?></td>
-						</tr>
-						<tr>
-							<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
-							<td>
-								<?php
-								if ( ! $active ) {
-									esc_html_e( 'Not available yet', 'ecommerce-saas-manager' );
-								} elseif ( $subscribed ) {
-									printf(
-										/* translators: %s: date */
-										esc_html__( 'Active until %s', 'ecommerce-saas-manager' ),
-										esc_html( date_i18n( get_option( 'date_format' ), (int) $state[ $key ]['expires'] ) )
-									);
-								} elseif ( $price > 0 && ! is_super_admin() ) {
-									esc_html_e( 'Not subscribed yet', 'ecommerce-saas-manager' );
-								} else {
-									esc_html_e( 'Ready to use', 'ecommerce-saas-manager' );
-								}
-								?>
-							</td>
-						</tr>
-					</table>
-					<?php $this->render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $paged, $key ); ?>
-				</section>
+				<div class="esm-app-detail-layout">
+					<section class="esm-app-card esm-app-detail-main">
+						<div class="esm-app-head">
+							<span class="dashicons <?php echo esc_attr( $app['icon'] ); ?>" aria-hidden="true"></span>
+							<h1><?php echo esc_html( $app['name'] ); ?></h1>
+							<span class="esm-app-badge<?php echo $price > 0 ? ' is-paid' : ''; ?>"><?php echo esc_html( self::price_label( $price ) ); ?></span>
+						</div>
+						<p class="esm-app-detail-desc"><?php echo esc_html( $app['desc'] ); ?></p>
+						<?php if ( ! empty( $app['features'] ) && is_array( $app['features'] ) ) : ?>
+							<h2><?php esc_html_e( 'What it does', 'ecommerce-saas-manager' ); ?></h2>
+							<ul class="esm-app-features">
+								<?php foreach ( $app['features'] as $feature ) : ?>
+									<li><span class="dashicons dashicons-yes" aria-hidden="true"></span><?php echo esc_html( $feature ); ?></li>
+								<?php endforeach; ?>
+							</ul>
+						<?php endif; ?>
+					</section>
+					<aside class="esm-app-card esm-app-detail-side">
+						<h2><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></h2>
+						<p class="esm-app-plan-price"><?php echo esc_html( self::price_label( $price ) ); ?></p>
+						<p class="esm-app-plan-note">
+							<?php
+							echo esc_html(
+								$price > 0
+									? __( 'Monthly subscription, pay by Stripe, cancel anytime.', 'ecommerce-saas-manager' )
+									: __( 'Free — included in your plan.', 'ecommerce-saas-manager' )
+							);
+							?>
+						</p>
+						<table class="esm-app-detail-meta">
+							<tr>
+								<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
+								<td><span class="esm-app-status-pill<?php echo $status_active ? ' is-active' : ''; ?>"><?php echo esc_html( $status ); ?></span></td>
+							</tr>
+							<tr>
+								<th><?php esc_html_e( 'Activation', 'ecommerce-saas-manager' ); ?></th>
+								<td><?php echo esc_html( $this->activation_label( $level ) ); ?></td>
+							</tr>
+							<?php if ( $subscribed ) : ?>
+								<tr>
+									<th><?php esc_html_e( 'Active until', 'ecommerce-saas-manager' ); ?></th>
+									<td><?php echo esc_html( date_i18n( get_option( 'date_format' ), (int) $state[ $key ]['expires'] ) ); ?></td>
+								</tr>
+							<?php endif; ?>
+						</table>
+						<?php $this->render_app_actions( $key, $app, $price, $active, $subscribed, $state, $query, $paged, $key, $level, $deactivated ); ?>
+					</aside>
+				</div>
 			<?php endif; ?>
 			<?php $this->render_apps_style(); ?>
 		</div>
@@ -984,11 +1254,25 @@ final class StoreApps {
 .esm-app-head h2 a{color:#09285d;text-decoration:none}
 .esm-app-head h2 a:hover{color:#0866f5;text-decoration:underline}
 .esm-app-details-link{margin:12px 0 0;min-height:0}
-.esm-app-detail{max-width:820px;margin-top:8px}
-.esm-app-detail .esm-app-head .dashicons{font-size:40px;width:40px;height:40px}
-.esm-app-detail .esm-app-head h1{margin:0;font-size:26px;color:#09285d;flex:1;padding:0}
+.esm-app-detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start;max-width:1180px;margin-top:8px}
+.esm-app-detail-main .esm-app-head .dashicons{font-size:40px;width:40px;height:40px}
+.esm-app-detail-main .esm-app-head h1{margin:0;font-size:26px;color:#09285d;flex:1;padding:0}
 .esm-app-detail-desc{font-size:15px;min-height:0}
-.esm-app-detail h2{font-size:16px;color:#09285d;margin:20px 0 8px}
+.esm-app-detail-main h2{font-size:16px;color:#09285d;margin:20px 0 8px}
+.esm-app-detail-side{position:sticky;top:46px}
+.esm-app-detail-side h2{font-size:16px;color:#09285d;margin:0 0 6px}
+.esm-app-plan-price{font-size:28px;font-weight:700;color:#09285d;margin:0;min-height:0;line-height:1.2}
+.esm-app-plan-note{margin:4px 0 0;min-height:0}
+.esm-app-detail-side .esm-app-detail-meta{width:100%;margin:16px 0}
+.esm-app-detail-side .esm-app-detail-meta td{text-align:right;padding-right:0}
+.esm-app-detail-side .esm-app-actions{flex-direction:column;align-items:stretch}
+.esm-app-detail-side .esm-app-actions .button{width:100%;text-align:center;box-sizing:border-box}
+.esm-app-detail-side .esm-app-action-form{margin:0}
+.esm-app-detail-side .esm-app-action-form .button{width:100%}
+.esm-app-detail-side .esm-app-status{text-align:center}
+.esm-app-status-pill{background:#eef1f7;color:#5b6b85;font-weight:700;font-size:12px;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.esm-app-status-pill.is-active{background:#e7f6ec;color:#137333}
+@media(max-width:900px){.esm-app-detail-layout{grid-template-columns:minmax(0,1fr)}.esm-app-detail-side{position:static}}
 .esm-app-features{margin:0;padding:0;list-style:none}
 .esm-app-features li{display:flex;align-items:center;gap:8px;padding:5px 0;color:#3c4a63}
 .esm-app-features .dashicons{color:#137333}

@@ -83,6 +83,30 @@ class StoreAppsTest extends TestCase {
 		}
 	}
 
+	public function test_activation_levels_and_deactivate_rules() {
+		// Built-in app (Newsletter): owner can deactivate.
+		$this->assertSame( 'builtin', StoreApps::activation_level_for( false, false, false, true ) );
+		$this->assertTrue( StoreApps::can_deactivate_level( 'builtin' ) );
+		// Network-activated: owner cannot deactivate.
+		$this->assertSame( 'network', StoreApps::activation_level_for( true, true, false, true ) );
+		$this->assertFalse( StoreApps::can_deactivate_level( 'network' ) );
+		// Site-activated: owner can deactivate for their store.
+		$this->assertSame( 'site', StoreApps::activation_level_for( true, false, true, true ) );
+		$this->assertTrue( StoreApps::can_deactivate_level( 'site' ) );
+		// Installed but inactive vs not installed.
+		$this->assertSame( 'inactive', StoreApps::activation_level_for( true, false, false, true ) );
+		$this->assertSame( 'missing', StoreApps::activation_level_for( true, false, false, false ) );
+		$this->assertFalse( StoreApps::can_deactivate_level( 'inactive' ) );
+		$this->assertFalse( StoreApps::can_deactivate_level( 'missing' ) );
+	}
+
+	public function test_owner_deactivated_flag() {
+		$this->assertTrue( StoreApps::is_deactivated( array( 'deactivated' => 1 ) ) );
+		$this->assertFalse( StoreApps::is_deactivated( array( 'deactivated' => 0 ) ) );
+		$this->assertFalse( StoreApps::is_deactivated( array() ) );
+		$this->assertFalse( StoreApps::is_deactivated( null ) );
+	}
+
 	public function test_price_label_and_subscription() {
 		$this->assertSame( 'Free', StoreApps::price_label( 0 ) );
 		$this->assertSame( '$9.99/month', StoreApps::price_label( 9.99 ) );

@@ -129,6 +129,11 @@ class NewsletterService {
 		if ( empty( $platform['enabled'] ) ) {
 			return false;
 		}
+		// Store Apps: owner deactivated the Newsletter app
+		// (or admin hid / priced it) for this store.
+		if ( ! apply_filters( 'esm_newsletter_app_enabled', true ) ) {
+			return false;
+		}
 		$store = self::store_settings();
 		return ! empty( $store['enabled'] );
 	}
