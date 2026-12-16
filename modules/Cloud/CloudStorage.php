@@ -9,7 +9,10 @@
  * original + generated sizes — and attachment URLs/srcset are
  * served from the CDN URL. Local files stay as fallback; a failed
  * cloud copy never blocks the upload. Deleting an attachment
- * deletes its cloud objects. Existing (pre-R2) images are copied
+ * deletes its cloud objects. Permanently deleting a site from
+ * Network Admin queues background deletion of every cloud object
+ * under that site's prefix (v1.20.119); soft-delete to Draft
+ * keeps images so the store can be restored. Existing images are copied
  * by the resumable network backfill on the same tab (v1.20.118):
  * cron batches walk every site's image attachments, skip ones
  * already on the CDN, and keep local files untouched.
@@ -35,6 +38,8 @@ class CloudStorage {
 	const TEST_RESULT = 'esm_cloud_last_test_result';
 	const BACKFILL    = 'esm_cloud_backfill';
 	const BACKFILL_HOOK = 'esm_cloud_backfill_batch';
+	const CLEANUP       = 'esm_cloud_site_cleanup';
+	const CLEANUP_HOOK  = 'esm_cloud_site_cleanup_batch';
 	const META_KEY    = '_esm_cloud_key';
 	const META_URL    = '_esm_cloud_url';
 	const META_SIZES  = '_esm_cloud_sizes';
@@ -74,6 +79,12 @@ class CloudStorage {
 		add_action( 'delete_attachment', array( $this, 'delete_cloud_objects' ) );
 		// Existing-images backfill batches (v1.20.118).
 		add_action( self::BACKFILL_HOOK, array( $this, 'run_backfill_batch' ) );
+		// Permanent site deletion from Network Admin (core
+		// wp_delete_site) queues removal of that site's whole
+		// R2 prefix. Soft-delete to Draft does not fire this
+		// hook, so its images stay for Restore Live (v1.20.119).
+		add_action( 'wp_delete_site', array( $this, 'queue_site_cloud_cleanup' ) );
+		add_action( self::CLEANUP_HOOK, array( $this, 'run_site_cleanup_batch' ) );
 	}
 
 	/* ---------------- Settings ---------------- */
@@ -448,6 +459,41 @@ class CloudStorage {
 		return rtrim( $public_url, '/' ) . '/' . $encoded;
 	}
 
+	/**
+	 * R2 prefix holding every cloud image for one site.
+	 *
+	 * @param int    $blog_id Site id.
+	 * @param string $prefix  Configured folder prefix.
+	 * @return string Prefix with trailing slash.
+	 */
+	public static function site_prefix( $blog_id, $prefix ) {
+		$prefix = trim( (string) $prefix, '/' );
+		$parts  = array_filter( array( $prefix, 'sites', (string) (int) $blog_id ) );
+		return implode( '/', $parts ) . '/';
+	}
+
+	/**
+	 * Parse an S3 ListObjectsV2 XML response (pure).
+	 *
+	 * @param string $body XML body.
+	 * @return array{keys:string[],truncated:bool}
+	 */
+	public static function parse_list_objects( $body ) {
+		$keys = array();
+		if ( preg_match_all( '#<Key>(.*?)</Key>#s', (string) $body, $matches ) ) {
+			foreach ( $matches[1] as $key ) {
+				$key = html_entity_decode( trim( $key ), ENT_QUOTES | ENT_XML1, 'UTF-8' );
+				if ( '' !== $key ) {
+					$keys[] = $key;
+				}
+			}
+		}
+		return array(
+			'keys'      => array_values( array_unique( $keys ) ),
+			'truncated' => false !== stripos( (string) $body, '<IsTruncated>true</IsTruncated>' ),
+		);
+	}
+
 	/* ---------------- R2 S3 SigV4 ---------------- */
 
 	/**
@@ -457,14 +503,23 @@ class CloudStorage {
 	 * @param string $key          Object key ('' for bucket).
 	 * @param string $body         Request body.
 	 * @param string $content_type Content type.
-	 * @return true|\WP_Error
+	 * @param array  $query        Query parameters to sign/send.
+	 * @param bool   $return_body  Return response body on success.
+	 * @param int    $timeout      Request timeout seconds.
+	 * @return true|string|\WP_Error
 	 */
-	private function r2_request( $method, $key, $body = '', $content_type = 'application/octet-stream' ) {
+	private function r2_request( $method, $key, $body = '', $content_type = 'application/octet-stream', $query = array(), $return_body = false, $timeout = 60 ) {
 		$s           = $this->stored();
 		$credentials = $this->credentials();
 		$host        = self::endpoint_host( $s['account_id'], $s['jurisdiction'] );
 		$path    = '/' . $s['bucket'] . ( '' !== $key ? '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $key ) ) ) : '' );
-		$url     = 'https://' . $host . $path;
+		ksort( $query );
+		$query_parts = array();
+		foreach ( $query as $name => $value ) {
+			$query_parts[] = rawurlencode( (string) $name ) . '=' . rawurlencode( (string) $value );
+		}
+		$query_string = implode( '&', $query_parts );
+		$url          = 'https://' . $host . $path . ( '' !== $query_string ? '?' . $query_string : '' );
 		$now     = time();
 		$amzdate = gmdate( 'Ymd\THis\Z', $now );
 		$date    = gmdate( 'Ymd', $now );
@@ -487,7 +542,7 @@ class CloudStorage {
 			$canonical_headers .= $name . ':' . trim( $value ) . "\n";
 		}
 		$signed_headers = implode( ';', array_keys( $headers ) );
-		$canonical      = implode( "\n", array( $method, $path, '', $canonical_headers, $signed_headers, $hash ) );
+		$canonical      = implode( "\n", array( $method, $path, $query_string, $canonical_headers, $signed_headers, $hash ) );
 		$scope          = $date . '/auto/s3/aws4_request';
 		$string_to_sign = implode( "\n", array( 'AWS4-HMAC-SHA256', $amzdate, $scope, hash( 'sha256', $canonical ) ) );
 
@@ -514,7 +569,7 @@ class CloudStorage {
 				'method'  => $method,
 				'headers' => $request_headers,
 				'body'    => $body,
-				'timeout' => 60,
+				'timeout' => max( 5, (int) $timeout ),
 			)
 		);
 		if ( is_wp_error( $response ) ) {
@@ -540,7 +595,7 @@ class CloudStorage {
 				)
 			);
 		}
-		return true;
+		return $return_body ? wp_remote_retrieve_body( $response ) : true;
 	}
 
 	/**
@@ -803,7 +858,9 @@ class CloudStorage {
 	 * @param int $attachment_id Attachment id.
 	 */
 	public function delete_cloud_objects( $attachment_id ) {
-		if ( ! $this->is_active() ) {
+		// Cleanup runs even if uploads were later disabled,
+		// as long as the bucket credentials are still saved.
+		if ( ! $this->is_configured() ) {
 			return;
 		}
 		$keys   = array();
@@ -817,6 +874,214 @@ class CloudStorage {
 		}
 		foreach ( array_unique( $keys ) as $key ) {
 			$this->r2_request( 'DELETE', $key );
+		}
+	}
+
+	/* ---------------- Deleted-site cloud cleanup ---------------- */
+
+	/**
+	 * Saved deleted-site cleanup queue + last completed job.
+	 *
+	 * @return array{jobs:array,last:array}
+	 */
+	public function cleanup_state() {
+		$state = get_site_option( self::CLEANUP, array() );
+		$state = is_array( $state ) ? $state : array();
+		return array(
+			'jobs' => isset( $state['jobs'] ) && is_array( $state['jobs'] ) ? array_values( $state['jobs'] ) : array(),
+			'last' => isset( $state['last'] ) && is_array( $state['last'] ) ? $state['last'] : array(),
+		);
+	}
+
+	/**
+	 * Persist cleanup queue.
+	 *
+	 * @param array $state Queue state.
+	 */
+	private function save_cleanup_state( $state ) {
+		update_site_option( self::CLEANUP, $state );
+	}
+
+	/**
+	 * Queue cloud cleanup after a site is permanently deleted
+	 * from Network Admin (wp_delete_site). Only that site's
+	 * prefix (prefix/sites/<id>/) is ever listed/deleted, in
+	 * background batches so a store with thousands of image
+	 * files cannot time out the admin delete request.
+	 * Soft-delete to Draft never reaches this hook.
+	 *
+	 * @param object|array|int $old_site Deleted site.
+	 */
+	public function queue_site_cloud_cleanup( $old_site ) {
+		$blog_id = 0;
+		if ( is_object( $old_site ) && isset( $old_site->id ) ) {
+			$blog_id = (int) $old_site->id;
+		} elseif ( is_array( $old_site ) && isset( $old_site['id'] ) ) {
+			$blog_id = (int) $old_site['id'];
+		} elseif ( is_numeric( $old_site ) ) {
+			$blog_id = (int) $old_site;
+		}
+		if ( $blog_id <= 1 ) {
+			return; // Main site is never cloud-purged here.
+		}
+		$prefix = self::site_prefix( $blog_id, $this->stored()['path_prefix'] );
+		$state  = $this->cleanup_state();
+		foreach ( $state['jobs'] as $job ) {
+			if ( (int) $job['blog_id'] === $blog_id && (string) $job['prefix'] === $prefix ) {
+				$this->schedule_site_cleanup();
+				return;
+			}
+		}
+		$state['jobs'][] = array(
+			'blog_id'      => $blog_id,
+			'prefix'       => $prefix,
+			'queued'       => time(),
+			'deleted'      => 0,
+			'failed'       => 0,
+			'empty_checks' => 0,
+			'last_error'   => '',
+			'updated'      => time(),
+		);
+		$this->save_cleanup_state( $state );
+		$this->schedule_site_cleanup();
+	}
+
+	/**
+	 * Queue the next cleanup batch and nudge WP-Cron.
+	 *
+	 * @param int $delay Seconds from now.
+	 */
+	private function schedule_site_cleanup( $delay = 5 ) {
+		if ( ! wp_next_scheduled( self::CLEANUP_HOOK ) ) {
+			wp_schedule_single_event( time() + max( 1, (int) $delay ), self::CLEANUP_HOOK );
+		}
+		if ( function_exists( 'spawn_cron' ) ) {
+			spawn_cron();
+		}
+	}
+
+	/**
+	 * One cleanup batch: list the deleted site's prefix and
+	 * delete objects (originals, sizes, orphans). Completion
+	 * needs two empty listings five minutes apart, so an
+	 * in-flight backfill/upload finishing after the delete
+	 * cannot leave recreated objects behind.
+	 */
+	public function run_site_cleanup_batch() {
+		$state = $this->cleanup_state();
+		if ( empty( $state['jobs'] ) ) {
+			return;
+		}
+		if ( get_site_transient( 'esm_cloud_cleanup_lock' ) ) {
+			$this->schedule_site_cleanup( 60 );
+			return;
+		}
+		set_site_transient( 'esm_cloud_cleanup_lock', 1, 180 );
+		try {
+			$job = $state['jobs'][0];
+			if ( function_exists( 'get_site' ) && get_site( (int) $job['blog_id'] ) ) {
+				// Site ID exists again: never purge a live site.
+				array_shift( $state['jobs'] );
+				$job['last_error'] = __( 'Cleanup cancelled because this site ID exists again.', 'ecommerce-saas-manager' );
+				$job['finished']   = time();
+				$state['last']     = $job;
+				$this->save_cleanup_state( $state );
+				if ( ! empty( $state['jobs'] ) ) {
+					$this->schedule_site_cleanup();
+				}
+				return;
+			}
+			if ( ! $this->is_configured() ) {
+				$job['last_error'] = __( 'R2 credentials are not saved, so deleted-site cloud cleanup is waiting. Save Account ID, bucket, Access Key ID and Secret Access Key above; cleanup then runs automatically.', 'ecommerce-saas-manager' );
+				$job['updated']    = time();
+				$state['jobs'][0]  = $job;
+				$this->save_cleanup_state( $state );
+				$this->schedule_site_cleanup( 3600 );
+				return;
+			}
+			$prefix = (string) $job['prefix'];
+			$body   = $this->r2_request(
+				'GET',
+				'',
+				'',
+				'application/octet-stream',
+				array(
+					'list-type' => '2',
+					'max-keys'  => '1000',
+					'prefix'    => $prefix,
+				),
+				true,
+				30
+			);
+			if ( is_wp_error( $body ) ) {
+				++$job['failed'];
+				$job['last_error'] = $body->get_error_message();
+				$job['updated']    = time();
+				$state['jobs'][0]  = $job;
+				$this->save_cleanup_state( $state );
+				$this->schedule_site_cleanup( 300 );
+				return;
+			}
+			$listed = self::parse_list_objects( $body );
+			// Defense in depth: never delete outside the exact
+			// deleted-site prefix, whatever the listing returns.
+			$keys = array_values(
+				array_filter(
+					$listed['keys'],
+					function ( $key ) use ( $prefix ) {
+						return 0 === strpos( $key, $prefix );
+					}
+				)
+			);
+			if ( ! $keys ) {
+				++$job['empty_checks'];
+				$job['last_error'] = '';
+				$job['updated']    = time();
+				if ( $job['empty_checks'] >= 2 ) {
+					array_shift( $state['jobs'] );
+					$job['finished'] = time();
+					$state['last']   = $job;
+					$this->save_cleanup_state( $state );
+					if ( ! empty( $state['jobs'] ) ) {
+						$this->schedule_site_cleanup();
+					}
+					return;
+				}
+				$state['jobs'][0] = $job;
+				$this->save_cleanup_state( $state );
+				$this->schedule_site_cleanup( 300 );
+				return;
+			}
+			$job['empty_checks'] = 0;
+			$deadline            = time() + 25;
+			$attempted           = 0;
+			$errors              = 0;
+			foreach ( $keys as $key ) {
+				if ( $attempted >= 100 || time() >= $deadline ) {
+					break;
+				}
+				++$attempted;
+				$result = $this->r2_request( 'DELETE', $key, '', 'application/octet-stream', array(), false, 15 );
+				if ( is_wp_error( $result ) ) {
+					++$job['failed'];
+					++$errors;
+					$job['last_error'] = $result->get_error_message();
+					if ( $errors >= 3 ) {
+						break;
+					}
+				} else {
+					++$job['deleted'];
+				}
+			}
+			if ( 0 === $errors ) {
+				$job['last_error'] = '';
+			}
+			$job['updated']   = time();
+			$state['jobs'][0] = $job;
+			$this->save_cleanup_state( $state );
+			$this->schedule_site_cleanup( $errors ? 300 : 5 );
+		} finally {
+			delete_site_transient( 'esm_cloud_cleanup_lock' );
 		}
 	}
 
@@ -1140,6 +1405,12 @@ class CloudStorage {
 			exit;
 		}
 
+		if ( 'cleanup_now' === $action ) {
+			$this->run_site_cleanup_batch();
+			wp_safe_redirect( add_query_arg( 'esm_r2', 'cleanup', $redirect ) . '#esm-r2-cleanup' );
+			exit;
+		}
+
 		if ( in_array( $action, array( 'backfill_start', 'backfill_stop', 'backfill_now' ), true ) ) {
 			if ( 'backfill_stop' === $action ) {
 				$this->stop_backfill();
@@ -1226,6 +1497,8 @@ class CloudStorage {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Existing-images backfill is running in the background. Refresh this tab to see progress.', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'backfill-stopped' === $notice ) {
 			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Backfill stopped. Images already copied stay on the CDN; starting again skips them.', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'cleanup' === $notice ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Deleted-site cloud cleanup batch ran. Refresh this tab to see progress below.', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'backfill-setup' === $notice ) {
 			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Enable cloud image storage, save, and pass Test Connection before starting the backfill.', 'ecommerce-saas-manager' ) . '</p></div>';
 		}
@@ -1282,6 +1555,7 @@ class CloudStorage {
 		echo '</form>';
 
 		$this->render_backfill( $active );
+		$this->render_site_cleanup();
 		if ( ! $embedded ) {
 			echo '</div>';
 		}
@@ -1407,6 +1681,61 @@ class CloudStorage {
 					: __( 'Start backfill — copy all existing images to CDN', 'ecommerce-saas-manager' ),
 				true
 			);
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Deleted-site cloud cleanup status (v1.20.119): permanent
+	 * Network Admin delete auto-queues it; Draft keeps images.
+	 */
+	private function render_site_cleanup() {
+		$state = $this->cleanup_state();
+		echo '<hr style="margin:28px 0;" />';
+		echo '<div id="esm-r2-cleanup">';
+		echo '<h3>' . esc_html__( 'Deleted sites → cloud images', 'ecommerce-saas-manager' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Permanently deleting a site from Network Admin automatically deletes all of that site’s cloud images from R2 in the background (only its own prefix/sites/<site-id>/ folder). Delete to Draft (soft delete) keeps the cloud images, so Restore Live brings the store back with its images.', 'ecommerce-saas-manager' ) . '</p>';
+		if ( ! empty( $state['jobs'] ) ) {
+			foreach ( $state['jobs'] as $job ) {
+				printf(
+					'<p><strong>%s</strong> %s</p>',
+					esc_html__( 'Cleanup running:', 'ecommerce-saas-manager' ),
+					esc_html(
+						sprintf(
+							/* translators: 1: site id, 2: deleted files, 3: failed attempts. */
+							__( 'deleted site %1$d · %2$d cloud files deleted · %3$d failed attempts', 'ecommerce-saas-manager' ),
+							(int) $job['blog_id'],
+							(int) $job['deleted'],
+							(int) $job['failed']
+						)
+					)
+				);
+				if ( ! empty( $job['last_error'] ) ) {
+					echo '<div role="alert" style="background:#fcf0f1;border:1px solid #d63638;border-left:6px solid #d63638;color:#7a0c12;padding:12px 14px;margin:14px 0;max-width:980px;overflow-wrap:anywhere;">';
+					echo '<strong>' . esc_html__( 'Last cleanup error:', 'ecommerce-saas-manager' ) . '</strong> ' . esc_html( $job['last_error'] );
+					echo '</div>';
+				}
+			}
+			echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=cloud-r2' ) ) . '">';
+			wp_nonce_field( 'esm_cloud_settings' );
+			echo '<input type="hidden" name="esm_cloud_action" value="cleanup_now" />';
+			submit_button( __( 'Run cleanup batch now', 'ecommerce-saas-manager' ), 'secondary' );
+			echo '</form>';
+		} elseif ( ! empty( $state['last']['blog_id'] ) ) {
+			printf(
+				'<p><strong>%s</strong> %s</p>',
+				esc_html__( 'Last cleanup done:', 'ecommerce-saas-manager' ),
+				esc_html(
+					sprintf(
+						/* translators: 1: site id, 2: deleted files. */
+						__( 'deleted site %1$d · %2$d cloud files deleted from R2.', 'ecommerce-saas-manager' ),
+						(int) $state['last']['blog_id'],
+						(int) $state['last']['deleted']
+					)
+				)
+			);
+		} else {
+			echo '<p>' . esc_html__( 'No deleted-site cloud cleanup is waiting.', 'ecommerce-saas-manager' ) . '</p>';
 		}
 		echo '</div>';
 	}

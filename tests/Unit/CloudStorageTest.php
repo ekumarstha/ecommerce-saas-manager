@@ -164,4 +164,30 @@ class CloudStorageTest extends TestCase {
 		$this->assertStringContainsString( "add_query_arg( 'esm_r2', 'backfill'", $src );
 		$this->assertStringNotContainsString( "add_query_arg( 'esm_cloud'", $src );
 	}
+
+	public function test_site_prefix_and_list_parser() {
+		$this->assertSame( 'images/sites/23/', CloudStorage::site_prefix( 23, 'images' ) );
+		$this->assertSame( 'sites/23/', CloudStorage::site_prefix( 23, '' ) );
+		$body   = '<ListBucketResult><IsTruncated>true</IsTruncated><Contents><Key>images/sites/23/a&amp;b.jpg</Key></Contents><Contents><Key>images/sites/23/2026/12/c.jpg</Key></Contents></ListBucketResult>';
+		$listed = CloudStorage::parse_list_objects( $body );
+		$this->assertSame( array( 'images/sites/23/a&b.jpg', 'images/sites/23/2026/12/c.jpg' ), $listed['keys'] );
+		$this->assertTrue( $listed['truncated'] );
+	}
+
+	public function test_permanent_site_delete_queues_cloud_cleanup() {
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Cloud/CloudStorage.php' );
+		// v1.20.119: Network Admin permanent delete auto-deletes
+		// only that site's R2 prefix, in background batches.
+		$this->assertStringContainsString( "add_action( 'wp_delete_site', array( $this, 'queue_site_cloud_cleanup' ) )", $src );
+		$this->assertStringContainsString( "const CLEANUP_HOOK  = 'esm_cloud_site_cleanup_batch'", $src );
+		$this->assertStringContainsString( 'run_site_cleanup_batch', $src );
+		$this->assertStringContainsString( "'list-type' => '2'", $src );
+		$this->assertStringContainsString( '0 === strpos( $key, $prefix )', $src );
+		$this->assertStringContainsString( 'esm-r2-cleanup', $src );
+		$this->assertStringContainsString( 'never purge a live site', $src );
+		// Soft-delete to Draft must keep cloud images for restore.
+		$soft = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Provisioning/SoftDeleteSitePage.php' );
+		$this->assertStringNotContainsString( 'queue_site_cloud_cleanup', $soft );
+		$this->assertStringContainsString( 'cloud images) are kept', $soft );
+	}
 }

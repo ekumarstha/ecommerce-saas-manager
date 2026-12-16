@@ -203,7 +203,7 @@ class SoftDeleteSitePage {
 					?>
 				</p>
 				<p><strong><?php esc_html_e( 'Delete here is a soft delete:', 'ecommerce-saas-manager' ); ?></strong>
-				<?php esc_html_e( 'the backend site and all data (products, orders, customers) are kept, the website is moved to Draft and taken offline, and you can restore it live later from here or My Websites. Nothing is permanently deleted.', 'ecommerce-saas-manager' ); ?></p>
+				<?php esc_html_e( 'the backend site and all data (products, orders, customers and cloud images) are kept, the website is moved to Draft and taken offline, and you can restore it live later from here or My Websites. Nothing is permanently deleted. Only a permanent delete from Network Admin removes the site and its cloud images.', 'ecommerce-saas-manager' ); ?></p>
 				<form method="post" action="<?php echo esc_url( admin_url( 'tools.php?page=' . self::PAGE_SLUG ) ); ?>">
 					<?php wp_nonce_field( 'esm_soft_delete_site_' . get_current_blog_id() ); ?>
 					<input type="hidden" name="esm_soft_delete_action" value="soft_delete" />
