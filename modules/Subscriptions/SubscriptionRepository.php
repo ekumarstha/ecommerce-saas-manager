@@ -114,6 +114,23 @@ class SubscriptionRepository {
 	}
 
 	/**
+	 * Trial subscriptions an owner has ever started (max-trial cap).
+	 *
+	 * @param int $owner_id Owner ID.
+	 * @return int
+	 */
+	public function count_trial_subscriptions_for_owner( $owner_id ) {
+		global $wpdb;
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$this->table( 'subscriptions' )}
+				WHERE owner_id = %d AND ( status = 'trialing' OR trial_started_at IS NOT NULL OR trial_ends_at IS NOT NULL )",
+				absint( $owner_id )
+			)
+		);
+	}
+
+	/**
 	 * List subscriptions with optional filters.
 	 *
 	 * @param array $args status, provider, owner_id, plan_id, renewals_within_days, limit, offset.

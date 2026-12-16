@@ -435,8 +435,9 @@ class OwnerDashboardShortcode {
 			'alerts'            => $alerts,
 			'limits'            => $limits,
 			'websites_limit'    => $websites_limit,
-			'can_add_store'     => ! $websites_limit || ! empty( $websites_limit['unlimited'] )
-				|| count( $stores ) < (int) $websites_limit['value'],
+			// Many websites allowed: each website has its own plan
+			// (trial max 3, paid unlimited), so adding is always open.
+			'can_add_store'     => true,
 			'get_started_url'   => home_url( '/get-started/' ),
 			'add_website_url'   => $this->section_url( 'add-website' ),
 			'phone'             => (string) get_user_meta( $owner_id, 'ecommerce_saas_manager_phone', true ),
@@ -1955,18 +1956,9 @@ class OwnerDashboardShortcode {
 	 * @return string
 	 */
 	private function websites_usage_label( $data ) {
-		$limit = $data['websites_limit'];
-		if ( $limit && empty( $limit['unlimited'] ) ) {
-			return sprintf(
-				/* translators: 1: websites used, 2: websites allowed. */
-				__( '%1$s of %2$s', 'ecommerce-saas-manager' ),
-				number_format_i18n( $data['stores_total'] ),
-				number_format_i18n( (int) $limit['value'] )
-			);
-		}
 		return sprintf(
 			/* translators: %s: websites used. */
-			__( '%s (unlimited plan)', 'ecommerce-saas-manager' ),
+			__( '%s website(s) — add more anytime', 'ecommerce-saas-manager' ),
 			number_format_i18n( $data['stores_total'] )
 		);
 	}

@@ -534,10 +534,10 @@
 		}
 
 		function planBlocked(plan) {
-			if (!addMode || !addContext) { return false; }
-			if (addContext.can_reuse && plan.slug === addContext.current_plan_slug) { return false; }
-			var l = (plan.limits || {}).websites;
-			return !!(l && !l.unlimited && l.value != null && Number(addContext.usage || 0) >= Number(l.value));
+			// Every plan is a single website and owners can create
+			// many websites, each with its own plan — no plan is
+			// blocked by website count.
+			return false;
 		}
 
 		function renderPlanContext() {
@@ -551,8 +551,10 @@
 				text = 'Your current ' + addContext.current_plan_name + ' plan covers this website (' +
 					usage + (limit == null ? '' : ' of ' + limit) + ' website(s) used) — keep it selected and there is no new subscription.';
 			} else if (addContext.current_plan_name) {
-				text = 'You use ' + usage + (limit == null ? '' : ' of ' + limit) + ' website(s) on ' +
-					addContext.current_plan_name + '. Choose a plan with more websites to add another.';
+				text = 'You have ' + usage + ' website(s). Every plan covers one website, so choose a plan for this new website — ' +
+					(addContext.trial_available === false
+						? 'you have used your ' + (addContext.trial_limit || 3) + ' trial websites, so this one starts paid (paid websites have no limit).'
+						: 'trial websites: ' + (addContext.trial_used || 0) + ' of ' + (addContext.trial_limit || 3) + ' used; paid websites have no limit.');
 			} else {
 				text = 'Choose a plan for your new website.';
 			}
@@ -684,7 +686,8 @@
 			var reuse = addMode && addContext && addContext.can_reuse && plan && plan.slug === addContext.current_plan_slug;
 			if (reuse || !plan) { box.innerHTML = ''; box.hidden = true; return; }
 			box.hidden = false;
-			var trialOk = !!(price && price.trialEnabled && price.trialDays > 0);
+			var trialCapped = addMode && addContext && addContext.trial_available === false;
+			var trialOk = !!(price && price.trialEnabled && price.trialDays > 0) && !trialCapped;
 			var stripe = state.options.stripe || {};
 			var paidOk = !!stripe.configured;
 			if (state.startMode === 'trial' && !trialOk && paidOk) { state.startMode = 'paid'; }
@@ -693,7 +696,7 @@
 				'<p class="esm-gs-start-title">How do you want to start?</p>' +
 				'<div class="esm-gs-start-options">' +
 				'<button type="button" class="esm-gs-start-option' + (state.startMode === 'trial' ? ' is-selected' : '') + '" data-gs-start="trial" aria-pressed="' + (state.startMode === 'trial') + '"' + (trialOk ? '' : ' disabled') + '>' +
-				'<strong>Start free trial</strong><small>' + (trialOk ? (Number(price.trialDays) === 180 ? '6 months free' : price.trialDays + ' days free') + ' · No payment or card needed' : (price ? 'No free trial on this plan' : 'Custom pricing — contact us')) + '</small></button>' +
+				'<strong>Start free trial</strong><small>' + (trialOk ? (Number(price.trialDays) === 180 ? '6 months free' : price.trialDays + ' days free') + ' · No payment or card needed' : (trialCapped ? 'Max ' + (addContext.trial_limit || 3) + ' trial websites used' : (price ? 'No free trial on this plan' : 'Custom pricing — contact us'))) + '</small></button>' +
 				'<button type="button" class="esm-gs-start-option' + (state.startMode === 'paid' ? ' is-selected' : '') + '" data-gs-start="paid" aria-pressed="' + (state.startMode === 'paid') + '"' + (paidOk ? '' : ' disabled') + '>' +
 				'<strong>Pay now</strong><small>' + (paidOk ? 'Secure Stripe Checkout' + (stripe.mode === 'test' ? ' (test mode)' : '') : 'Online payment is not available yet') + '</small></button>' +
 				'</div>';

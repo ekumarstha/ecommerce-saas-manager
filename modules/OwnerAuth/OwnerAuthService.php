@@ -42,6 +42,13 @@ class OwnerAuthService {
 	 */
 	const OWNER_META = 'ecommerce_saas_manager_is_owner';
 
+	/**
+	 * Max trial websites per owner. Paid websites are unlimited:
+	 * every plan is a single website, owners add many websites,
+	 * each with its own plan/subscription.
+	 */
+	const MAX_TRIAL_WEBSITES = 3;
+
 	/** @var PlanRepository */
 	private $plans;
 
@@ -560,6 +567,8 @@ class OwnerAuthService {
 		$plan         = $subscription ? $this->plans->get_plan( (int) $subscription->plan_id ) : null;
 		$limit        = $plan ? $this->plan_website_limit( (int) $plan->id ) : null;
 		$entitled     = $subscription ? $this->subscription_entitled( $subscription ) : false;
+		$sub_usage    = $subscription ? $this->provisioning->repository()->count_stores_for_subscription( (int) $subscription->id, array( 'provisioning', 'preview', 'published', 'active', 'trial', 'suspended' ) ) : 0;
+		$trial_used   = $owner_id ? $this->subscription_repository->count_trial_subscriptions_for_owner( $owner_id ) : 0;
 
 		return array(
 			'owner'             => $user && $user->ID ? $this->format_user( $user ) : null,
@@ -570,7 +579,10 @@ class OwnerAuthService {
 			'current_status'    => $subscription ? $subscription->status : '',
 			'entitled'          => $entitled,
 			'website_limit'     => $limit,
-			'can_reuse'         => $entitled && ( null === $limit || $usage < $limit ),
+			'can_reuse'         => $entitled && ( null === $limit || $sub_usage < $limit ),
+			'trial_used'        => $trial_used,
+			'trial_limit'       => self::MAX_TRIAL_WEBSITES,
+			'trial_available'   => $trial_used < self::MAX_TRIAL_WEBSITES,
 		);
 	}
 
@@ -939,22 +951,21 @@ class OwnerAuthService {
 		// owner already has plus this new one (provisioning enforces
 		// the same quota). Checked before creating any subscription
 		// so a too-small plan never leaves an orphan subscription.
+		// Every plan is a single website; owners can create many
+		// websites, each with its own plan/subscription. Reuse the
+		// current subscription only when it still has a free website
+		// slot; otherwise a new subscription is created below.
+		// Trial websites are capped (MAX_TRIAL_WEBSITES); paid
+		// websites have no limit.
 		$reuse_subscription = null;
 		if ( $existing_user && $plan && ! isset( $fields['plan_slug'] ) ) {
-			$usage       = $this->website_usage( (int) $existing_user->ID );
 			$plan_limit  = $this->plan_website_limit( (int) $plan->id );
 			$current_sub = $this->subscription_repository->get_current_for_owner( (int) $existing_user->ID );
+			$sub_usage   = $current_sub ? $this->provisioning->repository()->count_stores_for_subscription( (int) $current_sub->id, array( 'provisioning', 'preview', 'published', 'active', 'trial', 'suspended' ) ) : 0;
 			if ( $current_sub && (int) $current_sub->plan_id === (int) $plan->id
 				&& $this->subscription_entitled( $current_sub )
-				&& ( null === $plan_limit || $usage < $plan_limit ) ) {
+				&& ( null === $plan_limit || $sub_usage < $plan_limit ) ) {
 				$reuse_subscription = $current_sub;
-			} elseif ( null !== $plan_limit && $usage >= $plan_limit ) {
-				$fields['plan_slug'] = sprintf(
-					/* translators: 1: websites already used, 2: plan website limit. */
-					__( 'You already use %1$d of %2$d website(s) on this plan size. Choose a plan with more websites to add another.', 'ecommerce-saas-manager' ),
-					$usage,
-					$plan_limit
-				);
 			}
 		}
 
@@ -985,7 +996,22 @@ class OwnerAuthService {
 			$aggregate   = $this->plan_service->get_plan_aggregate( (int) $plan->id );
 			$price_row   = $aggregate && isset( $aggregate['prices'][ $billing_cycle ] ) ? $aggregate['prices'][ $billing_cycle ] : null;
 			$trial_ok    = $price_row && ! empty( $price_row->trial_enabled ) && (int) $price_row->trial_days > 0;
-			if ( 'paid' === $start_mode && ! $this->stripe_configured() ) {
+			$trial_used = $existing_user ? $this->subscription_repository->count_trial_subscriptions_for_owner( (int) $existing_user->ID ) : 0;
+			if ( 'trial' === $start_mode && $trial_used >= self::MAX_TRIAL_WEBSITES ) {
+				if ( $this->stripe_configured() ) {
+					$fields['start_mode'] = sprintf(
+						/* translators: %d: max trial websites. */
+						__( 'You have used your %d trial websites. Choose Pay now to add this website — paid websites have no limit.', 'ecommerce-saas-manager' ),
+						self::MAX_TRIAL_WEBSITES
+					);
+				} else {
+					$fields['start_mode'] = sprintf(
+						/* translators: %d: max trial websites. */
+						__( 'You have used your %d trial websites and online payment is not available yet. Please contact us to add another website.', 'ecommerce-saas-manager' ),
+						self::MAX_TRIAL_WEBSITES
+					);
+				}
+			} elseif ( 'paid' === $start_mode && ! $this->stripe_configured() ) {
 				$fields['start_mode'] = __( 'Online payment is not available yet. Please start with the free trial instead.', 'ecommerce-saas-manager' );
 			} elseif ( 'trial' === $start_mode && ! $trial_ok ) {
 				if ( $this->stripe_configured() ) {

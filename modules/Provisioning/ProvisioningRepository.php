@@ -230,6 +230,28 @@ class ProvisioningRepository {
 	}
 
 	/**
+	 * Stores linked to one subscription (each plan covers its own
+	 * website(s); owners may hold many subscriptions).
+	 *
+	 * @param int   $subscription_id Subscription ID.
+	 * @param array $statuses        Statuses to count.
+	 * @return int
+	 */
+	public function count_stores_for_subscription( $subscription_id, $statuses = array() ) {
+		global $wpdb;
+		$where  = array( 'subscription_id = %d' );
+		$params = array( absint( $subscription_id ) );
+		if ( $statuses ) {
+			$statuses     = array_map( 'sanitize_key', $statuses );
+			$placeholders = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
+			$where[]      = "status IN ({$placeholders})";
+			$params       = array_merge( $params, $statuses );
+		}
+		$sql = "SELECT COUNT(*) FROM {$this->table( 'stores' )} WHERE " . implode( ' AND ', $where );
+		return (int) $wpdb->get_var( $wpdb->prepare( $sql, $params ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above.
+	}
+
+	/**
 	 * Store counts grouped by status.
 	 *
 	 * @param int $owner_id Owner ID (0 = all).

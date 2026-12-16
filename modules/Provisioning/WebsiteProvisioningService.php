@@ -599,11 +599,11 @@ class WebsiteProvisioningService {
 			'subscription_id' => (int) $subscription->id,
 		);
 		$website_limit = $this->plan_limit_value( $probe_store, 'websites' );
-		$current_count = $this->repository->count_stores( $owner_id, self::$quota_statuses );
+		$current_count = $this->repository->count_stores_for_subscription( (int) $subscription->id, self::$quota_statuses );
 		if ( null !== $website_limit && $current_count >= $website_limit ) {
 			return new \WP_Error(
 				'esm_website_limit_reached',
-				__( 'Your plan website limit has been reached. Upgrade your plan or purchase an add-on.', 'ecommerce-saas-manager' ),
+				__( 'This plan already covers its website. Add another website with its own plan.', 'ecommerce-saas-manager' ),
 				array(
 					'status' => 403,
 					'action' => 'upgrade_or_purchase_addon',
@@ -1533,9 +1533,9 @@ class WebsiteProvisioningService {
 			throw new \RuntimeException( __( 'The subscription is not active. Renew it before generating the website.', 'ecommerce-saas-manager' ) );
 		}
 		$limit = $is_demo ? null : $this->plan_limit_value( $store, 'websites' );
-		$count = $this->repository->count_stores( (int) $store->owner_id, self::$quota_statuses );
+		$count = $store->subscription_id ? $this->repository->count_stores_for_subscription( (int) $store->subscription_id, self::$quota_statuses ) : 0;
 		if ( null !== $limit && $count > $limit ) {
-			throw new \RuntimeException( __( 'Your plan website limit has been reached. Upgrade your plan or purchase an add-on.', 'ecommerce-saas-manager' ) );
+			throw new \RuntimeException( __( 'This plan already covers its website. Add another website with its own plan.', 'ecommerce-saas-manager' ) );
 		}
 		if ( $store->website_type_id ) {
 			$type = $this->website_types->get_type( (int) $store->website_type_id );
