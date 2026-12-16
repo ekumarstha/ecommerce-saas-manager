@@ -12,9 +12,13 @@
  * header and footer template parts are rendered fixed
  * (locked, not editable) above and below the editable
  * Home blocks, like the live homepage. The editor sidebar
- * also gets a Global tab (next to Page / Block) with toggles
- * for global colors, fonts and layout; changes preview live
- * in the canvas and, once saved, apply site-wide.
+ * also gets a Global tab (next to Page / Block): the owner
+ * either uses the default (theme) settings or chooses their
+ * own — theme color, font color, background, header and
+ * footer colors each on its own toggle, plus fonts, layout
+ * and per-store custom CSS. Changes preview live in the
+ * canvas and, once saved, apply site-wide on that store
+ * only (settings are stored per subsite).
  *
  * Store subsites only; the main site and Network Admin keep the
  * stock WordPress menus.
@@ -105,23 +109,49 @@ final class FontSettings {
 
 	/**
 	 * Default global design settings for the editor Global tab.
-	 * Master toggle starts off so existing stores do not change
-	 * on deploy; section toggles start on so turning the master
-	 * on previews the full global look right away.
+	 * Mode starts on 'default' (theme default settings) so
+	 * existing stores do not change on deploy; section toggles
+	 * start on so choosing 'custom' previews the full look.
 	 *
 	 * @return array<string,mixed>
 	 */
 	public static function global_defaults() {
 		return array(
+			// 'default' = theme default settings, nothing is
+			// overridden. 'custom' = the owner chooses their own
+			// colors / fonts / layout / CSS for this store only.
+			// 'enabled' mirrors mode === 'custom' for older code.
+			'mode'           => 'default',
 			'enabled'        => false,
 			'colors_enabled' => true,
-			'primary'        => '#0866f5',
-			'accent'         => '#ef233c',
-			'background'     => '#ffffff',
-			'text'           => '#102344',
-			'heading_color'  => '#09285d',
-			'button'         => '#16a34a',
-			'button_text'    => '#ffffff',
+			// Each color has its own toggle: off = keep the
+			// theme default for that part, on = use the chosen
+			// color. The original seven default on so stores
+			// that already saved global colors keep their look;
+			// header/footer are new, so they start off (theme
+			// default) until the owner turns each one on.
+			'primary'                => '#0866f5',
+			'primary_enabled'        => true,
+			'accent'                 => '#ef233c',
+			'accent_enabled'         => true,
+			'background'             => '#ffffff',
+			'background_enabled'     => true,
+			'text'                   => '#102344',
+			'text_enabled'           => true,
+			'heading_color'          => '#09285d',
+			'heading_color_enabled'  => true,
+			'header_background'         => '#ffffff',
+			'header_background_enabled' => false,
+			'header_text'               => '#102344',
+			'header_text_enabled'       => false,
+			'footer_background'         => '#09285d',
+			'footer_background_enabled' => false,
+			'footer_text'               => '#ffffff',
+			'footer_text_enabled'       => false,
+			'button'                 => '#16a34a',
+			'button_enabled'         => true,
+			'button_text'            => '#ffffff',
+			'button_text_enabled'    => true,
 			'fonts_enabled'  => true,
 			'layout_enabled' => true,
 			'content_width'  => 1200,
@@ -130,7 +160,57 @@ final class FontSettings {
 			'sticky_header'  => false,
 			'header_shadow'  => false,
 			'link_underline' => false,
+			// Per-store custom CSS (this user/store only).
+			'custom_css_enabled' => false,
+			'custom_css'         => '',
 		);
+	}
+
+	/**
+	 * Color keys that each get their own on/off toggle.
+	 *
+	 * @return string[]
+	 */
+	public static function global_color_keys() {
+		return array(
+			'primary',
+			'accent',
+			'background',
+			'text',
+			'heading_color',
+			'header_background',
+			'header_text',
+			'footer_background',
+			'footer_text',
+			'button',
+			'button_text',
+		);
+	}
+
+	/**
+	 * Sanitize owner custom CSS for one store. Plain CSS only:
+	 * no markup breakout, no @import, no script-bearing values.
+	 * Child selectors (>) and media queries stay allowed.
+	 *
+	 * @param mixed $css Raw CSS.
+	 * @return string
+	 */
+	public static function sanitize_custom_css( $css ) {
+		$css = is_scalar( $css ) ? (string) $css : '';
+		$css = str_replace( "\0", '', $css );
+		// Nothing may break out of the <style> element.
+		$css = (string) preg_replace( '#</?\s*(style|script|iframe)[^>]*>#i', '', $css );
+		$css = str_replace( '<!--', '', $css );
+		// No external imports or script-bearing CSS values.
+		$css = (string) preg_replace( '/@import\b[^;{]*(;|\{[^}]*\})/i', '', $css );
+		$css = (string) preg_replace( '/expression\s*\(/i', '(', $css );
+		$css = (string) preg_replace( '/(javascript|vbscript)\s*:/i', '', $css );
+		$css = (string) preg_replace( '/-moz-binding\s*:[^;}]+;?/i', '', $css );
+		$css = (string) preg_replace( '/behavior\s*:[^;}]+;?/i', '', $css );
+		if ( strlen( $css ) > 20000 ) {
+			$css = substr( $css, 0, 20000 );
+		}
+		return trim( (string) $css );
 	}
 
 	/**
@@ -161,12 +241,16 @@ final class FontSettings {
 		$raw      = is_array( $raw ) ? $raw : array();
 		$defaults = self::global_defaults();
 		$out      = $defaults;
-		foreach ( array( 'enabled', 'colors_enabled', 'fonts_enabled', 'layout_enabled', 'sticky_header', 'header_shadow', 'link_underline' ) as $toggle ) {
+		$toggles  = array( 'enabled', 'colors_enabled', 'fonts_enabled', 'layout_enabled', 'sticky_header', 'header_shadow', 'link_underline', 'custom_css_enabled' );
+		foreach ( self::global_color_keys() as $color ) {
+			$toggles[] = $color . '_enabled';
+		}
+		foreach ( $toggles as $toggle ) {
 			if ( array_key_exists( $toggle, $raw ) ) {
 				$out[ $toggle ] = ! empty( $raw[ $toggle ] ) && 'false' !== $raw[ $toggle ] && '0' !== $raw[ $toggle ];
 			}
 		}
-		foreach ( array( 'primary', 'accent', 'background', 'text', 'heading_color', 'button', 'button_text' ) as $color ) {
+		foreach ( self::global_color_keys() as $color ) {
 			if ( array_key_exists( $color, $raw ) ) {
 				$out[ $color ] = self::sanitize_hex( $raw[ $color ], $defaults[ $color ] );
 			}
@@ -179,6 +263,18 @@ final class FontSettings {
 		}
 		if ( isset( $raw['button_style'] ) && in_array( $raw['button_style'], array( 'rounded', 'pill', 'square' ), true ) ) {
 			$out['button_style'] = (string) $raw['button_style'];
+		}
+		if ( array_key_exists( 'custom_css', $raw ) ) {
+			$out['custom_css'] = self::sanitize_custom_css( $raw['custom_css'] );
+		}
+		// Mode and the legacy master toggle always agree:
+		// 'default' = theme default settings, nothing applies;
+		// 'custom' = the owner chose their own for this store.
+		if ( isset( $raw['mode'] ) && in_array( $raw['mode'], array( 'default', 'custom' ), true ) ) {
+			$out['mode']    = (string) $raw['mode'];
+			$out['enabled'] = 'custom' === $out['mode'];
+		} else {
+			$out['mode'] = ! empty( $out['enabled'] ) ? 'custom' : 'default';
 		}
 		return $out;
 	}
@@ -209,6 +305,7 @@ final class FontSettings {
 		$fonts    = self::settings();
 		$settings['enabled'] = 'theme' !== $fonts['heading'] || 'theme' !== $fonts['body']
 			|| 16 !== (int) $fonts['size'] || 700 !== (int) $fonts['weight'];
+		$settings['mode']    = $settings['enabled'] ? 'custom' : 'default';
 		// Colors/layout have never been saved, so they must not
 		// switch on just because fonts already exist.
 		$settings['colors_enabled'] = false;
@@ -231,18 +328,109 @@ final class FontSettings {
 		}
 		$css = '';
 		if ( ! empty( $global['colors_enabled'] ) ) {
-			$css .= ':root{--esm-primary:' . $global['primary'] . ';--esm-accent:' . $global['accent']
-				. ';--esm-background:' . $global['background'] . ';--esm-text:' . $global['text']
-				. ';--esm-heading:' . $global['heading_color'] . ';--esm-button:' . $global['button']
-				. ';--esm-button-text:' . $global['button_text']
-				. ';--wp--preset--color--primary:' . $global['primary']
-				. ';--wp--preset--color--accent:' . $global['accent'] . '}'
-				. 'body{background-color:' . $global['background'] . '!important;color:' . $global['text'] . '}'
-				. 'h1,h2,h3,h4,h5,h6,.wp-block-heading,.wp-block-site-title{color:' . $global['heading_color'] . '}'
-				. 'a{color:' . $global['primary'] . '}'
-				. '.price,.woocommerce-Price-amount{color:' . $global['accent'] . '}'
-				. '.wp-block-button__link,button[type="submit"],input[type="submit"],.button.alt,.woocommerce a.button.alt'
-				. '{background-color:' . $global['button'] . '!important;color:' . $global['button_text'] . '!important;border-color:' . $global['button'] . '!important}';
+			// Each color applies only when its own toggle is on;
+			// off keeps the theme default for that part.
+			$on   = static function ( $key ) use ( $global ) {
+				return ! empty( $global[ $key . '_enabled' ] );
+			};
+			$vars = '';
+			$var_map = array(
+				'primary'           => '--esm-primary',
+				'accent'            => '--esm-accent',
+				'background'        => '--esm-background',
+				'text'              => '--esm-text',
+				'heading_color'     => '--esm-heading',
+				'header_background' => '--esm-header-background',
+				'header_text'       => '--esm-header-text',
+				'footer_background' => '--esm-footer-background',
+				'footer_text'       => '--esm-footer-text',
+				'button'            => '--esm-button',
+				'button_text'       => '--esm-button-text',
+			);
+			foreach ( $var_map as $key => $var ) {
+				if ( $on( $key ) ) {
+					$vars .= $var . ':' . $global[ $key ] . ';';
+				}
+			}
+			if ( $on( 'primary' ) ) {
+				$vars .= '--wp--preset--color--primary:' . $global['primary'] . ';';
+			}
+			if ( $on( 'accent' ) ) {
+				$vars .= '--wp--preset--color--accent:' . $global['accent'] . ';';
+			}
+			if ( '' !== $vars ) {
+				$css .= ':root{' . $vars . '}';
+			}
+			$body = '';
+			if ( $on( 'background' ) ) {
+				$body .= 'background-color:' . $global['background'] . '!important;';
+			}
+			if ( $on( 'text' ) ) {
+				$body .= 'color:' . $global['text'] . ';';
+			}
+			if ( '' !== $body ) {
+				$css .= 'body{' . $body . '}';
+			}
+			if ( $on( 'heading_color' ) ) {
+				$css .= 'h1,h2,h3,h4,h5,h6,.wp-block-heading,.wp-block-site-title{color:' . $global['heading_color'] . '}';
+			}
+			if ( $on( 'primary' ) ) {
+				$css .= 'a{color:' . $global['primary'] . '}';
+			}
+			if ( $on( 'accent' ) ) {
+				$css .= '.price,.woocommerce-Price-amount{color:' . $global['accent'] . '}';
+			}
+			$header_roots = array(
+				'header.wp-block-template-part',
+				'.wp-site-blocks>header',
+				'.saas-site-header',
+				'.saas-site-header .saas-header-main',
+				'.saas-site-header .saas-header-menu',
+			);
+			if ( $on( 'header_background' ) ) {
+				$css .= implode( ',', $header_roots )
+					. '{background-color:' . $global['header_background'] . '!important}';
+			}
+			if ( $on( 'header_text' ) ) {
+				$selectors = $header_roots;
+				foreach ( array( 'header.wp-block-template-part', '.saas-site-header' ) as $root ) {
+					$selectors[] = $root . ' a';
+					$selectors[] = $root . ' .wp-block-navigation-item__content';
+				}
+				$css .= implode( ',', $selectors )
+					. '{color:' . $global['header_text'] . '!important}';
+			}
+			$footer_roots = array(
+				'footer.wp-block-template-part',
+				'.wp-site-blocks>footer',
+				'.saas-site-footer',
+			);
+			if ( $on( 'footer_background' ) ) {
+				$css .= implode( ',', $footer_roots )
+					. '{background-color:' . $global['footer_background'] . '!important}';
+			}
+			if ( $on( 'footer_text' ) ) {
+				$selectors = $footer_roots;
+				foreach ( $footer_roots as $root ) {
+					foreach ( array( 'a', 'p', 'li', 'h1', 'h2', 'h3', 'h4' ) as $tag ) {
+						$selectors[] = $root . ' ' . $tag;
+					}
+				}
+				$css .= implode( ',', $selectors )
+					. '{color:' . $global['footer_text'] . '!important}';
+			}
+			$button = '';
+			if ( $on( 'button' ) ) {
+				$button .= 'background-color:' . $global['button'] . '!important;'
+					. 'border-color:' . $global['button'] . '!important;';
+			}
+			if ( $on( 'button_text' ) ) {
+				$button .= 'color:' . $global['button_text'] . '!important;';
+			}
+			if ( '' !== $button ) {
+				$css .= '.wp-block-button__link,button[type="submit"],input[type="submit"],.button.alt,.woocommerce a.button.alt'
+					. '{' . $button . '}';
+			}
 		}
 		if ( ! empty( $global['fonts_enabled'] ) ) {
 			$css .= self::theme_css( self::sanitize( $fonts ) );
@@ -269,6 +457,11 @@ final class FontSettings {
 			if ( ! empty( $global['link_underline'] ) ) {
 				$css .= 'a{text-decoration:underline;text-underline-offset:2px}';
 			}
+		}
+		// Owner custom CSS for this store only, last so it can
+		// override the global choices above.
+		if ( ! empty( $global['custom_css_enabled'] ) && '' !== $global['custom_css'] ) {
+			$css .= "\n" . $global['custom_css'];
 		}
 		return $css;
 	}
@@ -732,6 +925,9 @@ final class FontSettings {
 			. '.esm-global-actions{display:flex;gap:8px;padding:14px 16px 0}'
 			. '.esm-global-status{padding:8px 16px 0;font-size:12px}'
 			. '.esm-global-note{padding:0 16px;font-size:12px;color:#757575}'
+			. '.esm-global-color-row{margin:0 0 6px}'
+			. '.esm-global-color-row .esm-global-color{margin:2px 0 12px 44px}'
+			. '.esm-global-custom-css textarea{font-family:Menlo,Consolas,monospace;font-size:12px;line-height:1.5;white-space:pre}'
 		);
 	}
 
@@ -783,8 +979,9 @@ final class FontSettings {
 			);
 			update_option( self::OPTION, self::sanitize( $raw ) );
 			// Keep the editor Global tab in sync: saving fonts
-			// here turns the global + fonts toggles on.
+			// here switches to custom mode + fonts toggle on.
 			$global                    = self::global_settings();
+			$global['mode']          = 'custom';
 			$global['enabled']       = true;
 			$global['fonts_enabled'] = true;
 			update_option( self::GLOBAL_OPTION, self::sanitize_global( $global ) );

@@ -167,11 +167,128 @@ class FontSettingsTest extends TestCase {
 		$this->assertStringNotContainsString( "'Poppins'", $css );
 	}
 
+	public function test_global_default_mode_applies_nothing_custom_mode_chooses_each() {
+		$fonts = FontSettings::sanitize( array() );
+		// Default settings: theme default, nothing overridden,
+		// even if colors / custom CSS values are present.
+		$default = FontSettings::sanitize_global(
+			array(
+				'mode'               => 'default',
+				'primary'            => '#123456',
+				'custom_css_enabled' => true,
+				'custom_css'         => '.x{color:red}',
+			)
+		);
+		$this->assertSame( 'default', $default['mode'] );
+		$this->assertFalse( $default['enabled'] );
+		$this->assertSame( '', FontSettings::global_css( $default, $fonts ) );
+		// Legacy enabled flag still maps to custom mode.
+		$this->assertSame( 'custom', FontSettings::sanitize_global( array( 'enabled' => true ) )['mode'] );
+		$this->assertSame( 'default', FontSettings::sanitize_global( array( 'mode' => 'bogus' ) )['mode'] );
+
+		// Custom mode: each color chosen on its own toggle.
+		$css = FontSettings::global_css(
+			FontSettings::sanitize_global(
+				array(
+					'mode'                      => 'custom',
+					'primary'                   => '#111111',
+					'text'                      => '#222222',
+					'background'                => '#333333',
+					'background_enabled'        => false,
+					'header_background'         => '#444444',
+					'header_background_enabled' => true,
+					'header_text'               => '#555555',
+					'header_text_enabled'       => true,
+					'footer_background'         => '#666666',
+					'footer_background_enabled' => true,
+					'footer_text'               => '#777777',
+					'footer_text_enabled'       => true,
+					'fonts_enabled'             => false,
+					'layout_enabled'            => false,
+				)
+			),
+			$fonts
+		);
+		$this->assertStringContainsString( '--esm-primary:#111111', $css );
+		$this->assertStringContainsString( 'body{color:#222222;}', $css );
+		// Background toggle off: theme default background stays.
+		$this->assertStringNotContainsString( '#333333', $css );
+		$this->assertStringContainsString( '.saas-site-header', $css );
+		$this->assertStringContainsString( 'background-color:#444444!important', $css );
+		$this->assertStringContainsString( 'color:#555555!important', $css );
+		$this->assertStringContainsString( '.saas-site-footer', $css );
+		$this->assertStringContainsString( 'background-color:#666666!important', $css );
+		$this->assertStringContainsString( 'color:#777777!important', $css );
+
+		// Settings saved before header/footer existed: those
+		// stay theme default, saved colors keep applying.
+		$css = FontSettings::global_css(
+			FontSettings::sanitize_global( array( 'enabled' => true, 'primary' => '#123456' ) ),
+			$fonts
+		);
+		$this->assertStringContainsString( '--esm-primary:#123456', $css );
+		$this->assertStringNotContainsString( '--esm-header-background', $css );
+		$this->assertStringNotContainsString( '--esm-footer-background', $css );
+	}
+
+	public function test_global_custom_css_per_store_sanitized() {
+		$fonts = FontSettings::sanitize( array() );
+		$dirty = ".hero > h1 { color: red; }\n</style><script>alert(1)</script>"
+			. "@import url(https://evil.example/x.css);"
+			. ".x{background:url(javascript:alert(1));width:expression(alert(1))}";
+		$clean = FontSettings::sanitize_custom_css( $dirty );
+		$this->assertStringContainsString( '.hero > h1', $clean );
+		$this->assertStringNotContainsString( '</style', $clean );
+		$this->assertStringNotContainsString( '<script', $clean );
+		$this->assertStringNotContainsString( '@import', $clean );
+		$this->assertStringNotContainsString( 'javascript:', $clean );
+		$this->assertStringNotContainsString( 'expression(', $clean );
+
+		// Applies in custom mode when its toggle is on, last.
+		$css = FontSettings::global_css(
+			FontSettings::sanitize_global(
+				array(
+					'mode'               => 'custom',
+					'colors_enabled'     => false,
+					'fonts_enabled'      => false,
+					'layout_enabled'     => false,
+					'custom_css_enabled' => true,
+					'custom_css'         => '.my-store{color:#abcdef}',
+				)
+			),
+			$fonts
+		);
+		$this->assertStringContainsString( '.my-store{color:#abcdef}', $css );
+		// Toggle off: stored but not applied.
+		$css = FontSettings::global_css(
+			FontSettings::sanitize_global(
+				array(
+					'mode'           => 'custom',
+					'colors_enabled' => false,
+					'fonts_enabled'  => false,
+					'layout_enabled' => false,
+					'custom_css'     => '.my-store{color:#abcdef}',
+				)
+			),
+			$fonts
+		);
+		$this->assertStringNotContainsString( '.my-store', $css );
+	}
+
 	public function test_global_tab_script_ships_with_editor() {
 		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/global-settings-editor.js' );
 		$this->assertStringContainsString( "textContent = 'Global'", $js );
 		$this->assertStringContainsString( 'Global Colors', $js );
 		$this->assertStringContainsString( 'Global Fonts', $js );
+		// Default vs choose-my-own, each color own toggle,
+		// header/footer/background, per-store custom CSS.
+		$this->assertStringContainsString( 'Use default settings', $js );
+		$this->assertStringContainsString( 'Choose my own', $js );
+		$this->assertStringContainsString( 'Theme color', $js );
+		$this->assertStringContainsString( 'Header background', $js );
+		$this->assertStringContainsString( 'Footer background', $js );
+		$this->assertStringContainsString( 'Custom CSS', $js );
+		$this->assertStringContainsString( 'custom_css_enabled', $js );
 		$this->assertStringContainsString( 'esm_global_settings_save', $js );
 		// Sidebar markup changed across WP versions: detection
 		// must cover the new Tabs component + a fallback row so

@@ -1,10 +1,13 @@
 /**
  * Global settings tab for the Gutenberg editor sidebar.
  *
- * Adds a third "Global" tab next to Page / Block with toggles
- * for global colors, fonts and layout. Changes preview live in
- * the editor canvas; Save applies them site-wide (the same
- * settings the frontend CSS is generated from).
+ * Adds a third "Global" tab next to Page / Block. The owner
+ * either uses the default (theme) settings or chooses their
+ * own: theme color, font color, background, header and footer
+ * colors each on its own toggle, plus fonts, layout and
+ * per-store custom CSS. Changes preview live in the editor
+ * canvas; Save applies them site-wide on that store only
+ * (the same settings the frontend CSS is generated from).
  */
 ( function () {
 	'use strict';
@@ -20,21 +23,39 @@
 	var useEffect = el.useEffect;
 	var PanelBody = components.PanelBody;
 	var ToggleControl = components.ToggleControl;
+	var RadioControl = components.RadioControl;
+	var TextareaControl = components.TextareaControl;
 	var SelectControl = components.SelectControl;
 	var RangeControl = components.RangeControl;
 	var Button = components.Button;
 	var Notice = components.Notice;
 
 	var DEFAULTS = {
+		mode: 'default',
 		enabled: false,
 		colors_enabled: true,
 		primary: '#0866f5',
+		primary_enabled: true,
 		accent: '#ef233c',
+		accent_enabled: true,
 		background: '#ffffff',
+		background_enabled: true,
 		text: '#102344',
+		text_enabled: true,
 		heading_color: '#09285d',
+		heading_color_enabled: true,
+		header_background: '#ffffff',
+		header_background_enabled: false,
+		header_text: '#102344',
+		header_text_enabled: false,
+		footer_background: '#09285d',
+		footer_background_enabled: false,
+		footer_text: '#ffffff',
+		footer_text_enabled: false,
 		button: '#16a34a',
+		button_enabled: true,
 		button_text: '#ffffff',
+		button_text_enabled: true,
 		fonts_enabled: true,
 		layout_enabled: true,
 		content_width: 1200,
@@ -42,15 +63,23 @@
 		button_style: 'rounded',
 		sticky_header: false,
 		header_shadow: false,
-		link_underline: false
+		link_underline: false,
+		custom_css_enabled: false,
+		custom_css: ''
 	};
 	var FONT_DEFAULTS = { heading: 'theme', body: 'theme', size: 16, weight: 700 };
+	// Each color has its own toggle: off = theme default for
+	// that part, on = the color chosen here.
 	var COLORS = [
-		[ 'primary', 'Primary color' ],
-		[ 'accent', 'Accent / price color' ],
-		[ 'background', 'Background color' ],
-		[ 'text', 'Text color' ],
+		[ 'primary', 'Theme color' ],
+		[ 'text', 'Font / text color' ],
 		[ 'heading_color', 'Heading color' ],
+		[ 'background', 'Background color' ],
+		[ 'header_background', 'Header background' ],
+		[ 'header_text', 'Header text color' ],
+		[ 'footer_background', 'Footer background' ],
+		[ 'footer_text', 'Footer text color' ],
+		[ 'accent', 'Accent / price color' ],
 		[ 'button', 'Button color' ],
 		[ 'button_text', 'Button text color' ]
 	];
@@ -58,8 +87,14 @@
 	// Keep the latest (possibly unsaved) state outside React so
 	// closing/reopening the sidebar does not lose edits.
 	if ( ! window.__esmGlobalState ) {
+		var initialSettings = Object.assign( {}, DEFAULTS, data.settings );
+		// Mode and the legacy master toggle always agree.
+		if ( 'custom' !== initialSettings.mode && 'default' !== initialSettings.mode ) {
+			initialSettings.mode = initialSettings.enabled ? 'custom' : 'default';
+		}
+		initialSettings.enabled = 'custom' === initialSettings.mode;
 		window.__esmGlobalState = {
-			settings: Object.assign( {}, DEFAULTS, data.settings ),
+			settings: initialSettings,
 			fonts: Object.assign( {}, FONT_DEFAULTS, data.fonts )
 		};
 	}
@@ -86,34 +121,133 @@
 		fonts: !! ( data.settings && data.settings.enabled && data.settings.fonts_enabled )
 	};
 
+	var HEADER_ROOTS = [
+		'header.wp-block-template-part',
+		'.wp-site-blocks>header',
+		'.saas-site-header',
+		'.saas-site-header .saas-header-main',
+		'.saas-site-header .saas-header-menu'
+	];
+	var FOOTER_ROOTS = [
+		'footer.wp-block-template-part',
+		'.wp-site-blocks>footer',
+		'.saas-site-footer'
+	];
+
+	function colorResetCss() {
+		return 'body{background-color:unset!important;color:unset}'
+			+ 'h1,h2,h3,h4,h5,h6,.wp-block-heading,.wp-block-site-title{color:unset}'
+			+ 'a{color:unset}.price,.woocommerce-Price-amount{color:unset}'
+			+ HEADER_ROOTS.join( ',' ) + '{background-color:unset!important;color:unset!important}'
+			+ 'header.wp-block-template-part a,.saas-site-header a{color:unset!important}'
+			+ FOOTER_ROOTS.join( ',' ) + '{background-color:unset!important;color:unset!important}'
+			+ 'footer.wp-block-template-part a,.saas-site-footer a{color:unset!important}'
+			+ '.wp-block-button__link,button[type="submit"],input[type="submit"]{background-color:unset!important;color:unset!important}';
+	}
+
 	function previewCss( s, fonts ) {
 		if ( ! s.enabled ) {
 			if ( ! previewApplied.master ) {
 				return '';
 			}
-			return 'body{background-color:unset!important;color:unset;font-family:inherit}'
-				+ 'h1,h2,h3,h4,h5,h6,.wp-block-heading{color:unset;font-family:inherit}'
-				+ 'a{color:unset;text-decoration:inherit}'
-				+ '.wp-block-button__link,button[type="submit"],input[type="submit"]{background-color:unset!important;color:unset!important;border-radius:unset!important}';
+			// Back to default settings: undo the custom look.
+			return colorResetCss()
+				+ 'body{font-family:inherit}'
+				+ 'h1,h2,h3,h4,h5,h6,.wp-block-heading{font-family:inherit}'
+				+ 'a{text-decoration:inherit}'
+				+ '.wp-block-button__link,button[type="submit"],input[type="submit"]{border-radius:unset!important}';
 		}
 		var css = '';
 		if ( s.colors_enabled ) {
-			css += ':root{--esm-primary:' + s.primary + ';--esm-accent:' + s.accent
-				+ ';--esm-background:' + s.background + ';--esm-text:' + s.text
-				+ ';--esm-heading:' + s.heading_color + ';--esm-button:' + s.button
-				+ ';--esm-button-text:' + s.button_text
-				+ ';--wp--preset--color--primary:' + s.primary
-				+ ';--wp--preset--color--accent:' + s.accent + '}'
-				+ 'body{background-color:' + s.background + '!important;color:' + s.text + '}'
-				+ 'h1,h2,h3,h4,h5,h6,.wp-block-heading,.wp-block-site-title{color:' + s.heading_color + '}'
-				+ 'a{color:' + s.primary + '}'
-				+ '.price,.woocommerce-Price-amount{color:' + s.accent + '}'
-				+ '.wp-block-button__link,button[type="submit"],input[type="submit"],.button.alt,.woocommerce a.button.alt'
-				+ '{background-color:' + s.button + '!important;color:' + s.button_text + '!important;border-color:' + s.button + '!important}';
+			// Each color applies only when its own toggle is on.
+			var on = function ( key ) {
+				return !! s[ key + '_enabled' ];
+			};
+			var vars = '';
+			[
+				[ 'primary', '--esm-primary' ],
+				[ 'accent', '--esm-accent' ],
+				[ 'background', '--esm-background' ],
+				[ 'text', '--esm-text' ],
+				[ 'heading_color', '--esm-heading' ],
+				[ 'header_background', '--esm-header-background' ],
+				[ 'header_text', '--esm-header-text' ],
+				[ 'footer_background', '--esm-footer-background' ],
+				[ 'footer_text', '--esm-footer-text' ],
+				[ 'button', '--esm-button' ],
+				[ 'button_text', '--esm-button-text' ]
+			].forEach( function ( row ) {
+				if ( on( row[ 0 ] ) ) {
+					vars += row[ 1 ] + ':' + s[ row[ 0 ] ] + ';';
+				}
+			} );
+			if ( on( 'primary' ) ) {
+				vars += '--wp--preset--color--primary:' + s.primary + ';';
+			}
+			if ( on( 'accent' ) ) {
+				vars += '--wp--preset--color--accent:' + s.accent + ';';
+			}
+			if ( vars ) {
+				css += ':root{' + vars + '}';
+			}
+			// Reset first so turning one color off previews the
+			// theme default again, then apply the chosen ones.
+			if ( previewApplied.colors ) {
+				css += colorResetCss();
+			}
+			var body = '';
+			if ( on( 'background' ) ) {
+				body += 'background-color:' + s.background + '!important;';
+			}
+			if ( on( 'text' ) ) {
+				body += 'color:' + s.text + ';';
+			}
+			if ( body ) {
+				css += 'body{' + body + '}';
+			}
+			if ( on( 'heading_color' ) ) {
+				css += 'h1,h2,h3,h4,h5,h6,.wp-block-heading,.wp-block-site-title{color:' + s.heading_color + '}';
+			}
+			if ( on( 'primary' ) ) {
+				css += 'a{color:' + s.primary + '}';
+			}
+			if ( on( 'accent' ) ) {
+				css += '.price,.woocommerce-Price-amount{color:' + s.accent + '}';
+			}
+			if ( on( 'header_background' ) ) {
+				css += HEADER_ROOTS.join( ',' ) + '{background-color:' + s.header_background + '!important}';
+			}
+			if ( on( 'header_text' ) ) {
+				css += HEADER_ROOTS.join( ',' )
+					+ ',header.wp-block-template-part a,.saas-site-header a'
+					+ ',header.wp-block-template-part .wp-block-navigation-item__content'
+					+ '{color:' + s.header_text + '!important}';
+			}
+			if ( on( 'footer_background' ) ) {
+				css += FOOTER_ROOTS.join( ',' ) + '{background-color:' + s.footer_background + '!important}';
+			}
+			if ( on( 'footer_text' ) ) {
+				var footerText = FOOTER_ROOTS.slice();
+				FOOTER_ROOTS.forEach( function ( root ) {
+					[ 'a', 'p', 'li', 'h1', 'h2', 'h3', 'h4' ].forEach( function ( tag ) {
+						footerText.push( root + ' ' + tag );
+					} );
+				} );
+				css += footerText.join( ',' ) + '{color:' + s.footer_text + '!important}';
+			}
+			var button = '';
+			if ( on( 'button' ) ) {
+				button += 'background-color:' + s.button + '!important;border-color:' + s.button + '!important;';
+			}
+			if ( on( 'button_text' ) ) {
+				button += 'color:' + s.button_text + '!important;';
+			}
+			if ( button ) {
+				css += '.wp-block-button__link,button[type="submit"],input[type="submit"],.button.alt,.woocommerce a.button.alt'
+					+ '{' + button + '}';
+			}
 		} else if ( previewApplied.colors ) {
-			css += 'body{background-color:unset!important;color:unset}'
-				+ 'h1,h2,h3,h4,h5,h6,.wp-block-heading{color:unset}a{color:unset}'
-				+ '.wp-block-button__link,button[type="submit"],input[type="submit"]{background-color:unset!important;color:unset!important}';
+			css += colorResetCss();
 		}
 		if ( s.fonts_enabled ) {
 			var bodyFont = fontByKey( fonts.body );
@@ -148,6 +282,14 @@
 			if ( s.link_underline ) {
 				css += 'a{text-decoration:underline;text-underline-offset:2px}';
 			}
+		}
+		// Owner custom CSS for this store only, last so it can
+		// override the choices above. The server sanitizes it
+		// again on save; strip style breakout here too.
+		if ( s.custom_css_enabled && s.custom_css ) {
+			css += '\n' + String( s.custom_css )
+				.replace( /<\/?\s*(style|script|iframe)[^>]*>/gi, '' )
+				.replace( /@import\b[^;{]*(;|\{[^}]*\})/gi, '' );
 		}
 		return css;
 	}
@@ -242,11 +384,16 @@
 		function setSetting( key, value ) {
 			var settings = Object.assign( {}, s );
 			settings[ key ] = value;
-			// First time the master switch goes on, turn the
-			// sections on too so the preview shows the full look.
-			if ( 'enabled' === key && value && ! s.colors_enabled && ! s.layout_enabled ) {
-				settings.colors_enabled = true;
-				settings.layout_enabled = true;
+			if ( 'mode' === key ) {
+				// Default = theme default settings; custom =
+				// owner chooses their own for this store.
+				settings.enabled = 'custom' === value;
+				// First time custom is chosen, turn the sections
+				// on too so the preview shows the full look.
+				if ( settings.enabled && ! s.colors_enabled && ! s.layout_enabled ) {
+					settings.colors_enabled = true;
+					settings.layout_enabled = true;
+				}
 			}
 			update( { settings: settings, fonts: fonts } );
 		}
@@ -308,41 +455,67 @@
 			h(
 				PanelBody,
 				{ title: 'Global Settings', initialOpen: true },
-				toggle( 'enabled', 'Global styles', 'Master switch for global colors, fonts and layout on the whole store.' ),
+				h( RadioControl, {
+					label: 'Settings for this store',
+					selected: s.mode,
+					options: [
+						{
+							value: 'default',
+							label: 'Use default settings',
+							description: 'Theme default colors, fonts, header, footer and background. Nothing is changed.'
+						},
+						{
+							value: 'custom',
+							label: 'Choose my own',
+							description: 'Pick each color, font and layout below, and add custom CSS for this store only.'
+						}
+					],
+					onChange: function ( value ) {
+						setSetting( 'mode', value );
+					}
+				} ),
 				h( 'p', { className: 'esm-global-note', style: { padding: 0 } },
-					'Changes preview here instantly. Click Save to apply site-wide.' )
+					s.enabled
+						? 'Changes preview here instantly. Click Save to apply site-wide on this store only.'
+						: 'Your store is using the theme default settings. Choose "Choose my own" to change colors, fonts, header, footer, background or add custom CSS.' )
 			),
 			h(
 				PanelBody,
 				{ title: 'Global Colors', initialOpen: true },
-				toggle( 'colors_enabled', 'Use global colors' ),
+				toggle( 'colors_enabled', 'Use my colors', 'Turn each color on to choose it, or leave it off to keep the theme default for that part.' ),
 				s.colors_enabled ? h(
 					Fragment,
 					null,
 					COLORS.map( function ( row ) {
 						var key = row[ 0 ];
+						var colorOn = !! s[ key + '_enabled' ];
 						return h(
 							'div',
-							{ className: 'esm-global-color', key: key },
-							h( 'label', { htmlFor: 'esm-global-' + key }, row[ 1 ] ),
-							h( 'input', {
-								id: 'esm-global-' + key,
-								type: 'color',
-								value: /^#[0-9a-fA-F]{6}$/.test( s[ key ] ) ? s[ key ] : DEFAULTS[ key ],
-								disabled: ! s.enabled,
-								onChange: function ( event ) {
-									setSetting( key, event.target.value );
-								}
-							} ),
-							h( 'input', {
-								type: 'text',
-								value: /^#[0-9a-fA-F]{6}$/.test( s[ key ] ) ? s[ key ] : DEFAULTS[ key ],
-								disabled: ! s.enabled,
-								'aria-label': row[ 1 ] + ' hex value',
-								onChange: function ( event ) {
-									setSetting( key, event.target.value );
-								}
-							} )
+							{ className: 'esm-global-color-row', key: key },
+							toggle( key + '_enabled', row[ 1 ] ),
+							colorOn ? h(
+								'div',
+								{ className: 'esm-global-color' },
+								h( 'input', {
+									id: 'esm-global-' + key,
+									type: 'color',
+									value: /^#[0-9a-fA-F]{6}$/.test( s[ key ] ) ? s[ key ] : DEFAULTS[ key ],
+									disabled: ! s.enabled,
+									'aria-label': row[ 1 ],
+									onChange: function ( event ) {
+										setSetting( key, event.target.value );
+									}
+								} ),
+								h( 'input', {
+									type: 'text',
+									value: /^#[0-9a-fA-F]{6}$/.test( s[ key ] ) ? s[ key ] : DEFAULTS[ key ],
+									disabled: ! s.enabled,
+									'aria-label': row[ 1 ] + ' hex value',
+									onChange: function ( event ) {
+										setSetting( key, event.target.value );
+									}
+								} )
+							) : null
 						);
 					} )
 				) : null
@@ -350,7 +523,7 @@
 			h(
 				PanelBody,
 				{ title: 'Global Fonts', initialOpen: true },
-				toggle( 'fonts_enabled', 'Use global fonts' ),
+				toggle( 'fonts_enabled', 'Use my fonts' ),
 				s.fonts_enabled ? h(
 					Fragment,
 					null,
@@ -402,7 +575,7 @@
 			h(
 				PanelBody,
 				{ title: 'Layout & Buttons', initialOpen: true },
-				toggle( 'layout_enabled', 'Use global layout' ),
+				toggle( 'layout_enabled', 'Use my layout' ),
 				s.layout_enabled ? h(
 					Fragment,
 					null,
@@ -444,6 +617,23 @@
 					toggle( 'header_shadow', 'Header shadow' ),
 					toggle( 'link_underline', 'Underline links' )
 				) : null
+			),
+			h(
+				PanelBody,
+				{ title: 'Custom CSS', initialOpen: false },
+				toggle( 'custom_css_enabled', 'Use custom CSS', 'Your own CSS for this store only. It does not affect other stores.' ),
+				s.custom_css_enabled ? h( TextareaControl, {
+					label: 'Custom CSS',
+					className: 'esm-global-custom-css',
+					rows: 10,
+					value: s.custom_css || '',
+					disabled: ! s.enabled,
+					placeholder: '.my-class {\n\tcolor: #0866f5;\n}',
+					help: 'Plain CSS only. Previews here instantly; Save applies it site-wide on this store.',
+					onChange: function ( value ) {
+						setSetting( 'custom_css', value );
+					}
+				} ) : null
 			),
 			status ? h(
 				'div',
