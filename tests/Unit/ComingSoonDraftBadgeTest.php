@@ -1,6 +1,8 @@
 <?php
 /**
  * Coming soon = Draft top-bar button, Live = Live (v1.20.151).
+ * Buttons always show, never gated on Woo badge options
+ * (v1.20.152 "i did not see" fix).
  */
 use PHPUnit\Framework\TestCase;
 
@@ -20,6 +22,13 @@ class ComingSoonDraftBadgeTest extends TestCase {
 		$this->assertStringContainsString( "__( 'Live', 'ecommerce-saas-manager' )", $widgets );
 		$this->assertStringContainsString( "'yes' === get_option( 'woocommerce_coming_soon', 'no' )", $widgets );
 		$this->assertStringContainsString( 'tab=site-visibility', $widgets );
+		// Always visible: no Woo badge toggle/feature gate, and a
+		// late pass re-adds the buttons if anything removed them.
+		$this->assertStringNotContainsString( 'woocommerce_site_visibility_badge', $widgets );
+		$this->assertStringNotContainsString( 'woocommerce_feature_site_visibility_badge_enabled', $widgets );
+		$this->assertStringContainsString( "add_action( 'admin_bar_menu', array( \$this, 'ensure_site_status_badge' ), PHP_INT_MAX )", $widgets );
+		$this->assertStringContainsString( "get_node( 'esm-site-status-draft' )", $widgets );
+		$this->assertStringContainsString( '.esm-site-status-btn{display:block!important', $widgets );
 	}
 
 	public function test_visibility_sync_both_ways() {
