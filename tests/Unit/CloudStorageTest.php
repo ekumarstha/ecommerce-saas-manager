@@ -123,4 +123,45 @@ class CloudStorageTest extends TestCase {
 		$this->assertStringContainsString( 'esm-r2-test-result', $src );
 		$this->assertStringContainsString( 'R2 connection test failed — error:', $src );
 	}
+
+	public function test_backfill_complete_and_percent() {
+		$sizes = array(
+			'thumbnail' => array( 'file' => 'a-150x150.jpg' ),
+			'medium'    => array( 'file' => 'a-300x200.jpg' ),
+		);
+		$this->assertFalse( CloudStorage::backfill_is_complete( false, array(), $sizes ) );
+		$this->assertTrue( CloudStorage::backfill_is_complete( true, array(), array() ) );
+		$this->assertFalse( CloudStorage::backfill_is_complete( true, array( 'thumbnail' => 'k1' ), $sizes ) );
+		$this->assertTrue(
+			CloudStorage::backfill_is_complete(
+				true,
+				array(
+					'thumbnail' => 'k1',
+					'medium'    => 'k2',
+				),
+				$sizes
+			)
+		);
+		$this->assertSame( 0, CloudStorage::backfill_percent( 0, 10 ) );
+		$this->assertSame( 50, CloudStorage::backfill_percent( 5, 10 ) );
+		$this->assertSame( 100, CloudStorage::backfill_percent( 12, 10 ) );
+		$this->assertSame( 100, CloudStorage::backfill_percent( 0, 0 ) );
+	}
+
+	public function test_backfill_wiring_present() {
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Cloud/CloudStorage.php' );
+		// v1.20.118: existing-images backfill — cron batches
+		// across all sites, skip already-on-CDN, progress UI.
+		$this->assertStringContainsString( "const BACKFILL_HOOK = 'esm_cloud_backfill_batch'", $src );
+		$this->assertStringContainsString( 'run_backfill_batch', $src );
+		$this->assertStringContainsString( 'start_backfill', $src );
+		$this->assertStringContainsString( 'stop_backfill', $src );
+		$this->assertStringContainsString( 'switch_to_blog', $src );
+		$this->assertStringContainsString( 'upload_attachment_files', $src );
+		$this->assertStringContainsString( 'esm-r2-backfill', $src );
+		$this->assertStringContainsString( 'Start backfill — copy all existing images to CDN', $src );
+		// WAF-safe redirect values only.
+		$this->assertStringContainsString( "add_query_arg( 'esm_r2', 'backfill'", $src );
+		$this->assertStringNotContainsString( "add_query_arg( 'esm_cloud'", $src );
+	}
 }

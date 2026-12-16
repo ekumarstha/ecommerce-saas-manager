@@ -9,7 +9,10 @@
  * original + generated sizes — and attachment URLs/srcset are
  * served from the CDN URL. Local files stay as fallback; a failed
  * cloud copy never blocks the upload. Deleting an attachment
- * deletes its cloud objects.
+ * deletes its cloud objects. Existing (pre-R2) images are copied
+ * by the resumable network backfill on the same tab (v1.20.118):
+ * cron batches walk every site's image attachments, skip ones
+ * already on the CDN, and keep local files untouched.
  *
  * @package EcommerceSaasManager\Modules\Cloud
  */
@@ -30,6 +33,8 @@ class CloudStorage {
 	const PAGE_SLUG   = 'saas-cloud-settings';
 	const OPTION      = 'esm_cloud_settings';
 	const TEST_RESULT = 'esm_cloud_last_test_result';
+	const BACKFILL    = 'esm_cloud_backfill';
+	const BACKFILL_HOOK = 'esm_cloud_backfill_batch';
 	const META_KEY    = '_esm_cloud_key';
 	const META_URL    = '_esm_cloud_url';
 	const META_SIZES  = '_esm_cloud_sizes';
@@ -67,6 +72,8 @@ class CloudStorage {
 		add_filter( 'wp_calculate_image_srcset', array( $this, 'filter_srcset' ), 20, 5 );
 		// Clean cloud objects on delete.
 		add_action( 'delete_attachment', array( $this, 'delete_cloud_objects' ) );
+		// Existing-images backfill batches (v1.20.118).
+		add_action( self::BACKFILL_HOOK, array( $this, 'run_backfill_batch' ) );
 	}
 
 	/* ---------------- Settings ---------------- */
@@ -564,13 +571,105 @@ class CloudStorage {
 		if ( ! $this->is_active() || ! is_array( $metadata ) || empty( $metadata['file'] ) ) {
 			return $metadata;
 		}
+		// Local fallback stays; never block the upload.
+		// Force: a regenerated/edited image must refresh the CDN copy.
+		$this->upload_attachment_files( $attachment_id, $metadata, true );
+		return $metadata;
+	}
+
+	/**
+	 * Whether an attachment is already fully on the CDN
+	 * (original URL saved and every generated size copied).
+	 *
+	 * @param bool  $has_url        META_URL present.
+	 * @param array $saved_sizes    META_SIZES map.
+	 * @param array $metadata_sizes Metadata sizes map.
+	 * @return bool
+	 */
+	public static function backfill_is_complete( $has_url, $saved_sizes, $metadata_sizes ) {
+		if ( ! $has_url ) {
+			return false;
+		}
+		if ( empty( $metadata_sizes ) || ! is_array( $metadata_sizes ) ) {
+			return true;
+		}
+		$saved = is_array( $saved_sizes ) ? $saved_sizes : array();
+		foreach ( $metadata_sizes as $size => $info ) {
+			if ( ! empty( $info['file'] ) && empty( $saved[ $size ] ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Backfill progress percent (0-100).
+	 *
+	 * @param int $scanned Processed attachments.
+	 * @param int $total   Total attachments at start.
+	 * @return int
+	 */
+	public static function backfill_percent( $scanned, $total ) {
+		if ( $total <= 0 ) {
+			return 100;
+		}
+		return min( 100, (int) floor( ( $scanned / $total ) * 100 ) );
+	}
+
+	/**
+	 * Copy one image attachment (original + sizes + unscaled
+	 * original) to R2 and save the CDN meta. Shared by the
+	 * auto-upload hook and the existing-images backfill; runs
+	 * inside the attachment's own site context. Idempotent:
+	 * re-running overwrites the same object keys. Local files
+	 * are never changed or deleted.
+	 *
+	 * @param int   $attachment_id Attachment id (current site).
+	 * @param array $metadata      Attachment metadata.
+	 * @param bool  $force         Re-copy even if already on CDN.
+	 * @return array{status:string,files:int,error:string}
+	 *               status: uploaded|skipped|failed.
+	 */
+	public function upload_attachment_files( $attachment_id, $metadata, $force = false ) {
+		$fail = function ( $message ) use ( $attachment_id ) {
+			update_post_meta( $attachment_id, self::META_ERROR, $message );
+			return array(
+				'status' => 'failed',
+				'files'  => 0,
+				'error'  => $message,
+			);
+		};
 		$mime = (string) get_post_mime_type( $attachment_id );
 		if ( 0 !== strpos( $mime, 'image/' ) ) {
-			return $metadata;
+			return array(
+				'status' => 'skipped',
+				'files'  => 0,
+				'error'  => '',
+			);
+		}
+		if ( ! is_array( $metadata ) ) {
+			$metadata = array();
+		}
+		if ( empty( $metadata['file'] ) ) {
+			// Old attachments can lack generated metadata; the
+			// attached-file path is enough for the original.
+			$attached = (string) get_post_meta( $attachment_id, '_wp_attached_file', true );
+			if ( '' === $attached ) {
+				return $fail( __( 'No attached file path saved for this image.', 'ecommerce-saas-manager' ) );
+			}
+			$metadata['file'] = $attached;
+		}
+		$saved_sizes = get_post_meta( $attachment_id, self::META_SIZES, true );
+		if ( ! $force && self::backfill_is_complete( (bool) get_post_meta( $attachment_id, self::META_URL, true ), $saved_sizes, isset( $metadata['sizes'] ) ? $metadata['sizes'] : array() ) ) {
+			return array(
+				'status' => 'skipped',
+				'files'  => 0,
+				'error'  => '',
+			);
 		}
 		$uploads = wp_upload_dir();
 		if ( ! empty( $uploads['error'] ) ) {
-			return $metadata;
+			return $fail( (string) $uploads['error'] );
 		}
 		$base_dir = trailingslashit( $uploads['basedir'] );
 		$relative = ltrim( str_replace( '\\', '/', $metadata['file'] ), '/' );
@@ -586,24 +685,43 @@ class CloudStorage {
 				}
 			}
 		}
+		if ( ! empty( $metadata['original_image'] ) ) {
+			$files['_original'] = $dir . $metadata['original_image'];
+		}
 
-		$size_keys = array();
+		$size_keys  = is_array( $saved_sizes ) ? $saved_sizes : array();
+		$done_keys  = array();
+		$copied     = 0;
+		$missing    = array();
 		foreach ( $files as $size => $rel ) {
+			$key = self::object_key( get_current_blog_id(), $s['path_prefix'], $rel );
+			if ( isset( $done_keys[ $key ] ) ) {
+				// Two sizes sharing one file: upload once.
+				if ( '' !== $size ) {
+					$size_keys[ $size ] = $key;
+				}
+				continue;
+			}
 			$path = $base_dir . $rel;
 			if ( ! file_exists( $path ) ) {
+				$missing[] = $rel;
 				continue;
 			}
 			$body = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local upload file.
 			if ( false === $body ) {
+				$missing[] = $rel;
 				continue;
 			}
-			$key    = self::object_key( get_current_blog_id(), $s['path_prefix'], $rel );
-			$type   = '' === $size ? $mime : ( isset( $metadata['sizes'][ $size ]['mime-type'] ) ? $metadata['sizes'][ $size ]['mime-type'] : $mime );
+			$type   = '' === $size || '_original' === $size ? $mime : ( isset( $metadata['sizes'][ $size ]['mime-type'] ) ? $metadata['sizes'][ $size ]['mime-type'] : $mime );
 			$result = $this->r2_request( 'PUT', $key, $body, $type );
 			if ( is_wp_error( $result ) ) {
-				update_post_meta( $attachment_id, self::META_ERROR, $result->get_error_message() );
-				return $metadata; // Local fallback stays; never block upload.
+				if ( $size_keys ) {
+					update_post_meta( $attachment_id, self::META_SIZES, $size_keys );
+				}
+				return $fail( $result->get_error_message() );
 			}
+			$done_keys[ $key ] = true;
+			++$copied;
 			if ( '' === $size ) {
 				update_post_meta( $attachment_id, self::META_KEY, $key );
 				update_post_meta( $attachment_id, self::META_URL, self::public_url_for( $s['public_url'], $key ) );
@@ -614,8 +732,21 @@ class CloudStorage {
 		if ( $size_keys ) {
 			update_post_meta( $attachment_id, self::META_SIZES, $size_keys );
 		}
+		if ( in_array( $relative, $missing, true ) ) {
+			return $fail(
+				sprintf(
+					/* translators: %s: uploads-relative file path. */
+					__( 'Original image file missing on server: %s', 'ecommerce-saas-manager' ),
+					$relative
+				)
+			);
+		}
 		delete_post_meta( $attachment_id, self::META_ERROR );
-		return $metadata;
+		return array(
+			'status' => 'uploaded',
+			'files'  => $copied,
+			'error'  => '',
+		);
 	}
 
 	/**
@@ -686,6 +817,251 @@ class CloudStorage {
 		}
 		foreach ( array_unique( $keys ) as $key ) {
 			$this->r2_request( 'DELETE', $key );
+		}
+	}
+
+	/* ---------------- Existing-images backfill ---------------- */
+
+	/**
+	 * Saved backfill state with defaults.
+	 *
+	 * @return array
+	 */
+	public function backfill_state() {
+		$state = get_site_option( self::BACKFILL, array() );
+		$state = is_array( $state ) ? $state : array();
+		return array_merge(
+			array(
+				'status'      => 'idle', // idle|running|paused|stopped|done.
+				'sites'       => array(),
+				'site_index'  => 0,
+				'last_id'     => 0,
+				'current_blog' => 0,
+				'total'       => 0,
+				'already'     => 0,
+				'scanned'     => 0,
+				'uploaded'    => 0,
+				'files'       => 0,
+				'skipped'     => 0,
+				'failed'      => 0,
+				'last_error'  => '',
+				'started'     => 0,
+				'finished'    => 0,
+				'updated'     => 0,
+			),
+			$state
+		);
+	}
+
+	/**
+	 * Persist backfill state.
+	 *
+	 * @param array $state State.
+	 */
+	private function save_backfill_state( $state ) {
+		$state['updated'] = time();
+		update_site_option( self::BACKFILL, $state );
+	}
+
+	/**
+	 * Image attachment counts for one site (current context).
+	 *
+	 * @return array{total:int,already:int}
+	 */
+	private function backfill_site_counts() {
+		global $wpdb;
+		$total = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- count only.
+			"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_mime_type LIKE 'image/%'"
+		);
+		$already = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- count only.
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '' WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE 'image/%%'",
+				self::META_URL
+			)
+		);
+		return array(
+			'total'   => $total,
+			'already' => $already,
+		);
+	}
+
+	/**
+	 * Start (or resume) the backfill. A fresh run snapshots
+	 * every site and counts its images; resume keeps the
+	 * cursor/counters. Already-on-CDN images are skipped by
+	 * the batch, so re-running is always safe.
+	 *
+	 * @return bool False when cloud storage is not active.
+	 */
+	public function start_backfill() {
+		if ( ! $this->is_active() ) {
+			return false;
+		}
+		$state = $this->backfill_state();
+		if ( in_array( $state['status'], array( 'running', 'paused' ), true ) && ! empty( $state['sites'] ) ) {
+			$state['status'] = 'running';
+			$this->save_backfill_state( $state );
+			$this->schedule_backfill();
+			return true;
+		}
+		$site_ids = function_exists( 'get_sites' )
+			? get_sites(
+				array(
+					'fields'   => 'ids',
+					'number'   => 0,
+					'archived' => 0,
+					'deleted'  => 0,
+					'spam'     => 0,
+				)
+			)
+			: array( get_current_blog_id() );
+		$total    = 0;
+		$already  = 0;
+		foreach ( $site_ids as $blog_id ) {
+			if ( function_exists( 'get_site' ) && ! get_site( (int) $blog_id ) ) {
+				continue;
+			}
+			switch_to_blog( (int) $blog_id );
+			$counts   = $this->backfill_site_counts();
+			$total   += $counts['total'];
+			$already += $counts['already'];
+			restore_current_blog();
+		}
+		$this->save_backfill_state(
+			array(
+				'status'       => 'running',
+				'sites'        => array_map( 'intval', $site_ids ),
+				'site_index'   => 0,
+				'last_id'      => 0,
+				'current_blog' => 0,
+				'total'        => $total,
+				'already'      => $already,
+				'scanned'      => 0,
+				'uploaded'     => 0,
+				'files'        => 0,
+				'skipped'      => 0,
+				'failed'       => 0,
+				'last_error'   => '',
+				'started'      => time(),
+				'finished'     => 0,
+			)
+		);
+		$this->schedule_backfill();
+		return true;
+	}
+
+	/**
+	 * Stop the backfill (cursor kept in the saved state;
+	 * starting again after a stop begins a fresh scan, which
+	 * skips everything already copied).
+	 */
+	public function stop_backfill() {
+		$state           = $this->backfill_state();
+		$state['status'] = 'stopped';
+		$this->save_backfill_state( $state );
+		wp_clear_scheduled_hook( self::BACKFILL_HOOK );
+	}
+
+	/**
+	 * Queue the next batch and nudge WP-Cron.
+	 */
+	private function schedule_backfill() {
+		if ( ! wp_next_scheduled( self::BACKFILL_HOOK ) ) {
+			wp_schedule_single_event( time() + 5, self::BACKFILL_HOOK );
+		}
+		if ( function_exists( 'spawn_cron' ) ) {
+			spawn_cron();
+		}
+	}
+
+	/**
+	 * One backfill batch (WP-Cron or "Run next batch now"):
+	 * time-boxed, walks site by site in attachment-id order,
+	 * saves the cursor, and queues the next batch until done.
+	 */
+	public function run_backfill_batch() {
+		$state = $this->backfill_state();
+		if ( 'running' !== $state['status'] ) {
+			return;
+		}
+		if ( get_site_transient( 'esm_cloud_backfill_lock' ) ) {
+			$this->schedule_backfill();
+			return;
+		}
+		set_site_transient( 'esm_cloud_backfill_lock', 1, 180 );
+		try {
+			if ( ! $this->is_active() ) {
+				$state['status']     = 'paused';
+				$state['last_error'] = __( 'Cloud storage is not active (enable it, save, and pass Test Connection), then resume the backfill.', 'ecommerce-saas-manager' );
+				$this->save_backfill_state( $state );
+				return;
+			}
+			global $wpdb;
+			$deadline  = time() + 25;
+			$processed = 0;
+			while ( $processed < 40 && time() < $deadline ) {
+				if ( $state['site_index'] >= count( $state['sites'] ) ) {
+					$state['status']       = 'done';
+					$state['finished']     = time();
+					$state['current_blog'] = 0;
+					$this->save_backfill_state( $state );
+					return;
+				}
+				$blog_id               = (int) $state['sites'][ $state['site_index'] ];
+				if ( function_exists( 'get_site' ) && ! get_site( $blog_id ) ) {
+					++$state['site_index'];
+					$state['last_id'] = 0;
+					continue;
+				}
+				$state['current_blog'] = $blog_id;
+				switch_to_blog( $blog_id );
+				$ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- cursor scan.
+					$wpdb->prepare(
+						"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_mime_type LIKE 'image/%%' AND ID > %d ORDER BY ID ASC LIMIT 10",
+						(int) $state['last_id']
+					)
+				);
+				if ( ! $ids ) {
+					restore_current_blog();
+					++$state['site_index'];
+					$state['last_id'] = 0;
+					continue;
+				}
+				foreach ( $ids as $attachment_id ) {
+					$attachment_id    = (int) $attachment_id;
+					$state['last_id'] = $attachment_id;
+					$metadata         = wp_get_attachment_metadata( $attachment_id );
+					$result           = $this->upload_attachment_files( $attachment_id, is_array( $metadata ) ? $metadata : array() );
+					++$state['scanned'];
+					++$processed;
+					if ( 'uploaded' === $result['status'] ) {
+						++$state['uploaded'];
+						$state['files'] += (int) $result['files'];
+					} elseif ( 'skipped' === $result['status'] ) {
+						++$state['skipped'];
+					} else {
+						++$state['failed'];
+						$state['last_error'] = sprintf(
+							/* translators: 1: site id, 2: attachment id, 3: error message. */
+							__( 'Site %1$d, image %2$d: %3$s', 'ecommerce-saas-manager' ),
+							$blog_id,
+							$attachment_id,
+							$result['error']
+						);
+					}
+					if ( $processed >= 40 || time() >= $deadline ) {
+						break;
+					}
+				}
+				restore_current_blog();
+				$this->save_backfill_state( $state );
+			}
+			$this->save_backfill_state( $state );
+			if ( 'running' === $state['status'] ) {
+				$this->schedule_backfill();
+			}
+		} finally {
+			delete_site_transient( 'esm_cloud_backfill_lock' );
 		}
 	}
 
@@ -763,6 +1139,30 @@ class CloudStorage {
 			}
 			exit;
 		}
+
+		if ( in_array( $action, array( 'backfill_start', 'backfill_stop', 'backfill_now' ), true ) ) {
+			if ( 'backfill_stop' === $action ) {
+				$this->stop_backfill();
+				wp_safe_redirect( add_query_arg( 'esm_r2', 'backfill-stopped', $redirect ) . '#esm-r2-backfill' );
+				exit;
+			}
+			if ( ! $this->is_active() ) {
+				wp_safe_redirect( add_query_arg( 'esm_r2', 'backfill-setup', $redirect ) . '#esm-r2-backfill' );
+				exit;
+			}
+			if ( 'backfill_now' === $action ) {
+				// One batch inline, in case WP-Cron is slow.
+				$state = $this->backfill_state();
+				if ( 'running' !== $state['status'] ) {
+					$this->start_backfill();
+				}
+				$this->run_backfill_batch();
+			} else {
+				$this->start_backfill();
+			}
+			wp_safe_redirect( add_query_arg( 'esm_r2', 'backfill', $redirect ) . '#esm-r2-backfill' );
+			exit;
+		}
 	}
 
 	/**
@@ -822,6 +1222,12 @@ class CloudStorage {
 			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Fill Account ID, bucket, Access Key ID and Secret Access Key, then Save before testing. (Enable and CDN URL are not needed for the test.)', 'ecommerce-saas-manager' ) . '</p></div>';
 		} elseif ( 'secret' === $notice ) {
 			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Could not encrypt the secret key. Settings were not saved.', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'backfill' === $notice ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Existing-images backfill is running in the background. Refresh this tab to see progress.', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'backfill-stopped' === $notice ) {
+			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Backfill stopped. Images already copied stay on the CDN; starting again skips them.', 'ecommerce-saas-manager' ) . '</p></div>';
+		} elseif ( 'backfill-setup' === $notice ) {
+			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Enable cloud image storage, save, and pass Test Connection before starting the backfill.', 'ecommerce-saas-manager' ) . '</p></div>';
 		}
 		echo '<p>' . esc_html__( 'Cloudflare R2 storage for images. When enabled, every image uploaded by admin or any store owner is copied to R2 automatically (original + sizes) and served from the CDN image URL below. Local files remain as fallback.', 'ecommerce-saas-manager' ) . '</p>';
 		printf(
@@ -874,6 +1280,8 @@ class CloudStorage {
 		echo '<input type="hidden" name="esm_cloud_action" value="test" />';
 		submit_button( __( 'Test Connection', 'ecommerce-saas-manager' ), 'secondary' );
 		echo '</form>';
+
+		$this->render_backfill( $active );
 		if ( ! $embedded ) {
 			echo '</div>';
 		}
@@ -910,6 +1318,97 @@ class CloudStorage {
 			'message' => isset( $result['message'] ) ? sanitize_text_field( $result['message'] ) : '',
 			'time'    => isset( $result['time'] ) ? (int) $result['time'] : 0,
 		);
+	}
+
+	/**
+	 * Existing-images backfill section: progress, counts,
+	 * last error, Start/Resume/Run-now/Stop (v1.20.118).
+	 *
+	 * @param bool $active Cloud storage active.
+	 */
+	private function render_backfill( $active ) {
+		$state   = $this->backfill_state();
+		$running = 'running' === $state['status'];
+		$percent = self::backfill_percent( (int) $state['scanned'], (int) $state['total'] );
+		echo '<hr style="margin:28px 0;" />';
+		echo '<div id="esm-r2-backfill">';
+		echo '<h3>' . esc_html__( 'Existing images → CDN (backfill)', 'ecommerce-saas-manager' ) . '</h3>';
+		echo '<p>' . esc_html__( 'New uploads already go to R2 automatically. This copies every existing image (main site + all stores, original + sizes) to R2 so it is served from the CDN image URL. Local files are kept, images already on the CDN are skipped, and it is safe to stop and re-run.', 'ecommerce-saas-manager' ) . '</p>';
+		if ( ! $active ) {
+			echo '<p><strong>' . esc_html__( 'Enable cloud image storage above, Save, and pass Test Connection first.', 'ecommerce-saas-manager' ) . '</strong></p>';
+		}
+		if ( 'idle' !== $state['status'] ) {
+			$labels = array(
+				'running' => __( 'Running', 'ecommerce-saas-manager' ),
+				'paused'  => __( 'Paused', 'ecommerce-saas-manager' ),
+				'stopped' => __( 'Stopped', 'ecommerce-saas-manager' ),
+				'done'    => __( 'Done', 'ecommerce-saas-manager' ),
+			);
+			printf(
+				'<p><strong>%s</strong> %s — %s</p>',
+				esc_html__( 'Backfill:', 'ecommerce-saas-manager' ),
+				esc_html( isset( $labels[ $state['status'] ] ) ? $labels[ $state['status'] ] : $state['status'] ),
+				esc_html(
+					sprintf(
+						/* translators: 1: scanned, 2: total, 3: percent, 4: uploaded, 5: files, 6: skipped, 7: failed. */
+						__( '%1$d of %2$d images checked (%3$d%%) · %4$d copied to CDN (%5$d files) · %6$d already on CDN/skipped · %7$d failed', 'ecommerce-saas-manager' ),
+						(int) $state['scanned'],
+						(int) $state['total'],
+						$percent,
+						(int) $state['uploaded'],
+						(int) $state['files'],
+						(int) $state['skipped'],
+						(int) $state['failed']
+					)
+				)
+			);
+			echo '<div style="background:#dcdcde;border-radius:6px;height:16px;max-width:980px;overflow:hidden;"><div style="background:#00a32a;height:16px;width:' . esc_attr( $percent ) . '%;"></div></div>';
+			if ( $running && $state['current_blog'] ) {
+				printf(
+					'<p class="description">%s</p>',
+					esc_html(
+						sprintf(
+							/* translators: 1: current site id, 2: site position, 3: site count. */
+							__( 'Working on site %1$d (%2$d of %3$d sites). Refresh this tab for progress.', 'ecommerce-saas-manager' ),
+							(int) $state['current_blog'],
+							min( (int) $state['site_index'] + 1, count( $state['sites'] ) ),
+							count( $state['sites'] )
+						)
+					)
+				);
+			}
+			if ( ! empty( $state['last_error'] ) ) {
+				echo '<div role="alert" style="background:#fcf0f1;border:1px solid #d63638;border-left:6px solid #d63638;color:#7a0c12;padding:12px 14px;margin:14px 0;max-width:980px;overflow-wrap:anywhere;">';
+				echo '<strong>' . esc_html__( 'Last backfill error:', 'ecommerce-saas-manager' ) . '</strong> ' . esc_html( $state['last_error'] );
+				echo '</div>';
+			}
+			if ( 'done' === $state['status'] && empty( $state['failed'] ) ) {
+				echo '<p><strong>' . esc_html__( 'All existing images are now served from the CDN.', 'ecommerce-saas-manager' ) . '</strong></p>';
+			}
+		}
+		$form = function ( $action, $label, $primary = false ) use ( $active ) {
+			echo '<form method="post" action="' . esc_url( network_admin_url( 'admin.php?page=saas-settings&tab=cloud-r2' ) ) . '" style="display:inline-block;margin-right:8px;">';
+			wp_nonce_field( 'esm_cloud_settings' );
+			echo '<input type="hidden" name="esm_cloud_action" value="' . esc_attr( $action ) . '" />';
+			submit_button( $label, $primary ? 'primary' : 'secondary', 'submit', false, $active ? array() : array( 'disabled' => 'disabled' ) );
+			echo '</form>';
+		};
+		if ( $running ) {
+			$form( 'backfill_now', __( 'Run next batch now', 'ecommerce-saas-manager' ), true );
+			$form( 'backfill_stop', __( 'Stop backfill', 'ecommerce-saas-manager' ) );
+		} elseif ( 'paused' === $state['status'] ) {
+			$form( 'backfill_start', __( 'Resume backfill', 'ecommerce-saas-manager' ), true );
+			$form( 'backfill_stop', __( 'Stop backfill', 'ecommerce-saas-manager' ) );
+		} else {
+			$form(
+				'backfill_start',
+				'done' === $state['status'] || 'stopped' === $state['status']
+					? __( 'Re-run backfill (skips copied images)', 'ecommerce-saas-manager' )
+					: __( 'Start backfill — copy all existing images to CDN', 'ecommerce-saas-manager' ),
+				true
+			);
+		}
+		echo '</div>';
 	}
 
 	/**
