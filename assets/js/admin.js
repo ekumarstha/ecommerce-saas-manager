@@ -1341,7 +1341,7 @@
 })();
 
 /* Plan settings tabs (v1.20.105): General, Pricing, Resource
-   Limits, Features, Themes & Plugins and Delete each get their
+   Limits, Features, Themes, Plugins and Delete each get their
    own tab. Pricing (v1.20.106) has one subtab per billing cycle
    (Free, Monthly, Quarterly, Six months, Yearly, One-time) with
    an On/Off badge that follows its enable checkbox. All editable
@@ -1518,4 +1518,99 @@
 	wrap.classList.add( 'esm-plan-tabs-ready' );
 	var initial = locationTarget();
 	activate( initial.tab, false, false, false, initial.cycle );
+})();
+
+/* Plan Themes / Plugins allowed-list pickers (v1.20.178):
+   installed list, checkbox select/remove, search, selected-only
+   filter and pagination (10 per page) because the lists grow.
+   Checkboxes stay in the one plan save form, so selections on
+   other pages/tabs are kept. Without JS all rows show. */
+(function () {
+	'use strict';
+	document.querySelectorAll( '[data-esm-allow-picker]' ).forEach( function ( picker ) {
+		var rows = Array.prototype.slice.call( picker.querySelectorAll( '[data-esm-allow-row]' ) );
+		var search = picker.querySelector( '[data-esm-allow-search]' );
+		var selectedOnly = picker.querySelector( '[data-esm-allow-selected-only]' );
+		var count = picker.querySelector( '[data-esm-allow-count]' );
+		var empty = picker.querySelector( '[data-esm-allow-empty]' );
+		var pager = picker.querySelector( '[data-esm-allow-pagination]' );
+		var perPage = parseInt( picker.getAttribute( 'data-esm-per-page' ), 10 ) || 10;
+		var page = 1;
+
+		function checkbox( row ) { return row.querySelector( 'input[type="checkbox"]' ); }
+		function filtered() {
+			var q = search ? search.value.trim().toLowerCase() : '';
+			return rows.filter( function ( row ) {
+				if ( selectedOnly && selectedOnly.checked && ! checkbox( row ).checked ) { return false; }
+				return ! q || row.getAttribute( 'data-esm-search' ).indexOf( q ) !== -1;
+			} );
+		}
+		function pageButton( label, target, disabled, current ) {
+			var btn = document.createElement( 'button' );
+			btn.type = 'button';
+			btn.className = 'button esm-allow-page' + ( current ? ' is-current' : '' );
+			btn.textContent = label;
+			btn.disabled = !! disabled;
+			if ( current ) { btn.setAttribute( 'aria-current', 'page' ); }
+			btn.addEventListener( 'click', function () { page = target; render(); } );
+			return btn;
+		}
+		function render() {
+			var list = filtered();
+			var pages = Math.max( 1, Math.ceil( list.length / perPage ) );
+			if ( page > pages ) { page = pages; }
+			var start = ( page - 1 ) * perPage;
+			var visible = list.slice( start, start + perPage );
+			rows.forEach( function ( row ) {
+				row.hidden = visible.indexOf( row ) === -1;
+				row.classList.toggle( 'is-selected', checkbox( row ).checked );
+			} );
+			if ( empty ) { empty.hidden = list.length !== 0; }
+			if ( count ) {
+				var selected = rows.filter( function ( row ) { return checkbox( row ).checked; } ).length;
+				var noun = picker.getAttribute( 'data-esm-allow-picker' );
+				count.textContent = selected + ' of ' + rows.length + ' ' + noun + ' selected' +
+					( list.length ? ' · Showing ' + ( start + 1 ) + '–' + ( start + visible.length ) + ' of ' + list.length : '' );
+			}
+			if ( pager ) {
+				pager.innerHTML = '';
+				if ( pages > 1 ) {
+					pager.appendChild( pageButton( '‹ Prev', page - 1, page <= 1, false ) );
+					var from = Math.max( 1, Math.min( page - 2, pages - 4 ) );
+					var to = Math.min( pages, from + 4 );
+					for ( var i = from; i <= to; i++ ) {
+						pager.appendChild( pageButton( String( i ), i, false, i === page ) );
+					}
+					pager.appendChild( pageButton( 'Next ›', page + 1, page >= pages, false ) );
+				}
+			}
+		}
+		if ( search ) {
+			search.addEventListener( 'input', function () { page = 1; render(); } );
+		}
+		if ( selectedOnly ) {
+			selectedOnly.addEventListener( 'change', function () { page = 1; render(); } );
+		}
+		rows.forEach( function ( row ) {
+			checkbox( row ).addEventListener( 'change', render );
+		} );
+		var selectPage = picker.querySelector( '[data-esm-allow-select-page]' );
+		if ( selectPage ) {
+			selectPage.addEventListener( 'click', function () {
+				filtered().slice( ( page - 1 ) * perPage, page * perPage ).forEach( function ( row ) {
+					checkbox( row ).checked = true;
+				} );
+				render();
+			} );
+		}
+		var clear = picker.querySelector( '[data-esm-allow-clear]' );
+		if ( clear ) {
+			clear.addEventListener( 'click', function () {
+				rows.forEach( function ( row ) { checkbox( row ).checked = false; } );
+				render();
+			} );
+		}
+		picker.classList.add( 'is-ready' );
+		render();
+	} );
 })();

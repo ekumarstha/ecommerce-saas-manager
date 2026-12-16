@@ -763,3 +763,27 @@ body.sites-php .tablenav{height:auto;min-height:30px;margin:4px 0;padding-top:2p
 body.sites-php .wp-list-table tbody td,body.sites-php .wp-list-table tbody th{padding:6px 10px 6px 35%}
 body.sites-php .wp-list-table .column-lastupdated,body.sites-php .wp-list-table .column-registered,body.sites-php .wp-list-table .column-users,body.sites-php .wp-list-table .column-saas_owner{width:auto}
 }
+
+/* Plan Themes / Plugins allowed-list pickers (v1.20.178). */
+.esm-allow-picker:not(.is-ready) .esm-allow-toolbar,
+.esm-allow-picker:not(.is-ready) .esm-allow-pagination { display: none; }
+.esm-allow-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; }
+.esm-allow-search { max-width: 320px; }
+.esm-allow-count { color: #50575e; }
+.esm-allow-list { border: 1px solid #dcdcde; border-radius: 8px; overflow: hidden; }
+.esm-allow-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border-bottom: 1px solid #f0f0f1; cursor: pointer; }
+.esm-allow-row:last-of-type { border-bottom: 0; }
+.esm-allow-row[hidden] { display: none !important; }
+.esm-allow-row:hover { background: #f6f7f7; }
+.esm-allow-row.is-selected { background: #eef4ff; }
+.esm-allow-name { font-weight: 600; }
+.esm-allow-slug { color: #646970; }
+.esm-allow-version, .esm-allow-status { color: #646970; font-size: 12px; }
+.esm-allow-status { margin-left: auto; white-space: nowrap; }
+.esm-allow-empty { padding: 14px; margin: 0; }
+.esm-allow-pagination { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.esm-allow-page.is-current { background: #0866f5; border-color: #0866f5; color: #fff; }
+@media (max-width: 782px) {
+	.esm-allow-row { flex-wrap: wrap; }
+	.esm-allow-status { margin-left: 0; }
+}

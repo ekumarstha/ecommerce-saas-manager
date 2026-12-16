@@ -1,8 +1,8 @@
 <?php
 /**
  * Plan settings sections each get their own tab (v1.20.105):
- * General, Pricing, Resource Limits, Features, Themes &
- * Plugins, and Delete on an existing plan.
+ * General, Pricing, Resource Limits, Features, Themes,
+ * Plugins (separate tabs, v1.20.178), and Delete.
  *
  * @package EcommerceSaasManager\Tests
  */
@@ -23,7 +23,7 @@ class PlanSettingsTabsTest extends TestCase {
 
 		$this->assertStringContainsString( 'role="tablist"', $form );
 		$this->assertStringContainsString( 'data-esm-plan-tab=', $form );
-		foreach ( array( 'general', 'pricing', 'limits', 'features', 'themes', 'delete' ) as $key ) {
+		foreach ( array( 'general', 'pricing', 'limits', 'features', 'themes', 'plugins', 'delete' ) as $key ) {
 			$this->assertStringContainsString( "'" . $key . "'", $form );
 			$this->assertStringContainsString( 'id="esm-plan-panel-' . $key . '"', $form );
 			$this->assertStringContainsString( 'data-esm-plan-panel="' . $key . '"', $form );
@@ -38,11 +38,13 @@ class PlanSettingsTabsTest extends TestCase {
 		// tabs never loses values and Save works from any tab.
 		$save_form = strpos( $form, "name=\"esm_plan_action\" value=\"save\"" );
 		$themes    = strpos( $form, 'id="esm-plan-panel-themes"' );
+		$plugins   = strpos( $form, 'id="esm-plan-panel-plugins"' );
 		$submit    = strpos( $form, 'submit_button(' );
 		$delete    = strpos( $form, 'id="esm-plan-panel-delete"' );
 		$this->assertNotFalse( $save_form );
 		$this->assertGreaterThan( $save_form, $themes );
-		$this->assertGreaterThan( $themes, $submit );
+		$this->assertGreaterThan( $themes, $plugins );
+		$this->assertGreaterThan( $plugins, $submit );
 		$this->assertGreaterThan( $submit, $delete );
 	}
 
@@ -95,5 +97,40 @@ class PlanSettingsTabsTest extends TestCase {
 		$css = $this->src( 'assets/css/admin.css' );
 		$this->assertStringContainsString( '.esm-plan-panel[hidden]', $css );
 		$this->assertStringContainsString( '.esm-plan-tab:focus-visible', $css );
+	}
+
+	public function test_themes_and_plugins_are_separate_selectable_paginated_lists() {
+		$form = $this->src( 'templates/admin/plan-form.php' );
+		// Separate tabs, installed-list checkbox picker, no slug textareas.
+		$this->assertStringContainsString( "__( 'Themes', 'ecommerce-saas-manager' )", $form );
+		$this->assertStringContainsString( "__( 'Plugins', 'ecommerce-saas-manager' )", $form );
+		$this->assertStringNotContainsString( 'Themes & Plugins', $form );
+		$this->assertStringNotContainsString( 'themes_text', $form );
+		$this->assertStringNotContainsString( 'plugins_text', $form );
+		$this->assertStringContainsString( 'data-esm-allow-picker=', $form );
+		$this->assertStringContainsString( 'data-esm-per-page="10"', $form );
+		$this->assertStringContainsString( 'data-esm-allow-search', $form );
+		$this->assertStringContainsString( 'data-esm-allow-pagination', $form );
+		$this->assertStringContainsString( 'data-esm-allow-select-page', $form );
+		$this->assertStringContainsString( 'data-esm-allow-clear', $form );
+		$this->assertStringContainsString( '_present', $form );
+
+		$page = $this->src( 'modules/Plans/PlansAdminPage.php' );
+		$this->assertStringContainsString( 'function installed_themes', $page );
+		$this->assertStringContainsString( 'function installed_plugins', $page );
+		$this->assertStringContainsString( 'wp_get_themes()', $page );
+		$this->assertStringContainsString( 'get_plugins()', $page );
+		// Saved-but-not-installed slugs stay selectable/removable.
+		$this->assertStringContainsString( 'Not installed', $page );
+		$this->assertStringContainsString( 'function slug_list_from_post', $page );
+
+		$js = $this->src( 'assets/js/admin.js' );
+		$this->assertStringContainsString( '[data-esm-allow-picker]', $js );
+		$this->assertStringContainsString( 'data-esm-per-page', $js );
+		$this->assertStringContainsString( 'Next ›', $js );
+
+		$css = $this->src( 'assets/css/admin.css' );
+		$this->assertStringContainsString( '.esm-allow-row.is-selected', $css );
+		$this->assertStringContainsString( '.esm-allow-pagination', $css );
 	}
 }

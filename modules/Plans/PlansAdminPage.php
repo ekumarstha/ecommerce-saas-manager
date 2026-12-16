@@ -204,6 +204,11 @@ class PlansAdminPage {
 		}
 
 		$plan_usage      = $plan_id > 0 ? $this->service->get_plan_usage( $plan_id ) : array( 'subscriptions' => 0, 'stores' => 0, 'in_use' => false );
+		// Installed theme/plugin lists for the separate Themes and
+		// Plugins plan tabs (v1.20.178): checkbox select instead of
+		// typing slugs, with search + pagination in admin.js.
+		$plan_themes     = $this->installed_themes( $aggregate ? $aggregate['themes'] : array() );
+		$plan_plugins    = $this->installed_plugins( $aggregate ? $aggregate['plugins'] : array() );
 		$feature_catalog = $this->service->repository()->get_features();
 		$limit_catalog   = PlanCatalog::limits();
 		$billing_cycles  = PlanCatalog::billing_cycles();
@@ -254,9 +259,121 @@ class PlansAdminPage {
 			'prices'            => $prices,
 			'limits'            => $normalized_limits,
 			'features'          => $features,
-			'themes'            => isset( $_POST['themes_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['themes_text'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions().
-			'plugins'           => isset( $_POST['plugins_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['plugins_text'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions().
+			'themes'            => $this->slug_list_from_post( 'themes' ),
+			'plugins'           => $this->slug_list_from_post( 'plugins' ),
 		);
+	}
+
+	/**
+	 * Allowed slugs from the Themes/Plugins checkbox lists
+	 * (v1.20.178). The *_present marker distinguishes "nothing
+	 * selected" (empty list) from a stale form; the old
+	 * one-slug-per-line textarea is still accepted.
+	 *
+	 * @param string $key themes|plugins.
+	 * @return array|string Slug list, or legacy textarea string.
+	 */
+	private function slug_list_from_post( $key ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions().
+		if ( isset( $_POST[ $key ] ) && is_array( $_POST[ $key ] ) ) {
+			return array_map( 'sanitize_text_field', wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized per item here, validated in PlanService.
+		}
+		if ( ! empty( $_POST[ $key . '_present' ] ) ) {
+			return array();
+		}
+		return isset( $_POST[ $key . '_text' ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key . '_text' ] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+	}
+
+	/**
+	 * Installed themes for the plan Themes tab, selected first.
+	 * A saved slug whose theme is no longer installed stays in
+	 * the list (checked, "Not installed") so saving never
+	 * silently drops it; unchecking removes it.
+	 *
+	 * @param string[] $selected Allowed theme slugs.
+	 * @return array[] {slug,name,version,status,selected}
+	 */
+	private function installed_themes( $selected ) {
+		$enabled = (array) get_site_option( 'allowedthemes', array() );
+		$items   = array();
+		foreach ( wp_get_themes() as $stylesheet => $theme ) {
+			$items[ $stylesheet ] = array(
+				'slug'     => $stylesheet,
+				'name'     => $theme->get( 'Name' ) ? $theme->get( 'Name' ) : $stylesheet,
+				'version'  => (string) $theme->get( 'Version' ),
+				'status'   => isset( $enabled[ $stylesheet ] ) ? __( 'Network enabled', 'ecommerce-saas-manager' ) : __( 'Not network enabled', 'ecommerce-saas-manager' ),
+				'selected' => in_array( $stylesheet, $selected, true ),
+			);
+		}
+		return $this->with_missing_selected( $items, $selected );
+	}
+
+	/**
+	 * Installed plugins for the plan Plugins tab, selected first.
+	 * Slug is the plugin folder (file name for single-file
+	 * plugins), matching the stored allowed-plugin slugs.
+	 *
+	 * @param string[] $selected Allowed plugin slugs.
+	 * @return array[] {slug,name,version,status,selected}
+	 */
+	private function installed_plugins( $selected ) {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$network = (array) get_site_option( 'active_sitewide_plugins', array() );
+		$items   = array();
+		foreach ( get_plugins() as $file => $plugin ) {
+			$slug   = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
+			$status = isset( $network[ $file ] )
+				? __( 'Network active', 'ecommerce-saas-manager' )
+				: ( is_plugin_active( $file ) ? __( 'Active', 'ecommerce-saas-manager' ) : __( 'Inactive', 'ecommerce-saas-manager' ) );
+			// One row per slug; a network-active file wins.
+			if ( isset( $items[ $slug ] ) && isset( $network[ $file ] ) === false ) {
+				continue;
+			}
+			$items[ $slug ] = array(
+				'slug'     => $slug,
+				'name'     => ! empty( $plugin['Name'] ) ? $plugin['Name'] : $slug,
+				'version'  => isset( $plugin['Version'] ) ? (string) $plugin['Version'] : '',
+				'status'   => $status,
+				'selected' => in_array( $slug, $selected, true ),
+			);
+		}
+		return $this->with_missing_selected( $items, $selected );
+	}
+
+	/**
+	 * Add saved-but-not-installed slugs and sort selected first,
+	 * then by name, for the Themes/Plugins pickers.
+	 *
+	 * @param array    $items    Installed items keyed by slug.
+	 * @param string[] $selected Allowed slugs.
+	 * @return array[]
+	 */
+	private function with_missing_selected( $items, $selected ) {
+		foreach ( $selected as $slug ) {
+			if ( ! isset( $items[ $slug ] ) ) {
+				$items[ $slug ] = array(
+					'slug'     => $slug,
+					'name'     => $slug,
+					'version'  => '',
+					'status'   => __( 'Not installed', 'ecommerce-saas-manager' ),
+					'selected' => true,
+				);
+			}
+		}
+		$items = array_values( $items );
+		usort(
+			$items,
+			function ( $a, $b ) {
+				if ( $a['selected'] !== $b['selected'] ) {
+					return $a['selected'] ? -1 : 1;
+				}
+				return strcasecmp( $a['name'], $b['name'] );
+			}
+		);
+		return $items;
 	}
 
 	/**

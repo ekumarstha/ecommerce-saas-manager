@@ -3,7 +3,9 @@
  * Create / Edit plan form template.
  *
  * Variables in scope: $aggregate (plan aggregate or null for new),
- * $plan_usage, $feature_catalog, $limit_catalog, $billing_cycles,
+ * $plan_usage, $plan_themes, $plan_plugins (installed lists for
+ * the separate Themes / Plugins tabs, v1.20.178),
+ * $feature_catalog, $limit_catalog, $billing_cycles,
  * $notice, $in_tab (true inside the Subscriptions > Plans tab,
  * v1.20.112: heading drops to h2 and the tab page's notice is
  * the only one; the wrap stays for the plan-settings tabs JS).
@@ -43,7 +45,8 @@ $esm_plan_tabs = array(
 	'pricing'  => __( 'Pricing', 'ecommerce-saas-manager' ),
 	'limits'   => __( 'Resource Limits', 'ecommerce-saas-manager' ),
 	'features' => __( 'Features', 'ecommerce-saas-manager' ),
-	'themes'   => __( 'Themes & Plugins', 'ecommerce-saas-manager' ),
+	'themes'   => __( 'Themes', 'ecommerce-saas-manager' ),
+	'plugins'  => __( 'Plugins', 'ecommerce-saas-manager' ),
 );
 if ( $plan_id && $plan ) {
 	$esm_plan_tabs['delete'] = __( 'Delete', 'ecommerce-saas-manager' );
@@ -323,25 +326,88 @@ $esm_heading   = $esm_in_tab ? 'h2' : 'h1';
 
 		</section>
 
-		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-themes" role="tabpanel" data-esm-plan-panel="themes" aria-labelledby="esm-plan-tab-themes">
-		<h2><?php esc_html_e( 'Plan themes &amp; plugins', 'ecommerce-saas-manager' ); ?></h2>
-		<table class="form-table" role="presentation">
-			<tr>
-				<th scope="row"><label for="esm-plan-themes"><?php esc_html_e( 'Allowed theme slugs', 'ecommerce-saas-manager' ); ?></label></th>
-				<td>
-					<textarea name="themes_text" id="esm-plan-themes" class="large-text" rows="3"><?php echo esc_textarea( $aggregate ? implode( "\n", $aggregate['themes'] ) : '' ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'One slug per line. Empty means no explicit theme list for this plan.', 'ecommerce-saas-manager' ); ?></p>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row"><label for="esm-plan-plugins"><?php esc_html_e( 'Allowed plugin slugs', 'ecommerce-saas-manager' ); ?></label></th>
-				<td>
-					<textarea name="plugins_text" id="esm-plan-plugins" class="large-text" rows="3"><?php echo esc_textarea( $aggregate ? implode( "\n", $aggregate['plugins'] ) : '' ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'One slug per line. Empty means no explicit plugin list for this plan.', 'ecommerce-saas-manager' ); ?></p>
-				</td>
-			</tr>
-		</table>
+		<?php
+		/**
+		 * Themes / Plugins allowed-list picker (v1.20.178):
+		 * installed list with checkbox select/remove, search,
+		 * selected-only filter and pagination (admin.js, 10 per
+		 * page). Without JS every row stays visible and usable.
+		 * Nothing selected = no explicit list for this plan.
+		 */
+		$esm_allow_picker = function ( $key, $items, $noun ) {
+			$selected_count = 0;
+			foreach ( $items as $item ) {
+				if ( ! empty( $item['selected'] ) ) {
+					$selected_count++;
+				}
+			}
+			?>
+			<div class="esm-allow-picker" data-esm-allow-picker="<?php echo esc_attr( $key ); ?>" data-esm-per-page="10">
+				<input type="hidden" name="<?php echo esc_attr( $key ); ?>_present" value="1">
+				<div class="esm-allow-toolbar">
+					<input type="search" class="regular-text esm-allow-search" data-esm-allow-search
+						placeholder="<?php echo esc_attr( sprintf( /* translators: %s: themes or plugins. */ __( 'Search %s…', 'ecommerce-saas-manager' ), $noun ) ); ?>"
+						aria-label="<?php echo esc_attr( sprintf( /* translators: %s: themes or plugins. */ __( 'Search %s', 'ecommerce-saas-manager' ), $noun ) ); ?>">
+					<label class="esm-allow-selected-only"><input type="checkbox" data-esm-allow-selected-only>
+						<?php esc_html_e( 'Selected only', 'ecommerce-saas-manager' ); ?></label>
+					<button type="button" class="button" data-esm-allow-select-page><?php esc_html_e( 'Select page', 'ecommerce-saas-manager' ); ?></button>
+					<button type="button" class="button" data-esm-allow-clear><?php esc_html_e( 'Clear all', 'ecommerce-saas-manager' ); ?></button>
+					<span class="esm-allow-count" data-esm-allow-count aria-live="polite">
+						<?php
+						printf(
+							/* translators: 1: selected count, 2: total count, 3: themes or plugins. */
+							esc_html__( '%1$d of %2$d %3$s selected', 'ecommerce-saas-manager' ),
+							(int) $selected_count,
+							count( $items ),
+							esc_html( $noun )
+						);
+						?>
+					</span>
+				</div>
+				<div class="esm-allow-list" data-esm-allow-list>
+					<?php foreach ( $items as $item ) : ?>
+						<label class="esm-allow-row<?php echo ! empty( $item['selected'] ) ? ' is-selected' : ''; ?>" data-esm-allow-row
+							data-esm-search="<?php echo esc_attr( strtolower( $item['name'] . ' ' . $item['slug'] . ' ' . $item['status'] ) ); ?>">
+							<input type="checkbox" name="<?php echo esc_attr( $key ); ?>[]" value="<?php echo esc_attr( $item['slug'] ); ?>"
+								<?php checked( ! empty( $item['selected'] ) ); ?>>
+							<span class="esm-allow-name"><?php echo esc_html( $item['name'] ); ?></span>
+							<code class="esm-allow-slug"><?php echo esc_html( $item['slug'] ); ?></code>
+							<?php if ( '' !== $item['version'] ) : ?>
+								<span class="esm-allow-version">v<?php echo esc_html( $item['version'] ); ?></span>
+							<?php endif; ?>
+							<span class="esm-allow-status"><?php echo esc_html( $item['status'] ); ?></span>
+						</label>
+					<?php endforeach; ?>
+					<p class="esm-allow-empty description" data-esm-allow-empty hidden>
+						<?php esc_html_e( 'No matches. Clear the search to see the full list.', 'ecommerce-saas-manager' ); ?>
+					</p>
+					<?php if ( empty( $items ) ) : ?>
+						<p class="description"><?php esc_html_e( 'Nothing installed yet.', 'ecommerce-saas-manager' ); ?></p>
+					<?php endif; ?>
+				</div>
+				<nav class="esm-allow-pagination" data-esm-allow-pagination aria-label="<?php echo esc_attr( sprintf( /* translators: %s: themes or plugins. */ __( '%s pages', 'ecommerce-saas-manager' ), ucfirst( $noun ) ) ); ?>"></nav>
+				<p class="description">
+					<?php
+					printf(
+						/* translators: %s: themes or plugins. */
+						esc_html__( 'Tick the %s this plan allows; untick to remove. Nothing selected means no explicit list for this plan.', 'ecommerce-saas-manager' ),
+						esc_html( $noun )
+					);
+					?>
+				</p>
+			</div>
+			<?php
+		};
+		?>
 
+		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-themes" role="tabpanel" data-esm-plan-panel="themes" aria-labelledby="esm-plan-tab-themes">
+		<h2><?php esc_html_e( 'Allowed themes', 'ecommerce-saas-manager' ); ?></h2>
+		<?php $esm_allow_picker( 'themes', isset( $plan_themes ) ? $plan_themes : array(), __( 'themes', 'ecommerce-saas-manager' ) ); ?>
+		</section>
+
+		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-plugins" role="tabpanel" data-esm-plan-panel="plugins" aria-labelledby="esm-plan-tab-plugins">
+		<h2><?php esc_html_e( 'Allowed plugins', 'ecommerce-saas-manager' ); ?></h2>
+		<?php $esm_allow_picker( 'plugins', isset( $plan_plugins ) ? $plan_plugins : array(), __( 'plugins', 'ecommerce-saas-manager' ) ); ?>
 		</section>
 
 		<?php submit_button( $plan_id ? __( 'Save Plan Settings', 'ecommerce-saas-manager' ) : __( 'Create Plan', 'ecommerce-saas-manager' ) ); ?>
