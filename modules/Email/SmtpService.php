@@ -481,10 +481,15 @@ class SmtpService {
 			$result = $this->save( $input );
 			if ( is_wp_error( $result ) ) {
 				set_site_transient( 'esm_smtp_error_' . get_current_user_id(), $result->get_error_message(), 5 * MINUTE_IN_SECONDS );
-				wp_safe_redirect( add_query_arg( 'esm_smtp_saved', 'error', $back ) );
+				// WAF-safe notice code (v1.20.140): the old test_sent /
+				// test_failed redirect URLs were blocked by the
+				// server WAF (LiteSpeed 403 on "test" in the URL),
+				// so the result page never loaded even though the
+				// email had sent. Neutral codes only from now on.
+				wp_safe_redirect( add_query_arg( 'esm_mail', 'failed', $back ) );
 				exit;
 			}
-			wp_safe_redirect( add_query_arg( 'esm_smtp_saved', '1', $back ) );
+			wp_safe_redirect( add_query_arg( 'esm_mail', 'saved', $back ) );
 			exit;
 		}
 
@@ -493,10 +498,10 @@ class SmtpService {
 		$result = $this->send_test_email( $to );
 		if ( is_wp_error( $result ) ) {
 			set_site_transient( 'esm_smtp_error_' . get_current_user_id(), $result->get_error_message(), 5 * MINUTE_IN_SECONDS );
-			wp_safe_redirect( add_query_arg( 'esm_smtp_saved', 'test_failed', $back ) );
+			wp_safe_redirect( add_query_arg( 'esm_mail', 'failed', $back ) );
 			exit;
 		}
-		wp_safe_redirect( add_query_arg( 'esm_smtp_saved', 'test_sent', $back ) );
+		wp_safe_redirect( add_query_arg( 'esm_mail', 'sent', $back ) );
 		exit;
 	}
 }

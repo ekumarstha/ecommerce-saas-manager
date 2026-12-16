@@ -52,5 +52,15 @@ namespace EcommerceSaasManager\Tests\Unit {
 			);
 			$this->assertSame( 'smtp:mail.shopeyai.com:587', SmtpService::transport_label() );
 		}
+
+		public function test_notice_redirects_are_waf_safe() {
+			// v1.20.140: esm_smtp_saved=test_sent 403'd at the
+			// server WAF ("test" in URL) — neutral codes only.
+			$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Email/SmtpService.php' );
+			$this->assertStringContainsString( "add_query_arg( 'esm_mail', 'sent'", $src );
+			$this->assertStringContainsString( "add_query_arg( 'esm_mail', 'failed'", $src );
+			$this->assertStringContainsString( "add_query_arg( 'esm_mail', 'saved'", $src );
+			$this->assertStringNotContainsString( "add_query_arg( 'esm_smtp_saved'", $src );
+		}
 	}
 }

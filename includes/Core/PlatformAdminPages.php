@@ -441,12 +441,19 @@ class PlatformAdminPages {
 	private static function render_smtp_settings() {
 		$smtp     = new SmtpService( new Security() );
 		$settings = $smtp->get_settings();
-		$saved    = isset( $_GET['esm_smtp_saved'] ) ? sanitize_key( wp_unslash( $_GET['esm_smtp_saved'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
-		if ( '1' === $saved ) {
+		// WAF-safe notice codes (v1.20.140): esm_mail=saved|sent|failed.
+		// The old test_sent notice URL 403'd at the server WAF.
+		$saved    = isset( $_GET['esm_mail'] ) ? sanitize_key( wp_unslash( $_GET['esm_mail'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+		if ( '' === $saved && isset( $_GET['esm_smtp_saved'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- legacy notice flag.
+			$legacy = array( '1' => 'saved', 'test_sent' => 'sent', 'error' => 'failed', 'test_failed' => 'failed' );
+			$old    = sanitize_key( wp_unslash( $_GET['esm_smtp_saved'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$saved  = isset( $legacy[ $old ] ) ? $legacy[ $old ] : '';
+		}
+		if ( 'saved' === $saved ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'SMTP settings saved.', 'ecommerce-saas-manager' ) . '</p></div>';
-		} elseif ( 'test_sent' === $saved ) {
+		} elseif ( 'sent' === $saved ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Test email sent — check the inbox (and spam folder).', 'ecommerce-saas-manager' ) . '</p></div>';
-		} elseif ( 'error' === $saved || 'test_failed' === $saved ) {
+		} elseif ( 'failed' === $saved ) {
 			$message = get_site_transient( 'esm_smtp_error_' . get_current_user_id() );
 			delete_site_transient( 'esm_smtp_error_' . get_current_user_id() );
 			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $message ? $message : __( 'SMTP settings could not be saved. Please try again.', 'ecommerce-saas-manager' ) ) . '</p></div>';
