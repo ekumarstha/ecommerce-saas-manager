@@ -114,18 +114,52 @@ class SubscriptionRepository {
 	}
 
 	/**
-	 * Trial subscriptions an owner has ever started (max-trial cap).
+	 * Trial websites an owner has used (max-trial cap).
+	 *
+	 * The cap is on trial *websites*, not on every trial
+	 * subscription row ever created: blank leftover rows and
+	 * websites deleted by Network Admin (hidden from the owner)
+	 * must not block the Start trial button on a pending-payment
+	 * plan. Count each existing website whose subscription ever
+	 * trialed, plus a trialing subscription whose saved onboarding
+	 * website is still waiting to generate (a reserved slot).
 	 *
 	 * @param int $owner_id Owner ID.
 	 * @return int
 	 */
 	public function count_trial_subscriptions_for_owner( $owner_id ) {
 		global $wpdb;
+		$owner_id = absint( $owner_id );
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$this->table( 'subscriptions' )}
-				WHERE owner_id = %d AND ( status = 'trialing' OR trial_started_at IS NOT NULL OR trial_ends_at IS NOT NULL )",
-				absint( $owner_id )
+				"SELECT COUNT(*) FROM (
+					SELECT st.id AS trial_key
+					FROM {$this->table( 'stores' )} st
+					INNER JOIN {$this->table( 'subscriptions' )} s ON s.id = st.subscription_id
+					LEFT JOIN {$wpdb->blogs} b ON b.blog_id = st.blog_id
+					WHERE st.owner_id = %d AND s.owner_id = %d
+						AND ( s.status = 'trialing' OR s.trial_started_at IS NOT NULL OR s.trial_ends_at IS NOT NULL )
+						AND st.status <> 'deleted'
+						AND ( st.blog_id IS NULL OR st.blog_id = 0 OR b.blog_id IS NOT NULL )
+						AND COALESCE( st.metadata_json, '' ) NOT LIKE %s
+						AND COALESCE( st.metadata_json, '' ) NOT LIKE %s
+						AND COALESCE( st.metadata_json, '' ) NOT LIKE %s
+					UNION
+					SELECT -s.id AS trial_key
+					FROM {$this->table( 'subscriptions' )} s
+					WHERE s.owner_id = %d AND s.status = 'trialing'
+						AND COALESCE( s.metadata_json, '' ) LIKE %s
+						AND NOT EXISTS (
+							SELECT 1 FROM {$this->table( 'stores' )} st2 WHERE st2.subscription_id = s.id
+						)
+				) trial_websites",
+				$owner_id,
+				$owner_id,
+				'%network_deleted_at%',
+				'%admin_deleted_at%',
+				'%"soft_deleted_via":"network_admin"%',
+				$owner_id,
+				'%pending_onboarding%'
 			)
 		);
 	}

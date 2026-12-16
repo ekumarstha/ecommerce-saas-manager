@@ -1,8 +1,8 @@
 <?php
 /**
  * Start free trial from a pending-payment subscription
- * (v1.20.148): owner can choose trial instead of Pay now,
- * max 3 trial websites, small compact subscriptions font.
+ * (v1.20.148, button fix v1.20.149): owner can choose trial
+ * instead of Pay now, max 3 trial websites, small compact font.
  *
  * @package EcommerceSaasManager\Tests
  */
@@ -96,7 +96,7 @@ class StartTrialPendingTest extends TestCase {
 		$js        = file_get_contents( $root . '/assets/js/owner-dashboard.js' );
 		$notifier  = file_get_contents( $root . '/modules/Email/BillingNotifier.php' );
 
-		$this->assertStringContainsString( 'Start free trial', $dashboard );
+		$this->assertStringContainsString( 'Start trial', $dashboard );
 		$this->assertStringContainsString( "value=\"start_trial\"", $dashboard );
 		$this->assertStringContainsString( 'esm_start_trial_', $dashboard );
 		$this->assertStringContainsString( 'start_trial_from_pending( $subscription_id, get_current_user_id() )', $dashboard );
@@ -117,6 +117,19 @@ class StartTrialPendingTest extends TestCase {
 		// Small compact font for the subscriptions table.
 		$this->assertStringContainsString( '.esm-dash-subscriptions-table { font-size: 13px;', $css );
 		$this->assertStringContainsString( '.esm-dash-subscriptions-table .btn.esm-dash-btn-small { padding: 5px 10px; min-height: 30px; font-size: 12px;', $css );
+	}
+
+	public function test_trial_cap_counts_websites_not_blank_rows() {
+		$root       = dirname( __DIR__, 2 );
+		$repository = file_get_contents( $root . '/modules/Subscriptions/SubscriptionRepository.php' );
+
+		// Deleted/blank trial rows must not hide the Start trial
+		// button: the cap counts existing trial websites plus a
+		// reserved pending-onboarding trial slot.
+		$this->assertStringContainsString( 'Trial websites an owner has used', $repository );
+		$this->assertStringContainsString( "INNER JOIN {$this->table( 'subscriptions' )} s ON s.id = st.subscription_id", $repository );
+		$this->assertStringContainsString( "'%network_deleted_at%'", $repository );
+		$this->assertStringContainsString( "'%pending_onboarding%'", $repository );
 	}
 }
 

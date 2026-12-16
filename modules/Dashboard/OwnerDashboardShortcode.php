@@ -1453,7 +1453,7 @@ class OwnerDashboardShortcode {
 												<input type="hidden" name="esm_dashboard_action" value="start_trial">
 												<input type="hidden" name="subscription_id" value="<?php echo esc_attr( (int) $sub['id'] ); ?>">
 												<?php wp_nonce_field( 'esm_start_trial_' . (int) $sub['id'] ); ?>
-												<button type="submit" class="btn btn-outline-success btn-sm esm-dash-btn-small"><?php esc_html_e( 'Start free trial', 'ecommerce-saas-manager' ); ?></button>
+												<button type="submit" class="btn btn-outline-success btn-sm esm-dash-btn-small"><?php esc_html_e( 'Start trial', 'ecommerce-saas-manager' ); ?></button>
 											</form>
 										<?php endif; ?>
 										<?php if ( ! $store && in_array( $sub['status'], array( 'active', 'trialing' ), true ) ) : ?>
