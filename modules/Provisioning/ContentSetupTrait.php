@@ -1079,17 +1079,19 @@ trait ContentSetupTrait {
 	}
 
 	/**
-	 * Step: SEO basics — store auto-activates (live + indexable).
+	 * Step: SEO basics. A new customer website comes as
+	 * Draft by default (preview + noindex) until the owner
+	 * clicks Publish Live; template demos stay live/indexable.
 	 *
 	 * @param array $ctx Provisioning context (by reference).
 	 * @return array Step context.
 	 */
 	private function step_configure_seo_preview( &$ctx ) {
-		// Stores go live automatically after sign-up.
-		update_option( 'blog_public', 1 );
-		update_option( 'ecommerce_saas_manager_store_status', 'published' );
+		$status = $this->built_status_for_store( $ctx['store'] );
+		update_option( 'blog_public', 'published' === $status ? 1 : 0 );
+		update_option( 'ecommerce_saas_manager_store_status', $status );
 		update_option( 'permalink_structure', '/%postname%/' );
-		return array( 'blog_public' => 1, 'status' => 'published' );
+		return array( 'blog_public' => 'published' === $status ? 1 : 0, 'status' => $status );
 	}
 
 	/**

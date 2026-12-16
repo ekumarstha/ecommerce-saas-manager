@@ -209,6 +209,37 @@ class WebsiteProvisioningService {
 	}
 
 	/**
+	 * Status a newly built website finishes in (pure).
+	 *
+	 * User directive 2026-12-15: a new website comes as Draft
+	 * by default (trial or paid). It stays preview/Draft —
+	 * coming-soon + noindex, owner / staff / Network Admin
+	 * login only — until the owner clicks Publish Live in My
+	 * Websites, which makes it public with status Live.
+	 * Template demo websites are the only exception: they are
+	 * public showcases and finish published.
+	 *
+	 * @param string $subscription_status Subscription status at build end (kept for callers; Draft is the default either way).
+	 * @param bool   $is_demo             Template demo site.
+	 * @return string preview|published
+	 */
+	public static function built_store_status( $subscription_status, $is_demo = false ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- default Draft for trial and paid alike.
+		return $is_demo ? 'published' : 'preview';
+	}
+
+	/**
+	 * Whether store metadata marks a built-as-Draft website
+	 * that has not been published live yet (pure). The legacy
+	 * trial_draft_at key is recognised too.
+	 *
+	 * @param array $metadata Store metadata.
+	 * @return bool
+	 */
+	public static function is_trial_draft_metadata( $metadata ) {
+		return is_array( $metadata ) && ( ! empty( $metadata['built_draft_at'] ) || ! empty( $metadata['trial_draft_at'] ) );
+	}
+
+	/**
 	 * Publishing checklist evaluation (spec section 58, pure).
 	 *
 	 * Catalog-only mode waives the product/price/stock/payment items.
@@ -298,7 +329,7 @@ class WebsiteProvisioningService {
 			'apply_plan_restrictions'    => 'Applying plan restrictions',
 			'configure_seo_preview'      => 'Preparing website preview',
 			'health_checks'              => 'Running health checks',
-			'mark_preview_ready'         => 'Activating your website',
+			'mark_preview_ready'         => 'Finishing your website',
 			'send_notifications'         => 'Sending website notification',
 		);
 	}
@@ -1447,6 +1478,11 @@ class WebsiteProvisioningService {
 			);
 		}
 
+		// Reconcile the finished status even for a build that was
+		// already in flight when default-Draft shipped: a new
+		// website must not end public just because its publish
+		// step ran before the deploy.
+		$this->finalize_built_store_status( $this->repository->get_store( (int) $store->id ) );
 		$store = $this->repository->get_store( (int) $store->id );
 		$this->repository->update_job(
 			$job_id,
@@ -1471,7 +1507,7 @@ class WebsiteProvisioningService {
 		if ( $this->logger ) {
 			$this->logger->audit(
 				'website.provisioning_completed',
-				'Website provisioning completed; store is in preview.',
+				'Website provisioning completed; store status is ' . $store->status . '.',
 				array(
 					'store_id'  => (int) $store->id,
 					'job_id'    => (int) $job_id,
@@ -1646,23 +1682,86 @@ class WebsiteProvisioningService {
 	}
 
 	/**
-	 * Step: mark the store preview-ready.
+	 * Finished status for a store being built right now.
+	 *
+	 * @param object|null $store Store row.
+	 * @return string preview|published
+	 */
+	private function built_status_for_store( $store ) {
+		if ( ! $store ) {
+			return 'preview';
+		}
+		if ( self::is_demo_store( $store ) ) {
+			return 'published';
+		}
+		$subscription = ! empty( $store->subscription_id )
+			? $this->subscriptions->get( (int) $store->subscription_id )
+			: null;
+		return self::built_store_status( $subscription ? (string) $subscription->status : '' );
+	}
+
+	/**
+	 * Apply the finished built status to a store: new customer builds
+	 * stay Draft (preview, blog_public 0, noindex, owner/staff/
+	 * Network Admin only) until the owner clicks Publish Live;
+	 * only template demos go live automatically. The built-
+	 * draft marker records that it has never been published.
+	 *
+	 * @param object|null $store Store row.
+	 * @return object|null Fresh store row.
+	 */
+	private function finalize_built_store_status( $store ) {
+		if ( ! $store ) {
+			return null;
+		}
+		$metadata = json_decode( (string) ( $store->metadata_json ?? '' ), true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		// A deleted Draft stays deleted; never resurrect it here.
+		if ( ! empty( $metadata['soft_deleted_at'] ) || ! empty( $metadata['network_deleted_at'] ) ) {
+			return $store;
+		}
+		$status = $this->built_status_for_store( $store );
+		$now    = gmdate( 'Y-m-d H:i:s' );
+		if ( 'preview' === $status ) {
+			if ( empty( $metadata['built_draft_at'] ) && empty( $metadata['trial_draft_at'] ) ) {
+				$metadata['built_draft_at'] = $now;
+			}
+		} else {
+			unset( $metadata['built_draft_at'], $metadata['trial_draft_at'] );
+		}
+		$this->repository->update_store(
+			(int) $store->id,
+			array(
+				'status'           => $status,
+				'published_at'     => 'published' === $status
+					? ( ! empty( $store->published_at ) ? $store->published_at : $now )
+					: null,
+				'last_activity_at' => $now,
+				'metadata_json'    => wp_json_encode( $metadata ),
+			)
+		);
+		if ( ! empty( $store->blog_id ) ) {
+			update_blog_option( (int) $store->blog_id, 'blog_public', 'published' === $status ? 1 : 0 );
+			update_blog_option( (int) $store->blog_id, 'ecommerce_saas_manager_store_status', $status );
+			$this->purge_blog_page_cache( (int) $store->blog_id );
+		}
+		return $this->repository->get_store( (int) $store->id );
+	}
+
+	/**
+	 * Step: finish the built website as Draft by default;
+	 * the owner clicks Publish Live to make it public.
 	 *
 	 * @param array $ctx Provisioning context (by reference).
 	 * @return array Step context.
 	 */
 	private function step_mark_preview_ready( &$ctx ) {
-		// Auto-activate: the store is live as soon as it is generated.
-		$this->repository->update_store(
-			(int) $ctx['store']->id,
-			array(
-				'status'           => 'published',
-				'published_at'     => gmdate( 'Y-m-d H:i:s' ),
-				'last_activity_at' => gmdate( 'Y-m-d H:i:s' ),
-			)
+		$ctx['store'] = $this->finalize_built_store_status( $ctx['store'] );
+		return array(
+			'status'      => $ctx['store'] ? (string) $ctx['store']->status : 'preview',
+			'draft'       => $ctx['store'] && 'preview' === $ctx['store']->status,
+			'preview_url' => $this->store_url( $ctx['store'] ),
 		);
-		$ctx['store'] = $this->repository->get_store( (int) $ctx['store']->id );
-		return array( 'status' => 'published', 'preview_url' => $this->store_url( $ctx['store'] ) );
 	}
 
 	/**
@@ -1797,6 +1896,66 @@ class WebsiteProvisioningService {
 	}
 
 	/**
+	 * Owner clicked Publish Live: make a Draft website public
+	 * in one click (status Live/published, indexable, cache
+	 * purged). This is the explicit go-live action for the
+	 * default-Draft build; no checklist blocks it, but the
+	 * subscription must still be entitled (trial or paid) and
+	 * a soft-deleted/network-deleted site can never go live
+	 * this way. Platform admins may publish a demo/no-sub store.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|WP_Error Formatted store.
+	 */
+	public function publish_live_store( $store_id ) {
+		$store = $this->get_store_for_current_user( $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( ! $store->blog_id ) {
+			return new \WP_Error( 'esm_store_not_generated', __( 'Generate the website before publishing it.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		$metadata = json_decode( (string) ( $store->metadata_json ?? '' ), true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( ! empty( $metadata['soft_deleted_at'] ) || ! empty( $metadata['network_deleted_at'] ) ) {
+			return new \WP_Error( 'esm_store_deleted', __( 'Restore this website before publishing it live.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		if ( 'published' === $store->status ) {
+			return $this->format_store( $store );
+		}
+		if ( ! in_array( $store->status, array( 'preview', 'draft', 'active', 'trial' ), true ) ) {
+			return new \WP_Error( 'esm_store_not_publishable', __( 'Only a Draft website can be published live.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		if ( ! self::is_demo_store( $store ) && ! $this->current_user_is_platform_admin() ) {
+			$subscription = ! empty( $store->subscription_id ) ? $this->subscriptions->get( (int) $store->subscription_id ) : null;
+			if ( ! $subscription || ! $this->entitlements->subscription_is_entitled( $subscription ) ) {
+				return new \WP_Error( 'esm_subscription_inactive', __( 'Renew your plan before publishing this website live.', 'ecommerce-saas-manager' ), array( 'status' => 402 ) );
+			}
+		}
+		$now = gmdate( 'Y-m-d H:i:s' );
+		unset( $metadata['built_draft_at'], $metadata['trial_draft_at'] );
+		$metadata['published_live_at'] = $now;
+		$this->repository->update_store(
+			(int) $store->id,
+			array(
+				'status'           => 'published',
+				'published_at'     => ! empty( $store->published_at ) ? $store->published_at : $now,
+				'last_activity_at' => $now,
+				'metadata_json'    => wp_json_encode( $metadata ),
+			)
+		);
+		update_blog_option( (int) $store->blog_id, 'blog_public', 1 );
+		update_blog_option( (int) $store->blog_id, 'ecommerce_saas_manager_store_status', 'published' );
+		$this->purge_blog_page_cache( (int) $store->blog_id );
+		if ( $this->logger ) {
+			$this->logger->audit( 'website.published_live', 'Draft website published live by owner click.', array( 'store_id' => (int) $store->id ), (int) $store->blog_id );
+		}
+		do_action( 'ecommerce_saas_manager_notification', 'website_published', array( 'store_id' => (int) $store->id, 'owner_id' => (int) $store->owner_id, 'website_url' => $this->store_url( $store ) ) );
+		do_action( 'ecommerce_saas_manager_website_published', (int) $store->id );
+		return $this->format_store( $this->repository->get_store( $store_id ) );
+	}
+
+	/**
 	 * Publish a preview store after the section 58 checklist passes.
 	 *
 	 * @param int   $store_id Store ID.
@@ -1857,12 +2016,16 @@ class WebsiteProvisioningService {
 			restore_current_blog();
 		}
 
+		$store_metadata = json_decode( (string) ( $store->metadata_json ?? '' ), true );
+		$store_metadata = is_array( $store_metadata ) ? $store_metadata : array();
+		unset( $store_metadata['built_draft_at'], $store_metadata['trial_draft_at'] );
 		$this->repository->update_store(
 			(int) $store->id,
 			array(
 				'status'           => 'published',
 				'published_at'     => gmdate( 'Y-m-d H:i:s' ),
 				'last_activity_at' => gmdate( 'Y-m-d H:i:s' ),
+				'metadata_json'    => wp_json_encode( $store_metadata ),
 			)
 		);
 		$this->purge_blog_page_cache( (int) $store->blog_id );
@@ -2743,6 +2906,8 @@ class WebsiteProvisioningService {
 			'template_slug'           => $store->template_slug,
 			'onboarding_session_id'   => $store->onboarding_session_id ? (int) $store->onboarding_session_id : null,
 			'status'                  => $store->status,
+			'is_built_draft'          => self::is_trial_draft_metadata( $metadata ),
+			'is_trial_draft'          => self::is_trial_draft_metadata( $metadata ),
 			'is_soft_deleted'         => ! empty( $metadata['soft_deleted_at'] ),
 			'soft_deleted_at'         => ! empty( $metadata['soft_deleted_at'] ) ? $metadata['soft_deleted_at'] : null,
 			'soft_deleted_by'         => ! empty( $metadata['soft_deleted_by'] ) ? (int) $metadata['soft_deleted_by'] : null,

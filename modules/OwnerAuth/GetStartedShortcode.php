@@ -775,7 +775,7 @@ class GetStartedShortcode {
 						<fieldset class="esm-gs-step" data-gs-step="5" hidden>
 							<div class="esm-gs-step-head"><h4>Review and create</h4><p>Check each section. Use Edit to jump back without losing your answers.</p></div>
 							<div class="esm-gs-review" data-gs-review></div>
-							<p class="esm-gs-muted"><?php echo esc_html( $this->add_mode ? __( 'We will generate your new website and add it to My Websites. You can change everything later.', 'ecommerce-saas-manager' ) : __( 'We will create your account, start your trial and generate your store with sample products. You can change everything later.', 'ecommerce-saas-manager' ) ); ?></p>
+							<p class="esm-gs-muted"><?php echo esc_html( $this->add_mode ? __( 'We will generate your new website as Draft and add it to My Websites. Click Publish Live there to make it public. You can change everything later.', 'ecommerce-saas-manager' ) : __( 'We will create your account, start your trial and generate your store as Draft with sample products. Click Publish Live in My Websites to make it public.', 'ecommerce-saas-manager' ) ); ?></p>
 						</fieldset>
 
 						<div class="esm-gs-nav">

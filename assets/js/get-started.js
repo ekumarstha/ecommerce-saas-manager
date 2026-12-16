@@ -1353,12 +1353,12 @@
 						var dashboardUrl = job.dashboard_url || (store && store.dashboard_url) || '';
 						showResult(
 							'<p>Your ecommerce website <span class="esm-gs-store-url">' + esc(storeUrl) + '</span> ' +
-							'is generated and live. Add your real products and make it yours.</p>' +
+							'is generated as Draft (not public yet). Add your real products, then click Publish Live in My Websites to make it public.</p>' +
 							(dashboardUrl ? '<p>Taking you to your store admin…</p>' : '') +
 							'<div class="esm-gs-result-actions">' +
 							(dashboardUrl ? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(dashboardUrl) + '">Go to my store admin</a>' : '') +
 							(storeUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(storeUrl) + '">View my ecommerce website</a>' : '') +
-							(addMode && config.websitesUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(config.websitesUrl) + '">Back to My Websites</a>' : '') +
+							(addMode && config.websitesUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(config.websitesUrl) + '">My Websites — Publish Live</a>' : '') +
 							'</div>'
 						);
 						if (dashboardUrl) {

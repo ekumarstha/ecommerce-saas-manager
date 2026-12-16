@@ -670,7 +670,7 @@ class OwnerDashboardShortcode {
 					} elseif ( 'renew_failed' === $checkout_return ) {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not start Stripe Checkout for that plan. Your current plan is unchanged — please try again.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'trial_started' === $checkout_return ) {
-						echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Your free trial has started — no payment or card required. Your website is being generated, or use Create website if it is not linked yet.', 'ecommerce-saas-manager' ) . '</div>';
+						echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Your free trial has started — no payment or card required. Your website is being generated as Draft; click Publish Live in My Websites to make it public, or use Create website if it is not linked yet.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'trial_unavailable' === $checkout_return ) {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'A free trial is not available for that subscription (trial limit reached or trial already used). Please pay now to activate the plan.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'cancelled' === $checkout_return ) {
@@ -873,7 +873,15 @@ class OwnerDashboardShortcode {
 		);
 		$this->render_stat_cards( $data );
 		$notice = isset( $_GET['esm_notice'] ) ? sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only notice code.
-		if ( 'website_draft' === $notice ) {
+		if ( 'website_live' === $notice ) {
+			echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Website is now Live and public.', 'ecommerce-saas-manager' ) . '</div>';
+		} elseif ( 'website_publish_failed' === $notice ) {
+			echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not publish that website live. Please check your plan is active or in trial, then try again.', 'ecommerce-saas-manager' ) . '</div>';
+		} elseif ( 'website_moved_draft' === $notice ) {
+			echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Website moved to Draft. Public visitors cannot see it; log in to view it, or click Publish Live to make it public again.', 'ecommerce-saas-manager' ) . '</div>';
+		} elseif ( 'website_unpublish_failed' === $notice ) {
+			echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not move that website to Draft. Please try again.', 'ecommerce-saas-manager' ) . '</div>';
+		} elseif ( 'website_draft' === $notice ) {
 			echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Website deleted from live view and kept as Draft. It is not permanently deleted.', 'ecommerce-saas-manager' ) . '</div>';
 		} elseif ( 'website_restored' === $notice ) {
 			echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Website restored and live again.', 'ecommerce-saas-manager' ) . '</div>';
@@ -912,10 +920,13 @@ class OwnerDashboardShortcode {
 										<?php
 										if ( $store['is_expired'] ) {
 											echo $this->badge( 'expired', __( 'Expired', 'ecommerce-saas-manager' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
-										} elseif ( in_array( $store['status'], array( 'published', 'active' ), true ) ) {
-											echo $this->badge( 'active', __( 'Active', 'ecommerce-saas-manager' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+										} elseif ( in_array( $store['status'], array( 'published', 'active', 'trial' ), true ) ) {
+											echo $this->badge( 'active', __( 'Live', 'ecommerce-saas-manager' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
 										} else {
 											echo $this->badge( $store['status'], $this->store_status_label( $store['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+											if ( in_array( $store['status'], array( 'preview', 'draft' ), true ) && empty( $store['is_soft_deleted'] ) ) {
+												echo '<br><small class="esm-dash-muted">' . esc_html__( 'Not public — click Publish Live', 'ecommerce-saas-manager' ) . '</small>';
+											}
 										}
 										?>
 									</td>
@@ -938,6 +949,21 @@ class OwnerDashboardShortcode {
 											<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
 											<?php wp_nonce_field( 'esm_restore_website_' . (int) $store['id'] ); ?>
 											<button type="submit" class="btn btn-success btn-sm esm-dash-btn-small"><?php esc_html_e( 'Restore Live', 'ecommerce-saas-manager' ); ?></button>
+										</form>
+									<?php endif; ?>
+									<?php if ( in_array( $store['status'], array( 'preview', 'draft' ), true ) && empty( $store['is_soft_deleted'] ) ) : ?>
+										<form method="post" class="esm-dash-publish-form">
+											<input type="hidden" name="esm_dashboard_action" value="publish_website">
+											<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
+											<?php wp_nonce_field( 'esm_publish_website_' . (int) $store['id'] ); ?>
+											<button type="submit" class="btn btn-success btn-sm esm-dash-btn-small"><?php esc_html_e( 'Publish Live', 'ecommerce-saas-manager' ); ?></button>
+										</form>
+									<?php elseif ( in_array( $store['status'], array( 'published', 'active', 'trial' ), true ) && empty( $store['is_soft_deleted'] ) ) : ?>
+										<form method="post" class="esm-dash-unpublish-form">
+											<input type="hidden" name="esm_dashboard_action" value="unpublish_website">
+											<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
+											<?php wp_nonce_field( 'esm_unpublish_website_' . (int) $store['id'] ); ?>
+											<button type="submit" class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small"><?php esc_html_e( 'Move to Draft', 'ecommerce-saas-manager' ); ?></button>
 										</form>
 									<?php endif; ?>
 									<?php if ( ! in_array( $store['status'], array( 'preview', 'draft' ), true ) ) : ?>
@@ -2047,6 +2073,32 @@ class OwnerDashboardShortcode {
 			$service->save_state( $store, $state );
 			delete_user_meta( get_current_user_id(), 'esm_custom_domain_check_' . $store_id );
 			$redirect( ! empty( $dns['verified'] ) ? 'dns_verified' : 'domain_saved' );
+		}
+		if ( 'publish_website' === $action ) {
+			$store_id = isset( $_POST['store_id'] ) ? absint( wp_unslash( $_POST['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.
+			check_admin_referer( 'esm_publish_website_' . $store_id );
+			// Click Live = public. Ownership + entitled plan are
+			// enforced inside publish_live_store().
+			$result = $store_id ? $this->provisioning->publish_live_store( $store_id ) : null;
+			wp_safe_redirect(
+				$this->section_url(
+					'websites',
+					array( 'esm_notice' => ( $result && ! is_wp_error( $result ) ) ? 'website_live' : 'website_publish_failed' )
+				)
+			);
+			exit;
+		}
+		if ( 'unpublish_website' === $action ) {
+			$store_id = isset( $_POST['store_id'] ) ? absint( wp_unslash( $_POST['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.
+			check_admin_referer( 'esm_unpublish_website_' . $store_id );
+			$result = $store_id ? $this->provisioning->unpublish_store( $store_id ) : null;
+			wp_safe_redirect(
+				$this->section_url(
+					'websites',
+					array( 'esm_notice' => ( $result && ! is_wp_error( $result ) ) ? 'website_moved_draft' : 'website_unpublish_failed' )
+				)
+			);
+			exit;
 		}
 		if ( 'delete_website' === $action ) {
 			$store_id = isset( $_POST['store_id'] ) ? absint( wp_unslash( $_POST['store_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked next.

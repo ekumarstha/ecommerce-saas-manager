@@ -92,6 +92,9 @@ class StoreDashboardWidgets {
 		// Late priority: core adds "My Sites" at priority 20, so
 		// strip it after every node is registered.
 		add_action( 'admin_bar_menu', array( $this, 'remove_my_sites_menu' ), 999 );
+		// Remove the WordPress "W" icon from the admin bar
+		// (user directive 2026-12-15) — white-label admin.
+		add_action( 'admin_bar_menu', array( $this, 'remove_wp_logo' ), 999 );
 		// Same late priority: core account menu already built, so
 		// we can slot User Dashboard in before Log Out.
 		add_action( 'admin_bar_menu', array( $this, 'add_user_dashboard_menu' ), 999 );
@@ -607,6 +610,17 @@ class StoreDashboardWidgets {
 		// Admin link and the per-site switcher entries).
 		$wp_admin_bar->remove_node( 'my-sites' );
 		$wp_admin_bar->remove_node( 'my-sites-super-admin' );
+	}
+
+	/**
+	 * Remove the WordPress "W" logo node (and its About /
+	 * WordPress.org submenu) from the admin bar for everyone,
+	 * on every site. Site-name, profile and logout nodes stay.
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
+	 */
+	public function remove_wp_logo( $wp_admin_bar ) {
+		$wp_admin_bar->remove_node( 'wp-logo' );
 	}
 
 	/**
