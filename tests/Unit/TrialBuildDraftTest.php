@@ -65,7 +65,7 @@ class TrialBuildDraftTest extends TestCase {
 		$this->assertStringNotContainsString( 'maybe_publish_trial_draft_on_activation', $service );
 
 		// WordPress "W" icon removed from the admin bar.
-		$this->assertStringContainsString( "add_action( 'admin_bar_menu', array( \$this, 'remove_wp_logo' ), 999 )", $widgets );
+		$this->assertStringContainsString( "add_action( 'admin_bar_menu', array( \$this, 'remove_wp_logo' ), PHP_INT_MAX )", $widgets );
 		$this->assertStringContainsString( "remove_node( 'wp-logo' )", $widgets );
 	}
 }

@@ -89,12 +89,21 @@ class StoreDashboardWidgets {
 		add_action( 'wp_dashboard_setup', array( $this, 'setup' ), PHP_INT_MAX );
 		// Remove the Welcome panel before the dashboard renders.
 		add_action( 'admin_init', array( $this, 'remove_welcome_panel' ) );
-		// Late priority: core adds "My Sites" at priority 20, so
-		// strip it after every node is registered.
-		add_action( 'admin_bar_menu', array( $this, 'remove_my_sites_menu' ), 999 );
+		// Latest possible priority: core adds "My Sites" at
+		// priority 20 and the "W" logo at priority 10, and
+		// other plugins/themes may re-add either afterwards —
+		// strip both after every node is registered so a user
+		// (non-super-admin) login never sees them (user
+		// directive 2026-12-15 "hide those for user login",
+		// screenshot still showed both at priority 999).
+		add_action( 'admin_bar_menu', array( $this, 'remove_my_sites_menu' ), PHP_INT_MAX );
 		// Remove the WordPress "W" icon from the admin bar
 		// (user directive 2026-12-15) — white-label admin.
-		add_action( 'admin_bar_menu', array( $this, 'remove_wp_logo' ), 999 );
+		add_action( 'admin_bar_menu', array( $this, 'remove_wp_logo' ), PHP_INT_MAX );
+		// CSS backstop: even if a node is re-added after the
+		// admin_bar_menu pass, it never renders for users.
+		add_action( 'admin_head', array( $this, 'hide_wp_logo_my_sites_css' ), PHP_INT_MAX );
+		add_action( 'wp_head', array( $this, 'hide_wp_logo_my_sites_css' ), PHP_INT_MAX );
 		// One top-bar status button like before (user directive
 		// 2026-12-15): Draft or Live; clicking it switches to
 		// the other. Priority 32 sits right after the site name,
@@ -614,14 +623,15 @@ class StoreDashboardWidgets {
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
 	 */
 	public function remove_my_sites_menu( $wp_admin_bar ) {
-		if ( ! is_multisite() || ! is_user_logged_in() || is_super_admin() ) {
+		if ( ! is_object( $wp_admin_bar ) || ! is_multisite() || ! is_user_logged_in() || is_super_admin() ) {
 			return;
 		}
 
 		// Removing the parent drops its whole subtree (Network
-		// Admin link and the per-site switcher entries).
-		$wp_admin_bar->remove_node( 'my-sites' );
-		$wp_admin_bar->remove_node( 'my-sites-super-admin' );
+		// Admin link and the per-site switcher entries). Also
+		// drop every child explicitly in case another hook
+		// re-parented or re-added part of the subtree.
+		$this->remove_admin_bar_subtree( $wp_admin_bar, array( 'my-sites', 'my-sites-super-admin' ) );
 	}
 
 	/**
@@ -632,7 +642,53 @@ class StoreDashboardWidgets {
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
 	 */
 	public function remove_wp_logo( $wp_admin_bar ) {
-		$wp_admin_bar->remove_node( 'wp-logo' );
+		if ( ! is_object( $wp_admin_bar ) ) {
+			return;
+		}
+		$this->remove_admin_bar_subtree( $wp_admin_bar, array( 'wp-logo' ) );
+	}
+
+	/**
+	 * Remove the given admin-bar root nodes plus every node
+	 * parented under them (children first, roots last).
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
+	 * @param string[]      $roots        Root node IDs to remove.
+	 */
+	private function remove_admin_bar_subtree( $wp_admin_bar, $roots ) {
+		if ( method_exists( $wp_admin_bar, 'get_nodes' ) ) {
+			$nodes = $wp_admin_bar->get_nodes();
+			if ( is_array( $nodes ) ) {
+				foreach ( $nodes as $node ) {
+					$parent = is_object( $node ) && isset( $node->parent ) ? (string) $node->parent : '';
+					$id     = is_object( $node ) && isset( $node->id ) ? (string) $node->id : '';
+					if ( '' !== $id && in_array( $parent, $roots, true ) ) {
+						$wp_admin_bar->remove_node( $id );
+					}
+				}
+			}
+		}
+		foreach ( $roots as $root ) {
+			$wp_admin_bar->remove_node( $root );
+		}
+	}
+
+	/**
+	 * CSS backstop for the hidden admin-bar nodes: the "W"
+	 * logo never renders for anyone, and "My Sites" never
+	 * renders for a user (non-super-admin) login, even if a
+	 * later hook re-adds the nodes after our removal pass.
+	 * Super admins keep My Sites for Network Admin access.
+	 */
+	public function hide_wp_logo_my_sites_css() {
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+		$css = '#wp-admin-bar-wp-logo{display:none!important}';
+		if ( is_multisite() && ! is_super_admin() ) {
+			$css .= '#wp-admin-bar-my-sites,#wp-admin-bar-my-sites-super-admin{display:none!important}';
+		}
+		echo '<style id="esm-hide-wp-logo-my-sites">' . $css . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
 	}
 
 	/**
