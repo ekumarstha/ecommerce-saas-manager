@@ -95,12 +95,12 @@ class StoreDashboardWidgets {
 		// Remove the WordPress "W" icon from the admin bar
 		// (user directive 2026-12-15) — white-label admin.
 		add_action( 'admin_bar_menu', array( $this, 'remove_wp_logo' ), 999 );
-		// Top-bar status buttons like before (user directive
-		// 2026-12-15): Draft and Live, current one highlighted.
-		// Priority 32 sits right after the site name, where
-		// WooCommerce's badge used to show. The late pass
-		// re-asserts the buttons if anything removed them (or
-		// added WooCommerce's badge after us), so they always
+		// One top-bar status button like before (user directive
+		// 2026-12-15): Draft or Live; clicking it switches to
+		// the other. Priority 32 sits right after the site name,
+		// where WooCommerce's badge used to show. The late pass
+		// re-asserts the button if anything removed it (or
+		// added WooCommerce's badge after us), so it always
 		// show in the store admin top bar.
 		add_action( 'admin_bar_menu', array( $this, 'add_site_status_badge' ), 32 );
 		add_action( 'admin_bar_menu', array( $this, 'ensure_site_status_badge' ), PHP_INT_MAX );
@@ -659,17 +659,17 @@ class StoreDashboardWidgets {
 	}
 
 	/**
-	 * Two top-bar status buttons next to the site name, like
-	 * the old Live badge: Draft and Live. The current status
-	 * is highlighted (Draft amber for Coming soon, Live green
-	 * for Live); clicking the other button switches the site
-	 * (Coming soon = Draft, Live = public). Replaces
-	 * WooCommerce's own badge so only these two show.
-	 * Store subsites only. Always shown (user directive
+	 * One top-bar status button next to the site name, like
+	 * the old Live badge. It shows the current status only:
+	 * Draft (amber, Coming soon / not public) or Live (green,
+	 * public). Clicking Draft publishes Live; clicking Live
+	 * moves the site back to Draft. Replaces WooCommerce's
+	 * own badge so only this one button shows. Store
+	 * subsites only. Always shown (user directive
 	 * 2026-12-15 "i did not see"): never gated on
 	 * WooCommerce's Display-badge toggle / feature-flag
 	 * options — a stored "no" there previously removed
-	 * WooCommerce's badge and then hid these buttons too,
+	 * WooCommerce's badge and then hid this button too,
 	 * leaving no status in the top bar at all.
 	 *
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
@@ -679,37 +679,34 @@ class StoreDashboardWidgets {
 			return;
 		}
 		$wp_admin_bar->remove_node( 'woocommerce-site-visibility-badge' );
+		// Drop the old two-button nodes if an earlier hook or a
+		// cached admin-bar build added them.
+		$wp_admin_bar->remove_node( 'esm-site-status-draft' );
+		$wp_admin_bar->remove_node( 'esm-site-status-live' );
 		$draft = self::site_is_draft();
-		foreach ( array( 'draft', 'live' ) as $key ) {
-			$active = ( 'draft' === $key ) === $draft;
-			$wp_admin_bar->add_node(
-				array(
-					'id'     => 'esm-site-status-' . $key,
-					'parent' => false,
-					'title' => 'draft' === $key ? __( 'Draft', 'ecommerce-saas-manager' ) : __( 'Live', 'ecommerce-saas-manager' ),
-					'href'  => $active
-						? admin_url( 'admin.php?page=wc-settings&tab=site-visibility' )
-						: wp_nonce_url( admin_url( 'admin-post.php?action=esm_site_visibility&to=' . $key ), 'esm_site_visibility_' . get_current_blog_id() ),
-					'meta'  => array(
-						'class' => 'esm-site-status-btn esm-site-status-' . $key . ( $active ? ' esm-site-status-active' : '' ),
-						'title' => $active
-							? ( $draft
-								? __( 'Draft — Coming soon, not public yet.', 'ecommerce-saas-manager' )
-								: __( 'Live — public to everyone.', 'ecommerce-saas-manager' ) )
-							: ( 'draft' === $key
-								? __( 'Click to move this website to Draft (Coming soon).', 'ecommerce-saas-manager' )
-								: __( 'Click to publish this website Live (public).', 'ecommerce-saas-manager' ) ),
-					),
-				)
-			);
-		}
+		$key   = $draft ? 'draft' : 'live';
+		$to    = $draft ? 'live' : 'draft';
+		$wp_admin_bar->add_node(
+			array(
+				'id'     => 'esm-site-status',
+				'parent' => false,
+				'title'  => $draft ? __( 'Draft', 'ecommerce-saas-manager' ) : __( 'Live', 'ecommerce-saas-manager' ),
+				'href'   => wp_nonce_url( admin_url( 'admin-post.php?action=esm_site_visibility&to=' . $to ), 'esm_site_visibility_' . get_current_blog_id() ),
+				'meta'   => array(
+					'class' => 'esm-site-status-btn esm-site-status-' . $key . ' esm-site-status-active',
+					'title' => $draft
+						? __( 'Draft — Coming soon, not public yet. Click to publish Live.', 'ecommerce-saas-manager' )
+						: __( 'Live — public to everyone. Click to move to Draft.', 'ecommerce-saas-manager' ),
+				),
+			)
+		);
 	}
 
 	/**
 	 * Late top-bar pass: drop WooCommerce's badge if it was
-	 * added after priority 32, and re-add Draft/Live if any
-	 * later hook removed them, so the two status buttons
-	 * always show for the store owner.
+	 * added after priority 32, and re-add the one Draft/Live
+	 * button if any later hook removed it, so the status
+	 * button always shows for the store owner.
 	 *
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
 	 */
@@ -718,8 +715,7 @@ class StoreDashboardWidgets {
 			return;
 		}
 		$wp_admin_bar->remove_node( 'woocommerce-site-visibility-badge' );
-		if ( ! $wp_admin_bar->get_node( 'esm-site-status-draft' )
-			|| ! $wp_admin_bar->get_node( 'esm-site-status-live' ) ) {
+		if ( ! $wp_admin_bar->get_node( 'esm-site-status' ) ) {
 			$this->add_site_status_badge( $wp_admin_bar );
 		}
 	}
@@ -760,7 +756,7 @@ class StoreDashboardWidgets {
 		exit;
 	}
 
-	/** Pill styling for the Draft/Live top-bar status buttons. */
+	/** Pill styling for the one Draft/Live top-bar status button. */
 	public function site_status_badge_css() {
 		if ( ! is_multisite() || is_main_site() || ! is_user_logged_in() ) {
 			return;
@@ -769,8 +765,8 @@ class StoreDashboardWidgets {
 			. '#wpadminbar .quicklinks .esm-site-status-btn{display:block!important;visibility:visible!important;opacity:1!important;padding:7px 0}'
 			. '#wpadminbar .quicklinks .esm-site-status-btn a.ab-item{display:block!important;height:18px!important;line-height:18px!important;padding:0 10px!important;margin:0 1px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(255,255,255,.14)!important;color:#cbd5e1!important}'
 			. '#wpadminbar .quicklinks .esm-site-status-btn a.ab-item:hover{background:rgba(255,255,255,.28)!important;color:#fff!important}'
-			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-live.esm-site-status-active a.ab-item{background:#d9f7e3!important;color:#0b6e2f!important}'
-			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-draft.esm-site-status-active a.ab-item{background:#fdeec9!important;color:#8a5a00!important}'
+			. '#wpadminbar .quicklinks .esm-site-status-live.esm-site-status-active a.ab-item{background:#d9f7e3!important;color:#0b6e2f!important}'
+			. '#wpadminbar .quicklinks .esm-site-status-draft.esm-site-status-active a.ab-item{background:#fdeec9!important;color:#8a5a00!important}'
 			. '</style>' . "\n";
 	}
 
