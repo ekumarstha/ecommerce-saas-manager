@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Login Layout
  * Description: Shopeyai wp-admin login at /manage/ (direct wp-login.php and logged-out wp-admin redirect to the home page) with left information / right form split layout for the main site and every store. Install in wp-content/mu-plugins/ so it always loads and WordPress/plugin/theme updates can never override it.
- * Version: 1.3.1
+ * Version: 1.3.2
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -23,9 +23,11 @@
  * left blue information panel and right white form
  * side, both full height of the card, with generous
  * inner padding so no text touches any edge. The
- * card is centered with margin around it (never
- * edge-to-edge), no box border. Mobile stacks with
- * side margin too.
+ * card is centered horizontally and vertically with
+ * clear space above and below it, so it never touches
+ * the top or bottom of the screen (never edge-to-edge),
+ * no box border. Mobile stacks with the same clear
+ * top/bottom space and side margin too.
  *
  * Left panel: site logo in a white chip, site name,
  * welcome text, benefits and contact details (store
@@ -404,8 +406,8 @@ function shopeyai_login_layout_info() {
  */
 function shopeyai_login_layout_css() {
 	$css = '
-body.login.shopeyai-login-split{background:#eef2f7!important;display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;margin:0;padding:32px 20px;box-sizing:border-box}
-.shopeyai-login-wrap{display:flex;align-items:stretch;width:min(1080px,100%);min-height:min(660px,calc(100dvh - 64px));margin:0 auto;background:#fff;border:0;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(9,40,93,.18);box-sizing:border-box}
+body.login.shopeyai-login-split{--sll-page-gap:clamp(40px,9vh,96px);background:#eef2f7!important;display:grid;place-items:center;min-height:100vh;min-height:100dvh;margin:0;padding:var(--sll-page-gap) 20px;box-sizing:border-box}
+.shopeyai-login-wrap{display:flex;align-items:stretch;width:min(1080px,100%);min-height:min(620px,calc(100dvh - (var(--sll-page-gap) * 2)));margin:auto;background:#fff;border:0;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(9,40,93,.18);box-sizing:border-box}
 .shopeyai-login-wrap .shopeyai-login-info{flex:0 0 46%;min-width:0;align-self:stretch;background:linear-gradient(160deg,#09285d 0%,#0866f5 135%);color:#fff;display:flex;flex-direction:column;padding:52px 48px!important;box-sizing:border-box}
 .shopeyai-login-info .sll-logo{display:inline-block;background:#fff;border-radius:14px;padding:12px 18px;align-self:flex-start;max-width:100%;box-sizing:border-box}
 .shopeyai-login-info .sll-logo img{display:block;max-width:250px;max-height:76px;width:auto;height:auto;object-fit:contain}
@@ -435,7 +437,7 @@ body.login.shopeyai-login-split #nav a:hover,body.login.shopeyai-login-split #ba
 body.login.shopeyai-login-split .privacy-policy-page-link{text-align:center}
 body.login.shopeyai-login-split .language-switcher{position:fixed;right:18px;bottom:14px;z-index:5}
 @media (max-width:900px){
-body.login.shopeyai-login-split{padding:18px 14px;align-items:flex-start}
+body.login.shopeyai-login-split{--sll-page-gap:24px;padding:var(--sll-page-gap) 14px;place-items:center}
 .shopeyai-login-wrap{flex-direction:column;min-height:0;border-radius:18px}
 .shopeyai-login-wrap .shopeyai-login-info{flex:0 0 auto;padding:30px 26px 26px!important}
 .shopeyai-login-info .sll-logo img{max-width:200px;max-height:60px}
