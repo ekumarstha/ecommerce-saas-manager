@@ -27,7 +27,7 @@ class DevEnvironmentTest extends TestCase {
 		$this->assertStringContainsString( "defined( 'WP_ENVIRONMENT_TYPE' )", $src );
 		$main = $this->src( 'ecommerce-saas-manager.php' );
 		$this->assertStringContainsString( 'DevEnvironment::register()', $main );
-		$this->assertStringContainsString( 'Version: 1.20.161', $main );
+		$this->assertStringContainsString( 'Version: 1.20.162', $main );
 	}
 
 	public function test_dev_hidden_from_public_and_search() {

@@ -3174,7 +3174,8 @@ class WebsiteProvisioningService {
 
 	/** Card styling for the Site visibility password option. */
 	private function preview_password_settings_css() {
-		return '.esm-pw-card{background:#fff;border:1px solid #dcdcde;border-radius:10px;padding:22px 24px;margin:22px 0;max-width:860px}'
+		return '.esm-pw-card{background:#fff;border:1px solid #dcdcde;border-radius:10px;padding:22px 24px;margin:18px 0 22px 34px;max-width:860px}'
+			. '@media(max-width:782px){.esm-pw-card{margin-left:0;padding:18px}}'
 			. '.esm-pw-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}'
 			. '.esm-pw-card h3{margin:0 0 6px;font-size:16px;color:#09285d}'
 			. '.esm-pw-card p{margin:0;color:#50575e;line-height:1.55;max-width:620px}'
@@ -3204,30 +3205,118 @@ class WebsiteProvisioningService {
 (function(){
   var cfg = window.esmPreviewPassword || {};
 
-  function hideBadgeOption(){
-    var phrase = 'Display site visibility badge in admin bar';
+  function smallestTextMatch(phrase){
     var nodes = document.querySelectorAll('#wpbody-content *');
+    var best = null;
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      if (!el.children.length && el.textContent && el.textContent.indexOf(phrase) !== -1) {
-        var row = el;
-        for (var up = 0; up < 7 && row.parentElement; up++) {
-          var parent = row.parentElement;
-          var text = parent.textContent || '';
-          if (text.indexOf('Share your site with a private link') !== -1
-              || text.indexOf('Apply to store pages only') !== -1
-              || text.indexOf('Share your site with a password') !== -1) {
-            break;
-          }
-          row = parent;
-        }
-        if (row && row.id !== 'esm-preview-password-card' && row.style.display !== 'none') {
-          row.style.display = 'none';
-          row.setAttribute('data-esm-badge-option-hidden', '1');
-        }
-        return;
+      if (el.id === 'esm-preview-password-card' || (el.closest && el.closest('#esm-preview-password-card'))) {
+        continue;
+      }
+      var text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text.indexOf(phrase) !== -1 && (!best || text.length < best.text.length)) {
+        best = {el: el, text: text};
       }
     }
+    return best ? best.el : null;
+  }
+
+  function optionRow(phrase, forbidden){
+    var el = smallestTextMatch(phrase);
+    if (!el) {
+      return null;
+    }
+    var row = el;
+    for (var up = 0; up < 10 && row.parentElement; up++) {
+      var parent = row.parentElement;
+      var text = parent.textContent || '';
+      var blocked = false;
+      for (var f = 0; f < forbidden.length; f++) {
+        if (text.indexOf(forbidden[f]) !== -1) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked || parent.id === 'wpbody-content') {
+        break;
+      }
+      row = parent;
+    }
+    return row;
+  }
+
+  function hideBadgeOption(){
+    var row = optionRow('Display site visibility badge in admin bar', [
+      'Share your site with a private link',
+      'Apply to store pages only',
+      'Share your site with a password',
+      'Your entire site is visible to everyone',
+      'Your site is hidden from visitors'
+    ]);
+    if (row && row.id !== 'esm-preview-password-card' && row.style.display !== 'none') {
+      row.style.display = 'none';
+      row.setAttribute('data-esm-badge-option-hidden', '1');
+    }
+  }
+
+  function liveRadioRow(){
+    var radios = document.querySelectorAll('#wpbody-content input[type="radio"]');
+    var live = null;
+    for (var i = 0; i < radios.length; i++) {
+      var radio = radios[i];
+      var label = radio.closest ? radio.closest('label') : null;
+      var labelText = label ? (label.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      var value = (radio.value || '').toLowerCase();
+      var id = (radio.id || '').toLowerCase();
+      if (labelText === 'Live' || value === 'live' || id.indexOf('live') !== -1) {
+        live = radio;
+        break;
+      }
+    }
+    if (!live) {
+      return optionRow('Your entire site is visible to everyone', [
+        'Share your site with a private link',
+        'Apply to store pages only',
+        'Share your site with a password',
+        'Your site is hidden from visitors'
+      ]);
+    }
+    var row = live;
+    for (var up = 0; up < 10 && row.parentElement; up++) {
+      var parent = row.parentElement;
+      var text = parent.textContent || '';
+      if (text.indexOf('Share your site with a private link') !== -1
+          || text.indexOf('Apply to store pages only') !== -1
+          || text.indexOf('Your site is hidden from visitors') !== -1
+          || parent.id === 'wpbody-content') {
+        break;
+      }
+      row = parent;
+      if (text.indexOf('Your entire site is visible to everyone') !== -1
+          && text.indexOf('Display site visibility badge in admin bar') === -1) {
+        // Keep climbing only while this is still just the Live
+        // radio row; stop before a wrapper that also holds the
+        // badge toggle or the Coming soon group above it.
+        var grand = row.parentElement;
+        if (!grand || (grand.textContent || '').indexOf('Display site visibility badge in admin bar') !== -1) {
+          break;
+        }
+      }
+    }
+    return row;
+  }
+
+  function placeCard(card){
+    // User directive 2026-12-15: password card sits under the
+    // Coming soon radio group (after "Share your site with a
+    // private link"), before the Live radio — not down by
+    // Save changes.
+    var anchor = liveRadioRow();
+    if (anchor && anchor.parentElement && anchor !== card && card.nextElementSibling !== anchor) {
+      anchor.parentElement.insertBefore(card, anchor);
+      return true;
+    }
+    return !!anchor;
   }
 
   function randomPassword(){
@@ -3250,7 +3339,9 @@ class WebsiteProvisioningService {
 
   function insertCard(){
     hideBadgeOption();
-    if (document.getElementById('esm-preview-password-card')) {
+    var existing = document.getElementById('esm-preview-password-card');
+    if (existing) {
+      placeCard(existing);
       return true;
     }
     var form = document.getElementById('mainform') || document.querySelector('form[action*="wc-settings"]');
@@ -3279,24 +3370,26 @@ class WebsiteProvisioningService {
       '<p class="esm-pw-note">Site address: <strong class="esm-pw-site"></strong> — changing the password or turning this off stops old password previews right away.</p>' +
       '<p class="esm-pw-status" role="status" aria-live="polite"></p>';
 
-    var saveBtn = null;
-    var buttons = document.querySelectorAll('#wpbody-content button');
-    for (var b = 0; b < buttons.length; b++) {
-      if (buttons[b].textContent.trim() === 'Save changes') {
-        saveBtn = buttons[b];
-        break;
+    if (!placeCard(card)) {
+      var saveBtn = null;
+      var buttons = document.querySelectorAll('#wpbody-content button');
+      for (var b = 0; b < buttons.length; b++) {
+        if (buttons[b].textContent.trim() === 'Save changes') {
+          saveBtn = buttons[b];
+          break;
+        }
       }
-    }
-    if (form && saveBtn && form.contains(saveBtn)) {
-      var before = saveBtn.closest('.submit') || saveBtn.parentElement || saveBtn;
-      if (before === form) {
-        before = saveBtn;
+      if (form && saveBtn && form.contains(saveBtn)) {
+        var before = saveBtn.closest('.submit') || saveBtn.parentElement || saveBtn;
+        if (before === form) {
+          before = saveBtn;
+        }
+        before.parentElement.insertBefore(card, before);
+      } else if (form) {
+        form.appendChild(card);
+      } else {
+        wrap.appendChild(card);
       }
-      before.parentElement.insertBefore(card, before);
-    } else if (form) {
-      form.appendChild(card);
-    } else {
-      wrap.appendChild(card);
     }
 
     var enabled = card.querySelector('.esm-pw-enabled');
@@ -3392,8 +3485,11 @@ class WebsiteProvisioningService {
   if (window.MutationObserver) {
     var observer = new MutationObserver(function(){
       hideBadgeOption();
-      if (!document.getElementById('esm-preview-password-card')) {
+      var card = document.getElementById('esm-preview-password-card');
+      if (!card) {
         insertCard();
+      } else {
+        placeCard(card);
       }
     });
     observer.observe(document.body, {childList:true, subtree:true});

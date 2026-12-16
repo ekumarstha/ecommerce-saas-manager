@@ -1,7 +1,7 @@
 <?php
 /**
  * Share-with-password preview + password page design +
- * live custom domain (v1.20.161): Site visibility gets a
+ * live custom domain (v1.20.162): Site visibility gets a
  * "Share your site with a password" option, ON by default
  * with a random generated password the owner can view,
  * copy, regenerate or replace with their own. Visitors
@@ -55,6 +55,18 @@ class PreviewPasswordTest extends TestCase {
 		// Hiding must never swallow the neighbouring options.
 		$this->assertStringContainsString( 'Share your site with a private link', $src );
 		$this->assertStringContainsString( 'Apply to store pages only', $src );
+		$this->assertStringContainsString( 'Your entire site is visible to everyone', $src );
+	}
+
+	public function test_password_card_under_coming_soon_group() {
+		$src = $this->src( 'modules/Provisioning/WebsiteProvisioningService.php' );
+		// Card sits under the Coming soon radio group, after
+		// the private-link toggle and before the Live radio.
+		$this->assertStringContainsString( 'function liveRadioRow', $src );
+		$this->assertStringContainsString( 'function placeCard', $src );
+		$this->assertStringContainsString( 'anchor.parentElement.insertBefore(card, anchor)', $src );
+		$this->assertStringContainsString( 'placeCard(existing)', $src );
+		$this->assertStringContainsString( 'placeCard(card)', $src );
 	}
 
 	public function test_password_page_design_and_entry() {
@@ -100,6 +112,6 @@ class PreviewPasswordTest extends TestCase {
 		$dash = $this->src( 'modules/Dashboard/OwnerDashboardShortcode.php' );
 		$this->assertStringContainsString( "'active' === \$state['status'] ) ? __( 'Live'", $dash );
 		$main = $this->src( 'ecommerce-saas-manager.php' );
-		$this->assertStringContainsString( 'Version: 1.20.161', $main );
+		$this->assertStringContainsString( 'Version: 1.20.162', $main );
 	}
 }
