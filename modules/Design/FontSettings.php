@@ -819,9 +819,17 @@ final class FontSettings {
 	 * @return string
 	 */
 	public static function home_preview_js( $data_json ) {
-		$css = '.editor-styles-wrapper{padding:0!important}'
+		// No gap above the fixed header: the editor title is
+		// hidden, but its wrapper still occupies a blank band
+		// above the preview chrome, so hide the whole wrapper
+		// and zero the canvas/chrome margins and padding.
+		$css = '.editor-styles-wrapper{margin:0!important;padding:0!important}'
 			. '.editor-post-title{display:none!important}'
-			. '.esm-home-preview{position:relative;pointer-events:none!important;user-select:none;-webkit-user-select:none}'
+			. '.editor-visual-editor__post-title-wrapper,.editor-post-title-wrapper{display:none!important;margin:0!important;padding:0!important;height:0!important;min-height:0!important}'
+			. '.editor-styles-wrapper .is-root-container{margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important}'
+			. '.esm-home-preview{position:relative;margin:0!important;padding:0!important;pointer-events:none!important;user-select:none;-webkit-user-select:none}'
+			. '.esm-home-preview>:first-child{margin-top:0!important;margin-bottom:0!important}'
+			. '.esm-home-preview-footer{margin:0!important;padding:0!important}'
 			. '.esm-home-preview *{pointer-events:none!important}'
 			. '.esm-home-preview-label{position:absolute;top:8px;left:8px;z-index:30;background:rgba(9,40,93,.88);color:#fff;'
 			. 'font:600 11px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:3px 9px;border-radius:999px;letter-spacing:.02em}'
@@ -838,9 +846,10 @@ final class FontSettings {
 			. 'var wrap=doc.querySelector(".editor-styles-wrapper");if(!wrap){return;}'
 			. 'var root=wrap.querySelector(".block-editor-block-list__layout.is-root-container")'
 			. '||wrap.querySelector(".is-root-container");if(!root){return;}'
-			. 'if(!doc.getElementById("esm-home-preview-style")){'
-			. 'var st=doc.createElement("style");st.id="esm-home-preview-style";st.textContent=css;'
+			. 'var st=doc.getElementById("esm-home-preview-style");'
+			. 'if(!st){st=doc.createElement("style");st.id="esm-home-preview-style";'
 			. '(doc.head||wrap).appendChild(st);}'
+			. 'if(st.textContent!==css){st.textContent=css;}'
 			. 'if(data.header){var h=wrap.querySelector(".esm-home-preview-header");'
 			. 'if(!h){h=make(doc,"header",data.header,data.headerLabel);}'
 			. 'if(h.parentNode!==wrap||h.nextSibling!==root){wrap.insertBefore(h,root);}}'

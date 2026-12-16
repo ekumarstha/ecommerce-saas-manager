@@ -102,6 +102,14 @@ class FontSettingsTest extends TestCase {
 		$this->assertStringContainsString( 'esm-home-preview-footer', $js );
 		$this->assertStringContainsString( 'pointer-events:none', $js );
 		$this->assertStringContainsString( '.editor-post-title{display:none', $js );
+		// No blank gap above the fixed header: the whole title
+		// wrapper is hidden and canvas/chrome spacing is zeroed.
+		$this->assertStringContainsString( '.editor-visual-editor__post-title-wrapper', $js );
+		$this->assertStringContainsString( '.editor-styles-wrapper{margin:0!important;padding:0!important}', $js );
+		$this->assertStringContainsString( '.esm-home-preview{position:relative;margin:0!important;padding:0!important', $js );
+		// No gap around the fixed footer either.
+		$this->assertStringContainsString( 'margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important', $js );
+		$this->assertStringContainsString( '.esm-home-preview-footer{margin:0!important;padding:0!important}', $js );
 	}
 
 	public function test_is_front_page_template_request() {
