@@ -13,7 +13,9 @@ class ComingSoonDraftBadgeTest extends TestCase {
 		$widgets = $this->src( 'modules/Dashboard/StoreDashboardWidgets.php' );
 		$this->assertStringContainsString( "add_action( 'admin_bar_menu', array( \$this, 'add_site_status_badge' ), 32 )", $widgets );
 		$this->assertStringContainsString( "remove_node( 'woocommerce-site-visibility-badge' )", $widgets );
-		$this->assertStringContainsString( "'esm-site-status-badge'", $widgets );
+		$this->assertStringContainsString( "'esm-site-status-' . $key", $widgets );
+		$this->assertStringContainsString( "array( 'draft', 'live' )", $widgets );
+		$this->assertStringContainsString( 'admin_post_esm_site_visibility', $widgets );
 		$this->assertStringContainsString( "__( 'Draft', 'ecommerce-saas-manager' )", $widgets );
 		$this->assertStringContainsString( "__( 'Live', 'ecommerce-saas-manager' )", $widgets );
 		$this->assertStringContainsString( "'yes' === get_option( 'woocommerce_coming_soon', 'no' )", $widgets );

@@ -102,6 +102,7 @@ class StoreDashboardWidgets {
 		add_action( 'admin_bar_menu', array( $this, 'add_site_status_badge' ), 32 );
 		add_action( 'admin_head', array( $this, 'site_status_badge_css' ) );
 		add_action( 'wp_head', array( $this, 'site_status_badge_css' ) );
+		add_action( 'admin_post_esm_site_visibility', array( $this, 'handle_site_visibility_toggle' ) );
 		// Same late priority: core account menu already built, so
 		// we can slot User Dashboard in before Log Out.
 		add_action( 'admin_bar_menu', array( $this, 'add_user_dashboard_menu' ), 999 );
@@ -654,11 +655,12 @@ class StoreDashboardWidgets {
 	}
 
 	/**
-	 * Top-bar status button next to the site name, like the
-	 * old Live badge: Coming soon reads Draft (amber), Live
-	 * reads Live (green). Replaces WooCommerce's own badge
-	 * (Coming soon / Store coming soon / Live) so owners see
-	 * exactly one clear status. Click opens Site visibility.
+	 * Two top-bar status buttons next to the site name, like
+	 * the old Live badge: Draft and Live. The current status
+	 * is highlighted (Draft amber for Coming soon, Live green
+	 * for Live); clicking the other button switches the site
+	 * (Coming soon = Draft, Live = public). Replaces
+	 * WooCommerce's own badge so only these two show.
 	 * Store subsites only; respects the Display badge toggle.
 	 *
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
@@ -673,31 +675,77 @@ class StoreDashboardWidgets {
 			return;
 		}
 		$draft = self::site_is_draft();
-		$wp_admin_bar->add_node(
-			array(
-				'id'    => 'esm-site-status-badge',
-				'title' => $draft ? __( 'Draft', 'ecommerce-saas-manager' ) : __( 'Live', 'ecommerce-saas-manager' ),
-				'href'  => admin_url( 'admin.php?page=wc-settings&tab=site-visibility' ),
-				'meta'  => array(
-					'class' => 'esm-site-status-badge-' . ( $draft ? 'draft' : 'live' ),
-					'title' => $draft
-						? __( 'Draft — Coming soon, not public yet. Click to change site visibility.', 'ecommerce-saas-manager' )
-						: __( 'Live — public to everyone. Click to change site visibility.', 'ecommerce-saas-manager' ),
-				),
-			)
-		);
+		foreach ( array( 'draft', 'live' ) as $key ) {
+			$active = ( 'draft' === $key ) === $draft;
+			$wp_admin_bar->add_node(
+				array(
+					'id'    => 'esm-site-status-' . $key,
+					'title' => 'draft' === $key ? __( 'Draft', 'ecommerce-saas-manager' ) : __( 'Live', 'ecommerce-saas-manager' ),
+					'href'  => $active
+						? admin_url( 'admin.php?page=wc-settings&tab=site-visibility' )
+						: wp_nonce_url( admin_url( 'admin-post.php?action=esm_site_visibility&to=' . $key ), 'esm_site_visibility_' . get_current_blog_id() ),
+					'meta'  => array(
+						'class' => 'esm-site-status-btn esm-site-status-' . $key . ( $active ? ' esm-site-status-active' : '' ),
+						'title' => $active
+							? ( $draft
+								? __( 'Draft — Coming soon, not public yet.', 'ecommerce-saas-manager' )
+								: __( 'Live — public to everyone.', 'ecommerce-saas-manager' ) )
+							: ( 'draft' === $key
+								? __( 'Click to move this website to Draft (Coming soon).', 'ecommerce-saas-manager' )
+								: __( 'Click to publish this website Live (public).', 'ecommerce-saas-manager' ) ),
+					),
+				)
+			);
+		}
 	}
 
-	/** Pill styling for the Draft/Live top-bar status button. */
+	/**
+	 * Draft/Live top-bar button click: switch Site visibility
+	 * (Coming soon = Draft, Live = public) and Manager status
+	 * together, then return to the same admin screen.
+	 */
+	public function handle_site_visibility_toggle() {
+		if ( ! is_multisite() || is_main_site() || ! is_user_logged_in()
+			|| ! ( current_user_can( 'manage_woocommerce' ) || current_user_can( 'manage_options' ) ) ) {
+			wp_die( esc_html__( 'You cannot change this website status.', 'ecommerce-saas-manager' ) );
+		}
+		check_admin_referer( 'esm_site_visibility_' . get_current_blog_id() );
+		$to    = isset( $_GET['to'] ) ? sanitize_key( wp_unslash( $_GET['to'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked above.
+		$draft = 'draft' === $to;
+		if ( ! $draft && 'live' !== $to ) {
+			wp_die( esc_html__( 'Unknown website status.', 'ecommerce-saas-manager' ) );
+		}
+		$deleted = '' !== (string) get_option( 'ecommerce_saas_manager_soft_deleted_at', '' );
+		if ( ! $draft && $deleted ) {
+			wp_safe_redirect( add_query_arg( 'esm_visibility', 'deleted', wp_get_referer() ? wp_get_referer() : admin_url() ) );
+			exit;
+		}
+		$status = $draft ? 'preview' : 'published';
+		// Flip through the opposite value when needed so the
+		// coming-soon sync hook always runs and the Manager
+		// store record, blog_public and status option agree.
+		if ( get_option( 'woocommerce_coming_soon', 'no' ) === ( $draft ? 'yes' : 'no' ) ) {
+			update_option( 'woocommerce_coming_soon', $draft ? 'no' : 'yes' );
+		}
+		update_option( 'woocommerce_coming_soon', $draft ? 'yes' : 'no' );
+		update_option( 'woocommerce_store_pages_only', 'no' );
+		update_option( 'blog_public', $draft ? 0 : 1 );
+		update_option( 'ecommerce_saas_manager_store_status', $status );
+		wp_safe_redirect( add_query_arg( 'esm_visibility', $to, wp_get_referer() ? wp_get_referer() : admin_url() ) );
+		exit;
+	}
+
+	/** Pill styling for the Draft/Live top-bar status buttons. */
 	public function site_status_badge_css() {
 		if ( ! is_multisite() || is_main_site() || ! is_user_logged_in() ) {
 			return;
 		}
 		echo '<style id="esm-site-status-badge">'
-			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-badge{padding:7px 0}'
-			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-badge a.ab-item{height:18px!important;line-height:18px!important;padding:0 10px!important;margin:0 2px;border-radius:999px;font-size:12px;font-weight:700}'
-			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-badge.esm-site-status-badge-live a.ab-item{background:#d9f7e3!important;color:#0b6e2f!important}'
-			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-badge.esm-site-status-badge-draft a.ab-item{background:#fdeec9!important;color:#8a5a00!important}'
+			. '#wpadminbar .quicklinks .esm-site-status-btn{padding:7px 0}'
+			. '#wpadminbar .quicklinks .esm-site-status-btn a.ab-item{height:18px!important;line-height:18px!important;padding:0 10px!important;margin:0 1px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(255,255,255,.14)!important;color:#cbd5e1!important}'
+			. '#wpadminbar .quicklinks .esm-site-status-btn a.ab-item:hover{background:rgba(255,255,255,.28)!important;color:#fff!important}'
+			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-live.esm-site-status-active a.ab-item{background:#d9f7e3!important;color:#0b6e2f!important}'
+			. '#wpadminbar .quicklinks #wp-admin-bar-esm-site-status-draft.esm-site-status-active a.ab-item{background:#fdeec9!important;color:#8a5a00!important}'
 			. '</style>' . "\n";
 	}
 
