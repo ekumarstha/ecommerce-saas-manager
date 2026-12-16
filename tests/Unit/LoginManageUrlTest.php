@@ -98,7 +98,7 @@ namespace EcommerceSaasManager\Tests\Unit {
 			$this->assertFalse( shopeyai_login_is_manage_request( '/wp-admin/' ) );
 		}
 
-		public function test_old_wp_login_detection_for_404() {
+		public function test_old_wp_login_detection_for_home_redirect() {
 			$this->assertTrue( shopeyai_login_is_old_login_request( '/wp-login.php' ) );
 			$this->assertTrue( shopeyai_login_is_old_login_request( '/wp-login.php?action=register' ) );
 			$this->assertTrue( shopeyai_login_is_old_login_request( '/store/wp-login.php/' ) );
@@ -107,18 +107,38 @@ namespace EcommerceSaasManager\Tests\Unit {
 			$this->assertFalse( shopeyai_login_is_old_login_request( '/blog/wp-login-tips/' ) );
 		}
 
-		public function test_router_wiring_and_no_reveal_redirect() {
+		public function test_wp_admin_and_home_redirect_rules() {
+			$this->assertTrue( shopeyai_login_is_wp_admin_request( '/wp-admin/' ) );
+			$this->assertTrue( shopeyai_login_is_wp_admin_request( '/wp-admin/admin.php?page=x' ) );
+			$this->assertTrue( shopeyai_login_is_wp_admin_request( '/store/wp-admin/', '/store/' ) );
+			$this->assertFalse( shopeyai_login_is_wp_admin_request( '/wp-admin/admin-ajax.php' ) );
+			$this->assertFalse( shopeyai_login_is_wp_admin_request( '/wp-admin/admin-post.php?action=x' ) );
+			$this->assertFalse( shopeyai_login_is_wp_admin_request( '/wp-admin/load-styles.php' ) );
+			$this->assertFalse( shopeyai_login_is_wp_admin_request( '/manage/' ) );
+			$this->assertFalse( shopeyai_login_is_wp_admin_request( '/blog/wp-admin-tips/' ) );
+			// wp-login.php always goes home; wp-admin only logged out.
+			$this->assertTrue( shopeyai_login_should_redirect_home( '/wp-login.php', '/', false ) );
+			$this->assertTrue( shopeyai_login_should_redirect_home( '/wp-login.php', '/', true ) );
+			$this->assertTrue( shopeyai_login_should_redirect_home( '/wp-admin/', '/', false ) );
+			$this->assertFalse( shopeyai_login_should_redirect_home( '/wp-admin/', '/', true ) );
+			$this->assertFalse( shopeyai_login_should_redirect_home( '/manage/', '/', false ) );
+			$this->assertFalse( shopeyai_login_should_redirect_home( '/', '/', false ) );
+		}
+
+		public function test_router_wiring_and_home_redirect() {
 			$src = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-login-layout.php' );
-			$this->assertStringContainsString( 'Version: 1.1.0', $src );
+			$this->assertStringContainsString( 'Version: 1.2.0', $src );
 			$this->assertStringContainsString( "add_action( 'wp_loaded', 'shopeyai_login_url_router', 0 )", $src );
-			$this->assertStringContainsString( 'status_header( 404 )', $src );
+			$this->assertStringContainsString( "wp_safe_redirect( home_url( '/' ), 302 )", $src );
+			$this->assertStringNotContainsString( 'status_header( 404 )', $src );
+			// Full-height left info / right form inside the wrapper.
+			$this->assertStringContainsString( 'min-height:calc(100dvh - 72px)', $src );
 			$this->assertStringContainsString( "require ABSPATH . 'wp-login.php'", $src );
 			foreach ( array( 'login_url', 'register_url', 'lostpassword_url', 'logout_url', 'site_url', 'network_site_url' ) as $filter ) {
 				$this->assertStringContainsString( "add_filter( '" . $filter . "'", $src );
 			}
-			// Hacking-safe: old URL must not redirect to /manage/.
-			$this->assertStringNotContainsString( 'wp_safe_redirect', $src );
-			$this->assertStringNotContainsString( 'wp_redirect', $src );
+			// Hacking-safe: old URLs go home, never to /manage/.
+			$this->assertStringNotContainsString( "home_url( '/manage", $src );
 		}
 	}
 }

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Shopeyai Login Layout
- * Description: Shopeyai wp-admin login at /manage/ (direct wp-login.php returns 404) with left information / right form split layout for the main site and every store. Install in wp-content/mu-plugins/ so it always loads and WordPress/plugin/theme updates can never override it.
- * Version: 1.1.1
+ * Description: Shopeyai wp-admin login at /manage/ (direct wp-login.php and logged-out wp-admin redirect to the home page) with left information / right form split layout for the main site and every store. Install in wp-content/mu-plugins/ so it always loads and WordPress/plugin/theme updates can never override it.
+ * Version: 1.2.0
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -23,9 +23,10 @@
  * normal 1180px content wrapper with margin around it
  * (never edge-to-edge / touching the screen edges),
  * as one rounded card. Mobile keeps side margin too.
- * Two columns, one background: the blue gradient runs
- * full height across BOTH columns (left info and right
- * form side share the same blue); the white form card
+ * Two columns, one background, full height: the split
+ * fills the viewport height inside the wrapper margin,
+ * left info and right form stretch the full height and
+ * share the same blue gradient; the white form card
  * sits on the blue on the right.
  *
  * Left panel: site logo in a white chip, site name,
@@ -43,11 +44,14 @@
  * /manage/, and /manage/ serves the real WordPress
  * login (same form, Google button, security popup and
  * actions). Direct wp-login.php requests — GET or
- * POST, any action — return a plain 404 before any
- * authentication runs, with no redirect revealing the
- * new address, so bot scans/brute-force against the
- * well-known wp-login.php path get nothing. Removing
- * this file instantly restores wp-login.php.
+ * POST, any action — redirect to the home page before
+ * any authentication runs, and so does wp-admin when
+ * logged out, so bot scans/brute-force against the
+ * well-known paths land on the home page, never on a
+ * login form. Logged-in wp-admin works as normal, and
+ * admin-ajax/admin-post/asset-loader endpoints are
+ * never redirected. Removing this file instantly
+ * restores wp-login.php.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -104,14 +108,69 @@ function shopeyai_login_is_manage_request( $uri, $home_path = '/' ) {
 /**
  * Whether a request path hits wp-login.php directly
  * (any site path prefix, optional trailing slash or
- * path-info). These get a plain 404 — never a redirect
- * that would reveal the /manage/ address to scanners.
+ * path-info). These redirect to the home page — never
+ * to /manage/, so scanners learn nothing.
  *
  * @param string $uri Request URI or path.
  */
 function shopeyai_login_is_old_login_request( $uri ) {
 	$path = shopeyai_login_request_path( $uri );
 	return 'wp-login.php' === $path || '/wp-login.php' === substr( '/' . $path, -13 ) || false !== strpos( '/' . $path . '/', '/wp-login.php/' );
+}
+
+/**
+ * Request path relative to the site home path
+ * ('' for the home page itself).
+ *
+ * @param string $uri       Request URI or path.
+ * @param string $home_path Site home path.
+ */
+function shopeyai_login_relative_path( $uri, $home_path = '/' ) {
+	$path = shopeyai_login_request_path( $uri );
+	$home = trim( (string) $home_path, '/' );
+	if ( '' !== $home && ( $path === $home || 0 === strpos( $path, $home . '/' ) ) ) {
+		$path = trim( substr( $path, strlen( $home ) ), '/' );
+	}
+	return $path;
+}
+
+/**
+ * Whether a request path is a wp-admin screen.
+ * Machine endpoints under wp-admin are excluded so
+ * they keep working logged out: admin-ajax.php and
+ * admin-post.php (forms, checkout, callbacks) and the
+ * load-scripts/load-styles asset loaders the login
+ * page itself uses.
+ *
+ * @param string $uri       Request URI or path.
+ * @param string $home_path Site home path.
+ */
+function shopeyai_login_is_wp_admin_request( $uri, $home_path = '/' ) {
+	$path = shopeyai_login_relative_path( $uri, $home_path );
+	if ( 'wp-admin' !== $path && 0 !== strpos( $path, 'wp-admin/' ) ) {
+		return false;
+	}
+	$rest  = trim( substr( $path, strlen( 'wp-admin' ) ), '/' );
+	$first = '' === $rest ? '' : explode( '/', $rest )[0];
+	return ! in_array( $first, array( 'admin-ajax.php', 'admin-post.php', 'load-scripts.php', 'load-styles.php' ), true );
+}
+
+/**
+ * Whether this request redirects to the home page:
+ * direct wp-login.php always (any action, logged in
+ * or out — generated login URLs point at /manage/),
+ * and wp-admin screens only when logged out, so a
+ * signed-in owner/admin keeps full wp-admin access.
+ *
+ * @param string $uri          Request URI or path.
+ * @param string $home_path    Site home path.
+ * @param bool   $is_logged_in Whether a user is signed in.
+ */
+function shopeyai_login_should_redirect_home( $uri, $home_path = '/', $is_logged_in = false ) {
+	if ( shopeyai_login_is_old_login_request( $uri ) ) {
+		return true;
+	}
+	return ! $is_logged_in && shopeyai_login_is_wp_admin_request( $uri, $home_path );
 }
 
 /**
@@ -200,11 +259,12 @@ if ( isset( $_SERVER['REQUEST_URI'] ) && shopeyai_login_is_manage_request( sanit
 }
 
 /**
- * Serve /manage/ as the real WordPress login and 404
- * direct wp-login.php, on wp_loaded: every plugin and
+ * Serve /manage/ as the real WordPress login and send
+ * direct wp-login.php (always) and logged-out wp-admin
+ * to the home page, on wp_loaded: every plugin and
  * the theme have registered their login hooks by then,
  * but no template/query or authentication has run yet,
- * so the 404 lands before any credential check.
+ * so the redirect lands before any credential check.
  */
 function shopeyai_login_url_router() {
 	if ( ! isset( $_SERVER['REQUEST_URI'] ) ) {
@@ -213,11 +273,9 @@ function shopeyai_login_url_router() {
 	$uri       = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path compared only.
 	$home_path = (string) parse_url( home_url( '/' ), PHP_URL_PATH ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- path only.
 
-	if ( shopeyai_login_is_old_login_request( $uri ) ) {
-		status_header( 404 );
+	if ( shopeyai_login_should_redirect_home( $uri, $home_path, is_user_logged_in() ) ) {
 		nocache_headers();
-		header( 'Content-Type: text/plain; charset=utf-8' );
-		echo 'Not found.';
+		wp_safe_redirect( home_url( '/' ), 302 );
 		exit;
 	}
 
@@ -341,8 +399,8 @@ function shopeyai_login_layout_info() {
 function shopeyai_login_layout_css() {
 	$css = '
 body.login.shopeyai-login-split{background:#eef2f7!important;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:36px 20px;box-sizing:border-box}
-.shopeyai-login-wrap{display:flex;align-items:stretch;width:min(1180px,100%);margin:0 auto;background:linear-gradient(160deg,#09285d 0%,#0866f5 130%);border:0;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(9,40,93,.25);box-sizing:border-box}
-.shopeyai-login-info{flex:0 0 44%;max-width:640px;background:transparent;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:48px 52px;box-sizing:border-box}
+.shopeyai-login-wrap{display:flex;align-items:stretch;width:min(1180px,100%);min-height:calc(100vh - 72px);min-height:calc(100dvh - 72px);margin:0 auto;background:linear-gradient(160deg,#09285d 0%,#0866f5 130%);border:0;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(9,40,93,.25);box-sizing:border-box}
+.shopeyai-login-info{flex:0 0 44%;align-self:stretch;max-width:640px;background:transparent;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:48px 52px;box-sizing:border-box}
 .shopeyai-login-info .sll-logo{display:inline-block;background:#fff;border-radius:14px;padding:12px 18px;align-self:flex-start;max-width:100%;box-sizing:border-box}
 .shopeyai-login-info .sll-logo img{display:block;max-width:280px;max-height:84px;width:auto;height:auto;object-fit:contain}
 .shopeyai-login-info .sll-site{margin:26px 0 0;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#bcd6ff}
@@ -355,7 +413,7 @@ body.login.shopeyai-login-split{background:#eef2f7!important;display:flex;align-
 .shopeyai-login-info .sll-contact a{color:#fff;text-decoration:none;font-weight:600}
 .shopeyai-login-info .sll-contact a:hover{text-decoration:underline}
 .shopeyai-login-info .sll-footer{margin-top:18px;font-size:13px;color:#bcd6ff}
-.shopeyai-login-form-side{flex:1 1 auto;background:transparent;display:flex;align-items:center;justify-content:center;padding:48px 28px;box-sizing:border-box}
+.shopeyai-login-form-side{flex:1 1 auto;align-self:stretch;background:transparent;display:flex;align-items:center;justify-content:center;padding:48px 28px;box-sizing:border-box}
 body.login.shopeyai-login-split #login{width:min(430px,100%);padding:0;margin:0}
 body.login.shopeyai-login-split #login h1{display:none}
 body.login.shopeyai-login-split .login form,body.login.shopeyai-login-split form#loginform,body.login.shopeyai-login-split form#registerform,body.login.shopeyai-login-split form#lostpasswordform,body.login.shopeyai-login-split form#resetpassform{background:#fff;border:0;border-radius:16px;box-shadow:0 18px 45px rgba(9,40,93,.12);padding:30px 30px 26px;margin-top:0}
@@ -366,7 +424,7 @@ body.login.shopeyai-login-split #nav a:hover,body.login.shopeyai-login-split #ba
 body.login.shopeyai-login-split .language-switcher{position:fixed;right:18px;bottom:14px;z-index:5}
 @media (max-width:900px){
 body.login.shopeyai-login-split{padding:20px 14px;align-items:flex-start}
-.shopeyai-login-wrap{flex-direction:column;min-height:0;border-radius:16px}
+.shopeyai-login-wrap{flex-direction:column;min-height:calc(100vh - 40px);min-height:calc(100dvh - 40px);border-radius:16px}
 .shopeyai-login-info{flex:0 0 auto;max-width:none;padding:26px 22px 22px}
 .shopeyai-login-info .sll-logo img{max-width:200px;max-height:60px}
 .shopeyai-login-info .sll-site{margin-top:16px}
