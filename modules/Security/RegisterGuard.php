@@ -22,7 +22,6 @@
 
 namespace EcommerceSaasManager\Modules\Security;
 
-use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
 use EcommerceSaasManager\Modules\Provisioning\DemoSite;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -285,7 +284,7 @@ class RegisterGuard {
 		}
 		// Honeypot: humans never see/fill this.
 		echo '<p class="esm-register-hp" style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true"><label>Website<input type="text" name="esm_website" tabindex="-1" autocomplete="off" /></label></p>';
-		$challenge = NewsletterService::fresh_challenge();
+		$challenge = MathChallenge::fresh_challenge();
 		echo '<p class="form-row form-row-wide esm-register-math" hidden style="display:none">';
 		echo '<label for="esm_math_answer">' . esc_html__( 'Security question:', 'ecommerce-saas-manager' ) . ' ' . esc_html( $challenge['question'] ) . ' = ? <span class="required">*</span></label>';
 		echo '<input type="number" inputmode="numeric" class="input-text" name="esm_math_answer" id="esm_math_answer" autocomplete="off" />';

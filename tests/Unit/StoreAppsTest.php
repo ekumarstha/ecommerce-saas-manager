@@ -84,7 +84,9 @@ class StoreAppsTest extends TestCase {
 	}
 
 	public function test_activation_levels_and_deactivate_rules() {
-		// Built-in app (Newsletter): owner can deactivate.
+		// Newsletter is now a separate network plugin app.
+		$catalog = StoreApps::catalog();
+		$this->assertSame( 'shopeyai-newsletter/shopeyai-newsletter.php', $catalog['newsletter']['plugin'] );
 		$this->assertSame( 'builtin', StoreApps::activation_level_for( false, false, false, true ) );
 		$this->assertTrue( StoreApps::can_deactivate_level( 'builtin' ) );
 		// Network-activated: owner cannot deactivate.

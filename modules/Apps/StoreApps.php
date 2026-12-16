@@ -130,7 +130,7 @@ final class StoreApps {
 				'desc'   => 'Collect subscribers from your store footer and send them a branded thank-you email automatically.',
 				'features' => array( 'Collect subscribers from your store footer', 'Branded thank-you email', 'Subscriber list and CSV export' ),
 				'icon'   => 'dashicons-email-alt',
-				'plugin' => '',
+				'plugin' => 'shopeyai-newsletter/shopeyai-newsletter.php',
 				'open'   => 'admin.php?page=esm-newsletter',
 				'pages'  => array( 'esm-newsletter' ),
 			),

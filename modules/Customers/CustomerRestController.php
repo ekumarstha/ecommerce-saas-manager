@@ -20,7 +20,7 @@
 
 namespace EcommerceSaasManager\Modules\Customers;
 
-use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
+use EcommerceSaasManager\Modules\Security\MathChallenge;
 use EcommerceSaasManager\Modules\Provisioning\DemoSite;
 use EcommerceSaasManager\Modules\Security\RegisterGuard;
 use EcommerceSaasManager\Tenant\TenantContext;
@@ -241,13 +241,13 @@ class CustomerRestController {
 				array( 'status' => 422 )
 			);
 		}
-		if ( ! NewsletterService::verify_register_challenge( (string) $request->get_param( 'math_token' ), $request->get_param( 'math_answer' ) ) ) {
+		if ( ! MathChallenge::verify_register_challenge( (string) $request->get_param( 'math_token' ), $request->get_param( 'math_answer' ) ) ) {
 			$error = new \WP_Error(
 				'esm_customer_registration_math',
 				RegisterGuard::math_message(),
 				array( 'status' => 422 )
 			);
-			$error->add_data( array( 'status' => 422, 'challenge' => NewsletterService::fresh_challenge() ), 'esm_customer_registration_math' );
+			$error->add_data( array( 'status' => 422, 'challenge' => MathChallenge::fresh_challenge() ), 'esm_customer_registration_math' );
 			return $error;
 		}
 

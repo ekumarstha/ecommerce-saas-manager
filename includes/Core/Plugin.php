@@ -33,7 +33,7 @@ use EcommerceSaasManager\Modules\Email\EmailWrapper;
 use EcommerceSaasManager\Modules\Email\SmtpService;
 use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
-use EcommerceSaasManager\Modules\Newsletter\NewsletterService;
+use EcommerceSaasManager\Modules\Security\MathChallenge;
 use EcommerceSaasManager\Modules\Security\RegisterGuard;
 use EcommerceSaasManager\Modules\Cloud\CloudStorage;
 use EcommerceSaasManager\Modules\Support\HelpRequests;
@@ -644,11 +644,14 @@ final class Plugin {
 		$network_list_columns->register();
 
 		$email_templates_admin = new EmailTemplatesAdminPage();
-		// Newsletter (v1.20.85): platform setting + per-store
-		// Newsletter menu, math-question join, saved emails,
-		// motivational thank-you email.
-		$newsletter = new NewsletterService();
-		$newsletter->register();
+		// Newsletter (v1.20.175) is the standalone Shopeyai
+		// Newsletter network plugin (shopeyai-newsletter): it owns
+		// platform/store settings, subscribers, join forms and
+		// thank-you mail, reusing the same options/tables/hooks.
+		// Contact/register math stays here so those forms never
+		// depend on the newsletter app.
+		$math_challenge = new MathChallenge();
+		$math_challenge->register();
 		// Register guard (v1.20.87, policy v1.20.111): live user
 		// stores register behind the math captcha popup; template
 		// demo sites have registration disabled. Spam email/
@@ -694,7 +697,7 @@ final class Plugin {
 		// Public catalog for the main site /templates/ page: all 16
 		// bundled templates with preview image + demo store URL.
 		add_filter( 'shopeyai_template_catalog', array( DemoSitesAdminPage::class, 'catalog' ) );
-		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin, $newsletter, $help_requests, $cloud_storage );
+		$this->admin_menu = new AdminMenu( $this, $this->plans_admin, $this->billing_admin_pages, $this->builder_admin_pages, $this->customers_admin, $this->websites_admin, $email_templates_admin, $logs_admin, $demo_sites_admin, $help_requests, $cloud_storage );
 		$this->rest       = new RestController( $this );
 
 		// Color pattern enforcement for already-provisioned stores:
