@@ -3,7 +3,7 @@
  * Plugin Name: Shopeyai Manager
  * Plugin URI: https://shopeyai.com/
  * Description: Network-activated SaaS manager for the Shopeyai WordPress Multisite + WooCommerce platform. Central plans, subscriptions, websites, tenants, payments, domains and platform administration.
- * Version: 1.20.123
+ * Version: 1.20.124
  * Author: Shopeyai
  * Author URI: https://shopeyai.com/
  * Text Domain: ecommerce-saas-manager
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.123' );
+define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.124' );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_FILE', __FILE__ );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -121,3 +121,22 @@ function esm_default_favicon_tags() {
 add_action( 'wp_head', 'esm_default_favicon_tags', 5 );
 add_action( 'admin_head', 'esm_default_favicon_tags', 5 );
 add_action( 'login_head', 'esm_default_favicon_tags', 5 );
+
+/**
+ * Shopeyai.com Facebook Page as the main site's social link
+ * (user 2026-12-15). Fills the main theme's Facebook social
+ * theme_mod when it is empty or a '#' placeholder, so the top
+ * bar, footer and schema sameAs always link to the Page. A
+ * different URL set in Customizer > Shopeyai Social Media wins.
+ * Main site only; store sites keep their own social links.
+ */
+function esm_default_facebook_url( $url ) {
+	if ( function_exists( 'is_multisite' ) && is_multisite()
+		&& function_exists( 'is_main_site' ) && ! is_main_site() ) {
+		return $url;
+	}
+	return ( ! $url || '#' === $url )
+		? 'https://www.facebook.com/profile.php?id=61597581602997'
+		: $url;
+}
+add_filter( 'theme_mod_myecommercey_social_facebook', 'esm_default_facebook_url' );
