@@ -468,11 +468,18 @@
 }
 
 
-/* Public Get Started: Google sign-in only (no password form) */
-.esm-gs-google-card { display: flex; flex-direction: column; justify-content: center; }
+/* Public Get Started: Google sign-in only (no password form).
+   Centered: Google button up, agreement checkbox down. */
+.esm-gs-google-card { display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.esm-gs-google-card .esm-gs-form-title,
+.esm-gs-google-card .esm-gs-form-sub { text-align: center; }
+.esm-gs-google-card [data-gs-google-agreement] { display: flex; flex-direction: column; align-items: center; }
+.esm-gs-google-card .esm-gs-agreement { justify-content: center; text-align: center; width: 100%; box-sizing: border-box; }
+.esm-gs-google-card .esm-gs-agreement-error { text-align: center; }
+.esm-gs-google-card .esm-gs-google-note { margin-top: 14px; }
 .esm-gs-google-card .esm-google-btn {
 	padding: 18px 20px;
-	margin: 10px 0 16px;
+	margin: 6px auto 4px;
 	border-radius: 14px;
 	font-size: 17px;
 	box-shadow: 0 10px 24px rgba(9, 40, 93, 0.12);

@@ -177,8 +177,9 @@ class GetStartedShortcode {
 		if ( in_array( strtolower( trim( (string) $site_name ) ), array( 'myecommercey', 'myecommercey.com', '' ), true ) ) { $site_name = 'Shopeyai'; }
 		$button    = $this->google_auth ? $this->google_auth->button_html( 'owner' ) : '';
 		if ( '' !== $button ) {
-			// The agreement checkbox below must be ticked before
-			// Google connect is enabled (get-started.js toggles it).
+			// Google button on top, agreement checkbox below it (user
+			// 2026-12-15); the checkbox must be ticked before Google
+			// connect is enabled (get-started.js toggles it).
 			$button = str_replace(
 				'class="esm-google-btn"',
 				'class="esm-google-btn is-disabled" data-gs-google-connect aria-disabled="true" tabindex="-1"',
@@ -213,6 +214,7 @@ class GetStartedShortcode {
 					<?php endif; ?>
 					<?php if ( '' !== $button ) : ?>
 						<div data-gs-google-agreement>
+							<?php echo $button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
 							<label class="esm-gs-agreement" for="<?php echo esc_attr( $uid ); ?>-agreement">
 								<input type="checkbox" id="<?php echo esc_attr( $uid ); ?>-agreement" data-gs-agreement required aria-describedby="<?php echo esc_attr( $uid ); ?>-agreement-error">
 								<span>
@@ -224,7 +226,6 @@ class GetStartedShortcode {
 								</span>
 							</label>
 							<p class="esm-gs-agreement-error" id="<?php echo esc_attr( $uid ); ?>-agreement-error" data-gs-agreement-error role="alert" hidden><?php esc_html_e( 'Please agree to the Terms of Service, Privacy Policy and Disclaimer before continuing with Google.', 'ecommerce-saas-manager' ); ?></p>
-							<?php echo $button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
 						</div>
 						<p class="esm-gs-google-note"><?php esc_html_e( 'After sign-in you go to your dashboard. If you do not have a website yet, Add Website onboarding opens automatically.', 'ecommerce-saas-manager' ); ?></p>
 					<?php else : ?>
