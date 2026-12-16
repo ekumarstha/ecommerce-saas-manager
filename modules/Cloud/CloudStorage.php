@@ -712,7 +712,7 @@ class CloudStorage {
 			if ( '' !== $secret ) {
 				$encrypted = $this->security->encrypt( $secret );
 				if ( false === $encrypted ) {
-					wp_safe_redirect( add_query_arg( 'esm_cloud', 'encrypt-error', $redirect ) );
+					wp_safe_redirect( add_query_arg( 'esm_r2', 'secret', $redirect ) );
 					exit;
 				}
 			}
@@ -735,21 +735,21 @@ class CloudStorage {
 					'path_prefix'      => isset( $in['path_prefix'] ) ? trim( sanitize_text_field( $in['path_prefix'] ), '/' ) : 'images',
 				)
 			);
-			wp_safe_redirect( add_query_arg( 'esm_cloud', 'saved', $redirect ) );
+			wp_safe_redirect( add_query_arg( 'esm_r2', 'saved', $redirect ) );
 			exit;
 		}
 
 		if ( 'test' === $action ) {
 			if ( ! $this->is_configured() ) {
-				wp_safe_redirect( add_query_arg( 'esm_cloud', 'not-configured', $redirect ) );
+				wp_safe_redirect( add_query_arg( 'esm_r2', 'setup', $redirect ) );
 				exit;
 			}
 			$result = $this->test_connection();
 			if ( is_wp_error( $result ) ) {
 				set_site_transient( 'esm_cloud_test_error', $result->get_error_message(), 300 );
-				wp_safe_redirect( add_query_arg( 'esm_cloud', 'test-error', $redirect ) );
+				wp_safe_redirect( add_query_arg( 'esm_r2', 'failed', $redirect ) );
 			} else {
-				wp_safe_redirect( add_query_arg( 'esm_cloud', 'test-ok', $redirect ) );
+				wp_safe_redirect( add_query_arg( 'esm_r2', 'ok', $redirect ) );
 			}
 			exit;
 		}
@@ -774,7 +774,23 @@ class CloudStorage {
 		}
 		$s      = $this->stored();
 		$active = $this->is_active();
-		$notice = isset( $_GET['esm_cloud'] ) ? sanitize_key( wp_unslash( $_GET['esm_cloud'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+		// v1.20.116: notice codes moved to esm_r2 with neutral
+		// values (ok/failed/...) — the old esm_cloud=test-error
+		// redirect URL was blocked by the server WAF (LiteSpeed
+		// 403), so the test result could never be displayed.
+		// Old values are still mapped if they ever get through.
+		$notice = isset( $_GET['esm_r2'] ) ? sanitize_key( wp_unslash( $_GET['esm_r2'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+		if ( '' === $notice && isset( $_GET['esm_cloud'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+			$legacy = array(
+				'saved'          => 'saved',
+				'test-ok'        => 'ok',
+				'test-error'     => 'failed',
+				'not-configured' => 'setup',
+				'encrypt-error'  => 'secret',
+			);
+			$old    = sanitize_key( wp_unslash( $_GET['esm_cloud'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$notice = isset( $legacy[ $old ] ) ? $legacy[ $old ] : '';
+		}
 		if ( ! $embedded ) {
 			echo '<div class="wrap esm-design-page">';
 			echo '<h1>' . esc_html__( 'Cloud R2', 'ecommerce-saas-manager' ) . '</h1>';
@@ -783,14 +799,14 @@ class CloudStorage {
 		}
 		if ( 'saved' === $notice ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Cloud settings saved.', 'ecommerce-saas-manager' ) . '</p></div>';
-		} elseif ( 'test-ok' === $notice ) {
+		} elseif ( 'ok' === $notice ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Connection OK — test file uploaded to R2 and removed.', 'ecommerce-saas-manager' ) . '</p></div>';
-		} elseif ( 'test-error' === $notice ) {
+		} elseif ( 'failed' === $notice ) {
 			$error = get_site_transient( 'esm_cloud_test_error' );
 			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $error ? $error : __( 'Connection test failed.', 'ecommerce-saas-manager' ) ) . '</p></div>';
-		} elseif ( 'not-configured' === $notice ) {
+		} elseif ( 'setup' === $notice ) {
 			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Fill Account ID, bucket, Access Key ID and Secret Access Key, then Save before testing. (Enable and CDN URL are not needed for the test.)', 'ecommerce-saas-manager' ) . '</p></div>';
-		} elseif ( 'encrypt-error' === $notice ) {
+		} elseif ( 'secret' === $notice ) {
 			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'Could not encrypt the secret key. Settings were not saved.', 'ecommerce-saas-manager' ) . '</p></div>';
 		}
 		echo '<p>' . esc_html__( 'Cloudflare R2 storage for images. When enabled, every image uploaded by admin or any store owner is copied to R2 automatically (original + sizes) and served from the CDN image URL below. Local files remain as fallback.', 'ecommerce-saas-manager' ) . '</p>';

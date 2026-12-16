@@ -472,8 +472,8 @@ class AdminMenu {
 			}
 			// Keep the Cloud R2 save/test notice across the move
 			// from the old page URL to the Settings tab.
-			if ( 'saas-cloud-settings' === $page && isset( $_GET['esm_cloud'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
-				$target = add_query_arg( 'esm_cloud', sanitize_key( wp_unslash( $_GET['esm_cloud'] ) ), $target );
+			if ( 'saas-cloud-settings' === $page && isset( $_GET['esm_r2'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
+				$target = add_query_arg( 'esm_r2', sanitize_key( wp_unslash( $_GET['esm_r2'] ) ), $target );
 			}
 			wp_safe_redirect( network_admin_url( $target ) );
 			exit;

@@ -110,5 +110,10 @@ class CloudStorageTest extends TestCase {
 		$this->assertStringContainsString( 'is_configured()', $src );
 		$this->assertStringContainsString( "'cache-control'", $src );
 		$this->assertStringContainsString( 'parse_r2_error', $src );
+		// v1.20.116: WAF-safe notice redirect — never generate
+		// the old esm_cloud=test-error URL (LiteSpeed 403).
+		$this->assertStringContainsString( "add_query_arg( 'esm_r2', 'failed'", $src );
+		$this->assertStringContainsString( "add_query_arg( 'esm_r2', 'ok'", $src );
+		$this->assertStringNotContainsString( "add_query_arg( 'esm_cloud'", $src );
 	}
 }
