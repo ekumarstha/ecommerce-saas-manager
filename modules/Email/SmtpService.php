@@ -374,15 +374,13 @@ class SmtpService {
 
 		$this->last_error = '';
 		add_action( 'wp_mail_failed', array( $this, 'capture_mail_failure' ) );
-		$sent = wp_mail(
-			$to,
-			sprintf(
-				/* translators: %s: site name. */
-				__( 'Test email from %s', 'ecommerce-saas-manager' ),
-				EmailWrapper::site_name()
-			),
-			__( "This is a test email from your platform SMTP settings.\n\nIf you received it, sitewide email sending works: trial, plan expiry and payment emails will use the same sender.", 'ecommerce-saas-manager' )
+		$subject = sprintf(
+			/* translators: %s: site name. */
+			__( 'Test email from %s', 'ecommerce-saas-manager' ),
+			EmailWrapper::site_name()
 		);
+		$body    = __( "This is a test email from your platform SMTP settings.\n\nIf you received it, sitewide email sending works: trial, plan expiry and payment emails will use the same sender.", 'ecommerce-saas-manager' );
+		$sent    = wp_mail( $to, $subject, $body );
 		remove_action( 'wp_mail_failed', array( $this, 'capture_mail_failure' ) );
 
 		if ( $this->logger ) {
@@ -392,8 +390,9 @@ class SmtpService {
 				'SMTP test email',
 				array(
 					'to'       => $to,
-					'subject'  => 'SMTP test email',
+					'subject'  => $subject,
 					'template' => 'smtp-test',
+					'body'     => $body,
 					'status'   => $sent ? 'sent' : 'failed',
 					'error'    => $sent ? '' : $this->last_error,
 				)

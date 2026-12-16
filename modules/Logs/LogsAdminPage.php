@@ -11,6 +11,10 @@
  * pills (All | Email | Account | Website | Trial | Payment),
  * search, server-side pagination, shared admin design.
  *
+ * Clicking an email log's Detail (or View) opens a popup with
+ * the full email content (v1.20.127): exact stored body for
+ * new logs, template reconstruction for older logs.
+ *
  * Failed emails get a Resend button (re-renders the current
  * template with the logged placeholders + a fresh signed Pay
  * link; the token itself is never logged). Logs auto-delete
@@ -63,6 +67,98 @@ class LogsAdminPage {
 	}
 
 	/**
+	 * Register the email-content popup AJAX endpoint.
+	 */
+	public function register() {
+		add_action( 'wp_ajax_esm_log_email_content', array( $this, 'ajax_email_content' ) );
+	}
+
+	/**
+	 * Is this row an email log? Covers legacy rows stored as
+	 * 'emailsent'/'emailfailed' (dot stripped before v1.20.127).
+	 *
+	 * @param object $row Log row.
+	 * @param array  $context Decoded context.
+	 * @return bool
+	 */
+	public static function is_email_row( $row, $context = array() ) {
+		$event = isset( $row->event_type ) ? (string) $row->event_type : '';
+		if ( 0 === strpos( $event, 'email.' ) || in_array( $event, array( 'emailsent', 'emailfailed' ), true ) ) {
+			return true;
+		}
+		return ! empty( $context['to'] ) && ( ! empty( $context['subject'] ) || ! empty( $context['template'] ) );
+	}
+
+	/**
+	 * Is this email log a failure (incl. legacy event names)?
+	 *
+	 * @param object $row Log row.
+	 * @param array  $context Decoded context.
+	 * @return bool
+	 */
+	public static function is_failed_email( $row, $context = array() ) {
+		$event = isset( $row->event_type ) ? (string) $row->event_type : '';
+		return in_array( $event, array( 'email.failed', 'emailfailed' ), true )
+			|| ( isset( $context['status'] ) && 'failed' === $context['status'] );
+	}
+
+	/**
+	 * AJAX: full email content for one log row (popup).
+	 * Network admins only, nonce checked.
+	 */
+	public function ajax_email_content() {
+		check_ajax_referer( 'esm_log_email_content' );
+		if ( ! current_user_can( 'manage_network' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You do not have permission to view logs.', 'ecommerce-saas-manager' ) ), 403 );
+		}
+		global $wpdb;
+		$source = isset( $_POST['source'] ) ? sanitize_key( wp_unslash( $_POST['source'] ) ) : '';
+		$log_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+		$table  = 'audit' === $source ? 'saas_audit_logs' : 'saas_system_logs';
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table name only.
+		$row = $log_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->base_prefix}{$table} WHERE id = %d", $log_id ) ) : null;
+		if ( ! $row ) {
+			wp_send_json_error( array( 'message' => __( 'Log entry not found.', 'ecommerce-saas-manager' ) ), 404 );
+		}
+		$context = ! empty( $row->context_json ) ? json_decode( $row->context_json, true ) : array();
+		$context = is_array( $context ) ? $context : array();
+		if ( ! self::is_email_row( $row, $context ) ) {
+			wp_send_json_error( array( 'message' => __( 'This log entry is not an email.', 'ecommerce-saas-manager' ) ), 400 );
+		}
+		if ( $this->notifier ) {
+			$content = $this->notifier->render_from_log( $context );
+		} else {
+			$subject = isset( $context['subject'] ) ? (string) $context['subject'] : (string) $row->message;
+			$body    = isset( $context['body'] ) ? (string) $context['body'] : '';
+			$content = array(
+				'subject'       => $subject,
+				'body'          => $body,
+				'html'          => \EcommerceSaasManager\Modules\Email\EmailWrapper::wrap( $subject, $body ),
+				'reconstructed' => '' === trim( $body ),
+			);
+		}
+		$notes = array();
+		if ( ! empty( $content['reconstructed'] ) ) {
+			$notes[] = __( 'Older log: content reconstructed from the current email template and the logged details.', 'ecommerce-saas-manager' );
+		}
+		if ( ! empty( $context['cta_is_pay'] ) ) {
+			$notes[] = __( 'The signed Pay link is hidden here for security; the customer email contained their own link.', 'ecommerce-saas-manager' );
+		}
+		wp_send_json_success(
+			array(
+				'to'       => isset( $context['to'] ) ? (string) $context['to'] : '',
+				'subject'  => '' !== $content['subject'] ? $content['subject'] : (string) $row->message,
+				'template' => isset( $context['template'] ) ? (string) $context['template'] : '',
+				'time'     => (string) $row->created_at,
+				'status'   => self::is_failed_email( $row, $context ) ? __( 'Failed', 'ecommerce-saas-manager' ) : __( 'Sent', 'ecommerce-saas-manager' ),
+				'error'    => isset( $context['error'] ) ? (string) $context['error'] : '',
+				'note'     => implode( ' ', $notes ),
+				'html'     => $content['html'],
+			)
+		);
+	}
+
+	/**
 	 * Category filters: slug => [label, event_type LIKE patterns].
 	 *
 	 * @return array
@@ -70,7 +166,7 @@ class LogsAdminPage {
 	public static function categories() {
 		return array(
 			'all'     => array( __( 'All', 'ecommerce-saas-manager' ), array() ),
-			'email'   => array( __( 'Email', 'ecommerce-saas-manager' ), array( 'email.%' ) ),
+			'email'   => array( __( 'Email', 'ecommerce-saas-manager' ), array( 'email.%', 'emailsent', 'emailfailed' ) ),
 			'account' => array( __( 'Account', 'ecommerce-saas-manager' ), array( 'owner.%' ) ),
 			'website' => array( __( 'Website', 'ecommerce-saas-manager' ), array( 'website.%', 'provisioning.%', 'store.%' ) ),
 			'trial'   => array( __( 'Trial', 'ecommerce-saas-manager' ), array( 'subscription.trial%', 'subscription.created' ) ),
@@ -290,7 +386,102 @@ class LogsAdminPage {
 			);
 			echo '</div></div>';
 		}
+		$this->render_email_popup();
 		echo '</div>';
+	}
+
+	/**
+	 * Email-content popup: modal + inline style/script.
+	 * Detail/View click fetches the email via AJAX and shows
+	 * the branded HTML in a sandboxed iframe.
+	 */
+	private function render_email_popup() {
+		$config = wp_json_encode(
+			array(
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'nonce'   => wp_create_nonce( 'esm_log_email_content' ),
+				'loading' => __( 'Loading email…', 'ecommerce-saas-manager' ),
+				'failed'  => __( 'Could not load this email. Please try again.', 'ecommerce-saas-manager' ),
+			)
+		);
+		?>
+		<div id="esm-email-popup" hidden role="dialog" aria-modal="true" aria-labelledby="esm-email-popup-subject">
+			<div class="esm-email-popup-backdrop" data-esm-email-close></div>
+			<div class="esm-email-popup-panel">
+				<div class="esm-email-popup-head">
+					<h2 id="esm-email-popup-subject"></h2>
+					<button type="button" class="button" data-esm-email-close aria-label="<?php esc_attr_e( 'Close', 'ecommerce-saas-manager' ); ?>">✕ <?php esc_html_e( 'Close', 'ecommerce-saas-manager' ); ?></button>
+				</div>
+				<p class="esm-email-popup-meta"></p>
+				<p class="esm-email-popup-error" hidden></p>
+				<p class="esm-email-popup-note" hidden></p>
+				<p class="esm-email-popup-loading" hidden></p>
+				<iframe class="esm-email-popup-frame" title="<?php esc_attr_e( 'Email content', 'ecommerce-saas-manager' ); ?>" sandbox=""></iframe>
+			</div>
+		</div>
+		<style>
+		#esm-email-popup{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+		#esm-email-popup[hidden]{display:none}
+		.esm-email-popup-backdrop{position:absolute;inset:0;background:rgba(9,25,52,.62)}
+		.esm-email-popup-panel{position:relative;background:#fff;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.35);width:min(760px,100%);max-height:92vh;display:flex;flex-direction:column;padding:20px 22px;box-sizing:border-box}
+		.esm-email-popup-head{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+		.esm-email-popup-head h2{margin:0;font-size:19px;line-height:1.35;color:#102344}
+		.esm-email-popup-meta{margin:10px 0 0;color:#50575e;font-size:13px;line-height:1.7;word-break:break-word}
+		.esm-email-popup-error{margin:10px 0 0;color:#b32d2e;font-weight:600}
+		.esm-email-popup-note{margin:10px 0 0;color:#7a5b00;background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 11px;font-size:13px}
+		.esm-email-popup-loading{margin:16px 0;color:#50575e}
+		.esm-email-popup-frame{margin-top:14px;width:100%;height:min(62vh,640px);border:1px solid #dcdcde;border-radius:10px;background:#eef2f8}
+		@media(max-width:640px){#esm-email-popup{padding:8px}.esm-email-popup-panel{padding:14px;max-height:96vh}.esm-email-popup-frame{height:58vh}}
+		</style>
+		<script>
+		(function(){
+			var cfg=<?php echo $config; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON config. ?>;
+			var popup=document.getElementById('esm-email-popup');
+			if(!popup){return;}
+			var subject=popup.querySelector('#esm-email-popup-subject');
+			var meta=popup.querySelector('.esm-email-popup-meta');
+			var errorBox=popup.querySelector('.esm-email-popup-error');
+			var noteBox=popup.querySelector('.esm-email-popup-note');
+			var loading=popup.querySelector('.esm-email-popup-loading');
+			var frame=popup.querySelector('.esm-email-popup-frame');
+			var lastFocus=null;
+			function close(){popup.hidden=true;frame.removeAttribute('srcdoc');document.body.style.overflow='';if(lastFocus){lastFocus.focus();}}
+			function open(btn){
+				lastFocus=btn;popup.hidden=false;document.body.style.overflow='hidden';
+				subject.textContent=cfg.loading;meta.textContent='';errorBox.hidden=true;noteBox.hidden=true;
+				loading.hidden=false;loading.textContent=cfg.loading;frame.removeAttribute('srcdoc');
+				var closeBtn=popup.querySelector('[data-esm-email-close].button');if(closeBtn){closeBtn.focus();}
+				var body=new URLSearchParams();
+				body.set('action','esm_log_email_content');body.set('_ajax_nonce',cfg.nonce);
+				body.set('source',btn.getAttribute('data-source')||'system');body.set('id',btn.getAttribute('data-id')||'0');
+				fetch(cfg.ajaxUrl,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()})
+				.then(function(r){return r.json();})
+				.then(function(res){
+					loading.hidden=true;
+					if(!res||!res.success||!res.data){throw new Error('bad');}
+					var d=res.data;
+					subject.textContent=d.subject||'';
+					var parts=[];
+					if(d.to){parts.push('To: '+d.to);}
+					if(d.time){parts.push(d.time);}
+					if(d.status){parts.push(d.status);}
+					if(d.template){parts.push(d.template);}
+					meta.textContent=parts.join(' · ');
+					if(d.error){errorBox.textContent=d.error;errorBox.hidden=false;}
+					if(d.note){noteBox.textContent=d.note;noteBox.hidden=false;}
+					frame.srcdoc=d.html||'';
+				})
+				.catch(function(){loading.hidden=true;subject.textContent=cfg.failed;});
+			}
+			document.addEventListener('click',function(e){
+				var btn=e.target.closest?e.target.closest('.esm-log-email-open'):null;
+				if(btn){e.preventDefault();open(btn);return;}
+				if(e.target.closest&&e.target.closest('[data-esm-email-close]')&&!popup.hidden){close();}
+			});
+			document.addEventListener('keydown',function(e){if('Escape'===e.key&&!popup.hidden){close();}});
+		})();
+		</script>
+		<?php
 	}
 
 	/**
@@ -335,8 +526,8 @@ class LogsAdminPage {
 	private function render_row( $row, $category, $search ) {
 		$context = ! empty( $row->context_json ) ? json_decode( $row->context_json, true ) : array();
 		$context = is_array( $context ) ? $context : array();
-		$is_email = 0 === strpos( (string) $row->event_type, 'email.' );
-		$failed   = 'email.failed' === $row->event_type
+		$is_email = self::is_email_row( $row, $context );
+		$failed   = self::is_failed_email( $row, $context )
 			|| in_array( $row->severity, array( 'error', 'critical' ), true );
 
 		echo '<tr>';
@@ -344,15 +535,25 @@ class LogsAdminPage {
 		echo '<td><strong>' . esc_html( $row->event_type ) . '</strong></td>';
 		echo '<td>';
 		if ( $is_email ) {
+			// Whole detail is clickable: opens the email-content popup.
+			printf(
+				'<button type="button" class="esm-log-email-open" data-source="%s" data-id="%d" aria-haspopup="dialog" title="%s" style="display:block;width:100%%;text-align:left;background:none;border:0;padding:0;margin:0;cursor:pointer;font:inherit;color:inherit;">',
+				esc_attr( $row->source ),
+				(int) $row->id,
+				esc_attr__( 'Click to view the full email content', 'ecommerce-saas-manager' )
+			);
 			if ( ! empty( $context['to'] ) ) {
 				echo '<strong>' . esc_html( $context['to'] ) . '</strong><br>';
 			}
-			echo esc_html( ! empty( $context['subject'] ) ? $context['subject'] : $row->message );
+			echo '<span style="color:#0866f5;text-decoration:underline;">'
+				. esc_html( ! empty( $context['subject'] ) ? $context['subject'] : $row->message ) . '</span>';
 			if ( ! empty( $context['template'] ) ) {
 				echo '<br><code>' . esc_html( $context['template'] ) . '</code>';
 			}
+			echo '<br><span class="description">' . esc_html__( 'Click to view email', 'ecommerce-saas-manager' ) . '</span>';
+			echo '</button>';
 			if ( ! empty( $context['error'] ) ) {
-				echo '<br><span style="color:#b32d2e;">' . esc_html( $context['error'] ) . '</span>';
+				echo '<span style="color:#b32d2e;">' . esc_html( $context['error'] ) . '</span>';
 			}
 		} else {
 			echo esc_html( $row->message );
@@ -371,7 +572,15 @@ class LogsAdminPage {
 			. esc_html( $is_email ? ( $failed ? __( 'Failed', 'ecommerce-saas-manager' ) : __( 'Sent', 'ecommerce-saas-manager' ) ) : ucfirst( $row->severity ) )
 			. '</span></td>';
 		echo '<td>';
-		if ( 'email.failed' === $row->event_type && $this->notifier ) {
+		if ( $is_email ) {
+			printf(
+				'<button type="button" class="button button-small esm-log-email-open" data-source="%s" data-id="%d" aria-haspopup="dialog">%s</button> ',
+				esc_attr( $row->source ),
+				(int) $row->id,
+				esc_html__( 'View email', 'ecommerce-saas-manager' )
+			);
+		}
+		if ( self::is_failed_email( $row, $context ) && $this->notifier ) {
 			$this->row_button( 'resend', $row, __( 'Resend', 'ecommerce-saas-manager' ), '', $category, $search, true );
 			echo ' ';
 		}

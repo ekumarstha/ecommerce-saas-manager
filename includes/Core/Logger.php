@@ -72,7 +72,7 @@ class Logger {
 			$wpdb->base_prefix . 'saas_system_logs',
 			array(
 				'blog_id'      => absint( $blog_id ),
-				'event_type'   => sanitize_key( $event_type ),
+				'event_type'   => self::sanitize_event_type( $event_type ),
 				'severity'     => $level,
 				'message'      => sanitize_text_field( $message ),
 				'context_json' => wp_json_encode( self::redact_context( (array) $context ) ),
@@ -101,7 +101,7 @@ class Logger {
 			array(
 				'user_id'      => get_current_user_id(),
 				'blog_id'      => absint( $blog_id ),
-				'event_type'   => sanitize_key( $event_type ),
+				'event_type'   => self::sanitize_event_type( $event_type ),
 				'severity'     => self::INFO,
 				'message'      => sanitize_text_field( $message ),
 				'context_json' => wp_json_encode( self::redact_context( (array) $context ) ),
@@ -177,6 +177,19 @@ class Logger {
 	 */
 	public function critical( $event_type, $message, $context = array(), $blog_id = 0 ) {
 		return $this->log( self::CRITICAL, $event_type, $message, $context, $blog_id );
+	}
+
+	/**
+	 * Sanitize an event type, keeping dots/underscores so
+	 * 'email.sent' stays 'email.sent' (sanitize_key() would
+	 * strip the dot to 'emailsent' and break log filters).
+	 *
+	 * @param string $event_type Raw event type.
+	 * @return string
+	 */
+	public static function sanitize_event_type( $event_type ) {
+		$clean = preg_replace( '/[^a-z0-9._-]/', '', strtolower( (string) $event_type ) );
+		return '' !== $clean ? $clean : 'event';
 	}
 
 	/**

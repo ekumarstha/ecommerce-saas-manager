@@ -815,6 +815,12 @@ class BillingNotifier {
 		if ( $this->logger ) {
 			$stored_placeholders = $placeholders;
 			unset( $stored_placeholders['pay_url'] );
+			// Exact body for the Logs email-content popup; the
+			// signed Pay link itself is never stored.
+			$stored_body = $body;
+			if ( ! empty( $placeholders['pay_url'] ) ) {
+				$stored_body = str_replace( (string) $placeholders['pay_url'], home_url( '/dashboard/?section=subscriptions' ), $stored_body );
+			}
 			$this->logger->log(
 				$sent ? Logger::INFO : Logger::ERROR,
 				$sent ? 'email.sent' : 'email.failed',
@@ -825,6 +831,7 @@ class BillingNotifier {
 						'to'           => $to,
 						'subject'      => $subject,
 						'template'     => $key,
+						'body'         => $stored_body,
 						'status'       => $sent ? 'sent' : 'failed',
 						'error'        => $sent ? '' : $this->last_error,
 						'placeholders' => $stored_placeholders,
@@ -847,6 +854,52 @@ class BillingNotifier {
 		if ( is_wp_error( $error ) ) {
 			$this->last_error = $error->get_error_message();
 		}
+	}
+
+	/**
+	 * Email content for the Logs popup: subject + branded HTML.
+	 * New logs carry the exact stored body; older logs (before
+	 * v1.20.127) are reconstructed from the current template +
+	 * logged placeholders, flagged via 'reconstructed'.
+	 *
+	 * @param array $context Logged email context.
+	 * @return array{subject:string,body:string,html:string,reconstructed:bool}
+	 */
+	public function render_from_log( $context ) {
+		$context       = is_array( $context ) ? $context : array();
+		$key           = isset( $context['template'] ) ? sanitize_key( $context['template'] ) : '';
+		$subject       = isset( $context['subject'] ) ? (string) $context['subject'] : '';
+		$body          = isset( $context['body'] ) ? (string) $context['body'] : '';
+		$reconstructed = false;
+		if ( '' === trim( $body ) ) {
+			$reconstructed = true;
+			if ( 'smtp-test' === $key ) {
+				$body = __( "This is a test email from your platform SMTP settings.\n\nIf you received it, sitewide email sending works: trial, plan expiry and payment emails will use the same sender.", 'ecommerce-saas-manager' );
+			} else {
+				$template     = $this->find_template( $key );
+				$defaults     = self::default_copy();
+				$fallback     = isset( $defaults[ $key ] ) ? $defaults[ $key ] : array( 'subject' => '', 'body' => '' );
+				$raw_body     = $template && '' !== trim( (string) $template['body'] ) ? (string) $template['body'] : $fallback['body'];
+				$placeholders = isset( $context['placeholders'] ) && is_array( $context['placeholders'] ) ? $context['placeholders'] : array();
+				if ( empty( $placeholders['pay_url'] ) ) {
+					$placeholders['pay_url'] = home_url( '/dashboard/?section=subscriptions' );
+				}
+				$body = $this->replace_placeholders( $raw_body, $placeholders );
+				if ( '' === $subject ) {
+					$raw_subject = $template && '' !== trim( (string) $template['subject'] ) ? (string) $template['subject'] : $fallback['subject'];
+					$subject     = $this->replace_placeholders( $raw_subject, $placeholders );
+				}
+			}
+		}
+		$cta_label    = isset( $context['cta_label'] ) ? (string) $context['cta_label'] : '';
+		$cta_url      = isset( $context['cta_url'] ) ? (string) $context['cta_url'] : '';
+		$placeholders = isset( $context['placeholders'] ) && is_array( $context['placeholders'] ) ? $context['placeholders'] : array();
+		return array(
+			'subject'       => $subject,
+			'body'          => $body,
+			'html'          => $this->wrap_html( $subject, $body, $cta_label, $cta_url, $placeholders ),
+			'reconstructed' => $reconstructed,
+		);
 	}
 
 	/**

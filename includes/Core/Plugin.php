@@ -593,6 +593,7 @@ final class Plugin {
 		);
 		$this->billing_notifier->register();
 		$logs_admin = new LogsAdminPage( $this->billing_notifier );
+		$logs_admin->register();
 		add_action( 'admin_init', array( $logs_admin, 'handle_actions' ), 20 );
 
 		$this->get_started = new GetStartedShortcode( $this->owner_auth, $this->google_auth );
