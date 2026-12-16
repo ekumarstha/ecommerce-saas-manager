@@ -85,7 +85,11 @@ class PlanSettingsTabsTest extends TestCase {
 		// from the picker and stripped on save (v1.20.179).
 		$this->assertStringContainsString( 'function network_plugin_slugs', $page );
 		$this->assertStringContainsString( 'Hide network-active plugins: auto for every plan.', $page );
-		$this->assertStringContainsString( 'included automatically for all plans, so they are not shown here', $form );
+		$this->assertStringContainsString( 'included automatically for all plans and unused plugins are removed', $form );
+
+		// Unused plugins (active nowhere) removed (v1.20.180).
+		$this->assertStringContainsString( 'function unused_plugin_slugs', $page );
+		$this->assertStringContainsString( 'Remove unused plugins: active nowhere.', $page );
 
 		$css = $this->src( 'assets/css/admin.css' );
 		$this->assertStringContainsString( '.esm-price-subtab.is-active', $css );

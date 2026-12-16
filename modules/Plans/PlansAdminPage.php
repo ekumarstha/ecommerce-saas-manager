@@ -287,7 +287,9 @@ class PlansAdminPage {
 		// (v1.20.179): never store them in a plan's allowed list,
 		// even from a stale form that still shows them.
 		if ( 'plugins' === $key ) {
-			$slugs = array_values( array_diff( $slugs, $this->network_plugin_slugs() ) );
+			// Unused plugins are removed from the list too
+			// (v1.20.180), so never store them either.
+			$slugs = array_values( array_diff( $slugs, $this->network_plugin_slugs(), $this->unused_plugin_slugs() ) );
 		}
 		return $slugs;
 	}
@@ -302,6 +304,53 @@ class PlansAdminPage {
 	private function network_plugin_slugs() {
 		$slugs = array();
 		foreach ( array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) as $file ) {
+			$slugs[] = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
+		}
+		return array_values( array_unique( $slugs ) );
+	}
+
+	/**
+	 * Plugin files active somewhere: main site or any store.
+	 * Network-active files are not included (hidden separately).
+	 *
+	 * @return string[] Plugin basenames.
+	 */
+	private function used_plugin_files() {
+		static $used = null;
+		if ( null !== $used ) {
+			return $used;
+		}
+		$used = array_values( (array) get_option( 'active_plugins', array() ) );
+		if ( is_multisite() && function_exists( 'get_sites' ) ) {
+			foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $blog_id ) {
+				if ( (int) $blog_id === get_current_blog_id() ) {
+					continue;
+				}
+				$used = array_merge( $used, array_values( (array) get_blog_option( (int) $blog_id, 'active_plugins', array() ) ) );
+			}
+		}
+		$used = array_values( array_unique( $used ) );
+		return $used;
+	}
+
+	/**
+	 * Slugs of installed plugins that are unused: not network
+	 * active and not active on the main site or any store.
+	 * Removed from the plan Plugins list (v1.20.180).
+	 *
+	 * @return string[]
+	 */
+	private function unused_plugin_slugs() {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$network = (array) get_site_option( 'active_sitewide_plugins', array() );
+		$used    = $this->used_plugin_files();
+		$slugs   = array();
+		foreach ( array_keys( get_plugins() ) as $file ) {
+			if ( isset( $network[ $file ] ) || in_array( $file, $used, true ) ) {
+				continue;
+			}
 			$slugs[] = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
 		}
 		return array_values( array_unique( $slugs ) );
@@ -335,7 +384,9 @@ class PlansAdminPage {
 	 * Installed plugins for the plan Plugins tab, selected first.
 	 * Network-active plugins are hidden (v1.20.179): they are
 	 * auto-included for every plan/store, so there is nothing
-	 * to allow. Slug is the plugin folder (file name for
+	 * to allow. Unused plugins (active nowhere) are removed
+	 * from the list too (v1.20.180). Slug is the plugin folder
+	 * (file name for
 	 * single-file plugins), matching the stored allowed slugs.
 	 *
 	 * @param string[] $selected Allowed plugin slugs.
@@ -346,17 +397,19 @@ class PlansAdminPage {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 		$network = (array) get_site_option( 'active_sitewide_plugins', array() );
-		// Previously saved network slugs must not reappear as
-		// "Not installed" rows; they are auto for all plans.
-		$selected = array_values( array_diff( (array) $selected, $this->network_plugin_slugs() ) );
+		// Previously saved network/unused slugs must not
+		// reappear as "Not installed" rows.
+		$selected = array_values( array_diff( (array) $selected, $this->network_plugin_slugs(), $this->unused_plugin_slugs() ) );
+		$used     = $this->used_plugin_files();
 		$items    = array();
 		foreach ( get_plugins() as $file => $plugin ) {
 			// Hide network-active plugins: auto for every plan.
-			if ( isset( $network[ $file ] ) ) {
+			// Remove unused plugins: active nowhere.
+			if ( isset( $network[ $file ] ) || ! in_array( $file, $used, true ) ) {
 				continue;
 			}
 			$slug   = '.' === dirname( $file ) ? basename( $file, '.php' ) : dirname( $file );
-			$status = is_plugin_active( $file ) ? __( 'Active', 'ecommerce-saas-manager' ) : __( 'Inactive', 'ecommerce-saas-manager' );
+			$status = is_plugin_active( $file ) ? __( 'Active', 'ecommerce-saas-manager' ) : __( 'In use', 'ecommerce-saas-manager' );
 			// One row per slug.
 			if ( isset( $items[ $slug ] ) ) {
 				continue;

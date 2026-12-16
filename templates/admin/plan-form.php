@@ -407,7 +407,7 @@ $esm_heading   = $esm_in_tab ? 'h2' : 'h1';
 
 		<section class="esm-design-form-card esm-plan-panel" id="esm-plan-panel-plugins" role="tabpanel" data-esm-plan-panel="plugins" aria-labelledby="esm-plan-tab-plugins">
 		<h2><?php esc_html_e( 'Allowed plugins', 'ecommerce-saas-manager' ); ?></h2>
-		<p class="description"><?php esc_html_e( 'Network-active plugins are included automatically for all plans, so they are not shown here. Select only extra plugins for this plan.', 'ecommerce-saas-manager' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Network-active plugins are included automatically for all plans and unused plugins are removed, so neither is shown here. Select only extra plugins for this plan.', 'ecommerce-saas-manager' ); ?></p>
 		<?php $esm_allow_picker( 'plugins', isset( $plan_plugins ) ? $plan_plugins : array(), __( 'plugins', 'ecommerce-saas-manager' ) ); ?>
 		</section>
 
