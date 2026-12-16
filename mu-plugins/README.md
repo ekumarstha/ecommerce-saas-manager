@@ -1,5 +1,21 @@
 # Shopeyai mu-plugins
 
+## shopeyai-login-layout.php (v1.1.0)
+
+Shopeyai wp-admin login at **`/manage/`** on the main site and every store
+(e.g. `https://shopeyai.com/manage/`, `https://arriba.shopeyai.com/manage/`),
+with the left-info / right-form split layout inside the content wrapper.
+Every generated login/register/lost-password/logout/password-reset URL and
+the login form action point to `/manage/`, which serves the real WordPress
+login (Google button, register security popup, all actions unchanged).
+Hacking-safe: direct `wp-login.php` (GET or POST, any action) returns a
+plain **404** before authentication, with no redirect revealing `/manage/`.
+
+Deploy: copy the single file to `wp-content/mu-plugins/` (overwrite),
+no activation needed; delete the file to revert instantly to `wp-login.php`.
+Package `shopeyai-login-layout-mu-1.1.0.zip` contains the single file at
+its root. Do **not** install it via Plugins > Add New.
+
 ## shopeyai-store-admin-menu.php (v1.0.7)
 
 Grouped store-owner admin menu + Shopeyai navy/blue/red admin colours.

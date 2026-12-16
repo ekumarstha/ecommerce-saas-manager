@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Shopeyai Login Layout
- * Description: Login page left information / right form split layout for the main site and every store. Install in wp-content/mu-plugins/ so it always loads and WordPress/plugin/theme updates can never override it.
- * Version: 1.0.1
+ * Description: Shopeyai wp-admin login at /manage/ (direct wp-login.php returns 404) with left information / right form split layout for the main site and every store. Install in wp-content/mu-plugins/ so it always loads and WordPress/plugin/theme updates can never override it.
+ * Version: 1.1.0
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -29,11 +29,216 @@
  * phone/email options on stores; Shopeyai contact on
  * the main site). Right side: the login form card.
  * Mobile: compact info banner on top, form below.
+ *
+ * Login URL (hacking-safe): the wp-admin login lives
+ * at /manage/ on the main site and every store
+ * (e.g. https://shopeyai.com/manage/ and
+ * https://arriba.shopeyai.com/manage/). Every login,
+ * register, lost-password, logout, password-reset and
+ * form-action URL WordPress generates is rewritten to
+ * /manage/, and /manage/ serves the real WordPress
+ * login (same form, Google button, security popup and
+ * actions). Direct wp-login.php requests — GET or
+ * POST, any action — return a plain 404 before any
+ * authentication runs, with no redirect revealing the
+ * new address, so bot scans/brute-force against the
+ * well-known wp-login.php path get nothing. Removing
+ * this file instantly restores wp-login.php.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+/**
+ * Login URL slug: wp-admin login is /manage/ on the
+ * main site and every store subdomain.
+ */
+function shopeyai_login_url_slug() {
+	$slug = apply_filters( 'shopeyai_login_url_slug', 'manage' );
+	$slug = function_exists( 'sanitize_key' ) ? sanitize_key( (string) $slug ) : strtolower( preg_replace( '/[^a-z0-9_-]/', '', (string) $slug ) );
+	return '' !== $slug ? $slug : 'manage';
+}
+
+/**
+ * Normalized request path (no query string), decoded
+ * and without a trailing slash. '' for the home page.
+ *
+ * @param string $uri Request URI or path.
+ */
+function shopeyai_login_request_path( $uri ) {
+	$path = parse_url( (string) $uri, PHP_URL_PATH ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- path only.
+	if ( ! is_string( $path ) ) {
+		$path = '';
+	}
+	return trim( rawurldecode( $path ), '/' );
+}
+
+/**
+ * Whether a request path is this site's /manage/ login.
+ * $home_path is the site home path ('/' on the main
+ * site and store subdomains; '/subdir/' if a site is
+ * ever installed in a subdirectory).
+ *
+ * @param string $uri       Request URI or path.
+ * @param string $home_path Site home path.
+ */
+function shopeyai_login_is_manage_request( $uri, $home_path = '/' ) {
+	$path = shopeyai_login_request_path( $uri );
+	$home = trim( (string) $home_path, '/' );
+	if ( '' !== $home ) {
+		if ( $path === $home ) {
+			return false;
+		}
+		if ( 0 === strpos( $path, $home . '/' ) ) {
+			$path = substr( $path, strlen( $home ) + 1 );
+		}
+	}
+	return shopeyai_login_url_slug() === $path;
+}
+
+/**
+ * Whether a request path hits wp-login.php directly
+ * (any site path prefix, optional trailing slash or
+ * path-info). These get a plain 404 — never a redirect
+ * that would reveal the /manage/ address to scanners.
+ *
+ * @param string $uri Request URI or path.
+ */
+function shopeyai_login_is_old_login_request( $uri ) {
+	$path = shopeyai_login_request_path( $uri );
+	return 'wp-login.php' === $path || '/wp-login.php' === substr( '/' . $path, -13 ) || false !== strpos( '/' . $path . '/', '/wp-login.php/' );
+}
+
+/**
+ * Rewrite any generated wp-login.php URL to /manage/,
+ * preserving scheme, host, query (action, redirect_to,
+ * logout nonce, password-reset key, …) and fragment.
+ * Non-login URLs pass through untouched, so applying
+ * this twice is harmless.
+ *
+ * @param string $url Generated URL.
+ */
+function shopeyai_login_rewrite_url( $url ) {
+	$url = (string) $url;
+	if ( false === strpos( $url, 'wp-login.php' ) ) {
+		return $url;
+	}
+	$parts = parse_url( $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- URL parts only.
+	if ( ! is_array( $parts ) || empty( $parts['path'] ) ) {
+		return $url;
+	}
+	$path = preg_replace( '#/wp-login\.php/?$#', '/' . shopeyai_login_url_slug() . '/', $parts['path'] );
+	if ( 'wp-login.php' === trim( $parts['path'], '/' ) ) {
+		$path = shopeyai_login_url_slug() . '/';
+	}
+	if ( $path === $parts['path'] ) {
+		return $url;
+	}
+	$out = '';
+	if ( ! empty( $parts['scheme'] ) ) {
+		$out .= $parts['scheme'] . '://';
+	} elseif ( ! empty( $parts['host'] ) ) {
+		$out .= '//';
+	}
+	if ( ! empty( $parts['user'] ) ) {
+		$out .= $parts['user'];
+		if ( ! empty( $parts['pass'] ) ) {
+			$out .= ':' . $parts['pass'];
+		}
+		$out .= '@';
+	}
+	if ( ! empty( $parts['host'] ) ) {
+		$out .= $parts['host'];
+	}
+	if ( ! empty( $parts['port'] ) ) {
+		$out .= ':' . $parts['port'];
+	}
+	$out .= $path;
+	if ( ! empty( $parts['query'] ) ) {
+		$out .= '?' . $parts['query'];
+	}
+	if ( ! empty( $parts['fragment'] ) ) {
+		$out .= '#' . $parts['fragment'];
+	}
+	return $out;
+}
+
+/**
+ * URL filter: every WordPress-generated login URL
+ * (login/register/lost-password/logout, form actions,
+ * password-reset email links, invite links, admin
+ * auth redirects) points at /manage/ instead.
+ *
+ * @param string $url Generated URL.
+ */
+function shopeyai_login_filter_url( $url ) {
+	return shopeyai_login_rewrite_url( $url );
+}
+add_filter( 'login_url', 'shopeyai_login_filter_url', PHP_INT_MAX );
+add_filter( 'register_url', 'shopeyai_login_filter_url', PHP_INT_MAX );
+add_filter( 'lostpassword_url', 'shopeyai_login_filter_url', PHP_INT_MAX );
+add_filter( 'logout_url', 'shopeyai_login_filter_url', PHP_INT_MAX );
+add_filter( 'site_url', 'shopeyai_login_filter_url', PHP_INT_MAX );
+add_filter( 'network_site_url', 'shopeyai_login_filter_url', PHP_INT_MAX );
+add_filter( 'home_url', 'shopeyai_login_filter_url', PHP_INT_MAX );
+add_filter( 'network_home_url', 'shopeyai_login_filter_url', PHP_INT_MAX );
+
+/*
+ * Tell WordPress/plugins this request IS the login page
+ * as early as possible (mu-plugins load before regular
+ * plugins), so pagenow checks for wp-login.php keep
+ * working on /manage/ — Google button, register
+ * security popup and third-party login hooks included.
+ */
+if ( isset( $_SERVER['REQUEST_URI'] ) && shopeyai_login_is_manage_request( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path compared only.
+	$GLOBALS['pagenow'] = 'wp-login.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- login-page detection on /manage/.
+}
+
+/**
+ * Serve /manage/ as the real WordPress login and 404
+ * direct wp-login.php, on wp_loaded: every plugin and
+ * the theme have registered their login hooks by then,
+ * but no template/query or authentication has run yet,
+ * so the 404 lands before any credential check.
+ */
+function shopeyai_login_url_router() {
+	if ( ! isset( $_SERVER['REQUEST_URI'] ) ) {
+		return;
+	}
+	$uri       = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path compared only.
+	$home_path = (string) parse_url( home_url( '/' ), PHP_URL_PATH ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- path only.
+
+	if ( shopeyai_login_is_old_login_request( $uri ) ) {
+		status_header( 404 );
+		nocache_headers();
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		echo 'Not found.';
+		exit;
+	}
+
+	if ( ! shopeyai_login_is_manage_request( $uri, $home_path ) ) {
+		return;
+	}
+
+	// wp-login.php expects its top-level variables in
+	// global scope (login_header() reads them globally);
+	// declaring them here makes the include below assign
+	// the globals, exactly as a direct wp-login.php hit.
+	global $action, $errors, $error, $message, $user_login, $user_email,
+		$redirect_to, $requested_redirect_to, $interim_login, $login,
+		$key, $user, $user_data, $user_id, $result, $secure_cookie,
+		$reauth, $rememberme, $credentials, $http_post, $is_iphone,
+		$shake_error_codes, $login_title, $login_message, $login_error,
+		$checkemail, $loggedout, $registration_errors, $rp_key, $rp_login;
+
+	$GLOBALS['pagenow']    = 'wp-login.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- login-page detection on /manage/.
+	$_SERVER['PHP_SELF']   = rtrim( $home_path, '/' ) . '/' . shopeyai_login_url_slug() . '/';
+	status_header( 200 );
+	require ABSPATH . 'wp-login.php';
+	exit;
+}
+add_action( 'wp_loaded', 'shopeyai_login_url_router', 0 );
 
 /**
  * Logo URL for the info panel: store logo, then custom
