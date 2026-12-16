@@ -293,7 +293,7 @@ body.esm-dash-body .esm-dash-app { margin-top: 0 !important; padding-top: 0 !imp
 .esm-dash .badge.esm-dash-badge-expired { background: #fde3e8; color: #be123c; }
 .esm-dash .badge.esm-dash-badge-trialing { background: #e2f6e9; color: #146c2e; }
 .esm-dash-site-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
-.esm-dash .btn.esm-dash-btn-small { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; white-space: nowrap; }
+.esm-dash .btn.esm-dash-btn-small { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 12px; min-height: 32px; font-size: 13px; font-weight: 700; line-height: 1.25; border-radius: 8px; white-space: nowrap; flex: none; box-shadow: none; }
 .esm-dash-delete-form { display: inline-flex; margin: 0; }
 .esm-dash .btn.esm-dash-btn-delete { background: #fff; border: 1px solid #f3b8c6; color: #be123c; }
 .esm-dash .btn.esm-dash-btn-delete:hover, .esm-dash .btn.esm-dash-btn-delete:focus { background: #fde3e8; border-color: #ef233c; color: #a1122c; }
@@ -413,6 +413,7 @@ body.esm-dash-no-scroll { overflow: hidden; }
 	.esm-dash-empty { padding: 18px 8px; }
 	/* Buttons: full-width actions, comfortable tap size */
 	.esm-dash .btn { padding: 10px 14px; font-size: 14px; }
+	.esm-dash .btn.esm-dash-btn-small { padding: 6px 11px; font-size: 12.5px; }
 	.esm-dash-actions .btn, .esm-dash-page-head .btn { flex: 1 1 100%; }
 	.esm-dash-topbar .btn { flex: none; }
 	/* Search + filters full width */

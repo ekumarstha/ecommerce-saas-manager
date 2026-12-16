@@ -635,7 +635,7 @@ class OwnerDashboardShortcode {
 								);
 								?>
 							</span>
-							<a class="btn btn-primary btn-sm esm-dash-btn-primary ms-auto" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $due_sub['id'] ), 'esm_pay_subscription_' . (int) $due_sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
+							<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small ms-auto" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $due_sub['id'] ), 'esm_pay_subscription_' . (int) $due_sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
 						</div>
 						<?php
 					endforeach;
@@ -1440,14 +1440,16 @@ class OwnerDashboardShortcode {
 									<td><?php echo esc_html( $this->format_date( $expire ) ? $this->format_date( $expire ) : '—' ); ?></td>
 									<td><?php echo $this->badge( ! empty( $sub['trial_expired'] ) ? 'expired' : $sub['status'], ! empty( $sub['trial_expired'] ) ? __( 'Trial expired', 'ecommerce-saas-manager' ) : $this->subscription_status_label( $sub['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
 									<td class="text-end">
+										<div class="esm-dash-site-actions">
 										<?php if ( ! empty( $sub['needs_payment'] ) ) : ?>
-											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
+											<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
 										<?php if ( ! $store && in_array( $sub['status'], array( 'active', 'trialing' ), true ) ) : ?>
 											<?php // Paid/trial plan with no website yet: create it right away, the plan is reused automatically. ?>
-											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Create website', 'ecommerce-saas-manager' ); ?></a>
+											<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Create website', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
-										<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $this->section_url( 'plans', array( 'subscription_id' => (int) $sub['id'] ) ) ); ?>"><?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?></a>
+										<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $this->section_url( 'plans', array( 'subscription_id' => (int) $sub['id'] ) ) ); ?>"><?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?></a>
+										</div>
 									</td>
 								</tr>
 							<?php endforeach; ?>
@@ -1565,13 +1567,13 @@ class OwnerDashboardShortcode {
 										</td>
 										<td class="text-end">
 											<?php if ( $paid && ! empty( $invoice->provider_pdf_url ) ) : ?>
-												<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost" href="<?php echo esc_url( $invoice->provider_pdf_url ); ?>" target="_blank" rel="noopener">⬇ <?php esc_html_e( 'PDF', 'ecommerce-saas-manager' ); ?></a>
+												<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $invoice->provider_pdf_url ); ?>" target="_blank" rel="noopener">⬇ <?php esc_html_e( 'PDF', 'ecommerce-saas-manager' ); ?></a>
 											<?php elseif ( ! $paid && ! empty( $invoice->provider_hosted_url ) ) : ?>
-												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $invoice->provider_hosted_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
+												<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( $invoice->provider_hosted_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
 											<?php elseif ( $paid ) : ?>
-												<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost" href="<?php echo esc_url( wp_nonce_url( $this->section_url( 'billing', array( 'invoice' => (int) $invoice->id, 'download' => 1 ) ), 'esm_invoice_download_' . (int) $invoice->id ) ); ?>">⬇ <?php esc_html_e( 'Download', 'ecommerce-saas-manager' ); ?></a>
+												<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( wp_nonce_url( $this->section_url( 'billing', array( 'invoice' => (int) $invoice->id, 'download' => 1 ) ), 'esm_invoice_download_' . (int) $invoice->id ) ); ?>">⬇ <?php esc_html_e( 'Download', 'ecommerce-saas-manager' ); ?></a>
 											<?php elseif ( ! $paid ) : ?>
-												<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $this->plans_url( $data, $invoice->subscription_id ? (int) $invoice->subscription_id : null ) ); ?>" title="<?php esc_attr_e( 'Online payment is not connected yet — choose a plan and pay here.', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
+												<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( $this->plans_url( $data, $invoice->subscription_id ? (int) $invoice->subscription_id : null ) ); ?>" title="<?php esc_attr_e( 'Online payment is not connected yet — choose a plan and pay here.', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Pay Now', 'ecommerce-saas-manager' ); ?></a>
 											<?php endif; ?>
 										</td>
 									</tr>
