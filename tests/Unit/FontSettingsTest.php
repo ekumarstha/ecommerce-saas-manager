@@ -110,4 +110,71 @@ class FontSettingsTest extends TestCase {
 		$this->assertFalse( FontSettings::is_front_page_template_request( array( 'p' => '/wp_template/myecommercey-sports//index' ) ) );
 		$this->assertFalse( FontSettings::is_front_page_template_request( array() ) );
 	}
+
+	public function test_sanitize_global_whitelists_and_clamps() {
+		$settings = FontSettings::sanitize_global(
+			array(
+				'enabled'        => true,
+				'colors_enabled' => 'false',
+				'primary'        => '#ABC',
+				'accent'         => 'red;evil',
+				'content_width'  => 5000,
+				'corner_radius'  => -5,
+				'button_style'   => 'triangle',
+				'sticky_header'  => 1,
+			)
+		);
+		$this->assertTrue( $settings['enabled'] );
+		$this->assertFalse( $settings['colors_enabled'] );
+		$this->assertSame( '#aabbcc', $settings['primary'] );
+		$this->assertSame( '#ef233c', $settings['accent'] );
+		$this->assertSame( 1400, $settings['content_width'] );
+		$this->assertSame( 0, $settings['corner_radius'] );
+		$this->assertSame( 'rounded', $settings['button_style'] );
+		$this->assertTrue( $settings['sticky_header'] );
+	}
+
+	public function test_global_css_master_toggle_and_sections() {
+		$fonts = FontSettings::sanitize(
+			array( 'heading' => 'poppins', 'body' => 'inter', 'size' => 17, 'weight' => 800 )
+		);
+		// Master off: nothing applies.
+		$this->assertSame( '', FontSettings::global_css( FontSettings::sanitize_global( array() ), $fonts ) );
+		// Master + colors + fonts + layout on.
+		$css = FontSettings::global_css(
+			FontSettings::sanitize_global(
+				array(
+					'enabled'        => true,
+					'primary'        => '#123456',
+					'button_style'   => 'pill',
+					'sticky_header'  => true,
+					'link_underline' => true,
+				)
+			),
+			$fonts
+		);
+		$this->assertStringContainsString( '--esm-primary:#123456', $css );
+		$this->assertStringContainsString( "'Poppins'", $css );
+		$this->assertStringContainsString( 'border-radius:999px', $css );
+		$this->assertStringContainsString( 'position:sticky', $css );
+		$this->assertStringContainsString( 'text-decoration:underline', $css );
+		// Fonts toggle off: colors stay, fonts go.
+		$css = FontSettings::global_css(
+			FontSettings::sanitize_global( array( 'enabled' => true, 'fonts_enabled' => false ) ),
+			$fonts
+		);
+		$this->assertStringContainsString( '--esm-primary:', $css );
+		$this->assertStringNotContainsString( "'Poppins'", $css );
+	}
+
+	public function test_global_tab_script_ships_with_editor() {
+		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/global-settings-editor.js' );
+		$this->assertStringContainsString( "textContent = 'Global'", $js );
+		$this->assertStringContainsString( 'Global Colors', $js );
+		$this->assertStringContainsString( 'Global Fonts', $js );
+		$this->assertStringContainsString( 'esm_global_settings_save', $js );
+		$php = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Design/FontSettings.php' );
+		$this->assertStringContainsString( 'maybe_enqueue_global_settings', $php );
+		$this->assertStringContainsString( 'ajax_save_global_settings', $php );
+	}
 }

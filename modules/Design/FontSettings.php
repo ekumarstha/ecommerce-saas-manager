@@ -11,7 +11,10 @@
  * editor shows a real home preview: the store's actual
  * header and footer template parts are rendered fixed
  * (locked, not editable) above and below the editable
- * Home blocks, like the live homepage.
+ * Home blocks, like the live homepage. The editor sidebar
+ * also gets a Global tab (next to Page / Block) with toggles
+ * for global colors, fonts and layout; changes preview live
+ * in the canvas and, once saved, apply site-wide.
  *
  * Store subsites only; the main site and Network Admin keep the
  * stock WordPress menus.
@@ -32,6 +35,7 @@ final class FontSettings {
 
 	const PAGE_SLUG = 'esm-fonts';
 	const OPTION    = 'esm_store_fonts';
+	const GLOBAL_OPTION = 'esm_global_design';
 
 	/**
 	 * Curated font catalog: key => [label, CSS stack, Google family or ''].
@@ -97,6 +101,176 @@ final class FontSettings {
 	 */
 	public static function settings() {
 		return self::sanitize( get_option( self::OPTION, array() ) );
+	}
+
+	/**
+	 * Default global design settings for the editor Global tab.
+	 * Master toggle starts off so existing stores do not change
+	 * on deploy; section toggles start on so turning the master
+	 * on previews the full global look right away.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function global_defaults() {
+		return array(
+			'enabled'        => false,
+			'colors_enabled' => true,
+			'primary'        => '#0866f5',
+			'accent'         => '#ef233c',
+			'background'     => '#ffffff',
+			'text'           => '#102344',
+			'heading_color'  => '#09285d',
+			'button'         => '#16a34a',
+			'button_text'    => '#ffffff',
+			'fonts_enabled'  => true,
+			'layout_enabled' => true,
+			'content_width'  => 1200,
+			'corner_radius'  => 12,
+			'button_style'   => 'rounded',
+			'sticky_header'  => false,
+			'header_shadow'  => false,
+			'link_underline' => false,
+		);
+	}
+
+	/**
+	 * Sanitize one hex color, falling back when invalid.
+	 *
+	 * @param mixed  $value    Raw value.
+	 * @param string $fallback Default hex color.
+	 * @return string
+	 */
+	public static function sanitize_hex( $value, $fallback ) {
+		$value = is_scalar( $value ) ? strtolower( trim( (string) $value ) ) : '';
+		if ( preg_match( '/^#([0-9a-f]{3}|[0-9a-f]{6})$/', $value ) ) {
+			if ( 4 === strlen( $value ) ) {
+				$value = '#' . $value[1] . $value[1] . $value[2] . $value[2] . $value[3] . $value[3];
+			}
+			return $value;
+		}
+		return $fallback;
+	}
+
+	/**
+	 * Sanitize global design settings against the defaults.
+	 *
+	 * @param mixed $raw Raw input.
+	 * @return array<string,mixed>
+	 */
+	public static function sanitize_global( $raw ) {
+		$raw      = is_array( $raw ) ? $raw : array();
+		$defaults = self::global_defaults();
+		$out      = $defaults;
+		foreach ( array( 'enabled', 'colors_enabled', 'fonts_enabled', 'layout_enabled', 'sticky_header', 'header_shadow', 'link_underline' ) as $toggle ) {
+			if ( array_key_exists( $toggle, $raw ) ) {
+				$out[ $toggle ] = ! empty( $raw[ $toggle ] ) && 'false' !== $raw[ $toggle ] && '0' !== $raw[ $toggle ];
+			}
+		}
+		foreach ( array( 'primary', 'accent', 'background', 'text', 'heading_color', 'button', 'button_text' ) as $color ) {
+			if ( array_key_exists( $color, $raw ) ) {
+				$out[ $color ] = self::sanitize_hex( $raw[ $color ], $defaults[ $color ] );
+			}
+		}
+		if ( isset( $raw['content_width'] ) ) {
+			$out['content_width'] = max( 900, min( 1400, (int) $raw['content_width'] ) );
+		}
+		if ( isset( $raw['corner_radius'] ) ) {
+			$out['corner_radius'] = max( 0, min( 32, (int) $raw['corner_radius'] ) );
+		}
+		if ( isset( $raw['button_style'] ) && in_array( $raw['button_style'], array( 'rounded', 'pill', 'square' ), true ) ) {
+			$out['button_style'] = (string) $raw['button_style'];
+		}
+		return $out;
+	}
+
+	/**
+	 * True once global settings have been saved for this store.
+	 * Before that, legacy font settings apply on their own.
+	 *
+	 * @return bool
+	 */
+	public static function global_saved() {
+		return false !== get_option( self::GLOBAL_OPTION, false );
+	}
+
+	/**
+	 * Current global settings. Before the first save the master
+	 * toggle mirrors whether custom fonts are already in use,
+	 * so the Global tab opens showing the store as it is.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function global_settings() {
+		$saved = get_option( self::GLOBAL_OPTION, false );
+		if ( is_array( $saved ) ) {
+			return self::sanitize_global( $saved );
+		}
+		$settings = self::global_defaults();
+		$fonts    = self::settings();
+		$settings['enabled'] = 'theme' !== $fonts['heading'] || 'theme' !== $fonts['body']
+			|| 16 !== (int) $fonts['size'] || 700 !== (int) $fonts['weight'];
+		// Colors/layout have never been saved, so they must not
+		// switch on just because fonts already exist.
+		$settings['colors_enabled'] = false;
+		$settings['layout_enabled'] = false;
+		return $settings;
+	}
+
+	/**
+	 * CSS for the global colors / fonts / layout toggles.
+	 * Empty when the master toggle is off.
+	 *
+	 * @param array $global Sanitized global settings.
+	 * @param array $fonts  Sanitized font settings.
+	 * @return string
+	 */
+	public static function global_css( $global, $fonts ) {
+		$global = self::sanitize_global( $global );
+		if ( empty( $global['enabled'] ) ) {
+			return '';
+		}
+		$css = '';
+		if ( ! empty( $global['colors_enabled'] ) ) {
+			$css .= ':root{--esm-primary:' . $global['primary'] . ';--esm-accent:' . $global['accent']
+				. ';--esm-background:' . $global['background'] . ';--esm-text:' . $global['text']
+				. ';--esm-heading:' . $global['heading_color'] . ';--esm-button:' . $global['button']
+				. ';--esm-button-text:' . $global['button_text']
+				. ';--wp--preset--color--primary:' . $global['primary']
+				. ';--wp--preset--color--accent:' . $global['accent'] . '}'
+				. 'body{background-color:' . $global['background'] . '!important;color:' . $global['text'] . '}'
+				. 'h1,h2,h3,h4,h5,h6,.wp-block-heading,.wp-block-site-title{color:' . $global['heading_color'] . '}'
+				. 'a{color:' . $global['primary'] . '}'
+				. '.price,.woocommerce-Price-amount{color:' . $global['accent'] . '}'
+				. '.wp-block-button__link,button[type="submit"],input[type="submit"],.button.alt,.woocommerce a.button.alt'
+				. '{background-color:' . $global['button'] . '!important;color:' . $global['button_text'] . '!important;border-color:' . $global['button'] . '!important}';
+		}
+		if ( ! empty( $global['fonts_enabled'] ) ) {
+			$css .= self::theme_css( self::sanitize( $fonts ) );
+		}
+		if ( ! empty( $global['layout_enabled'] ) ) {
+			$width  = (int) $global['content_width'];
+			$radius = (int) $global['corner_radius'];
+			if ( 'pill' === $global['button_style'] ) {
+				$button_radius = 999;
+			} elseif ( 'square' === $global['button_style'] ) {
+				$button_radius = 0;
+			} else {
+				$button_radius = $radius;
+			}
+			$css .= ':root{--wp--style--global--content-size:' . $width . 'px;--wp--style--global--wide-size:' . ( $width + 200 ) . 'px;--esm-radius:' . $radius . 'px}'
+				. '.wp-block-button__link,button[type="submit"],input[type="submit"],.button{border-radius:' . $button_radius . 'px!important}'
+				. '.wp-block-image img,.woocommerce ul.products li.product img{border-radius:' . $radius . 'px}';
+			if ( ! empty( $global['sticky_header'] ) ) {
+				$css .= '.wp-site-blocks>header,header.wp-block-template-part{position:sticky;top:0;z-index:999}';
+			}
+			if ( ! empty( $global['header_shadow'] ) ) {
+				$css .= '.wp-site-blocks>header,header.wp-block-template-part{box-shadow:0 2px 14px rgba(9,40,93,.14)}';
+			}
+			if ( ! empty( $global['link_underline'] ) ) {
+				$css .= 'a{text-decoration:underline;text-underline-offset:2px}';
+			}
+		}
+		return $css;
 	}
 
 	/**
@@ -207,6 +381,9 @@ final class FontSettings {
 		// Real home preview: fixed header + footer around the
 		// editable Home blocks in the Gutenberg canvas.
 		add_action( 'enqueue_block_editor_assets', array( $this, 'maybe_enqueue_home_preview' ) );
+		// Global tab in the editor sidebar (colors / fonts / layout).
+		add_action( 'enqueue_block_editor_assets', array( $this, 'maybe_enqueue_global_settings' ) );
+		add_action( 'wp_ajax_esm_global_settings_save', array( $this, 'ajax_save_global_settings' ) );
 		// Frontend + block-editor canvas, late so it wins over
 		// theme/template CSS printed earlier.
 		add_action( 'enqueue_block_assets', array( $this, 'apply_to_theme' ), 999 );
@@ -489,6 +666,96 @@ final class FontSettings {
 	}
 
 	/**
+	 * Enqueue the Global settings tab for the editor sidebar:
+	 * a third tab next to Page / Block with toggles for global
+	 * colors, fonts and layout, live-previewed in the canvas.
+	 */
+	public function maybe_enqueue_global_settings() {
+		if ( ! $this->is_store() || ! current_user_can( 'edit_theme_options' ) ) {
+			return;
+		}
+		$screen    = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$post_type = $screen && isset( $screen->post_type ) ? (string) $screen->post_type : '';
+		if ( ! in_array( $post_type, array( 'page', 'post' ), true ) ) {
+			return;
+		}
+		$catalog = array();
+		foreach ( self::catalog() as $key => $font ) {
+			$catalog[] = array(
+				'value'  => $key,
+				'label'  => $font[0],
+				'stack'  => $font[1],
+				'google' => $font[2],
+			);
+		}
+		wp_enqueue_script(
+			'esm-global-settings',
+			ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'assets/js/global-settings-editor.js',
+			array( 'wp-element', 'wp-components', 'wp-i18n' ),
+			ECOMMERCE_SAAS_MANAGER_VERSION,
+			true
+		);
+		// Inline JSON (not wp_localize_script, which stringifies
+		// booleans/numbers) so toggles arrive as real booleans.
+		wp_add_inline_script(
+			'esm-global-settings',
+			'window.esmGlobalSettings = ' . wp_json_encode(
+				array(
+					'settings' => self::global_settings(),
+					'fonts'    => self::settings(),
+					'catalog'  => $catalog,
+					'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
+					'nonce'    => wp_create_nonce( 'esm_global_settings' ),
+				)
+			) . ';',
+			'before'
+		);
+		wp_register_style( 'esm-global-settings', false, array(), ECOMMERCE_SAAS_MANAGER_VERSION );
+		wp_enqueue_style( 'esm-global-settings' );
+		wp_add_inline_style(
+			'esm-global-settings',
+			'.esm-global-tab{font-weight:500}'
+			. '.esm-global-tab.is-active{box-shadow:inset 0 -3px 0 #1e1e1e;font-weight:600}'
+			. '.esm-global-panel{padding:4px 0 16px}'
+			. '.esm-global-panel .components-panel__body{border-top:1px solid #e0e0e0}'
+			. '.esm-global-color{display:flex;align-items:center;gap:10px;margin:0 0 12px}'
+			. '.esm-global-color label{flex:1;font-size:13px}'
+			. '.esm-global-color input[type="color"]{width:38px;height:30px;padding:0;border:1px solid #949494;border-radius:4px;background:none;cursor:pointer}'
+			. '.esm-global-color input[type="text"]{width:82px;font-size:12px;text-transform:uppercase}'
+			. '.esm-global-actions{display:flex;gap:8px;padding:14px 16px 0}'
+			. '.esm-global-status{padding:8px 16px 0;font-size:12px}'
+			. '.esm-global-note{padding:0 16px;font-size:12px;color:#757575}'
+		);
+	}
+
+	/**
+	 * Save global settings from the editor Global tab. Font
+	 * choices sync with Appearance > Fonts (same option).
+	 */
+	public function ajax_save_global_settings() {
+		if ( ! $this->is_store() || ! current_user_can( 'edit_theme_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Not allowed.', 'ecommerce-saas-manager' ) ), 403 );
+		}
+		check_ajax_referer( 'esm_global_settings' );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON decoded then sanitized below.
+		$raw = isset( $_POST['settings'] ) && is_scalar( $_POST['settings'] ) ? json_decode( wp_unslash( $_POST['settings'] ), true ) : null;
+		if ( ! is_array( $raw ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid settings.', 'ecommerce-saas-manager' ) ), 400 );
+		}
+		$global = self::sanitize_global( $raw );
+		$fonts  = self::sanitize( isset( $raw['fonts'] ) && is_array( $raw['fonts'] ) ? $raw['fonts'] : array() );
+		update_option( self::GLOBAL_OPTION, $global );
+		update_option( self::OPTION, $fonts );
+		wp_send_json_success(
+			array(
+				'settings' => $global,
+				'fonts'    => $fonts,
+				'message'  => __( 'Global settings saved and applied site-wide.', 'ecommerce-saas-manager' ),
+			)
+		);
+	}
+
+	/**
 	 * Save / reset handler.
 	 */
 	public function handle_actions() {
@@ -508,9 +775,20 @@ final class FontSettings {
 				'weight'  => isset( $_POST['weight'] ) ? (int) $_POST['weight'] : 700,
 			);
 			update_option( self::OPTION, self::sanitize( $raw ) );
+			// Keep the editor Global tab in sync: saving fonts
+			// here turns the global + fonts toggles on.
+			$global                    = self::global_settings();
+			$global['enabled']       = true;
+			$global['fonts_enabled'] = true;
+			update_option( self::GLOBAL_OPTION, self::sanitize_global( $global ) );
 			$flag = 'saved';
 		} elseif ( 'reset' === $action ) {
 			delete_option( self::OPTION );
+			if ( self::global_saved() ) {
+				$global                    = self::global_settings();
+				$global['fonts_enabled'] = false;
+				update_option( self::GLOBAL_OPTION, self::sanitize_global( $global ) );
+			}
 			$flag = 'reset';
 		} else {
 			return;
@@ -528,11 +806,19 @@ final class FontSettings {
 			return;
 		}
 		$settings = self::settings();
-		$css      = self::theme_css( $settings );
+		if ( self::global_saved() ) {
+			$global = self::global_settings();
+			$css    = self::global_css( $global, $settings );
+			$google = ! empty( $global['enabled'] ) && ! empty( $global['fonts_enabled'] )
+				? self::google_fonts_url( $settings ) : '';
+		} else {
+			// Global tab never saved: legacy fonts apply alone.
+			$css    = self::theme_css( $settings );
+			$google = self::google_fonts_url( $settings );
+		}
 		if ( '' === $css ) {
 			return;
 		}
-		$google = self::google_fonts_url( $settings );
 		if ( '' !== $google ) {
 			wp_enqueue_style( 'esm-store-fonts', $google, array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Google Fonts CSS is versionless.
 		}
