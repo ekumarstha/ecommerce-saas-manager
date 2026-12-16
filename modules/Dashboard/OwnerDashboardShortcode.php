@@ -1352,6 +1352,10 @@ class OwnerDashboardShortcode {
 										<?php if ( ! empty( $sub['needs_payment'] ) ) : ?>
 											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( wp_nonce_url( home_url( '/dashboard/?esm_pay_subscription=' . (int) $sub['id'] ), 'esm_pay_subscription_' . (int) $sub['id'] ) ); ?>"><?php esc_html_e( 'Pay now', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
+										<?php if ( ! $store && in_array( $sub['status'], array( 'active', 'trialing' ), true ) ) : ?>
+											<?php // Paid/trial plan with no website yet: create it right away, the plan is reused automatically. ?>
+											<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Create website', 'ecommerce-saas-manager' ); ?></a>
+										<?php endif; ?>
 										<a class="btn btn-primary btn-sm esm-dash-btn-primary" href="<?php echo esc_url( $this->section_url( 'plans', array( 'subscription_id' => (int) $sub['id'] ) ) ); ?>"><?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?></a>
 									</td>
 								</tr>

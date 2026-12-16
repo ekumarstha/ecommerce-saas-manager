@@ -9,6 +9,7 @@
  */
 
 use EcommerceSaasManager\Modules\Coupons\CouponService;
+use EcommerceSaasManager\Modules\Email\BillingNotifier;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Payments\Stripe\StripeClient;
 use EcommerceSaasManager\Modules\Payments\Stripe\StripeSettings;
@@ -170,5 +171,36 @@ class BillingTest extends TestCase {
 		$this->assertFalse( $engine->subscription_is_entitled( $make( 'suspended' ), $now ) );
 		$this->assertFalse( $engine->subscription_is_entitled( $make( 'cancelled' ), $now ) );
 		$this->assertFalse( $engine->subscription_is_entitled( $make( 'pending' ), $now ) );
+	}
+
+	/**
+	 * Thank-you email dedupe keys cover every Stripe event order:
+	 * payment_intent first, invoice first, or checkout only.
+	 */
+	public function test_payment_received_dedupe_keys() {
+		$this->assertSame(
+			array( 'payment-received:payment-5', 'payment-received:invoice-9' ),
+			BillingNotifier::payment_received_dedupe_keys( 5, 9 )
+		);
+		$this->assertSame(
+			array( 'payment-received:invoice-9' ),
+			BillingNotifier::payment_received_dedupe_keys( 0, 9 )
+		);
+		$this->assertSame(
+			array( 'payment-received:payment-5' ),
+			BillingNotifier::payment_received_dedupe_keys( 5, 0 )
+		);
+	}
+
+	/**
+	 * Signup invoice + thank-you copy carry the invoice details
+	 * and the create-website path for plan-only signups.
+	 */
+	public function test_signup_invoice_and_thank_you_copy() {
+		$copy = BillingNotifier::default_copy();
+		$this->assertStringContainsString( '{{invoice_number}}', $copy['invoice-issued']['body'] );
+		$this->assertStringContainsString( '{{invoice_status}}', $copy['invoice-issued']['body'] );
+		$this->assertStringContainsString( 'Thank you for your payment', $copy['payment-received']['body'] );
+		$this->assertStringContainsString( '{{create_website_url}}', $copy['payment-received']['body'] );
 	}
 }

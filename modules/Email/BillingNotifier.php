@@ -10,6 +10,7 @@
  * Events wired in register():
  * - account created (new Google owner)        -> welcome
  * - website created / published               -> store-ready
+ * - plan signup (first invoice, trial or paid) -> invoice-issued
  * - trial started                             -> subscription-trial-started
  * - trial expiring soon (daily cron, <=3d)    -> trial-ending-soon
  * - plan finishing soon (daily cron, <=3d)    -> renewal-reminder
@@ -121,7 +122,7 @@ class BillingNotifier {
 		add_action( 'ecommerce_saas_manager_owner_registered', array( $this, 'on_owner_registered' ) );
 		// Website created / published.
 		add_action( 'ecommerce_saas_manager_website_published', array( $this, 'on_website_published' ) );
-		// Trial started (subscription created in trialing status).
+		// Plan signup: first-invoice email + trial-started email.
 		add_action( 'ecommerce_saas_manager_subscription_created', array( $this, 'on_subscription_created' ) );
 		// Trial expired / payment failed (context carries reason).
 		add_action( 'ecommerce_saas_manager_subscription_payment_failed', array( $this, 'on_payment_failed' ), 10, 2 );
@@ -206,12 +207,23 @@ class BillingNotifier {
 	}
 
 	/**
-	 * Trial started email.
+	 * Plan signup: always email the first invoice (paid, pending
+	 * payment, or $0 trial invoice), plus the trial-started
+	 * email when the plan starts trialing. The invoice email is
+	 * deduped per invoice, so the invoice-created hook firing
+	 * moments earlier for an unpaid invoice never double-sends.
 	 *
 	 * @param object $subscription Subscription row.
 	 */
 	public function on_subscription_created( $subscription ) {
-		if ( ! $subscription || SubscriptionService::STATUS_TRIALING !== $subscription->status ) {
+		if ( ! $subscription ) {
+			return;
+		}
+		$invoice = $this->invoices->get_latest_for_subscription( (int) $subscription->id );
+		if ( $invoice ) {
+			$this->send_invoice_email( $subscription, $invoice );
+		}
+		if ( SubscriptionService::STATUS_TRIALING !== $subscription->status ) {
 			return;
 		}
 		$this->send_for_subscription(
@@ -220,6 +232,26 @@ class BillingNotifier {
 			'trial-started:' . (string) $subscription->trial_ends_at,
 			__( 'Open your dashboard', 'ecommerce-saas-manager' ),
 			home_url( '/dashboard/' )
+		);
+	}
+
+	/**
+	 * Email one invoice to the owner: Pay invoice button while a
+	 * balance is due, View invoice once paid / $0 trial.
+	 *
+	 * @param object $subscription Subscription row.
+	 * @param object $invoice Invoice row.
+	 * @return bool Sent.
+	 */
+	private function send_invoice_email( $subscription, $invoice ) {
+		$due = 'paid' !== $invoice->status && (float) $invoice->amount_due > 0;
+		return $this->send_for_subscription(
+			$subscription,
+			'invoice-issued',
+			'invoice-issued:' . (int) $invoice->id,
+			$due ? __( 'Pay invoice', 'ecommerce-saas-manager' ) : __( 'View invoice', 'ecommerce-saas-manager' ),
+			$due ? $this->pay_url( $subscription ) : $this->invoice_url( $invoice ),
+			$invoice
 		);
 	}
 
@@ -297,14 +329,63 @@ class BillingNotifier {
 			return;
 		}
 		$invoice = $invoice_id ? $this->invoices->get( absint( $invoice_id ) ) : null;
-		$this->send_for_subscription(
+		if ( ! $invoice ) {
+			// Stripe payment_intent / checkout events can land
+			// before the invoice record is synced; the open
+			// signup/renewal invoice carries the right number
+			// and total for the thank-you email.
+			$invoice = $this->invoices->get_latest_for_subscription( (int) $subscription->id );
+		}
+		$keys = self::payment_received_dedupe_keys( (int) $payment_id, $invoice ? (int) $invoice->id : 0 );
+		foreach ( $keys as $key ) {
+			if ( $this->already_sent( $subscription, $key ) ) {
+				return;
+			}
+		}
+		// Paid plan with no website yet (plan-only signup): the
+		// thank-you email takes them straight to Create website —
+		// the paid subscription is reused there automatically,
+		// no manual configuration or second payment.
+		$metadata           = ! empty( $subscription->metadata_json ) ? json_decode( $subscription->metadata_json, true ) : array();
+		$pending_onboarding = is_array( $metadata ) && ! empty( $metadata['pending_onboarding'] );
+		$needs_website      = empty( $subscription->store_id ) && ! $pending_onboarding;
+		$sent               = $this->send_for_subscription(
 			$subscription,
 			'payment-received',
-			'payment-received:' . ( $invoice_id ? 'invoice-' . (int) $invoice_id : 'payment-' . (int) $payment_id ),
-			__( 'View invoice', 'ecommerce-saas-manager' ),
-			$this->invoice_url( $invoice ),
+			$keys[0],
+			$needs_website ? __( 'Create your website', 'ecommerce-saas-manager' ) : __( 'View invoice', 'ecommerce-saas-manager' ),
+			$needs_website ? home_url( '/dashboard/?section=add-website' ) : $this->invoice_url( $invoice ),
 			$invoice
 		);
+		if ( $sent ) {
+			// Mark every alias key so a later Stripe event for
+			// the same payment (invoice after payment_intent,
+			// checkout return after webhook, reconcile) can
+			// never send a second thank-you.
+			foreach ( array_slice( $keys, 1 ) as $key ) {
+				$this->mark_sent( $subscription, $key );
+			}
+		}
+	}
+
+	/**
+	 * Dedupe keys for one payment's thank-you email, primary
+	 * first. Pure function (unit-testable): payment and invoice
+	 * aliases cover every Stripe event order.
+	 *
+	 * @param int $payment_id Local payment ID.
+	 * @param int $invoice_id Local invoice ID.
+	 * @return string[]
+	 */
+	public static function payment_received_dedupe_keys( $payment_id, $invoice_id ) {
+		$keys = array();
+		if ( $payment_id > 0 ) {
+			$keys[] = 'payment-received:payment-' . (int) $payment_id;
+		}
+		if ( $invoice_id > 0 ) {
+			$keys[] = 'payment-received:invoice-' . (int) $invoice_id;
+		}
+		return $keys ? $keys : array( 'payment-received:payment-0' );
 	}
 
 	/**
@@ -335,14 +416,7 @@ class BillingNotifier {
 		if ( ! $invoice || 'paid' === $invoice->status || (float) $invoice->amount_due <= 0 ) {
 			return;
 		}
-		$this->send_for_subscription(
-			$subscription,
-			'invoice-issued',
-			'invoice-issued:' . (int) $invoice->id,
-			__( 'Pay invoice', 'ecommerce-saas-manager' ),
-			$this->pay_url( $subscription ),
-			$invoice
-		);
+		$this->send_invoice_email( $subscription, $invoice );
 	}
 
 	/**
@@ -493,7 +567,13 @@ class BillingNotifier {
 	 * @return bool
 	 */
 	private function already_sent( $subscription, $dedupe ) {
-		$metadata = ! empty( $subscription->metadata_json ) ? json_decode( $subscription->metadata_json, true ) : array();
+		// Re-read: callers often hold a row fetched before an
+		// earlier hook in the same request marked a send (e.g.
+		// invoice-created then subscription-created at signup).
+		$fresh    = $this->subscriptions->get( (int) $subscription->id );
+		$metadata = $fresh && ! empty( $fresh->metadata_json )
+			? json_decode( $fresh->metadata_json, true )
+			: ( ! empty( $subscription->metadata_json ) ? json_decode( $subscription->metadata_json, true ) : array() );
 		return is_array( $metadata )
 			&& isset( $metadata['notifications_sent'][ $dedupe ] );
 	}
@@ -544,7 +624,9 @@ class BillingNotifier {
 			'dashboard_url' => home_url( '/dashboard/' ),
 			'invoice_number' => '',
 			'invoice_total' => '',
+			'invoice_status' => '',
 			'invoice_url'   => home_url( '/dashboard/?section=billing' ),
+			'create_website_url' => home_url( '/dashboard/?section=add-website' ),
 		);
 	}
 
@@ -588,6 +670,7 @@ class BillingNotifier {
 			$values['invoice_number'] = isset( $invoice->invoice_number ) && $invoice->invoice_number
 				? (string) $invoice->invoice_number : '#' . (int) $invoice->id;
 			$values['invoice_total']  = number_format_i18n( (float) $invoice->total, 2 ) . ' ' . (string) $invoice->currency;
+			$values['invoice_status'] = ucfirst( (string) $invoice->status );
 			$values['invoice_url']    = $this->invoice_url( $invoice );
 			$values['amount']         = number_format_i18n( (float) $invoice->total, 2 );
 			$values['currency']       = (string) $invoice->currency;
@@ -648,11 +731,11 @@ class BillingNotifier {
 			),
 			'payment-received' => array(
 				'subject' => 'Thank you for your payment — invoice {{invoice_number}}',
-				'body'    => "Hi {{owner_name}},\n\nThank you for your payment! We received {{amount}} {{currency}} for your {{plan_name}} plan.\n\nInvoice: {{invoice_number}}\nTotal: {{invoice_total}}\nView your invoice: {{invoice_url}}\n\nYour plan is active until {{expires_at}}. Manage everything in your dashboard: {{dashboard_url}}",
+				'body'    => "Hi {{owner_name}},\n\nThank you for your payment! We received {{amount}} {{currency}} for your {{plan_name}} plan.\n\nInvoice: {{invoice_number}}\nTotal: {{invoice_total}}\nView your invoice: {{invoice_url}}\n\nYour plan is active until {{expires_at}} — no further setup is needed. If you have not created your website yet, create it here: {{create_website_url}}\n\nManage everything in your dashboard: {{dashboard_url}}",
 			),
 			'invoice-issued' => array(
-				'subject' => 'New invoice {{invoice_number}} — {{invoice_total}}',
-				'body'    => "Hi {{owner_name}},\n\nA new invoice is ready for your {{plan_name}} plan.\n\nInvoice: {{invoice_number}}\nTotal due: {{invoice_total}}\nView invoice: {{invoice_url}}\n\nPay securely here: {{pay_url}}",
+				'subject' => 'Your {{plan_name}} invoice {{invoice_number}} — {{invoice_total}}',
+				'body'    => "Hi {{owner_name}},\n\nThank you for signing up for the {{plan_name}} plan. Here is your invoice.\n\nInvoice: {{invoice_number}}\nInvoice total: {{invoice_total}}\nStatus: {{invoice_status}}\nView invoice: {{invoice_url}}\n\nYour dashboard is always at {{dashboard_url}}",
 			),
 			'payment-failed' => array(
 				'subject' => 'Payment failed — action needed for your {{plan_name}} plan',

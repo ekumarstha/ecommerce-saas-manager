@@ -90,6 +90,27 @@ class InvoiceRepository {
 	}
 
 	/**
+	 * Latest invoice for a subscription, any status.
+	 *
+	 * @param int $subscription_id Subscription ID.
+	 * @return object|null
+	 */
+	public function get_latest_for_subscription( $subscription_id ) {
+		global $wpdb;
+
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM {$this->table( 'invoices' )}
+				WHERE subscription_id = %d
+				ORDER BY id DESC LIMIT 1",
+				absint( $subscription_id )
+			)
+		);
+
+		return $row ? $row : null;
+	}
+
+	/**
 	 * List invoices with optional filters.
 	 *
 	 * @param array $args status, owner_id, subscription_id, limit, offset.

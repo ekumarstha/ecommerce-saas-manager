@@ -873,10 +873,14 @@ class StripeService {
 					'force_active'     => $amount_paid > 0,
 				)
 			);
-			if ( ! $was_completed && $amount_paid > 0 ) {
+			if ( $amount_paid > 0 ) {
 				/**
-				 * Fires once when a Stripe invoice payment is
-				 * recorded (thank-you email + invoice details).
+				 * Fires when a Stripe invoice payment is recorded
+				 * (thank-you email + invoice details). Fires even
+				 * when payment_intent.succeeded landed first and
+				 * already completed the payment row — the email
+				 * layer dedupes per payment/invoice, so the
+				 * thank-you is sent exactly once in any event order.
 				 *
 				 * @param object $subscription Updated subscription row.
 				 * @param int    $payment_id Local payment ID.
@@ -1232,7 +1236,31 @@ class StripeService {
 				$fields,
 				array( 'payment_received' => 'paid' === $payment_status, 'force_active' => 'paid' === $payment_status )
 			);
-			return is_wp_error( $updated ) ? null : $updated;
+			if ( is_wp_error( $updated ) ) {
+				return null;
+			}
+			// Paid checkout activates the plan automatically —
+			// pending onboarding generates the store, a plan-only
+			// signup can create its website right away — and the
+			// thank-you email goes out even if the invoice /
+			// payment_intent webhooks are not configured. The
+			// email layer dedupes, so later events never re-send.
+			if ( 'paid' === $payment_status && isset( $object['amount_total'] ) && (int) $object['amount_total'] > 0 ) {
+				$payment_id = 0;
+				if ( ! empty( $object['payment_intent'] ) ) {
+					$payment    = $this->payments->find_by_reference( 'stripe', sanitize_text_field( $object['payment_intent'] ) );
+					$payment_id = $payment ? (int) $payment->id : 0;
+				}
+				$invoice = $this->invoices->repository()->get_latest_for_subscription( (int) $local->id );
+				/** This action is documented in sync_invoice_object(). */
+				do_action(
+					'ecommerce_saas_manager_payment_received',
+					$updated,
+					$payment_id,
+					$invoice ? (int) $invoice->id : 0
+				);
+			}
+			return $updated;
 		}
 
 		$this->subscriptions->repository()->update( $local->id, $fields );
@@ -1298,11 +1326,29 @@ class StripeService {
 		}
 
 		if ( $local && $succeeded ) {
-			$this->subscriptions->activate(
+			$activated = $this->subscriptions->activate(
 				$local->id,
 				array(),
 				array( 'payment_received' => true, 'payment_id' => $payment_id )
 			);
+			if ( $amount > 0 ) {
+				// Thank-you email from this event too (deduped
+				// against the invoice/checkout events), so the
+				// owner is thanked whichever Stripe event lands
+				// first — no manual configuration needed.
+				$invoice_id = 0;
+				if ( ! empty( $object['invoice'] ) ) {
+					$invoice    = $this->invoices->repository()->get_by_provider_id( 'stripe', sanitize_text_field( $object['invoice'] ) );
+					$invoice_id = $invoice ? (int) $invoice->id : 0;
+				}
+				/** This action is documented in sync_invoice_object(). */
+				do_action(
+					'ecommerce_saas_manager_payment_received',
+					is_wp_error( $activated ) ? $local : $activated,
+					(int) $payment_id,
+					$invoice_id
+				);
+			}
 		} elseif ( $local && ! $succeeded && ! ( $payment && 'failed' === $payment->status ) ) {
 			$this->subscriptions->mark_past_due( $local->id, array( 'payment_id' => $payment_id, 'reason' => 'stripe_payment_intent_failed' ) );
 		}
