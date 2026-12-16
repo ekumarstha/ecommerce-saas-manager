@@ -1614,3 +1614,106 @@
 		render();
 	} );
 })();
+
+/* Network Settings > Apps tab search + pagination (v1.20.183):
+   same pattern as the plan Themes/Plugins pickers above. Every
+   app row stays in the one save form (hidden rows still post),
+   so saving from any page keeps the other apps' allowed/price
+   settings. Search + page are kept across save via hidden
+   fields. Without JS all rows show. */
+(function () {
+	'use strict';
+	document.querySelectorAll( '[data-esm-apps-settings]' ).forEach( function ( wrap ) {
+		var rows = Array.prototype.slice.call( wrap.querySelectorAll( '[data-esm-apps-row]' ) );
+		var search = wrap.querySelector( '[data-esm-apps-search]' );
+		var clear = wrap.querySelector( '[data-esm-apps-clear]' );
+		var count = wrap.querySelector( '[data-esm-apps-count]' );
+		var empty = wrap.querySelector( '[data-esm-apps-empty]' );
+		var pager = wrap.querySelector( '[data-esm-apps-pagination]' );
+		var returnQ = wrap.querySelector( '[data-esm-apps-return-q]' );
+		var returnPaged = wrap.querySelector( '[data-esm-apps-return-paged]' );
+		var perPage = parseInt( wrap.getAttribute( 'data-esm-per-page' ), 10 ) || 10;
+		var page = parseInt( wrap.getAttribute( 'data-esm-initial-page' ), 10 ) || 1;
+
+		function filtered() {
+			var words = search ? search.value.trim().toLowerCase().split( /\s+/ ).filter( Boolean ) : [];
+			if ( ! words.length ) { return rows; }
+			return rows.filter( function ( row ) {
+				var haystack = row.getAttribute( 'data-esm-search' ) || '';
+				return words.every( function ( word ) { return haystack.indexOf( word ) !== -1; } );
+			} );
+		}
+		function pageButton( label, target, disabled, current ) {
+			var btn = document.createElement( 'button' );
+			btn.type = 'button';
+			btn.className = 'button esm-apps-settings-page' + ( current ? ' is-current' : '' );
+			btn.textContent = label;
+			btn.disabled = !! disabled;
+			if ( current ) { btn.setAttribute( 'aria-current', 'page' ); }
+			btn.addEventListener( 'click', function () { page = target; render(); } );
+			return btn;
+		}
+		function render() {
+			var list = filtered();
+			var pages = Math.max( 1, Math.ceil( list.length / perPage ) );
+			if ( page > pages ) { page = pages; }
+			if ( page < 1 ) { page = 1; }
+			var start = ( page - 1 ) * perPage;
+			var visible = list.slice( start, start + perPage );
+			rows.forEach( function ( row ) {
+				row.hidden = visible.indexOf( row ) === -1;
+			} );
+			if ( empty ) { empty.hidden = list.length !== 0; }
+			if ( clear ) { clear.hidden = ! ( search && search.value.trim() ); }
+			if ( count ) {
+				count.textContent = list.length
+					? 'Showing ' + ( start + 1 ) + '–' + ( start + visible.length ) + ' of ' + list.length + ( 1 === list.length ? ' app' : ' apps' )
+					: 'No apps match your search';
+			}
+			if ( returnQ ) { returnQ.value = search ? search.value.trim() : ''; }
+			if ( returnPaged ) { returnPaged.value = page; }
+			if ( pager ) {
+				pager.innerHTML = '';
+				if ( pages > 1 ) {
+					pager.appendChild( pageButton( '‹ Prev', page - 1, page <= 1, false ) );
+					var from = Math.max( 1, Math.min( page - 2, pages - 4 ) );
+					var to = Math.min( pages, from + 4 );
+					for ( var i = from; i <= to; i++ ) {
+						pager.appendChild( pageButton( String( i ), i, false, i === page ) );
+					}
+					pager.appendChild( pageButton( 'Next ›', page + 1, page >= pages, false ) );
+				}
+			}
+		}
+		if ( search ) {
+			search.addEventListener( 'input', function () { page = 1; render(); } );
+			/* Enter in search must not submit (save) the form. */
+			search.addEventListener( 'keydown', function ( event ) {
+				if ( 'Enter' === event.key ) { event.preventDefault(); }
+			} );
+		}
+		if ( clear ) {
+			clear.addEventListener( 'click', function () {
+				if ( search ) { search.value = ''; search.focus(); }
+				page = 1;
+				render();
+			} );
+		}
+		/* Plan column follows the price as the admin types,
+		   matching StoreApps::price_label() on save. */
+		rows.forEach( function ( row ) {
+			var price = row.querySelector( '[data-esm-apps-price]' );
+			var plan = row.querySelector( '[data-esm-apps-plan]' );
+			if ( price && plan ) {
+				price.addEventListener( 'input', function () {
+					var value = parseFloat( price.value );
+					plan.textContent = ( isNaN( value ) || value <= 0 )
+						? 'Free'
+						: '$' + value.toFixed( 2 ) + '/month';
+				} );
+			}
+		} );
+		wrap.classList.add( 'is-ready' );
+		render();
+	} );
+})();

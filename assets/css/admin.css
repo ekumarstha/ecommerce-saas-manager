@@ -787,3 +787,16 @@ body.sites-php .wp-list-table .column-lastupdated,body.sites-php .wp-list-table 
 	.esm-allow-row { flex-wrap: wrap; }
 	.esm-allow-status { margin-left: 0; }
 }
+
+/* Network Settings > Apps tab search + pagination (v1.20.183). */
+.esm-apps-settings:not(.is-ready) .esm-apps-settings-toolbar,
+.esm-apps-settings:not(.is-ready) .esm-apps-settings-pagination { display: none; }
+.esm-apps-settings-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; max-width: 860px; }
+.esm-apps-settings-search { max-width: 320px; }
+.esm-apps-settings-count { color: #50575e; margin-left: auto; }
+.esm-apps-settings tr[hidden] { display: none !important; }
+.esm-apps-settings-pagination { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.esm-apps-settings-page.is-current { background: #0866f5; border-color: #0866f5; color: #fff; }
+@media (max-width: 782px) {
+	.esm-apps-settings-count { margin-left: 0; width: 100%; }
+}

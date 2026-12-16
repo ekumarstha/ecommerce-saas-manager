@@ -114,6 +114,25 @@ class StoreAppsTest extends TestCase {
 		$this->assertFalse( StoreApps::is_deactivated( null ) );
 	}
 
+	public function test_network_apps_tab_has_search_and_pagination() {
+		// Settings > Apps tab (v1.20.183): client-side search +
+		// pagination like the plan pickers; every row stays in
+		// the save form so off-page apps keep their settings.
+		$source = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Apps/StoreApps.php' );
+		$this->assertStringContainsString( 'data-esm-apps-settings', $source );
+		$this->assertStringContainsString( 'data-esm-per-page="10"', $source );
+		$this->assertStringContainsString( 'data-esm-apps-search', $source );
+		$this->assertStringContainsString( 'data-esm-apps-row', $source );
+		$this->assertStringContainsString( 'data-esm-apps-pagination', $source );
+		$this->assertStringContainsString( 'data-esm-apps-empty', $source );
+		// Search + page kept across save.
+		$this->assertStringContainsString( 'esm_apps_return_q', $source );
+		$this->assertStringContainsString( 'esm_apps_return_paged', $source );
+		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/admin.js' );
+		$this->assertStringContainsString( '[data-esm-apps-settings]', $js );
+		$this->assertStringContainsString( '[data-esm-apps-row]', $js );
+	}
+
 	public function test_price_label_and_subscription() {
 		$this->assertSame( 'Free', StoreApps::price_label( 0 ) );
 		$this->assertSame( '$9.99/month', StoreApps::price_label( 9.99 ) );

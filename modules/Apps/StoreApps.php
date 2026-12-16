@@ -18,7 +18,12 @@
  * do not change on deploy. Super admins are never gated.
  *
  * The owner Apps page has search + pagination (v1.20.173)
- * because the app list will keep growing.
+ * because the app list will keep growing. The network
+ * Settings > Apps tab has the same search + pagination
+ * (v1.20.183, client-side like the plan Themes/Plugins
+ * pickers): every app row stays in the one save form, so
+ * apps on other pages keep their allowed/price settings
+ * when saving. Without JS all rows show.
  *
  * App detail is two columns (v1.20.174): info on the left,
  * plan + status + activate/deactivate on the right. An app
@@ -568,7 +573,26 @@ final class StoreApps {
 			check_admin_referer( 'esm_apps_save' );
 			$posted = isset( $_POST['esm_apps'] ) && is_array( $_POST['esm_apps'] ) ? wp_unslash( $_POST['esm_apps'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in sanitize_settings().
 			update_site_option( self::NETWORK_OPTION, self::sanitize_settings( $posted ) );
-			wp_safe_redirect( network_admin_url( 'admin.php?page=saas-settings&tab=apps&esm_apps_saved=1' ) );
+			// Keep the admin's search + page across the save,
+			// like the owner Apps page keeps its list state.
+			$redirect = array(
+				'page'           => 'saas-settings',
+				'tab'            => 'apps',
+				'esm_apps_saved' => 1,
+			);
+			if ( isset( $_POST['esm_apps_return_q'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above; display state only.
+				$query = sanitize_text_field( wp_unslash( $_POST['esm_apps_return_q'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				if ( '' !== $query ) {
+					$redirect['esm_apps_q'] = $query;
+				}
+			}
+			if ( isset( $_POST['esm_apps_return_paged'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above; display state only.
+				$paged = absint( $_POST['esm_apps_return_paged'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				if ( $paged > 1 ) {
+					$redirect['esm_apps_paged'] = $paged;
+				}
+			}
+			wp_safe_redirect( add_query_arg( $redirect, network_admin_url( 'admin.php' ) ) );
 			exit;
 		}
 
@@ -1337,11 +1361,19 @@ final class StoreApps {
 
 	/**
 	 * Network Settings > Apps tab: allow/hide each app and
-	 * set free or monthly price.
+	 * set free or monthly price. Search + pagination
+	 * (v1.20.183) run client-side in admin.js, like the
+	 * plan Themes/Plugins pickers: every row stays in the
+	 * one save form (hidden rows still post), so saving
+	 * from any page keeps the other apps' settings.
+	 * Without JS all rows show and the toolbar stays hidden.
 	 */
 	public function render_network_tab() {
 		$settings = self::settings();
 		$catalog  = self::catalog();
+		// Search + page kept across save (display state only).
+		$query = isset( $_GET['esm_apps_q'] ) ? sanitize_text_field( wp_unslash( $_GET['esm_apps_q'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display state only.
+		$paged = isset( $_GET['esm_apps_paged'] ) ? max( 1, absint( $_GET['esm_apps_paged'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display state only.
 		?>
 		<?php if ( isset( $_GET['esm_apps_saved'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- notice only. ?>
 			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Apps settings saved.', 'ecommerce-saas-manager' ); ?></p></div>
@@ -1351,34 +1383,58 @@ final class StoreApps {
 		</p>
 		<form method="post">
 			<?php wp_nonce_field( 'esm_apps_save' ); ?>
-			<table class="widefat striped" style="max-width:860px">
-				<thead>
-					<tr>
-						<th><?php esc_html_e( 'App', 'ecommerce-saas-manager' ); ?></th>
-						<th><?php esc_html_e( 'Show to store owners', 'ecommerce-saas-manager' ); ?></th>
-						<th><?php esc_html_e( 'Monthly price (USD)', 'ecommerce-saas-manager' ); ?></th>
-						<th><?php esc_html_e( 'Plan shown to owners', 'ecommerce-saas-manager' ); ?></th>
-					</tr>
-				</thead>
-				<tbody>
-					<?php foreach ( $catalog as $key => $app ) : ?>
+			<div class="esm-apps-settings" data-esm-apps-settings data-esm-per-page="10" data-esm-initial-page="<?php echo esc_attr( $paged ); ?>">
+				<input type="hidden" name="esm_apps_return_q" value="<?php echo esc_attr( $query ); ?>" data-esm-apps-return-q />
+				<input type="hidden" name="esm_apps_return_paged" value="<?php echo esc_attr( $paged ); ?>" data-esm-apps-return-paged />
+				<div class="esm-apps-settings-toolbar">
+					<input type="search" class="regular-text esm-apps-settings-search" data-esm-apps-search
+						value="<?php echo esc_attr( $query ); ?>"
+						placeholder="<?php esc_attr_e( 'Search apps…', 'ecommerce-saas-manager' ); ?>"
+						aria-label="<?php esc_attr_e( 'Search apps', 'ecommerce-saas-manager' ); ?>" />
+					<button type="button" class="button" data-esm-apps-clear<?php echo '' === $query ? ' hidden' : ''; ?>><?php esc_html_e( 'Clear', 'ecommerce-saas-manager' ); ?></button>
+					<span class="esm-apps-settings-count" data-esm-apps-count aria-live="polite">
+						<?php
+						printf(
+							/* translators: %d: total app count. */
+							esc_html__( 'Showing all %d apps', 'ecommerce-saas-manager' ),
+							count( $catalog )
+						);
+						?>
+					</span>
+				</div>
+				<table class="widefat striped" style="max-width:860px">
+					<thead>
 						<tr>
-							<td><strong><?php echo esc_html( $app['name'] ); ?></strong><br /><span class="description"><?php echo esc_html( $app['desc'] ); ?></span></td>
-							<td>
-								<label>
-									<input type="checkbox" name="esm_apps[<?php echo esc_attr( $key ); ?>][allowed]" value="1" <?php checked( ! empty( $settings[ $key ]['allowed'] ) ); ?> />
-									<?php esc_html_e( 'Allowed', 'ecommerce-saas-manager' ); ?>
-								</label>
-							</td>
-							<td>
-								<input type="number" name="esm_apps[<?php echo esc_attr( $key ); ?>][price]" value="<?php echo esc_attr( number_format( (float) $settings[ $key ]['price'], 2, '.', '' ) ); ?>" min="0" max="999" step="0.01" style="width:110px" />
-								<span class="description"><?php esc_html_e( '0 = free', 'ecommerce-saas-manager' ); ?></span>
-							</td>
-							<td><?php echo esc_html( self::price_label( $settings[ $key ]['price'] ) ); ?></td>
+							<th><?php esc_html_e( 'App', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Show to store owners', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Monthly price (USD)', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Plan shown to owners', 'ecommerce-saas-manager' ); ?></th>
 						</tr>
-					<?php endforeach; ?>
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						<?php foreach ( $catalog as $key => $app ) : ?>
+							<tr data-esm-apps-row data-esm-search="<?php echo esc_attr( strtolower( $key . ' ' . $app['name'] . ' ' . $app['desc'] . ' ' . self::price_label( $settings[ $key ]['price'] ) ) ); ?>">
+								<td><strong><?php echo esc_html( $app['name'] ); ?></strong><br /><span class="description"><?php echo esc_html( $app['desc'] ); ?></span></td>
+								<td>
+									<label>
+										<input type="checkbox" name="esm_apps[<?php echo esc_attr( $key ); ?>][allowed]" value="1" <?php checked( ! empty( $settings[ $key ]['allowed'] ) ); ?> />
+										<?php esc_html_e( 'Allowed', 'ecommerce-saas-manager' ); ?>
+									</label>
+								</td>
+								<td>
+									<input type="number" class="esm-apps-price" data-esm-apps-price name="esm_apps[<?php echo esc_attr( $key ); ?>][price]" value="<?php echo esc_attr( number_format( (float) $settings[ $key ]['price'], 2, '.', '' ) ); ?>" min="0" max="999" step="0.01" style="width:110px" />
+									<span class="description"><?php esc_html_e( '0 = free', 'ecommerce-saas-manager' ); ?></span>
+								</td>
+								<td><span data-esm-apps-plan><?php echo esc_html( self::price_label( $settings[ $key ]['price'] ) ); ?></span></td>
+							</tr>
+						<?php endforeach; ?>
+						<tr data-esm-apps-empty hidden>
+							<td colspan="4"><?php esc_html_e( 'No apps match your search. Clear the search to see all apps.', 'ecommerce-saas-manager' ); ?></td>
+						</tr>
+					</tbody>
+				</table>
+				<nav class="esm-apps-settings-pagination" data-esm-apps-pagination aria-label="<?php esc_attr_e( 'Apps pages', 'ecommerce-saas-manager' ); ?>"></nav>
+			</div>
 			<p>
 				<button type="submit" name="esm_apps_save" value="1" class="button button-primary"><?php esc_html_e( 'Save Apps Settings', 'ecommerce-saas-manager' ); ?></button>
 			</p>
