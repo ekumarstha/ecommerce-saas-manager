@@ -36,6 +36,11 @@ class PreviewPasswordTest extends TestCase {
 		$this->assertStringContainsString( 'Share your site with a password', $src );
 		$this->assertStringContainsString( 'Generate new', $src );
 		$this->assertStringContainsString( 'esm-pw-copy', $src );
+		// Password hidden by default, eye icon shows/hides it.
+		$this->assertStringContainsString( 'class="esm-pw-input" type="password"', $src );
+		$this->assertStringContainsString( 'esm-pw-eye', $src );
+		$this->assertStringContainsString( 'aria-label="Show password"', $src );
+		$this->assertStringContainsString( "input.type = showing ? 'text' : 'password'", $src );
 		$this->assertStringContainsString( 'Save password', $src );
 		$this->assertStringContainsString( "wp_ajax_esm_preview_password_save", $src );
 		$this->assertStringContainsString( 'function ajax_save_preview_password', $src );

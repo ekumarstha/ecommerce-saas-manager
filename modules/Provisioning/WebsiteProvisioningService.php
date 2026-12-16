@@ -3187,8 +3187,17 @@ class WebsiteProvisioningService {
 			. '.esm-pw-switch input:checked + .esm-pw-slider:before{transform:translateX(22px)}'
 			. '.esm-pw-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}'
 			. '.esm-pw-row label{font-weight:700;color:#09285d;width:100%}'
-			. '.esm-pw-input{font-size:17px;font-weight:700;letter-spacing:.06em;padding:10px 14px;border:1px solid #8c8f94;border-radius:8px;min-width:min(320px,100%);flex:1 1 260px}'
+			. '.esm-pw-field{position:relative;flex:1 1 260px;min-width:min(320px,100%)}'
+			. '.esm-pw-input{box-sizing:border-box;width:100%;font-size:17px;font-weight:700;letter-spacing:.06em;padding:10px 46px 10px 14px;border:1px solid #8c8f94;border-radius:8px}'
 			. '.esm-pw-input:focus{border-color:#0866f5;box-shadow:0 0 0 3px rgba(8,102,245,.18);outline:none}'
+			. '.esm-pw-eye{position:absolute;top:50%;right:6px;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:#50575e;cursor:pointer}'
+			. '.esm-pw-eye:hover{background:#eef5ff;color:#0866f5}'
+			. '.esm-pw-eye:focus-visible{outline:2px solid #0866f5;outline-offset:1px}'
+			. '.esm-pw-eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}'
+			. '.esm-pw-eye .esm-pw-eye-off{display:none}'
+			. '.esm-pw-eye.is-showing .esm-pw-eye-on{display:none}'
+			. '.esm-pw-eye.is-showing .esm-pw-eye-off{display:block}'
+			. '.esm-pw-eye:disabled{opacity:.45;cursor:not-allowed}'
 			. '.esm-pw-btn{min-height:42px;padding:0 16px;border-radius:8px;border:1px solid #0866f5;background:#fff;color:#0866f5;font-weight:700;cursor:pointer}'
 			. '.esm-pw-btn:hover{background:#eef5ff}'
 			. '.esm-pw-save{background:#16a34a;border-color:#16a34a;color:#fff}'
@@ -3362,7 +3371,12 @@ class WebsiteProvisioningService {
       '<span class="esm-pw-slider"></span></label></div>' +
       '<div class="esm-pw-row">' +
       '<label for="esm-pw-password">Password</label>' +
-      '<input id="esm-pw-password" class="esm-pw-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+      '<span class="esm-pw-field">' +
+      '<input id="esm-pw-password" class="esm-pw-input" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+      '<button type="button" class="esm-pw-eye" aria-label="Show password" aria-pressed="false" title="Show password">' +
+      '<svg class="esm-pw-eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>' +
+      '<svg class="esm-pw-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.6 6.9C3.4 8.8 2 12 2 12s3.5 7 10 7c1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>' +
+      '</button></span>' +
       '<button type="button" class="esm-pw-btn esm-pw-generate">Generate new</button>' +
       '<button type="button" class="esm-pw-btn esm-pw-copy">Copy</button>' +
       '<button type="button" class="esm-pw-btn esm-pw-save">Save password</button>' +
@@ -3394,6 +3408,7 @@ class WebsiteProvisioningService {
 
     var enabled = card.querySelector('.esm-pw-enabled');
     var input = card.querySelector('.esm-pw-input');
+    var eye = card.querySelector('.esm-pw-eye');
     var generate = card.querySelector('.esm-pw-generate');
     var copy = card.querySelector('.esm-pw-copy');
     var save = card.querySelector('.esm-pw-save');
@@ -3405,9 +3420,19 @@ class WebsiteProvisioningService {
     function syncDisabled(){
       var off = !enabled.checked;
       input.disabled = off;
+      eye.disabled = off;
       generate.disabled = off;
       copy.disabled = off;
     }
+    eye.addEventListener('click', function(){
+      var showing = input.type === 'password';
+      input.type = showing ? 'text' : 'password';
+      eye.classList.toggle('is-showing', showing);
+      eye.setAttribute('aria-pressed', showing ? 'true' : 'false');
+      eye.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+      eye.title = showing ? 'Hide password' : 'Show password';
+      input.focus();
+    });
     function setStatus(message, isError){
       status.textContent = message || '';
       status.className = 'esm-pw-status' + (isError ? ' is-error' : '');
@@ -3423,16 +3448,23 @@ class WebsiteProvisioningService {
       input.select();
     });
     copy.addEventListener('click', function(){
-      input.select();
       function done(){ setStatus('Password copied. Share it with your site address.'); }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(input.value).then(done).catch(function(){
-          document.execCommand('copy');
-          done();
-        });
-      } else {
+      function fallbackCopy(){
+        var wasHidden = input.type === 'password';
+        if (wasHidden) {
+          input.type = 'text';
+        }
+        input.select();
         document.execCommand('copy');
+        if (wasHidden) {
+          input.type = 'password';
+        }
         done();
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(done).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
       }
     });
     function savePassword(){
