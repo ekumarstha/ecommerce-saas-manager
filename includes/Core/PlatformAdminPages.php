@@ -458,6 +458,12 @@ class PlatformAdminPages {
 				? __( 'Enabled — add host (and password for the username) to activate', 'ecommerce-saas-manager' )
 				: __( 'Off — WordPress default mailer is used', 'ecommerce-saas-manager' ) );
 
+		if ( ! $smtp->is_configured() ) {
+			echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'SMTP is not active — email may not arrive.', 'ecommerce-saas-manager' ) . '</strong> '
+				. esc_html__( 'Logs can show "Sent" while nothing is delivered, because WordPress falls back to PHP mail(). Host, port and username below are prefilled for this platform (mail.shopeyai.com, 587 TLS, info@shopeyai.com): enter the info@shopeyai.com mailbox password and Save — saving the password enables SMTP automatically — then use Send test email below.', 'ecommerce-saas-manager' )
+				. '</p></div>';
+		}
+
 		echo '<div class="esm-settings-split">';
 		self::render_info_card(
 			__( 'Email & SMTP', 'ecommerce-saas-manager' ),

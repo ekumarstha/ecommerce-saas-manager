@@ -833,6 +833,7 @@ class BillingNotifier {
 						'template'     => $key,
 						'body'         => $stored_body,
 						'status'       => $sent ? 'sent' : 'failed',
+						'transport'    => SmtpService::transport_label(),
 						'error'        => $sent ? '' : $this->last_error,
 						'placeholders' => $stored_placeholders,
 						'cta_label'    => (string) $cta_label,

@@ -87,13 +87,13 @@ class SmtpService {
 	public static function defaults() {
 		return array(
 			'enabled'            => 0,
-			'host'               => '',
+			'host'               => 'mail.shopeyai.com',
 			'port'               => 587,
 			'encryption'         => 'tls',
-			'username'           => '',
+			'username'           => 'info@shopeyai.com',
 			'password_encrypted' => '',
-			'from_name'          => '',
-			'from_email'         => '',
+			'from_name'          => 'Shopeyai',
+			'from_email'         => 'info@shopeyai.com',
 		);
 	}
 
@@ -109,6 +109,12 @@ class SmtpService {
 			$stored = array();
 		}
 		$settings = array_merge( self::defaults(), $stored );
+		foreach ( array( 'host', 'username', 'from_name', 'from_email' ) as $key ) {
+			if ( '' === trim( (string) $settings[ $key ] ) ) {
+				$defaults          = self::defaults();
+				$settings[ $key ] = $defaults[ $key ];
+			}
+		}
 		if ( ! in_array( $settings['encryption'], array( 'none', 'tls', 'ssl' ), true ) ) {
 			$settings['encryption'] = 'tls';
 		}
@@ -194,6 +200,13 @@ class SmtpService {
 				return new \WP_Error( 'esm_smtp_encrypt_failed', __( 'The SMTP password could not be encrypted and was not saved.', 'ecommerce-saas-manager' ) );
 			}
 			$settings['password_encrypted'] = $encrypted;
+		}
+
+		// Entering the mailbox password is the intent to send:
+		// auto-enable so a forgotten checkbox cannot leave mail
+		// on the PHP mail() fallback (reports "sent", never arrives).
+		if ( isset( $input['password'] ) && '' !== (string) $input['password'] && '' !== $settings['host'] && '' !== $settings['username'] ) {
+			$settings['enabled'] = 1;
 		}
 
 		if ( ! empty( $settings['enabled'] ) && '' === $settings['host'] ) {
@@ -311,6 +324,10 @@ class SmtpService {
 			? $this->sender_name() : $current_name;
 		$email         = ( '' === $current_email || ! is_email( $current_email ) || 0 === stripos( $current_email, 'wordpress@' ) )
 			? $this->sender_email() : $current_email;
+		// Envelope sender (Return-Path) must match the From
+		// domain or SPF/DMARC alignment fails and Gmail drops
+		// the message even though wp_mail() reported success.
+		$phpmailer->Sender = $email; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
 		try {
 			$phpmailer->setFrom( $email, $name, false );
 		} catch ( \Exception $e ) {
@@ -337,6 +354,7 @@ class SmtpService {
 		$settings = $this->get_settings();
 
 		$phpmailer->isSMTP();
+		$phpmailer->Timeout = 15; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
 		$phpmailer->Host = $settings['host']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
 		$phpmailer->Port = (int) $settings['port']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
 		if ( 'tls' === $settings['encryption'] ) {
@@ -366,10 +384,29 @@ class SmtpService {
 	 * @param string $to Recipient email.
 	 * @return true|WP_Error
 	 */
+	/**
+	 * Human label of the transport mail will actually use,
+	 * for the email log (so "Sent" via PHP mail() is never
+	 * mistaken for SMTP delivery).
+	 *
+	 * @return string
+	 */
+	public static function transport_label() {
+		$stored = function_exists( 'get_site_option' ) ? get_site_option( self::OPTION, array() ) : array();
+		if ( is_array( $stored ) && ! empty( $stored['enabled'] ) && ! empty( $stored['host'] ) && ! empty( $stored['password_encrypted'] ) ) {
+			return 'smtp:' . $stored['host'] . ':' . ( isset( $stored['port'] ) ? (int) $stored['port'] : 587 );
+		}
+		return 'php-mail (SMTP not configured)';
+	}
+
 	public function send_test_email( $to ) {
 		$to = sanitize_email( (string) $to );
 		if ( '' === $to || ! is_email( $to ) ) {
 			return new \WP_Error( 'esm_smtp_test_recipient_invalid', __( 'Enter a valid email address for the test email.', 'ecommerce-saas-manager' ) );
+		}
+
+		if ( ! $this->is_configured() ) {
+			return new \WP_Error( 'esm_smtp_not_configured', __( 'SMTP is not active yet, so no test was sent. Enter the info@shopeyai.com mailbox password above and Save (saving the password enables SMTP), then send the test again. Without SMTP, WordPress uses PHP mail(), which reports success but messages often never arrive.', 'ecommerce-saas-manager' ) );
 		}
 
 		$this->last_error = '';
