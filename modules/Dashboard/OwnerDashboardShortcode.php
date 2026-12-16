@@ -419,8 +419,30 @@ class OwnerDashboardShortcode {
 				$unpaid++;
 			}
 		}
+		// Hide blank subscriptions: a subscription with no
+		// visible website (its site was admin/network-deleted,
+		// or it is a leftover from a plan switch) never shows
+		// as a "No website linked yet" row in Subscriptions,
+		// the Plans picker, or the alert count. Only a pending
+		// checkout still shows, so the owner can Pay now and
+		// the website is created after payment. The record
+		// itself stays for Network Admin history/billing, and
+		// Add Website still reuses a paid plan automatically.
+		$visible_subscription_ids = array();
+		foreach ( $stores as $store ) {
+			if ( ! empty( $store['subscription_id'] ) ) {
+				$visible_subscription_ids[ (int) $store['subscription_id'] ] = true;
+			}
+		}
+		$visible_subscriptions = array();
+		foreach ( $subscriptions_by_id as $sub_id => $sub ) {
+			if ( self::subscription_visible_to_owner( $sub, isset( $visible_subscription_ids[ (int) $sub_id ] ) ) ) {
+				$visible_subscriptions[ $sub_id ] = $sub;
+			}
+		}
+
 		$alerts = $unpaid;
-		foreach ( $subscriptions_by_id as $sub ) {
+		foreach ( $visible_subscriptions as $sub ) {
 			if ( in_array( $sub['status'], array( 'past_due', 'suspended', 'expired' ), true )
 				|| ! empty( $sub['needs_payment'] ) ) {
 				$alerts++;
@@ -435,7 +457,7 @@ class OwnerDashboardShortcode {
 			'stores_total'      => count( $stores ),
 			'active_count'      => $active_count,
 			'expired_count'     => $expired_count,
-			'subscriptions'     => array_values( $subscriptions_by_id ),
+			'subscriptions'     => array_values( $visible_subscriptions ),
 			'subscription'      => $subscription,
 			'invoices'          => $invoice_rows,
 			'alerts'            => $alerts,
@@ -936,6 +958,29 @@ class OwnerDashboardShortcode {
 	}
 
 	/**
+	 * Whether a subscription shows in the owner's dashboard.
+	 *
+	 * Blank subscriptions (no visible website — the site was
+	 * admin/network-deleted, or the subscription is a leftover
+	 * from a plan switch) are hidden. The one exception is a
+	 * pending checkout that still needs payment: it stays
+	 * visible with Pay now, and the website is created once
+	 * Stripe confirms payment.
+	 *
+	 * @param array $subscription        Formatted subscription.
+	 * @param bool  $has_visible_website A visible store links to it.
+	 * @return bool
+	 */
+	public static function subscription_visible_to_owner( $subscription, $has_visible_website ) {
+		if ( $has_visible_website ) {
+			return true;
+		}
+		return isset( $subscription['status'] )
+			&& 'pending' === $subscription['status']
+			&& ! empty( $subscription['needs_payment'] );
+	}
+
+	/**
 	 * Store linked to a subscription ID (or null).
 	 *
 	 * @param array $data Owner data.
@@ -1385,7 +1430,7 @@ class OwnerDashboardShortcode {
 										<?php if ( $store ) : ?>
 											<?php echo $this->website_cell( $store ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
 										<?php else : ?>
-											<span class="esm-dash-muted"><?php esc_html_e( 'No website linked yet', 'ecommerce-saas-manager' ); ?></span>
+											<span class="esm-dash-muted"><?php esc_html_e( 'Website created after payment', 'ecommerce-saas-manager' ); ?></span>
 										<?php endif; ?>
 									</td>
 									<td><?php echo $this->plan_badge( $sub['plan_name'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></td>
