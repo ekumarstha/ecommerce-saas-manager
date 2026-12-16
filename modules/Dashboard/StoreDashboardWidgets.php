@@ -645,14 +645,20 @@ class StoreDashboardWidgets {
 	 * @return bool
 	 */
 	public static function site_is_draft() {
-		if ( 'yes' === get_option( 'woocommerce_coming_soon', 'no' ) ) {
+		// Scalar-safe option reads: a corrupted array/object
+		// option value must never fatal the admin bar.
+		$option = static function ( $key, $default = '' ) {
+			$value = get_option( $key, $default );
+			return is_scalar( $value ) ? (string) $value : $default;
+		};
+		if ( 'yes' === $option( 'woocommerce_coming_soon', 'no' ) ) {
 			return true;
 		}
-		if ( '' !== (string) get_option( 'ecommerce_saas_manager_soft_deleted_at', '' ) ) {
+		if ( '' !== $option( 'ecommerce_saas_manager_soft_deleted_at' ) ) {
 			return true;
 		}
 		return in_array(
-			(string) get_option( 'ecommerce_saas_manager_store_status', '' ),
+			$option( 'ecommerce_saas_manager_store_status' ),
 			array( 'preview', 'draft', 'provisioning', 'suspended', 'archived', 'failed', 'deleted' ),
 			true
 		);
@@ -675,7 +681,7 @@ class StoreDashboardWidgets {
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
 	 */
 	public function add_site_status_badge( $wp_admin_bar ) {
-		if ( ! is_multisite() || is_main_site() || ! is_user_logged_in() ) {
+		if ( ! is_object( $wp_admin_bar ) || ! is_multisite() || is_main_site() || ! is_user_logged_in() ) {
 			return;
 		}
 		$wp_admin_bar->remove_node( 'woocommerce-site-visibility-badge' );
@@ -711,7 +717,7 @@ class StoreDashboardWidgets {
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
 	 */
 	public function ensure_site_status_badge( $wp_admin_bar ) {
-		if ( ! is_multisite() || is_main_site() || ! is_user_logged_in() ) {
+		if ( ! is_object( $wp_admin_bar ) || ! is_multisite() || is_main_site() || ! is_user_logged_in() ) {
 			return;
 		}
 		$wp_admin_bar->remove_node( 'woocommerce-site-visibility-badge' );
@@ -736,7 +742,8 @@ class StoreDashboardWidgets {
 		if ( ! $draft && 'live' !== $to ) {
 			wp_die( esc_html__( 'Unknown website status.', 'ecommerce-saas-manager' ) );
 		}
-		$deleted = '' !== (string) get_option( 'ecommerce_saas_manager_soft_deleted_at', '' );
+		$deleted_value = get_option( 'ecommerce_saas_manager_soft_deleted_at', '' );
+		$deleted = is_scalar( $deleted_value ) && '' !== (string) $deleted_value;
 		if ( ! $draft && $deleted ) {
 			wp_safe_redirect( add_query_arg( 'esm_visibility', 'deleted', wp_get_referer() ? wp_get_referer() : admin_url() ) );
 			exit;

@@ -1990,6 +1990,8 @@ class WebsiteProvisioningService {
 			if ( $this->logger ) {
 				$this->logger->audit( $draft ? 'website.moved_to_draft' : 'website.published_live', $draft ? 'Coming soon selected: website is Draft.' : 'Live selected: website is Live.', array( 'store_id' => (int) $store->id ), get_current_blog_id() );
 			}
+		} catch ( \Throwable $e ) {
+			error_log( 'Shopeyai coming-soon sync: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- failure visibility.
 		} finally {
 			$syncing = false;
 		}
@@ -2607,6 +2609,21 @@ class WebsiteProvisioningService {
 	// -----------------------------------------------------------------
 
 	/**
+	 * Option value as a string, never a fatal: a corrupted or
+	 * legacy array/object option value reads as the default
+	 * instead of raising "Array to string conversion" (which
+	 * strict error handlers surface as a critical error).
+	 *
+	 * @param string $key Option name.
+	 * @param string $default Default when missing/non-scalar.
+	 * @return string
+	 */
+	private static function option_string( $key, $default = '' ) {
+		$value = get_option( $key, $default );
+		return is_scalar( $value ) ? (string) $value : $default;
+	}
+
+	/**
 	 * Current site's store record when it is not public, else null.
 	 *
 	 * @return object|null
@@ -2616,9 +2633,9 @@ class WebsiteProvisioningService {
 			return null;
 		}
 		$store       = $this->repository->get_store_by_blog_id( get_current_blog_id() );
-		$metadata    = $store ? json_decode( (string) ( $store->metadata_json ?? '' ), true ) : array();
-		$site_status = (string) get_option( 'ecommerce_saas_manager_store_status', '' );
-		$soft_at     = (string) get_option( 'ecommerce_saas_manager_soft_deleted_at', '' );
+		$metadata    = $store ? json_decode( is_scalar( $store->metadata_json ?? '' ) ? (string) $store->metadata_json : '', true ) : array();
+		$site_status = self::option_string( 'ecommerce_saas_manager_store_status' );
+		$soft_at     = self::option_string( 'ecommerce_saas_manager_soft_deleted_at' );
 		if ( self::store_is_public( $store ? (string) $store->status : '', is_array( $metadata ) ? $metadata : array(), $site_status, $soft_at ) ) {
 			// Default/live store: public for everyone.
 			return null;
@@ -2686,7 +2703,7 @@ class WebsiteProvisioningService {
 		if ( 'yes' !== get_option( 'woocommerce_private_link', 'no' ) ) {
 			return false;
 		}
-		$share_key = (string) get_option( 'woocommerce_share_key', '' );
+		$share_key = self::option_string( 'woocommerce_share_key' );
 		if ( '' === $share_key ) {
 			return false;
 		}
@@ -2747,8 +2764,29 @@ class WebsiteProvisioningService {
 		if ( $excluded || is_admin() ) {
 			return $excluded;
 		}
-		$store = $this->current_non_public_store();
-		return $store ? $this->visitor_can_preview( $store ) : $excluded;
+		try {
+			$store = $this->current_non_public_store();
+			return $store ? $this->visitor_can_preview( $store ) : $excluded;
+		} catch ( \Throwable $e ) {
+			// Fail closed: WooCommerce Coming soon still shows.
+			return $excluded;
+		}
+	}
+
+	/**
+	 * Non-public store lookup that never fatals a filter:
+	 * any unexpected failure reads as "public" for filters
+	 * (the storefront gate itself fails closed separately).
+	 *
+	 * @return object|null
+	 */
+	private function safe_non_public_store() {
+		try {
+			return $this->current_non_public_store();
+		} catch ( \Throwable $e ) {
+			error_log( 'Shopeyai non-public store check: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- failure visibility.
+			return null;
+		}
 	}
 
 	/**
@@ -2773,6 +2811,33 @@ class WebsiteProvisioningService {
 	 * never renders.
 	 */
 	public function guard_preview_storefront() {
+		// Never a critical error on a Draft site (user report
+		// 2026-12-15): any unexpected failure in the gate still
+		// shows the Coming soon page instead of a fatal, and
+		// Draft content still never renders.
+		try {
+			$this->guard_preview_storefront_inner();
+		} catch ( \Throwable $e ) {
+			error_log( 'Shopeyai coming-soon gate: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- failure visibility.
+			if ( ! is_admin() && ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+				&& is_multisite() && ! is_main_site()
+				&& 'yes' === self::option_string( 'woocommerce_coming_soon', 'no' ) ) {
+				try {
+					$this->render_default_coming_soon( null );
+				} catch ( \Throwable $render_error ) {
+					if ( ! headers_sent() ) {
+						status_header( 503 );
+						header( 'Content-Type: text/html; charset=UTF-8' );
+					}
+					echo '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="robots" content="noindex, nofollow"><title>Coming Soon</title></head><body style="font-family:sans-serif;text-align:center;padding:60px 20px"><h1>Coming Soon</h1><p>This website is getting ready. Please check back shortly.</p><p>Powered by <a href="https://shopeyai.com/">Shopeyai.com</a></p></body></html>';
+					exit;
+				}
+			}
+		}
+	}
+
+	/** Coming-soon gate implementation (see wrapper above). */
+	private function guard_preview_storefront_inner() {
 		if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
 			return;
 		}
@@ -2813,10 +2878,12 @@ class WebsiteProvisioningService {
 	 * @param object $store Store row.
 	 */
 	private function render_default_coming_soon( $store ) {
-		status_header( 503 );
-		header( 'Retry-After: 3600' );
-		header( 'Content-Type: text/html; charset=UTF-8' );
-		$name    = $store && ! empty( $store->name ) ? (string) $store->name : get_bloginfo( 'name' );
+		if ( ! headers_sent() ) {
+			status_header( 503 );
+			header( 'Retry-After: 3600' );
+			header( 'Content-Type: text/html; charset=UTF-8' );
+		}
+		$name    = $store && ! empty( $store->name ) && is_scalar( $store->name ) ? (string) $store->name : get_bloginfo( 'name' );
 		$tagline = (string) get_bloginfo( 'description' );
 		$logo    = '';
 		$logo_id = (int) get_theme_mod( 'custom_logo' );
@@ -2827,30 +2894,30 @@ class WebsiteProvisioningService {
 			$logo = (string) get_site_icon_url( 128 );
 		}
 		// Store contact info shown in the center of the page.
-		$email = sanitize_email( (string) get_option( 'saas_business_email', '' ) );
+		$email = sanitize_email( self::option_string( 'saas_business_email' ) );
 		if ( '' === $email ) {
-			$email = sanitize_email( (string) get_option( 'woocommerce_email_from_address', '' ) );
+			$email = sanitize_email( self::option_string( 'woocommerce_email_from_address' ) );
 		}
 		if ( '' === $email || 0 === stripos( $email, 'wordpress@' ) ) {
-			$email = sanitize_email( (string) get_option( 'admin_email', '' ) );
+			$email = sanitize_email( self::option_string( 'admin_email' ) );
 		}
 		if ( 0 === stripos( $email, 'wordpress@' ) ) {
 			$email = '';
 		}
-		$phone   = sanitize_text_field( (string) get_option( 'saas_business_phone', '' ) );
-		$hours   = sanitize_textarea_field( (string) get_option( 'saas_business_hours', '' ) );
+		$phone   = sanitize_text_field( self::option_string( 'saas_business_phone' ) );
+		$hours   = sanitize_textarea_field( self::option_string( 'saas_business_hours' ) );
 		$address = array_filter(
 			array(
-				sanitize_text_field( (string) get_option( 'woocommerce_store_address', '' ) ),
-				sanitize_text_field( (string) get_option( 'woocommerce_store_address_2', '' ) ),
+				sanitize_text_field( self::option_string( 'woocommerce_store_address' ) ),
+				sanitize_text_field( self::option_string( 'woocommerce_store_address_2' ) ),
 				trim(
 					implode(
 						', ',
 						array_filter(
 							array(
-								sanitize_text_field( (string) get_option( 'woocommerce_store_city', '' ) ),
+								sanitize_text_field( self::option_string( 'woocommerce_store_city' ) ),
 								trim(
-									sanitize_text_field( (string) get_option( 'woocommerce_default_country', '' ) ) . ' ' . sanitize_text_field( (string) get_option( 'woocommerce_store_postcode', '' ) )
+									sanitize_text_field( self::option_string( 'woocommerce_default_country' ) ) . ' ' . sanitize_text_field( self::option_string( 'woocommerce_store_postcode' ) )
 								),
 							)
 						)
@@ -2957,7 +3024,7 @@ class WebsiteProvisioningService {
 		if ( null !== $result ) {
 			return $result;
 		}
-		$store = $this->current_non_public_store();
+		$store = $this->safe_non_public_store();
 		if ( ! $store || $this->visitor_can_preview( $store ) ) {
 			return $result;
 		}
@@ -2975,7 +3042,7 @@ class WebsiteProvisioningService {
 		if ( ! wp_doing_ajax() ) {
 			return;
 		}
-		$store = $this->current_non_public_store();
+		$store = $this->safe_non_public_store();
 		if ( ! $store || $this->visitor_can_preview( $store ) ) {
 			return;
 		}
@@ -2995,7 +3062,7 @@ class WebsiteProvisioningService {
 	 * @return bool
 	 */
 	public function filter_xmlrpc_enabled( $enabled ) {
-		$store = $this->current_non_public_store();
+		$store = $this->safe_non_public_store();
 		if ( $store && ! $this->visitor_can_preview( $store ) ) {
 			return false;
 		}
@@ -3009,7 +3076,10 @@ class WebsiteProvisioningService {
 	 * @return array
 	 */
 	public function filter_robots( $robots ) {
-		if ( $this->current_non_public_store() ) {
+		if ( ! is_array( $robots ) ) {
+			$robots = array();
+		}
+		if ( $this->safe_non_public_store() ) {
 			$robots['noindex']  = true;
 			$robots['nofollow'] = true;
 		}
@@ -3024,14 +3094,14 @@ class WebsiteProvisioningService {
 	 * @return bool
 	 */
 	public function filter_purchasable( $purchasable, $product ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature.
-		return $this->current_non_public_store() ? false : $purchasable;
+		return $this->safe_non_public_store() ? false : $purchasable;
 	}
 
 	/**
 	 * Block checkout submission while a store is in preview.
 	 */
 	public function block_preview_checkout() {
-		if ( $this->current_non_public_store() && function_exists( 'wc_add_notice' ) ) {
+		if ( $this->safe_non_public_store() && function_exists( 'wc_add_notice' ) ) {
 			wc_add_notice(
 				__( 'This store is not published yet, so checkout is unavailable.', 'ecommerce-saas-manager' ),
 				'error'

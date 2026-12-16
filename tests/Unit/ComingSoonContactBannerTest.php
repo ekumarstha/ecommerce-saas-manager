@@ -30,10 +30,10 @@ class ComingSoonContactBannerTest extends TestCase {
 
 	public function test_contact_info_centered() {
 		$src = $this->service_src();
-		$this->assertStringContainsString( "get_option( 'saas_business_email', '' )", $src );
-		$this->assertStringContainsString( "get_option( 'saas_business_phone', '' )", $src );
-		$this->assertStringContainsString( "get_option( 'saas_business_hours', '' )", $src );
-		$this->assertStringContainsString( "get_option( 'woocommerce_store_address', '' )", $src );
+		$this->assertStringContainsString( "option_string( 'saas_business_email' )", $src );
+		$this->assertStringContainsString( "option_string( 'saas_business_phone' )", $src );
+		$this->assertStringContainsString( "option_string( 'saas_business_hours' )", $src );
+		$this->assertStringContainsString( "option_string( 'woocommerce_store_address' )", $src );
 		$this->assertStringContainsString( 'esm-coming-contact', $src );
 		$this->assertStringContainsString( 'mailto:', $src );
 		// Placeholder wordpress@ sender is never shown.
