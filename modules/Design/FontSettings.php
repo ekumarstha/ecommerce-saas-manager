@@ -7,7 +7,11 @@
  * frontend + block editor. Appearance > Editor opens the
  * Home page directly in the Gutenberg page (block) editor,
  * where the homepage blocks actually live; the front-page
- * template only holds a post-content placeholder.
+ * template only holds a post-content placeholder. That
+ * editor shows a real home preview: the store's actual
+ * header and footer template parts are rendered fixed
+ * (locked, not editable) above and below the editable
+ * Home blocks, like the live homepage.
  *
  * Store subsites only; the main site and Network Admin keep the
  * stock WordPress menus.
@@ -200,6 +204,9 @@ final class FontSettings {
 		// Pages always load the Gutenberg block editor on stores.
 		add_filter( 'use_block_editor_for_post_type', array( $this, 'force_block_editor_for_pages' ), 999, 2 );
 		add_filter( 'use_block_editor_for_post', array( $this, 'force_block_editor_for_page' ), 999, 2 );
+		// Real home preview: fixed header + footer around the
+		// editable Home blocks in the Gutenberg canvas.
+		add_action( 'enqueue_block_editor_assets', array( $this, 'maybe_enqueue_home_preview' ) );
 		// Frontend + block-editor canvas, late so it wins over
 		// theme/template CSS printed earlier.
 		add_action( 'enqueue_block_assets', array( $this, 'apply_to_theme' ), 999 );
@@ -323,6 +330,162 @@ final class FontSettings {
 			return true;
 		}
 		return $use_block_editor;
+	}
+
+	/**
+	 * True only for the assigned Home page in the page editor.
+	 *
+	 * @param int    $post_id       Post being edited.
+	 * @param int    $front_page_id Assigned Home page ID.
+	 * @param string $post_type     Post type being edited.
+	 * @return bool
+	 */
+	public static function is_home_preview_request( $post_id, $front_page_id, $post_type ) {
+		return (int) $post_id > 0
+			&& (int) $post_id === (int) $front_page_id
+			&& 'page' === (string) $post_type;
+	}
+
+	/**
+	 * Template-part block markup for the fixed preview chrome.
+	 * Only the header/footer parts the front-page template uses.
+	 *
+	 * @param string $slug Template part slug.
+	 * @return string Block markup, or '' for anything else.
+	 */
+	public static function template_part_markup( $slug ) {
+		if ( 'header' !== $slug && 'footer' !== $slug ) {
+			return '';
+		}
+		return '<!-- wp:template-part {"slug":"' . $slug . '","tagName":"' . $slug . '"} /-->';
+	}
+
+	/**
+	 * Strip script-bearing markup from rendered preview chrome.
+	 * The header/footer are shown locked and inert, so nothing
+	 * in them may execute or submit from the editor canvas.
+	 *
+	 * @param string $html Rendered template-part HTML.
+	 * @return string
+	 */
+	public static function preview_html_clean( $html ) {
+		$html = (string) $html;
+		$html = preg_replace( '#<script\b[^>]*>.*?</script>#is', '', $html );
+		$html = preg_replace( '#<iframe\b[^>]*>.*?</iframe>#is', '', $html );
+		$html = preg_replace( '#\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $html );
+		return trim( (string) $html );
+	}
+
+	/**
+	 * Render one fixed preview part (real header/footer, exactly
+	 * as the front-page template renders it, including any
+	 * owner customizations stored in the template part).
+	 *
+	 * @param string $slug Template part slug.
+	 * @return string HTML, or '' when unavailable.
+	 */
+	private function render_preview_part( $slug ) {
+		$markup = self::template_part_markup( $slug );
+		if ( '' === $markup || ! function_exists( 'do_blocks' ) ) {
+			return '';
+		}
+		try {
+			return self::preview_html_clean( do_blocks( $markup ) );
+		} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- preview must never break the editor.
+			return '';
+		}
+	}
+
+	/**
+	 * Real home preview in the Gutenberg canvas: pin the store's
+	 * actual header above and footer below the editable Home
+	 * blocks (locked/inert, small "fixed" label), and hide the
+	 * editor page title, so editing looks like the live
+	 * homepage. The chrome is DOM-only, outside the root block
+	 * container, so it is never saved into the Home page.
+	 */
+	public function maybe_enqueue_home_preview() {
+		if ( ! $this->is_store() ) {
+			return;
+		}
+		$screen    = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$post_type = $screen && isset( $screen->post_type ) ? (string) $screen->post_type : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only editor routing check.
+		$post_id = isset( $_GET['post'] ) && is_scalar( $_GET['post'] ) ? (int) $_GET['post'] : 0;
+		if ( ! self::is_home_preview_request( $post_id, $this->front_page_id(), $post_type ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		$header = $this->render_preview_part( 'header' );
+		$footer = $this->render_preview_part( 'footer' );
+		if ( '' === $header && '' === $footer ) {
+			return;
+		}
+		$data = wp_json_encode(
+			array(
+				'header'      => $header,
+				'footer'      => $footer,
+				'headerLabel' => __( 'Header — fixed', 'ecommerce-saas-manager' ),
+				'footerLabel' => __( 'Footer — fixed', 'ecommerce-saas-manager' ),
+			)
+		);
+		if ( ! is_string( $data ) || '' === $data ) {
+			return;
+		}
+		wp_register_script( 'esm-home-preview', false, array(), ECOMMERCE_SAAS_MANAGER_VERSION, true );
+		wp_enqueue_script( 'esm-home-preview' );
+		wp_add_inline_script( 'esm-home-preview', self::home_preview_js( $data ) );
+	}
+
+	/**
+	 * Editor-canvas script for the fixed header/footer preview.
+	 * Handles the iframed canvas (and the non-iframed fallback),
+	 * re-pins the chrome after Gutenberg re-renders, and keeps
+	 * it locked: inert, unselectable, links/forms never fire.
+	 *
+	 * @param string $data_json JSON with header/footer HTML + labels.
+	 * @return string
+	 */
+	public static function home_preview_js( $data_json ) {
+		$css = '.editor-styles-wrapper{padding:0!important}'
+			. '.editor-post-title{display:none!important}'
+			. '.esm-home-preview{position:relative;pointer-events:none!important;user-select:none;-webkit-user-select:none}'
+			. '.esm-home-preview *{pointer-events:none!important}'
+			. '.esm-home-preview-label{position:absolute;top:8px;left:8px;z-index:30;background:rgba(9,40,93,.88);color:#fff;'
+			. 'font:600 11px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:3px 9px;border-radius:999px;letter-spacing:.02em}'
+			. '.esm-home-preview-footer .esm-home-preview-label{top:auto;bottom:8px}';
+		$js  = '(function(){var data=' . $data_json . ';var css=' . wp_json_encode( $css ) . ';'
+			. 'function make(doc,kind,html,label){var el=doc.createElement("div");'
+			. 'el.className="esm-home-preview esm-home-preview-"+kind;'
+			. 'el.setAttribute("contenteditable","false");el.setAttribute("aria-hidden","true");'
+			. 'try{el.inert=true;}catch(e){}'
+			. 'el.innerHTML=html;'
+			. 'var chip=doc.createElement("span");chip.className="esm-home-preview-label";chip.textContent=label;'
+			. 'el.appendChild(chip);return el;}'
+			. 'function pin(doc){if(!doc||!doc.querySelector){return;}'
+			. 'var wrap=doc.querySelector(".editor-styles-wrapper");if(!wrap){return;}'
+			. 'var root=wrap.querySelector(".block-editor-block-list__layout.is-root-container")'
+			. '||wrap.querySelector(".is-root-container");if(!root){return;}'
+			. 'if(!doc.getElementById("esm-home-preview-style")){'
+			. 'var st=doc.createElement("style");st.id="esm-home-preview-style";st.textContent=css;'
+			. '(doc.head||wrap).appendChild(st);}'
+			. 'if(data.header){var h=wrap.querySelector(".esm-home-preview-header");'
+			. 'if(!h){h=make(doc,"header",data.header,data.headerLabel);}'
+			. 'if(h.parentNode!==wrap||h.nextSibling!==root){wrap.insertBefore(h,root);}}'
+			. 'if(data.footer){var f=wrap.querySelector(".esm-home-preview-footer");'
+			. 'if(!f){f=make(doc,"footer",data.footer,data.footerLabel);}'
+			. 'if(f.parentNode!==wrap||root.nextSibling!==f){wrap.insertBefore(f,root.nextSibling);}}'
+			. '}'
+			. 'function ensure(){var frame=document.querySelector(\'iframe[name="editor-canvas"]\');'
+			. 'if(frame){try{pin(frame.contentDocument);}catch(e){}}else{pin(document);}}'
+			. 'ensure();'
+			. 'if(window.MutationObserver){var obs=new MutationObserver(function(){ensure();});'
+			. 'obs.observe(document.body,{childList:true,subtree:true});}'
+			. 'window.setInterval(ensure,1000);'
+			. '})();';
+		return $js;
 	}
 
 	/**

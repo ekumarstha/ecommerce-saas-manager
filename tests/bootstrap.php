@@ -50,3 +50,10 @@ if ( ! function_exists( '__' ) ) {
 		return $text;
 	}
 }
+
+// Minimal JSON stub mirroring wp_json_encode for pure-logic tests.
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $data, $options = 0, $depth = 512 ) { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid
+		return json_encode( $data, $options, $depth );
+	}
+}
