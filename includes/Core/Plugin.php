@@ -656,7 +656,8 @@ final class Plugin {
 		$register_guard->register();
 		// Store fonts (v1.20.96): Appearance > Fonts opens a
 		// settings form that applies to the store theme;
-		// Appearance > Editor opens the front-page template.
+		// Appearance > Editor opens the Home page in the
+		// Gutenberg page (block) editor.
 		$font_settings = new FontSettings();
 		$font_settings->register();
 		// Help & Support (v1.20.97): store contact form (info

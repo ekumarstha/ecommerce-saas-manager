@@ -5,7 +5,9 @@
  * heading weight, live preview) instead of the WordPress font
  * library, and saving applies the fonts to the store theme
  * frontend + block editor. Appearance > Editor opens the
- * front-page template directly in the site editor.
+ * Home page directly in the Gutenberg page (block) editor,
+ * where the homepage blocks actually live; the front-page
+ * template only holds a post-content placeholder.
  *
  * Store subsites only; the main site and Network Admin keep the
  * stock WordPress menus.
@@ -94,14 +96,42 @@ final class FontSettings {
 	}
 
 	/**
-	 * Site-editor URL that opens the front-page template directly.
+	 * Editor URL for the homepage: the Gutenberg page (block)
+	 * editor for the assigned Home page, so its blocks load and
+	 * can be edited directly. Falls back to the front-page
+	 * template in the site editor when no Home page is assigned.
 	 *
-	 * @param string $stylesheet Active theme stylesheet slug.
+	 * @param string $stylesheet    Active theme stylesheet slug.
+	 * @param int    $front_page_id Assigned Home page ID, if any.
 	 * @return string Relative admin URL.
 	 */
-	public static function front_page_editor_url( $stylesheet ) {
+	public static function front_page_editor_url( $stylesheet, $front_page_id = 0 ) {
+		$front_page_id = (int) $front_page_id;
+		if ( $front_page_id > 0 ) {
+			return 'post.php?post=' . $front_page_id . '&action=edit';
+		}
 		$stylesheet = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $stylesheet );
-		return 'site-editor.php?postType=wp_template&postId=' . $stylesheet . '%2F%2Ffront-page&canvas=edit';
+		return 'site-editor.php?canvas=edit&p=%2Fwp_template%2F' . $stylesheet . '%2F%2Ffront-page';
+	}
+
+	/**
+	 * True when a site-editor request targets the front-page
+	 * template (both the current p= routing and the older
+	 * postType/postId routing).
+	 *
+	 * @param array $request Query parameters.
+	 * @return bool
+	 */
+	public static function is_front_page_template_request( $request ) {
+		$request = is_array( $request ) ? $request : array();
+		$target  = '';
+		if ( isset( $request['p'] ) && is_scalar( $request['p'] ) ) {
+			$target = (string) $request['p'];
+		} elseif ( isset( $request['postId'] ) && is_scalar( $request['postId'] ) ) {
+			$target = (string) $request['postId'];
+		}
+		$target = trim( str_replace( '\\', '/', urldecode( $target ) ), '/' );
+		return (bool) preg_match( '#(^|/)front-page$#', $target );
 	}
 
 	/**
@@ -166,6 +196,10 @@ final class FontSettings {
 		add_action( 'admin_menu', array( $this, 'register_menu' ), 999 );
 		add_action( 'admin_init', array( $this, 'handle_actions' ) );
 		add_action( 'admin_init', array( $this, 'maybe_redirect_font_library' ) );
+		add_action( 'admin_init', array( $this, 'maybe_redirect_front_page_template' ) );
+		// Pages always load the Gutenberg block editor on stores.
+		add_filter( 'use_block_editor_for_post_type', array( $this, 'force_block_editor_for_pages' ), 999, 2 );
+		add_filter( 'use_block_editor_for_post', array( $this, 'force_block_editor_for_page' ), 999, 2 );
 		// Frontend + block-editor canvas, late so it wins over
 		// theme/template CSS printed earlier.
 		add_action( 'enqueue_block_assets', array( $this, 'apply_to_theme' ), 999 );
@@ -182,7 +216,7 @@ final class FontSettings {
 
 	/**
 	 * Appearance > Fonts = this form; Appearance > Editor opens
-	 * the front-page template in the site editor.
+	 * the Home page in the Gutenberg page (block) editor.
 	 */
 	public function register_menu() {
 		if ( ! $this->is_store() ) {
@@ -200,7 +234,7 @@ final class FontSettings {
 		if ( ! isset( $submenu['themes.php'] ) || ! is_array( $submenu['themes.php'] ) ) {
 			return;
 		}
-		$editor_url = self::front_page_editor_url( get_stylesheet() );
+		$editor_url = self::front_page_editor_url( get_stylesheet(), $this->front_page_id() );
 		foreach ( $submenu['themes.php'] as $position => $item ) {
 			if ( ! is_array( $item ) || ! isset( $item[2] ) ) {
 				continue;
@@ -208,8 +242,8 @@ final class FontSettings {
 			if ( 'font-library.php' === $item[2] ) {
 				// Replaced by the Fonts settings form above.
 				unset( $submenu['themes.php'][ $position ] );
-			} elseif ( 'site-editor.php' === $item[2] ) {
-				// Editor click = edit the front page directly.
+			} elseif ( is_string( $item[2] ) && 0 === strpos( $item[2], 'site-editor.php' ) ) {
+				// Editor click = edit the Home page blocks directly.
 				$submenu['themes.php'][ $position ][2] = $editor_url;
 			}
 		}
@@ -225,6 +259,70 @@ final class FontSettings {
 		}
 		wp_safe_redirect( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) );
 		exit;
+	}
+
+	/**
+	 * Assigned Home page ID, or 0 when the front page is not a page.
+	 *
+	 * @return int
+	 */
+	private function front_page_id() {
+		if ( 'page' !== get_option( 'show_on_front' ) ) {
+			return 0;
+		}
+		return (int) get_option( 'page_on_front' );
+	}
+
+	/**
+	 * The front-page template only holds a post-content
+	 * placeholder, so opening it in the site editor shows no
+	 * homepage blocks. Send that request to the Home page in
+	 * the Gutenberg page editor instead. Other templates keep
+	 * opening in the site editor as normal.
+	 */
+	public function maybe_redirect_front_page_template() {
+		global $pagenow;
+		if ( ! $this->is_store() || 'site-editor.php' !== $pagenow ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing check.
+		if ( ! self::is_front_page_template_request( $_GET ) ) {
+			return;
+		}
+		$front_page_id = $this->front_page_id();
+		if ( $front_page_id <= 0 || ! current_user_can( 'edit_post', $front_page_id ) ) {
+			return;
+		}
+		wp_safe_redirect( admin_url( self::front_page_editor_url( get_stylesheet(), $front_page_id ) ) );
+		exit;
+	}
+
+	/**
+	 * Force the Gutenberg block editor for pages on stores.
+	 *
+	 * @param bool   $use_block_editor Whether to use the block editor.
+	 * @param string $post_type        Post type being checked.
+	 * @return bool
+	 */
+	public function force_block_editor_for_pages( $use_block_editor, $post_type ) {
+		if ( $this->is_store() && 'page' === $post_type ) {
+			return true;
+		}
+		return $use_block_editor;
+	}
+
+	/**
+	 * Force the Gutenberg block editor for a page on stores.
+	 *
+	 * @param bool    $use_block_editor Whether to use the block editor.
+	 * @param WP_Post $post             Post being checked.
+	 * @return bool
+	 */
+	public function force_block_editor_for_page( $use_block_editor, $post ) {
+		if ( $this->is_store() && is_object( $post ) && isset( $post->post_type ) && 'page' === $post->post_type ) {
+			return true;
+		}
+		return $use_block_editor;
 	}
 
 	/**

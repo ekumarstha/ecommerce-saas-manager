@@ -55,9 +55,22 @@ class FontSettingsTest extends TestCase {
 	}
 
 	public function test_front_page_editor_url() {
+		// Assigned Home page: Gutenberg page (block) editor.
 		$this->assertSame(
-			'site-editor.php?postType=wp_template&postId=saas-storefront%2F%2Ffront-page&canvas=edit',
+			'post.php?post=53&action=edit',
+			FontSettings::front_page_editor_url( 'myecommercey-sports', 53 )
+		);
+		// No Home page assigned: front-page template fallback.
+		$this->assertSame(
+			'site-editor.php?canvas=edit&p=%2Fwp_template%2Fsaas-storefront%2F%2Ffront-page',
 			FontSettings::front_page_editor_url( 'saas-storefront' )
 		);
+	}
+
+	public function test_is_front_page_template_request() {
+		$this->assertTrue( FontSettings::is_front_page_template_request( array( 'p' => '/wp_template/myecommercey-sports//front-page' ) ) );
+		$this->assertTrue( FontSettings::is_front_page_template_request( array( 'postType' => 'wp_template', 'postId' => 'saas-storefront//front-page' ) ) );
+		$this->assertFalse( FontSettings::is_front_page_template_request( array( 'p' => '/wp_template/myecommercey-sports//index' ) ) );
+		$this->assertFalse( FontSettings::is_front_page_template_request( array() ) );
 	}
 }
