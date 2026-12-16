@@ -823,13 +823,22 @@ final class FontSettings {
 		// hidden, but its wrapper still occupies a blank band
 		// above the preview chrome, so hide the whole wrapper
 		// and zero the canvas/chrome margins and padding.
-		$css = '.editor-styles-wrapper{margin:0!important;padding:0!important}'
+		// No gap below the fixed footer either: Gutenberg's
+		// typewriter space is a 40vh ::after on the canvas
+		// wrapper (usePaddingAppender), which renders after
+		// the pinned footer as a tall blank band, so remove
+		// that pseudo-element (and the legacy click-redirect
+		// spacer) while the real-home preview is showing.
+		$css = '.editor-styles-wrapper{margin:0!important;padding:0!important;min-height:0!important}'
+			. '.editor-styles-wrapper::after{content:none!important;display:none!important;height:0!important;min-height:0!important}'
+			. '.block-editor-writing-flow__click-redirect{display:none!important;height:0!important;min-height:0!important}'
 			. '.editor-post-title{display:none!important}'
 			. '.editor-visual-editor__post-title-wrapper,.editor-post-title-wrapper{display:none!important;margin:0!important;padding:0!important;height:0!important;min-height:0!important}'
 			. '.editor-styles-wrapper .is-root-container{margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important}'
 			. '.esm-home-preview{position:relative;margin:0!important;padding:0!important;pointer-events:none!important;user-select:none;-webkit-user-select:none}'
 			. '.esm-home-preview>:first-child{margin-top:0!important;margin-bottom:0!important}'
 			. '.esm-home-preview-footer{margin:0!important;padding:0!important}'
+			. '.esm-home-preview-footer>:last-child,.esm-home-preview-footer>:last-child>:last-child{margin-bottom:0!important}'
 			. '.esm-home-preview *{pointer-events:none!important}'
 			. '.esm-home-preview-label{position:absolute;top:8px;left:8px;z-index:30;background:rgba(9,40,93,.88);color:#fff;'
 			. 'font:600 11px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:3px 9px;border-radius:999px;letter-spacing:.02em}'
@@ -855,7 +864,9 @@ final class FontSettings {
 			. 'if(h.parentNode!==wrap||h.nextSibling!==root){wrap.insertBefore(h,root);}}'
 			. 'if(data.footer){var f=wrap.querySelector(".esm-home-preview-footer");'
 			. 'if(!f){f=make(doc,"footer",data.footer,data.footerLabel);}'
-			. 'if(f.parentNode!==wrap||root.nextSibling!==f){wrap.insertBefore(f,root.nextSibling);}}'
+			// Footer must be the last canvas element, so
+			// nothing (appender/spacer nodes) sits below it.
+			. 'if(f.parentNode!==wrap||f.nextSibling!==null){wrap.appendChild(f);}}'
 			. '}'
 			. 'function ensure(){var frame=document.querySelector(\'iframe[name="editor-canvas"]\');'
 			. 'if(frame){try{pin(frame.contentDocument);}catch(e){}}else{pin(document);}}'

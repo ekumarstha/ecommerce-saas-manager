@@ -105,11 +105,18 @@ class FontSettingsTest extends TestCase {
 		// No blank gap above the fixed header: the whole title
 		// wrapper is hidden and canvas/chrome spacing is zeroed.
 		$this->assertStringContainsString( '.editor-visual-editor__post-title-wrapper', $js );
-		$this->assertStringContainsString( '.editor-styles-wrapper{margin:0!important;padding:0!important}', $js );
+		$this->assertStringContainsString( '.editor-styles-wrapper{margin:0!important;padding:0!important;min-height:0!important}', $js );
 		$this->assertStringContainsString( '.esm-home-preview{position:relative;margin:0!important;padding:0!important', $js );
 		// No gap around the fixed footer either.
 		$this->assertStringContainsString( 'margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important', $js );
 		$this->assertStringContainsString( '.esm-home-preview-footer{margin:0!important;padding:0!important}', $js );
+		// Gutenberg's 40vh typewriter ::after on the canvas
+		// wrapper is the blank band below the pinned footer.
+		$this->assertStringContainsString( '.editor-styles-wrapper::after{content:none!important;display:none!important;height:0!important', $js );
+		$this->assertStringContainsString( '.block-editor-writing-flow__click-redirect{display:none!important', $js );
+		// Footer is pinned as the canvas's last element.
+		$this->assertStringContainsString( 'f.nextSibling!==null', $js );
+		$this->assertStringContainsString( 'wrap.appendChild(f)', $js );
 	}
 
 	public function test_is_front_page_template_request() {
