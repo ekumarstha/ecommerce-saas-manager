@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Variation Filter
  * Description: Search + attribute filter toolbar on the WooCommerce product Variations tab, so a variation is easy to find in a long list (size, colour, SKU or #ID). Install in wp-content/mu-plugins/ so it always loads and WooCommerce/WordPress updates can never override it.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -51,7 +51,7 @@ if ( defined( 'SHOPEYAI_VF_VERSION' ) ) {
 	return;
 }
 
-define( 'SHOPEYAI_VF_VERSION', '1.0.0' );
+define( 'SHOPEYAI_VF_VERSION', '1.0.1' );
 
 /** Max variations loaded at once for filtering. */
 define( 'SHOPEYAI_VF_LOAD_CAP', 500 );
@@ -183,7 +183,6 @@ function shopeyai_vf_enqueue( $hook_suffix ) {
 			'noMatch'     => __( 'No variations match this filter.', 'shopeyai-variation-filter' ),
 			'saveFirst'   => __( 'Save variation changes first to search all variations — filtering this page only.', 'shopeyai-variation-filter' ),
 			'loadFailed'  => __( 'Could not load all variations — filtering this page only.', 'shopeyai-variation-filter' ),
-			'partialLoad' => __( 'Filter searches the first %s loaded variations.', 'shopeyai-variation-filter' ),
 		),
 	);
 
@@ -324,6 +323,7 @@ function shopeyai_vf_js() {
 		}
 		loadingAll = true;
 		setNote(i18n.loading || '');
+		var perPage = Math.min(total, loadCap);
 		$.ajax({
 			url: wc.ajax_url,
 			type: 'POST',
@@ -333,19 +333,19 @@ function shopeyai_vf_js() {
 				product_id: cfg.productId,
 				attributes: $wrapper.data('attributes'),
 				page: 1,
-				per_page: Math.min(total, loadCap)
+				per_page: perPage
 			},
 			success: function (response) {
 				loadingAll = false;
 				loadedAll = true;
 				$wrapper.empty().append(response).attr('data-page', 1);
 				$panel.find('.variations-pagenav').hide();
+				// Fewer rows than requested = every variation is
+				// loaded, so the row count is the real total
+				// (e.g. 55), whatever the earlier count said.
+				if (rows().length < perPage) { total = rows().length; }
 				$('#woocommerce-product-data').trigger('woocommerce_variations_loaded');
-				if (total > loadCap) {
-					setNote((i18n.partialLoad || '').replace('%s', loadCap));
-				} else {
-					setNote('');
-				}
+				setNote('');
 				applyFilter();
 			},
 			error: function () {
@@ -408,7 +408,8 @@ function shopeyai_vf_js() {
 		$('#woocommerce-product-data').on('woocommerce_variations_loaded', function () {
 			if (loadingAll) { return; }
 			var num = $panel.find('.variations-pagenav .displaying-num').text();
-			var parsed = parseInt((num || '').replace(/[^0-9]/g, ''), 10);
+			var numbers = (num || '').match(/[0-9][0-9,]*/g);
+			var parsed = numbers ? parseInt(numbers[numbers.length - 1].replace(/,/g, ''), 10) : 0;
 			if (parsed) { total = parsed; }
 			if (rows().length < total) { loadedAll = false; }
 			if (filterActive()) { applyFilter(); }

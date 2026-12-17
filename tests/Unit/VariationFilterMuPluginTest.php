@@ -120,4 +120,20 @@ class VariationFilterMuPluginTest extends TestCase {
 	public function test_load_cap_covers_large_variation_lists() {
 		$this->assertGreaterThanOrEqual( 250, SHOPEYAI_VF_LOAD_CAP );
 	}
+
+	public function test_no_partial_load_note_is_shown_to_users() {
+		$source = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-variation-filter.php' );
+		$this->assertStringNotContainsString( 'partialLoad', $source );
+		$this->assertStringNotContainsString( 'loaded variations.', $source );
+		$this->assertSame( '1.0.1', SHOPEYAI_VF_VERSION );
+	}
+
+	public function test_variation_count_parse_takes_last_number() {
+		// "1-15 of 55" must read as 55, not 11555 (which wrongly
+		// showed the "first 500" note on a 55-variation product).
+		$js = shopeyai_vf_js();
+		$this->assertStringContainsString( 'numbers[numbers.length - 1]', $js );
+		$this->assertStringNotContainsString( "replace(/[^0-9]/g, '')", $js );
+		$this->assertStringContainsString( 'total = rows().length', $js );
+	}
 }
