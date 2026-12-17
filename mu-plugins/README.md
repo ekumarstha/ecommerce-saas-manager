@@ -45,3 +45,25 @@ Package `shopeyai-store-admin-menu-mu-1.0.7.zip` contains
 `mu-plugins/shopeyai-store-admin-menu.php` — extract it inside
 `wp-content/` so the file lands in `wp-content/mu-plugins/`.
 Do **not** install it via Plugins > Add New.
+
+## shopeyai-variation-filter.php (v1.0.0)
+
+Search + attribute filter toolbar on the WooCommerce product
+**Variations** tab: search by variation #ID, attribute value or SKU
+(every word must match), one dropdown per variation attribute
+(Size, Colour, …; "Any" variations match every choice), a
+"Showing X of Y variations" count and Clear. First filter use loads
+all variations (up to 500) through WooCommerce's own
+`woocommerce_load_variations` AJAX, because WooCommerce otherwise
+pages them 15 at a time; with unsaved variation changes it filters
+the loaded page only and says so, so edits are never thrown away.
+Update-safe: hooks + WooCommerce APIs/AJAX only, no WooCommerce
+files or templates touched; saving is unchanged.
+
+Deploy: copy `shopeyai-variation-filter.php` to
+`wp-content/mu-plugins/` (create the folder if missing). No
+activation needed — must-use plugins load automatically on every
+site, and plugin/theme updates cannot override it. Delete the file
+to revert instantly. Package `shopeyai-variation-filter-mu-1.0.0.zip`
+contains the single file at its root. Do **not** install it via
+Plugins > Add New.
