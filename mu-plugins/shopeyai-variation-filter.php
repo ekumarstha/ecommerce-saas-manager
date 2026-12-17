@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Shopeyai Variation Filter
  * Description: Search + attribute filter toolbar on the WooCommerce product Variations tab, so a variation is easy to find in a long list (size, colour, SKU or #ID). Install in wp-content/mu-plugins/ so it always loads and WooCommerce/WordPress updates can never override it.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: Shopeyai
  *
  * Deploy: copy this single file to wp-content/mu-plugins/
@@ -33,7 +33,10 @@
  *  - One dropdown per variation attribute (Size, Colour, …)
  *    with "All <label>" plus each option; a variation set to
  *    "Any <label>" matches every choice for that attribute.
- *  - "Showing X of Y variations" count + Clear button.
+ *  - "Showing X of Y variations" count + Clear button. Y is
+ *    always the real variation total and X the matches for
+ *    the current search/filters (no filter = Y of Y), even
+ *    before WooCommerce AJAX-loads the first page of rows.
  *  - First filter use loads all variations (up to 500) via
  *    WooCommerce AJAX so the filter searches the whole list,
  *    not just page 1. If there are unsaved variation
@@ -51,7 +54,7 @@ if ( defined( 'SHOPEYAI_VF_VERSION' ) ) {
 	return;
 }
 
-define( 'SHOPEYAI_VF_VERSION', '1.0.1' );
+define( 'SHOPEYAI_VF_VERSION', '1.0.2' );
 
 /** Max variations loaded at once for filtering. */
 define( 'SHOPEYAI_VF_LOAD_CAP', 500 );
@@ -232,7 +235,24 @@ function shopeyai_vf_js() {
 	var loadedAll = false;
 	var loadingAll = false;
 	var loadFailed = false;
+	var wasFiltered = false;
 	var $panel, $wrapper, $toolbar, $search, $count, $note, $noMatch;
+
+	// Count semantics: the total is always the real variation
+	// count (never the loaded-page size, never 0 while
+	// variations exist — the toolbar is built before
+	// WooCommerce AJAX-loads the first page of rows). With no
+	// search/filter every variation matches, so shown = total
+	// ("55 of 55") even while only page 1 is rendered; with a
+	// filter, shown = matching rows ("5 of 55", "0 of 55").
+	function countFor(matching, rowCount, active) {
+		var ofTotal = Math.max(total, rowCount);
+		var shown = active ? matching : ofTotal;
+		if (shown > ofTotal) { shown = ofTotal; }
+		return { shown: shown, total: ofTotal };
+	}
+	// Exposed for the count-logic test harness.
+	cfg.countFor = countFor;
 
 	function esc(text) {
 		return $('<div>').text(text == null ? '' : String(text)).html();
@@ -295,22 +315,44 @@ function shopeyai_vf_js() {
 
 	function applyFilter() {
 		var $rows = rows();
-		var shown = 0;
-		$rows.each(function () {
-			var $row = $(this);
-			var match = rowMatches($row);
-			$row.toggle(match);
-			if (match) { shown++; }
-		});
-		$noMatch.toggle($rows.length > 0 && shown === 0);
-		var ofTotal = loadedAll || $rows.length >= total ? total : $rows.length;
+		var active = filterActive();
+		var matching = 0;
+		// Only show/hide rows while a filter is (or was) active,
+		// so a plain list reload never unhides rows WooCommerce
+		// itself keeps hidden.
+		if (active || wasFiltered) {
+			$rows.each(function () {
+				var $row = $(this);
+				var match = rowMatches($row);
+				$row.toggle(match);
+				if (match) { matching++; }
+			});
+		}
+		wasFiltered = active;
+		$noMatch.toggle(active && $rows.length > 0 && matching === 0);
+		var count = countFor(matching, $rows.length, active);
+		total = count.total;
 		$count.text((i18n.showing || 'Showing %1$s of %2$s variations')
-			.replace('%1$s', shown).replace('%2$s', ofTotal));
-		if (filterActive()) { maybeLoadAll($rows.length); }
+			.replace('%1$s', count.shown).replace('%2$s', count.total));
+		if (!active || loadedAll) { setNote(''); }
+		if (active) { maybeLoadAll($rows.length); }
 	}
 
 	function maybeLoadAll(loadedCount) {
-		if (loadedAll || loadingAll || loadFailed || loadedCount >= total) { return; }
+		if (loadedAll || loadingAll) { return; }
+		if (loadFailed) {
+			setNote(i18n.loadFailed || '');
+			return;
+		}
+		if (!loadedCount) {
+			// WooCommerce has not AJAX-loaded the first page
+			// yet; its woocommerce_variations_loaded event
+			// reapplies the filter (and this load) once rows
+			// exist, so the two loads never race.
+			setNote(i18n.loading || '');
+			return;
+		}
+		if (loadedCount >= Math.min(total, loadCap)) { return; }
 		if ($wrapper.find('.variation-needs-update').length) {
 			setNote(i18n.saveFirst || '');
 			return;
@@ -411,8 +453,19 @@ function shopeyai_vf_js() {
 			var numbers = (num || '').match(/[0-9][0-9,]*/g);
 			var parsed = numbers ? parseInt(numbers[numbers.length - 1].replace(/,/g, ''), 10) : 0;
 			if (parsed) { total = parsed; }
-			if (rows().length < total) { loadedAll = false; }
-			if (filterActive()) { applyFilter(); }
+			// A paged reload (page change / add / remove / save)
+			// means not everything is loaded any more; a full
+			// load-all result stays loaded, cap included.
+			if (rows().length < Math.min(total, loadCap)) { loadedAll = false; }
+			// A fresh WooCommerce reload may retry a failed
+			// load-all once.
+			loadFailed = false;
+			// Always reapply — not only when a filter is active.
+			// The toolbar is built before WooCommerce loads the
+			// first rows, so without this the count stayed at
+			// its initial value ("Showing 0 of 0") with an empty
+			// search and "All" filters on a 55-variation product.
+			applyFilter();
 		});
 	});
 })(jQuery);

@@ -125,7 +125,29 @@ class VariationFilterMuPluginTest extends TestCase {
 		$source = file_get_contents( dirname( __DIR__, 2 ) . '/mu-plugins/shopeyai-variation-filter.php' );
 		$this->assertStringNotContainsString( 'partialLoad', $source );
 		$this->assertStringNotContainsString( 'loaded variations.', $source );
-		$this->assertSame( '1.0.1', SHOPEYAI_VF_VERSION );
+		$this->assertSame( '1.0.2', SHOPEYAI_VF_VERSION );
+	}
+
+	public function test_count_never_zero_of_zero_when_variations_exist() {
+		// Screenshot bug: toolbar built before WooCommerce
+		// AJAX-loads the rows, empty search + "All" filters, and
+		// the loaded-event handler only reapplied when a filter
+		// was active — so the count stayed "Showing 0 of 0
+		// variations" on a 55-variation product. The numeric
+		// cases (55/55, 5/55, 0/55) run in
+		// tests/js/variation-filter-count.test.js.
+		$js = shopeyai_vf_js();
+		$this->assertStringContainsString( 'function countFor(matching, rowCount, active)', $js );
+		$this->assertStringContainsString( 'var ofTotal = Math.max(total, rowCount);', $js );
+		$this->assertStringContainsString( 'var shown = active ? matching : ofTotal;', $js );
+		// Loaded event always reapplies, filter or not.
+		$this->assertStringNotContainsString( 'if (filterActive()) { applyFilter(); }', $js );
+		$this->assertStringContainsString( "loadFailed = false;\n\t\t\t// Always reapply", $js );
+		// Load-all never races WooCommerce's first page load and
+		// never loops past the load cap.
+		$this->assertStringContainsString( 'if (!loadedCount) {', $js );
+		$this->assertStringContainsString( 'loadedCount >= Math.min(total, loadCap)', $js );
+		$this->assertStringContainsString( 'rows().length < Math.min(total, loadCap)', $js );
 	}
 
 	public function test_variation_count_parse_takes_last_number() {
