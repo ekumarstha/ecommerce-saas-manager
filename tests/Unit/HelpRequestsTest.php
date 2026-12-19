@@ -54,4 +54,22 @@ class HelpRequestsTest extends TestCase {
 		$this->assertStringNotContainsString( "'esm-help-support'     => network_site_url", $mu );
 		$this->assertStringContainsString( 'shopeyai_help_support_fallback', $mu );
 	}
+
+	public function test_owner_dashboard_help_section_after_settings() {
+		$root = dirname( __DIR__, 2 );
+		$dash = file_get_contents( $root . '/modules/Dashboard/OwnerDashboardShortcode.php' );
+		// Sidebar order: Settings, then Help & Support.
+		$settings = strpos( $dash, "'settings'      =>" );
+		$help     = strpos( $dash, "'help'          =>" );
+		$this->assertNotFalse( $settings );
+		$this->assertNotFalse( $help );
+		$this->assertGreaterThan( $settings, $help );
+		$this->assertStringContainsString( "case 'help':", $dash );
+		$this->assertStringContainsString( 'function render_help(', $dash );
+		$this->assertStringContainsString( 'submit_owner_request', $dash );
+		$src = file_get_contents( $root . '/modules/Support/HelpRequests.php' );
+		$this->assertStringContainsString( 'function requests_for_user(', $src );
+		$this->assertStringContainsString( 'function submit_owner_request(', $src );
+		$this->assertStringContainsString( "'user_id = %d'", $src );
+	}
 }

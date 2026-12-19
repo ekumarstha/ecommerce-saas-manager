@@ -4,7 +4,7 @@
  *
  * Matches the owner's screenshot spec: dark navy left sidebar
  * (logo + Shopeyai, Dashboard / My Websites / Subscriptions /
- * Billing & Invoices / Settings, owner card + Logout at the
+ * Billing & Invoices / Settings / Help & Support, owner card + Logout at the
  * bottom), top bar (notification bell with badge, avatar + name +
  * dropdown), right content area. Red primary actions (#ef233c) + blue accents (#0866f5), navy sidebar.
  *
@@ -13,7 +13,7 @@
  * to get_current_user_id(): stores (owner_id), subscriptions
  * (owner_id), invoices (owner_id). Sections are server-rendered
  * via ?section= (overview|websites|subscriptions|billing|
- * settings; legacy profile/domains/usage/subscription slugs map
+ * settings|help; legacy profile/domains/usage/subscription slugs map
  * onto the new sections so old links keep working).
  *
  * Settings sub-panels (?sub=): Profile (name/email/phone, real),
@@ -36,6 +36,7 @@ use EcommerceSaasManager\Modules\Plans\PlanRepository;
 use EcommerceSaasManager\Modules\Provisioning\WebsiteProvisioningService;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionRepository;
 use EcommerceSaasManager\Modules\Subscriptions\SubscriptionService;
+use EcommerceSaasManager\Modules\Support\HelpRequests;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -275,6 +276,7 @@ class OwnerDashboardShortcode {
 			'plans'         => array( __( 'Plans', 'ecommerce-saas-manager' ), '▭' ),
 			'billing'       => array( __( 'Billing & Invoices', 'ecommerce-saas-manager' ), '▧' ),
 			'settings'      => array( __( 'Settings', 'ecommerce-saas-manager' ), '⚙' ),
+			'help'          => array( __( 'Help & Support', 'ecommerce-saas-manager' ), '?' ),
 		);
 	}
 
@@ -290,6 +292,8 @@ class OwnerDashboardShortcode {
 			'domains'      => 'websites',
 			'usage'        => 'overview',
 			'subscription' => 'subscriptions',
+			'support'      => 'help',
+			'help-support' => 'help',
 		);
 		if ( isset( $legacy[ $section ] ) ) {
 			$section = $legacy[ $section ];
@@ -697,6 +701,9 @@ class OwnerDashboardShortcode {
 							break;
 						case 'settings':
 							$this->render_settings( $data );
+							break;
+						case 'help':
+							$this->render_help( $data );
 							break;
 						default:
 							$this->render_overview( $data );
@@ -1717,6 +1724,195 @@ class OwnerDashboardShortcode {
 	 *
 	 * @param array $data Owner data.
 	 */
+	/**
+	 * Help & Support: contact info + form, and the owner's own
+	 * requests (same network help-requests table as store admin).
+	 *
+	 * @param array $data Owner data.
+	 */
+	private function render_help( $data ) {
+		$user     = $data['user'];
+		$help     = new HelpRequests();
+		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'contact'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab.
+		if ( ! in_array( $tab, array( 'contact', 'requests' ), true ) ) {
+			$tab = 'contact';
+		}
+		$counts = $help->counts_for_user( (int) $user->ID );
+		$this->page_head(
+			__( 'Help & Support', 'ecommerce-saas-manager' ),
+			__( 'Send us a message and track your support requests.', 'ecommerce-saas-manager' )
+		);
+		$this->render_notice();
+		?>
+		<nav class="esm-dash-help-tabs" aria-label="<?php esc_attr_e( 'Help & Support tabs', 'ecommerce-saas-manager' ); ?>">
+			<a class="esm-dash-help-tab<?php echo 'contact' === $tab ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( 'help', array( 'tab' => 'contact' ) ) ); ?>"><?php esc_html_e( 'Contact Form', 'ecommerce-saas-manager' ); ?></a>
+			<a class="esm-dash-help-tab<?php echo 'requests' === $tab ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( 'help', array( 'tab' => 'requests' ) ) ); ?>"><?php esc_html_e( 'My Requests', 'ecommerce-saas-manager' ); ?> (<?php echo esc_html( number_format_i18n( $counts['all'] ) ); ?>)</a>
+		</nav>
+		<?php
+		if ( 'requests' === $tab ) {
+			$this->render_help_requests( $help, $user, $counts );
+			return;
+		}
+		$old   = get_transient( 'esm_help_old_dashboard_' . (int) $user->ID );
+		$old   = is_array( $old ) ? $old : array();
+		$value = function ( $key, $fallback = '' ) use ( $old ) {
+			return isset( $old[ $key ] ) ? $old[ $key ] : $fallback;
+		};
+		?>
+		<div class="row g-3 esm-dash-help-grid">
+			<div class="col-lg-4">
+				<div class="card esm-dash-card esm-dash-help-info">
+					<h3><?php esc_html_e( 'Contact Information', 'ecommerce-saas-manager' ); ?></h3>
+					<p><?php esc_html_e( 'Need help with your website, plan or billing? Send the form and our support team will reply to your email.', 'ecommerce-saas-manager' ); ?></p>
+					<p><strong><?php esc_html_e( 'Company:', 'ecommerce-saas-manager' ); ?></strong><br>eSoftTech Inc</p>
+					<p><strong><?php esc_html_e( 'Website:', 'ecommerce-saas-manager' ); ?></strong><br><a href="https://shopeyai.com/" target="_blank" rel="noopener">shopeyai.com</a></p>
+					<p><strong><?php esc_html_e( 'Email:', 'ecommerce-saas-manager' ); ?></strong><br><a href="mailto:info@shopeyai.com">info@shopeyai.com</a></p>
+					<p><strong><?php esc_html_e( 'Phone:', 'ecommerce-saas-manager' ); ?></strong><br><a href="tel:+16266791860">(626) 679-1860</a></p>
+				</div>
+			</div>
+			<div class="col-lg-8">
+				<div class="card esm-dash-card">
+					<h3><?php esc_html_e( 'Send Help Request', 'ecommerce-saas-manager' ); ?></h3>
+					<form method="post" action="<?php echo esc_url( $this->section_url( 'help', array( 'tab' => 'contact' ) ) ); ?>">
+						<?php wp_nonce_field( 'esm_dashboard_help' ); ?>
+						<input type="hidden" name="esm_dashboard_action" value="help_support">
+						<input type="text" name="help_website" value="" tabindex="-1" autocomplete="off" style="display:none!important" aria-hidden="true">
+						<div class="row g-3">
+							<div class="col-md-6">
+								<label class="form-label" for="esm-dash-help-name"><?php esc_html_e( 'Your Name *', 'ecommerce-saas-manager' ); ?></label>
+								<input class="form-control" id="esm-dash-help-name" name="help_name" type="text" required maxlength="120" value="<?php echo esc_attr( $value( 'name', $user->display_name ) ); ?>">
+							</div>
+							<div class="col-md-6">
+								<label class="form-label" for="esm-dash-help-email"><?php esc_html_e( 'Email *', 'ecommerce-saas-manager' ); ?></label>
+								<input class="form-control" id="esm-dash-help-email" name="help_email" type="email" required value="<?php echo esc_attr( $value( 'email', $user->user_email ) ); ?>">
+							</div>
+							<div class="col-md-6">
+								<label class="form-label" for="esm-dash-help-phone"><?php esc_html_e( 'Phone', 'ecommerce-saas-manager' ); ?></label>
+								<input class="form-control" id="esm-dash-help-phone" name="help_phone" type="tel" maxlength="40" value="<?php echo esc_attr( $value( 'phone', $data['phone'] ) ); ?>">
+							</div>
+							<div class="col-md-6">
+								<label class="form-label" for="esm-dash-help-category"><?php esc_html_e( 'Category', 'ecommerce-saas-manager' ); ?></label>
+								<select class="form-select" id="esm-dash-help-category" name="help_category">
+									<?php foreach ( HelpRequests::categories() as $key => $label ) : ?>
+										<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $value( 'category', 'general' ), $key ); ?>><?php echo esc_html( $label ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+							<div class="col-12">
+								<label class="form-label" for="esm-dash-help-store"><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></label>
+								<select class="form-select" id="esm-dash-help-store" name="help_store_id">
+									<option value="0"><?php esc_html_e( 'General — no specific website', 'ecommerce-saas-manager' ); ?></option>
+									<?php foreach ( $data['stores'] as $store ) : ?>
+										<option value="<?php echo esc_attr( $store['id'] ); ?>" <?php selected( (string) $value( 'store_id', '0' ), (string) $store['id'] ); ?>><?php echo esc_html( $store['name'] ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+							<div class="col-12">
+								<label class="form-label" for="esm-dash-help-subject"><?php esc_html_e( 'Subject *', 'ecommerce-saas-manager' ); ?></label>
+								<input class="form-control" id="esm-dash-help-subject" name="help_subject" type="text" required maxlength="190" value="<?php echo esc_attr( $value( 'subject' ) ); ?>" placeholder="<?php esc_attr_e( 'How can we help?', 'ecommerce-saas-manager' ); ?>">
+							</div>
+							<div class="col-12">
+								<label class="form-label" for="esm-dash-help-message"><?php esc_html_e( 'Message *', 'ecommerce-saas-manager' ); ?></label>
+								<textarea class="form-control" id="esm-dash-help-message" name="help_message" rows="7" required maxlength="5000" placeholder="<?php esc_attr_e( 'Write your question or problem in detail…', 'ecommerce-saas-manager' ); ?>"><?php echo esc_textarea( $value( 'message' ) ); ?></textarea>
+							</div>
+						</div>
+						<div class="text-end mt-3">
+							<button type="submit" class="btn btn-primary esm-dash-btn-primary"><?php esc_html_e( 'Send Request', 'ecommerce-saas-manager' ); ?></button>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Help & Support > My Requests: own requests, status tabs,
+	 * search and pagination (10 per page).
+	 *
+	 * @param HelpRequests $help   Help requests service.
+	 * @param WP_User      $user   Signed-in owner.
+	 * @param array        $counts Counts per status.
+	 */
+	private function render_help_requests( $help, $user, $counts ) {
+		$status = HelpRequests::sanitize_tab( isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : 'all' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab.
+		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search.
+		$paged  = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only pagination.
+		$result = $help->requests_for_user( (int) $user->ID, $status, $search, $paged );
+		$labels = array_merge( array( 'all' => __( 'All Requests', 'ecommerce-saas-manager' ) ), HelpRequests::statuses() );
+		$badges = array( 'new' => 'failed', 'in-progress' => 'pending', 'resolved' => 'active' );
+		$base   = array( 'tab' => 'requests' );
+		?>
+		<div class="card esm-dash-card">
+			<nav class="esm-dash-help-tabs" aria-label="<?php esc_attr_e( 'Request status', 'ecommerce-saas-manager' ); ?>">
+				<?php foreach ( $labels as $key => $label ) : ?>
+					<a class="esm-dash-help-tab<?php echo $key === $status ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( 'help', array_merge( $base, array( 'status' => $key ) ) ) ); ?>"><?php echo esc_html( $label ); ?> (<?php echo esc_html( number_format_i18n( $counts[ $key ] ) ); ?>)</a>
+				<?php endforeach; ?>
+			</nav>
+			<form method="get" class="d-flex flex-wrap gap-2 mb-3">
+				<input type="hidden" name="section" value="help">
+				<input type="hidden" name="tab" value="requests">
+				<input type="hidden" name="status" value="<?php echo esc_attr( $status ); ?>">
+				<input class="form-control" style="max-width:340px;" type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search subject, message, website…', 'ecommerce-saas-manager' ); ?>">
+				<button type="submit" class="btn btn-outline-secondary esm-dash-btn-ghost"><?php esc_html_e( 'Search', 'ecommerce-saas-manager' ); ?></button>
+				<?php if ( '' !== $search ) : ?>
+					<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( $this->section_url( 'help', array_merge( $base, array( 'status' => $status ) ) ) ); ?>"><?php esc_html_e( 'Clear', 'ecommerce-saas-manager' ); ?></a>
+				<?php endif; ?>
+			</form>
+			<?php if ( empty( $result['rows'] ) ) : ?>
+				<p class="esm-dash-muted mb-0"><?php esc_html_e( 'No help requests found. Send your first request from the Contact Form tab.', 'ecommerce-saas-manager' ); ?></p>
+			<?php else : ?>
+				<div class="table-responsive">
+					<table class="table esm-dash-table align-middle mb-0">
+						<thead><tr>
+							<th><?php esc_html_e( 'Request', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Category', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Status', 'ecommerce-saas-manager' ); ?></th>
+							<th><?php esc_html_e( 'Date', 'ecommerce-saas-manager' ); ?></th>
+						</tr></thead>
+						<tbody>
+						<?php foreach ( $result['rows'] as $row ) : ?>
+							<?php $row_status = HelpRequests::sanitize_status( $row->status ); ?>
+							<tr>
+								<td>
+									<strong>#<?php echo esc_html( $row->id ); ?> <?php echo esc_html( $row->subject ); ?></strong>
+									<details class="mt-1"><summary><?php esc_html_e( 'View message', 'ecommerce-saas-manager' ); ?></summary>
+										<div style="white-space:pre-wrap;" class="mt-2"><?php echo esc_html( $row->message ); ?></div>
+										<?php if ( ! empty( $row->admin_note ) ) : ?><p class="mt-2 mb-0"><strong><?php esc_html_e( 'Support note:', 'ecommerce-saas-manager' ); ?></strong><br><?php echo esc_html( $row->admin_note ); ?></p><?php endif; ?>
+									</details>
+								</td>
+								<td><?php echo esc_html( $row->store_name ); ?></td>
+								<td><?php echo esc_html( isset( HelpRequests::categories()[ $row->category ] ) ? HelpRequests::categories()[ $row->category ] : $row->category ); ?></td>
+								<td><span class="badge esm-dash-badge esm-dash-badge-<?php echo esc_attr( $badges[ $row_status ] ); ?>"><?php echo esc_html( HelpRequests::statuses()[ $row_status ] ); ?></span></td>
+								<td class="text-nowrap"><?php echo esc_html( $this->format_date( $row->created_at ) ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+				<?php
+				$from      = ( $result['page'] - 1 ) * 10 + 1;
+				$to        = min( $result['total'], $result['page'] * 10 );
+				$page_args = array_merge( $base, array( 'status' => $status ) );
+				if ( '' !== $search ) {
+					$page_args['s'] = $search;
+				}
+				?>
+				<div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+					<span class="esm-dash-muted"><?php echo esc_html( sprintf( /* translators: 1: from, 2: to, 3: total. */ __( 'Showing %1$s–%2$s of %3$s requests', 'ecommerce-saas-manager' ), number_format_i18n( $from ), number_format_i18n( $to ), number_format_i18n( $result['total'] ) ) ); ?></span>
+					<?php if ( $result['page'] > 1 ) : ?>
+						<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost ms-auto" href="<?php echo esc_url( $this->section_url( 'help', array_merge( $page_args, array( 'paged' => $result['page'] - 1 ) ) ) ); ?>">&lsaquo; <?php esc_html_e( 'Previous', 'ecommerce-saas-manager' ); ?></a>
+					<?php endif; ?>
+					<?php if ( $result['page'] < $result['pages'] ) : ?>
+						<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost<?php echo $result['page'] > 1 ? '' : ' ms-auto'; ?>" href="<?php echo esc_url( $this->section_url( 'help', array_merge( $page_args, array( 'paged' => $result['page'] + 1 ) ) ) ); ?>"><?php esc_html_e( 'Next', 'ecommerce-saas-manager' ); ?> &rsaquo;</a>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
 	private function render_settings( $data ) {
 		$sub = isset( $_GET['sub'] ) ? sanitize_key( wp_unslash( $_GET['sub'] ) ) : 'profile'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
 		if ( ! isset( $this->settings_subs()[ $sub ] ) ) {
@@ -1768,6 +1964,8 @@ class OwnerDashboardShortcode {
 			'current_password'      => array( 'danger', __( 'Your current password is incorrect.', 'ecommerce-saas-manager' ) ),
 			'password_mismatch'     => array( 'danger', __( 'The new passwords do not match.', 'ecommerce-saas-manager' ) ),
 			'password_weak'         => array( 'danger', __( 'Password must be at least 8 characters, with a letter and a number.', 'ecommerce-saas-manager' ) ),
+			'help_sent'             => array( 'success', __( 'Thank you! Your help request was sent. We will reply to your email soon.', 'ecommerce-saas-manager' ) ),
+			'help_error'            => array( 'danger', __( 'Your request could not be sent. Please check the form and try again.', 'ecommerce-saas-manager' ) ),
 		);
 		if ( isset( $notices[ $notice ] ) ) {
 			?>
@@ -2182,6 +2380,39 @@ class OwnerDashboardShortcode {
 					array( 'esm_notice' => ( $result && ! is_wp_error( $result ) ) ? 'website_restored' : 'website_restore_failed' )
 				)
 			);
+			exit;
+		}
+		if ( 'help_support' === $action ) {
+			check_admin_referer( 'esm_dashboard_help' );
+			$user     = wp_get_current_user();
+			$old_key  = 'esm_help_old_dashboard_' . (int) $user->ID;
+			$store_id = isset( $_POST['help_store_id'] ) ? absint( wp_unslash( $_POST['help_store_id'] ) ) : 0;
+			$store    = null;
+			if ( $store_id > 0 ) {
+				$store = $this->provisioning->repository()->get_store( $store_id );
+				if ( ! $store || (int) $store->owner_id !== (int) $user->ID ) {
+					$store = null;
+					$store_id = 0;
+				}
+			}
+			$data = array(
+				'name'     => isset( $_POST['help_name'] ) ? sanitize_text_field( wp_unslash( $_POST['help_name'] ) ) : '',
+				'email'    => isset( $_POST['help_email'] ) ? sanitize_email( wp_unslash( $_POST['help_email'] ) ) : '',
+				'phone'    => isset( $_POST['help_phone'] ) ? sanitize_text_field( wp_unslash( $_POST['help_phone'] ) ) : '',
+				'category' => isset( $_POST['help_category'] ) ? sanitize_key( wp_unslash( $_POST['help_category'] ) ) : 'general',
+				'subject'  => isset( $_POST['help_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['help_subject'] ) ) : '',
+				'message'  => isset( $_POST['help_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['help_message'] ) ) : '',
+			);
+			$result = ! empty( $_POST['help_website'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- honeypot presence only.
+				? new \WP_Error( 'esm_help_spam' )
+				: ( new HelpRequests() )->submit_owner_request( $user, $data, $store );
+			if ( is_wp_error( $result ) ) {
+				set_transient( $old_key, array_merge( $data, array( 'store_id' => $store_id ) ), 5 * MINUTE_IN_SECONDS );
+				wp_safe_redirect( $this->section_url( 'help', array( 'tab' => 'contact', 'esm_notice' => 'help_error' ) ) );
+				exit;
+			}
+			delete_transient( $old_key );
+			wp_safe_redirect( $this->section_url( 'help', array( 'tab' => 'requests', 'esm_notice' => 'help_sent' ) ) );
 			exit;
 		}
 		if ( ! in_array( $action, array( 'profile', 'password', 'notifications' ), true ) ) {

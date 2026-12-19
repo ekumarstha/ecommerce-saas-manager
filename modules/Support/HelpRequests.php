@@ -11,7 +11,9 @@
  * Network Admin > System Manager > Help Requests shows every
  * store request for the super admin with All / New /
  * In Progress / Resolved tabs, search and pagination, and
- * status updates.
+ * status updates. The owner dashboard Help & Support section
+ * (v1.20.225) reuses the same table/form for the signed-in
+ * owner, scoped to their own user_id.
  *
  * @package EcommerceSaasManager\Modules\Support
  */
@@ -180,9 +182,11 @@ class HelpRequests {
 	 * @param string $search  Search text.
 	 * @param int    $page    Requested page.
 	 * @param int    $blog_id Limit to one store (0 = all stores).
+	 * @param int    $user_id Limit to one owner (0 = all owners).
+	 * @param int    $per_page Rows per page.
 	 * @return array{rows:array,total:int,page:int,pages:int}
 	 */
-	private function query_requests( $tab, $search, $page, $blog_id = 0 ) {
+	private function query_requests( $tab, $search, $page, $blog_id = 0, $user_id = 0, $per_page = self::PER_PAGE ) {
 		global $wpdb;
 		self::ensure_table();
 		$table = self::table_name();
@@ -196,6 +200,10 @@ class HelpRequests {
 			$where[] = 'blog_id = %d';
 			$args[]  = $blog_id;
 		}
+		if ( $user_id > 0 ) {
+			$where[] = 'user_id = %d';
+			$args[]  = $user_id;
+		}
 		if ( '' !== $search ) {
 			$like    = '%' . $wpdb->esc_like( $search ) . '%';
 			$where[] = '(store_name LIKE %s OR name LIKE %s OR email LIKE %s OR subject LIKE %s OR message LIKE %s)';
@@ -204,7 +212,7 @@ class HelpRequests {
 		$where_sql = implode( ' AND ', $where );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, internal name/where.
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}", $args ) );
-		$p     = self::pagination( $total, $page );
+		$p     = self::pagination( $total, $page, $per_page );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, internal name/where.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d", array_merge( $args, array( $p['per_page'], $p['offset'] ) ) ) );
 		return array(
@@ -219,16 +227,28 @@ class HelpRequests {
 	 * Request counts per status (optionally one store).
 	 *
 	 * @param int $blog_id Limit to one store (0 = all stores).
+	 * @param int $user_id Limit to one owner (0 = all owners).
 	 * @return array<string,int> all + each status.
 	 */
-	private function counts( $blog_id = 0 ) {
+	private function counts( $blog_id = 0, $user_id = 0 ) {
 		global $wpdb;
 		self::ensure_table();
 		$table  = self::table_name();
 		$counts = array( 'all' => 0, 'new' => 0, 'in-progress' => 0, 'resolved' => 0 );
-		if ( $blog_id > 0 ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, internal name.
-			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT status, COUNT(*) AS total FROM {$table} WHERE blog_id = %d GROUP BY status", $blog_id ) );
+		if ( $blog_id > 0 || $user_id > 0 ) {
+			$where = array();
+			$args  = array();
+			if ( $blog_id > 0 ) {
+				$where[] = 'blog_id = %d';
+				$args[]  = $blog_id;
+			}
+			if ( $user_id > 0 ) {
+				$where[] = 'user_id = %d';
+				$args[]  = $user_id;
+			}
+			$where_sql = implode( ' AND ', $where );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, internal name/where.
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT status, COUNT(*) AS total FROM {$table} WHERE {$where_sql} GROUP BY status", $args ) );
 		} else {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table, internal name.
 			$rows = $wpdb->get_results( "SELECT status, COUNT(*) AS total FROM {$table} GROUP BY status" );
@@ -239,6 +259,100 @@ class HelpRequests {
 			$counts['all']     += (int) $row->total;
 		}
 		return $counts;
+	}
+
+	/* ---------------------------------------------------------------
+	 * Owner dashboard: Help & Support (same table, own requests)
+	 * ------------------------------------------------------------- */
+
+	/**
+	 * One owner's requests (dashboard My Requests tab).
+	 *
+	 * @param int    $user_id Owner user ID.
+	 * @param string $tab     all|new|in-progress|resolved.
+	 * @param string $search  Search text.
+	 * @param int    $page    Requested page.
+	 * @return array{rows:array,total:int,page:int,pages:int}
+	 */
+	public function requests_for_user( $user_id, $tab, $search, $page ) {
+		return $this->query_requests( self::sanitize_tab( $tab ), (string) $search, (int) $page, 0, (int) $user_id, 10 );
+	}
+
+	/**
+	 * One owner's request counts per status.
+	 *
+	 * @param int $user_id Owner user ID.
+	 * @return array<string,int>
+	 */
+	public function counts_for_user( $user_id ) {
+		return $this->counts( 0, (int) $user_id );
+	}
+
+	/**
+	 * Save a help request sent from the owner dashboard.
+	 * Ownership of the optional store is checked by the caller;
+	 * $store is null for a general (no-website) request.
+	 *
+	 * @param WP_User     $user  Signed-in owner.
+	 * @param array       $data  Raw form data (name/email/phone/category/subject/message/website honeypot).
+	 * @param object|null $store Owned store row or null.
+	 * @return int|WP_Error Request ID or error.
+	 */
+	public function submit_owner_request( $user, $data, $store = null ) {
+		$data = array(
+			'name'     => mb_substr( sanitize_text_field( isset( $data['name'] ) ? $data['name'] : '' ), 0, 120 ),
+			'email'    => sanitize_email( isset( $data['email'] ) ? $data['email'] : '' ),
+			'phone'    => mb_substr( sanitize_text_field( isset( $data['phone'] ) ? $data['phone'] : '' ), 0, 40 ),
+			'category' => sanitize_key( isset( $data['category'] ) ? $data['category'] : 'general' ),
+			'subject'  => mb_substr( sanitize_text_field( isset( $data['subject'] ) ? $data['subject'] : '' ), 0, 190 ),
+			'message'  => mb_substr( sanitize_textarea_field( isset( $data['message'] ) ? $data['message'] : '' ), 0, 5000 ),
+		);
+		if ( ! isset( self::categories()[ $data['category'] ] ) ) {
+			$data['category'] = 'general';
+		}
+		if ( '' === $data['name'] || '' === $data['subject'] || '' === $data['message'] ) {
+			return new \WP_Error( 'esm_help_incomplete', __( 'Please fill your name, subject and message.', 'ecommerce-saas-manager' ) );
+		}
+		if ( ! is_email( $data['email'] ) ) {
+			return new \WP_Error( 'esm_help_email', __( 'Please enter a real email address so we can reply.', 'ecommerce-saas-manager' ) );
+		}
+		$rate_key = 'esm_help_rate_dashboard_' . (int) $user->ID;
+		$sent     = (int) get_transient( $rate_key );
+		if ( $sent >= 10 ) {
+			return new \WP_Error( 'esm_help_rate', __( 'You sent many requests in a short time. Please wait a little and try again.', 'ecommerce-saas-manager' ) );
+		}
+		$blog_id    = $store && ! empty( $store->blog_id ) ? (int) $store->blog_id : 0;
+		$store_name = $store && ! empty( $store->name ) ? (string) $store->name : __( 'General (no website selected)', 'ecommerce-saas-manager' );
+		$store_url  = $blog_id > 0 ? get_blog_option( $blog_id, 'siteurl' ) : home_url( '/' );
+		global $wpdb;
+		self::ensure_table();
+		$now = current_time( 'mysql' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom table.
+		$wpdb->insert(
+			self::table_name(),
+			array(
+				'blog_id'    => $blog_id,
+				'store_name' => $store_name,
+				'store_url'  => $store_url ? $store_url : home_url( '/' ),
+				'user_id'    => (int) $user->ID,
+				'name'       => $data['name'],
+				'email'      => $data['email'],
+				'phone'      => $data['phone'],
+				'category'   => $data['category'],
+				'subject'    => $data['subject'],
+				'message'    => $data['message'],
+				'status'     => 'new',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$request_id = (int) $wpdb->insert_id;
+		if ( $request_id <= 0 ) {
+			return new \WP_Error( 'esm_help_failed', __( 'Your request could not be sent. Please try again.', 'ecommerce-saas-manager' ) );
+		}
+		set_transient( $rate_key, $sent + 1, HOUR_IN_SECONDS );
+		$this->notify_support( $request_id, $data, $user, $store_name, $store_url ? $store_url : home_url( '/' ) );
+		return $request_id;
 	}
 
 	/* ---------------------------------------------------------------
@@ -350,8 +464,10 @@ class HelpRequests {
 	 * @param int     $request_id Saved request ID.
 	 * @param array   $data       Form data.
 	 * @param WP_User $user       Sender account.
+	 * @param string  $store_name Store name (dashboard sends; default current blog).
+	 * @param string  $store_url  Store URL (dashboard sends; default current blog).
 	 */
-	private function notify_support( $request_id, $data, $user ) {
+	private function notify_support( $request_id, $data, $user, $store_name = '', $store_url = '' ) {
 		$to = apply_filters( 'esm_help_request_recipient', 'info@shopeyai.com' );
 		if ( ! is_email( $to ) ) {
 			$to = get_site_option( 'admin_email' );
@@ -360,8 +476,8 @@ class HelpRequests {
 		$body     = sprintf(
 			"New help request #%d\n\nStore: %s\nStore URL: %s\nName: %s\nEmail: %s\nPhone: %s\nCategory: %s\nSubject: %s\n\nMessage:\n%s\n\nOpen in Network Admin:\n%s\n",
 			$request_id,
-			get_bloginfo( 'name' ),
-			home_url( '/' ),
+			'' !== $store_name ? $store_name : get_bloginfo( 'name' ),
+			'' !== $store_url ? $store_url : home_url( '/' ),
 			$data['name'],
 			$data['email'],
 			'' !== $data['phone'] ? $data['phone'] : '-',

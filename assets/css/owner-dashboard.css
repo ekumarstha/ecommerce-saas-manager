@@ -507,3 +507,12 @@ body.esm-dash-no-scroll { overflow: hidden; }
 .esm-domain-panel.is-active{display:block}
 }
 @media(max-width:767.98px){.esm-domain-actions .btn{flex:1 1 auto}.esm-domain-tab{font-size:13px;padding:9px 6px}}
+
+/* Help & Support section (v1.20.225): tabs + info card. */
+.esm-dash-help-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.esm-dash-help-tab { padding: 8px 16px; border: 1px solid var(--esm-border); border-radius: 999px; background: #fff; color: var(--esm-muted); font-weight: 600; text-decoration: none; }
+.esm-dash-help-tab:hover { background: #e8f1fe; color: #0653c7; }
+.esm-dash-help-tab.is-active { background: #0866f5; border-color: #0866f5; color: #fff; }
+.esm-dash .card.esm-dash-card.esm-dash-help-info { background: linear-gradient(160deg, #09285d, #0866f5); color: #fff; border: 0; height: 100%; }
+.esm-dash-help-info h3, .esm-dash-help-info a { color: #fff; }
+.esm-dash-help-info a { font-weight: 600; }
