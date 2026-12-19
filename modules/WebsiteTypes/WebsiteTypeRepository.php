@@ -372,6 +372,21 @@ class WebsiteTypeRepository {
 	}
 
 	/**
+	 * Delete one template registry row by slug, with its plan
+	 * allowance rows (retired templates, e.g. the restaurant
+	 * templates removed 2026-12-18).
+	 *
+	 * @param string $slug Template slug.
+	 * @return bool
+	 */
+	public function delete_template_by_slug( $slug ) {
+		global $wpdb;
+		$slug = sanitize_title( $slug );
+		$wpdb->delete( $this->table( 'plan_templates' ), array( 'template_slug' => $slug ), array( '%s' ) );
+		return false !== $wpdb->delete( $this->table( 'templates' ), array( 'slug' => $slug ), array( '%s' ) );
+	}
+
+	/**
 	 * Add a free template to every plan that has a restricted
 	 * template allowance list (unrestricted plans need no row).
 	 *

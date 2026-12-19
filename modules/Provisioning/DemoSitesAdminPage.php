@@ -94,11 +94,6 @@ class DemoSitesAdminPage {
 			'general-modern'         => array( 'stylewear', 'stylewear' ),
 			'general-classic'        => array( 'classic', 'classic' ),
 			'general-bold'           => array( 'bold', 'tile' ),
-			'restaurant-modern'      => array( 'restaurant', 'menu' ),
-			'restaurant-traditional' => array( 'elegant', 'overlay' ),
-			'indian-restaurant'      => array( 'restaurant', 'circle' ),
-			'pizza-restaurant'       => array( 'restaurant', 'pill' ),
-			'restaurant-elegant'     => array( 'elegant', 'editorial' ),
 			'fashion-modern'         => array( 'fashion', 'overlay' ),
 			'fashion-luxury'         => array( 'luxury', 'editorial' ),
 			'fashion-minimal'        => array( 'minimal', 'minimal' ),
@@ -114,6 +109,108 @@ class DemoSitesAdminPage {
 	}
 
 	/**
+	 * Ensure a demo homepage carries the template's FAQ and contact
+	 * form sections with their assigned Gutenberg block-style
+	 * variants (is-style-faq-* / is-style-contact-*), taken from the
+	 * template's bundled homepage pattern (pure; the pattern is the
+	 * single source of truth, so demos and new stores agree).
+	 *
+	 * Existing FAQ/contact blocks keep their content and section
+	 * classes; only their is-style-* variant is aligned. A missing
+	 * block is inserted from the pattern (FAQ before contact /
+	 * testimonials / newsletter, contact right after FAQ).
+	 *
+	 * @param string $content Homepage post content.
+	 * @param string $pattern Bundled patterns/homepage.html markup.
+	 * @return string Updated content.
+	 */
+	public static function ensure_homepage_sections( $content, $pattern ) {
+		$content = (string) $content;
+		foreach ( array( 'faq', 'contact-form' ) as $block ) {
+			$canonical = self::pattern_block( $pattern, $block );
+			if ( '' === $canonical ) {
+				continue;
+			}
+			$existing = self::pattern_block( $content, $block );
+			if ( '' !== $existing ) {
+				$style = '';
+				if ( preg_match( '/"className"\s*:\s*"[^"]*\b(is-style-[a-z0-9-]+)/', $canonical, $m ) ) {
+					$style = $m[1];
+				}
+				if ( '' === $style ) {
+					continue;
+				}
+				$aligned = preg_replace_callback(
+					'/("className"\s*:\s*")([^"]*)(")/',
+					static function ( $m ) use ( $style ) {
+						$classes = array_filter(
+							explode( ' ', $m[2] ),
+							static function ( $class ) {
+								return 0 !== strpos( $class, 'is-style-' );
+							}
+						);
+						$classes[] = $style;
+						return $m[1] . implode( ' ', $classes ) . $m[3];
+					},
+					$existing,
+					1
+				);
+				if ( null === $aligned ) {
+					continue;
+				}
+				if ( $aligned === $existing && false === strpos( $existing, '"className"' ) ) {
+					$aligned = false !== strpos( $existing, '{' )
+						? substr( $existing, 0, -strlen( '} /-->' ) ) . ',"className":"' . $style . '"} /-->'
+						: '<!-- wp:saas/' . $block . ' {"className":"' . $style . '"} /-->';
+				}
+				$pos = strpos( $content, $existing );
+				if ( false !== $pos ) {
+					$content = substr( $content, 0, $pos ) . $aligned
+						. substr( $content, $pos + strlen( $existing ) );
+				}
+				continue;
+			}
+			// Missing block: insert the canonical pattern block.
+			if ( 'contact-form' === $block ) {
+				$faq = self::pattern_block( $content, 'faq' );
+				if ( '' !== $faq ) {
+					$pos = strpos( $content, $faq );
+					if ( false !== $pos ) {
+						$end     = $pos + strlen( $faq );
+						$content = substr( $content, 0, $end ) . "\n\n" . $canonical
+							. substr( $content, $end );
+						continue;
+					}
+				}
+			}
+			if ( preg_match( '/<!-- wp:saas\/(contact-form|testimonials|newsletter)\b/', $content, $m, PREG_OFFSET_CAPTURE ) ) {
+				$content = substr( $content, 0, $m[0][1] ) . $canonical . "\n\n"
+					. substr( $content, $m[0][1] );
+			} else {
+				$content = rtrim( $content ) . "\n\n" . $canonical . "\n";
+			}
+		}
+		return $content;
+	}
+
+	/**
+	 * First serialized saas block of a name in markup ('' when none).
+	 *
+	 * @param string $markup Block markup.
+	 * @param string $block Block name without the saas/ prefix.
+	 * @return string
+	 */
+	private static function pattern_block( $markup, $block ) {
+		if ( preg_match( '/<!-- wp:saas\/' . preg_quote( $block, '/' ) . ' \{.*?\} \/-->/s', (string) $markup, $m ) ) {
+			return $m[0];
+		}
+		if ( preg_match( '/<!-- wp:saas\/' . preg_quote( $block, '/' ) . ' \/-->/', (string) $markup, $m ) ) {
+			return $m[0];
+		}
+		return '';
+	}
+
+	/**
 	 * Onboarding website-type slug for a registry website_type (pure).
 	 *
 	 * @param string $website_type Registry website_type value.
@@ -122,7 +219,6 @@ class DemoSitesAdminPage {
 	public static function type_slug_for( $website_type ) {
 		$map = array(
 			'general'    => 'general-ecommerce',
-			'restaurant' => 'restaurant',
 			'fashion'    => 'fashion',
 			'grocery'    => 'grocery',
 			'digital'    => 'digital-products',
@@ -224,7 +320,6 @@ class DemoSitesAdminPage {
 		$domain  = $network && ! empty( $network->domain ) ? $network->domain : 'shopeyai.com';
 		$labels  = array(
 			'general'    => 'General Store',
-			'restaurant' => 'Restaurant',
 			'fashion'    => 'Fashion',
 			'grocery'    => 'Grocery',
 			'digital'    => 'Digital Products',
@@ -556,7 +651,10 @@ class DemoSitesAdminPage {
 	 * Apply this template's product/category block styles to the
 	 * demo homepage (existing demos keep stored block attrs, so a
 	 * pattern change alone never reaches them). Inserts a category
-	 * grid when the homepage has none. Demo site context.
+	 * grid when the homepage has none, and ensures the FAQ +
+	 * contact form sections exist with their assigned block-style
+	 * variants (from the bundled homepage pattern). Demo site
+	 * context.
 	 *
 	 * @param array $definition Demo definition.
 	 */
@@ -592,6 +690,10 @@ class DemoSitesAdminPage {
 			} else {
 				$updated .= $block;
 			}
+		}
+		$pattern = TemplatePackage::package_text( $definition['template_slug'], 'patterns/homepage.html' );
+		if ( null !== $pattern && '' !== trim( $pattern ) ) {
+			$updated = self::ensure_homepage_sections( $updated, $pattern );
 		}
 		if ( $updated !== $content ) {
 			wp_update_post( array( 'ID' => $front, 'post_content' => wp_slash( $updated ) ) );

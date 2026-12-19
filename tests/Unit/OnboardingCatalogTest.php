@@ -17,15 +17,24 @@ use PHPUnit\Framework\TestCase;
 class OnboardingCatalogTest extends TestCase {
 
 	/**
-	 * Twenty default website types with unique slugs.
+	 * Fifteen default website types with unique slugs (Bakery,
+	 * Restaurant, Custom Business, Service Business and Wholesale
+	 * removed 2026-12-18).
 	 */
-	public function test_twenty_website_types() {
+	public function test_fifteen_website_types() {
 		$types = WebsiteTypeCatalog::website_types();
-		$this->assertCount( 20, $types );
+		$this->assertCount( 15, $types );
+		$this->assertSame(
+			array( 'general-ecommerce', 'grocery', 'fashion', 'electronics', 'beauty', 'jewelry', 'furniture', 'digital-products', 'pet-supplies', 'health-wellness', 'sports-fitness', 'gift', 'home-garden', 'book', 'auto-parts' ),
+			array_column( $types, 'slug' )
+		);
 		$slugs = array_column( $types, 'slug' );
 		$this->assertSame( $slugs, array_values( array_unique( $slugs ) ) );
-		foreach ( array( 'general-ecommerce', 'restaurant', 'grocery', 'fashion', 'digital-products' ) as $slug ) {
+		foreach ( array( 'general-ecommerce', 'grocery', 'fashion', 'digital-products' ) as $slug ) {
 			$this->assertContains( $slug, $slugs );
+		}
+		foreach ( array( 'bakery', 'restaurant', 'custom-business', 'service-business', 'wholesale' ) as $slug ) {
+			$this->assertNotContains( $slug, $slugs );
 		}
 	}
 
@@ -34,9 +43,11 @@ class OnboardingCatalogTest extends TestCase {
 	 */
 	public function test_seeded_categories() {
 		$categories = WebsiteTypeCatalog::categories();
-		$this->assertContains( 'Indian Restaurant', $categories['restaurant'] );
-		$this->assertContains( 'Nepali Restaurant', $categories['restaurant'] );
-		$this->assertContains( 'Pizza Restaurant', $categories['restaurant'] );
+		$this->assertArrayNotHasKey( 'restaurant', $categories );
+		$this->assertArrayNotHasKey( 'bakery', $categories );
+		$this->assertArrayNotHasKey( 'custom-business', $categories );
+		$this->assertArrayNotHasKey( 'service-business', $categories );
+		$this->assertArrayNotHasKey( 'wholesale', $categories );
 		$this->assertContains( "Women's Clothing", $categories['fashion'] );
 		$this->assertContains( 'Organic Grocery', $categories['grocery'] );
 		$this->assertContains( 'Mobile Phones', $categories['electronics'] );

@@ -406,26 +406,17 @@ class WebsiteProvisioningService {
 	/**
 	 * Default bundled template for a website type/category (pure).
 	 *
-	 * Category templates win over type templates (pizza and Indian
-	 * restaurant categories get their own designs); unknown types
-	 * fall back to the general storefront.
+	 * Unknown or removed types (restaurant, bakery, custom business,
+	 * service business, wholesale; removed 2026-12-18) fall back to
+	 * the general storefront
+	 * so existing stores on those types never break.
 	 *
 	 * @param string $type_slug Website type slug.
 	 * @param string $category_slug Business category slug.
 	 * @return string Template slug.
 	 */
-	public static function default_template_for( $type_slug, $category_slug = '' ) {
-		$category_slug = strtolower( (string) $category_slug );
-		if ( false !== strpos( $category_slug, 'pizza' ) ) {
-			return 'pizza-restaurant';
-		}
-		if ( false !== strpos( $category_slug, 'indian' ) || false !== strpos( $category_slug, 'nepali' ) ) {
-			return 'indian-restaurant';
-		}
+	public static function default_template_for( $type_slug, $category_slug = '' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- kept for caller compatibility.
 		switch ( strtolower( (string) $type_slug ) ) {
-			case 'restaurant':
-			case 'bakery':
-				return 'restaurant-modern';
 			case 'fashion':
 			case 'jewelry':
 				return 'fashion-modern';

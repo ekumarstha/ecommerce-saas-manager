@@ -57,15 +57,14 @@ What v1.5.0 adds:
   the owner site administrator, record plan restrictions, set
   noindex preview state, run health checks, mark preview-ready and
   fire notification hooks.
-- **Bundled templates** (`templates/`) — copies of the ten template
-  packages (general-modern, general-classic, restaurant-modern,
-  restaurant-traditional, indian-restaurant, pizza-restaurant,
-  fashion-modern, fashion-luxury, grocery-modern, digital-modern),
-  six sample datasets and `registry.json`, so provisioning needs no
+- **Bundled templates** (`templates/`) — copies of the eleven
+  template packages (general x3, fashion x3, grocery x2, digital x2,
+  sports; the five restaurant templates were removed 2026-12-18),
+  five sample datasets and `registry.json`, so provisioning needs no
   external fetches. **The `saas-templates` repository is the source
   of truth — re-sync these bundled copies whenever a package changes
-  there.** When no template is chosen, the category template
-  auto-applies (pizza/Indian categories get their own designs).
+  there.** When no template is chosen, the website-type template
+  auto-applies; removed/unknown types fall back to general-modern.
 - **Preview/publish** — preview = coming-soon + noindex + public
   checkout blocked (owner/admin/signed-link can view); publish runs
   the section 58 checklist (catalog-only waivers supported) and
@@ -190,16 +189,16 @@ What v1.3.0 adds:
   `saas_onboarding_rules`, `saas_onboarding_sessions`,
   `saas_onboarding_answers`, `saas_templates` (registry),
   `saas_plan_templates`, `saas_plan_blocks`.
-- **Website Types module** (`modules/WebsiteTypes/`) — the 20 default
-  website types and the seeded Restaurant/Fashion/Grocery/Electronics
+- **Website Types module** (`modules/WebsiteTypes/`) — the 15 default
+  website types and the seeded Fashion/Grocery/Electronics
   business categories (with determination defaults: template category,
   sample dataset, homepage sections, navigation, colors, card style,
   recommended plugins/payments/shipping), CRUD admin pages, idempotent
   seeding that never overwrites admin edits, and the template registry
-  (general-modern, restaurant-modern, fashion-modern).
+  (general-modern, fashion-modern, sports-modern).
 - **Onboarding module** (`modules/Onboarding/`) — dynamic question engine:
   26 field types, question groups, type/category/subcategory scoping,
-  conditional show/hide rules (e.g. restaurant hours, digital-store
+  conditional show/hide rules (e.g. digital-store
   download limits with shipping hidden, flat-rate/free-shipping fields,
   Stripe/PayPal/Square choices), WooCommerce/WordPress/custom field
   mapping, default answers, wizard settings, and a seeded default

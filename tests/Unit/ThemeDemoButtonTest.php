@@ -28,9 +28,9 @@ class ThemeDemoButtonTest extends TestCase {
 				'demo_url'   => 'https://generalbold.shopeyai.com/',
 			),
 			array(
-				'theme_slug' => 'shopeyai-restaurant-modern',
-				'type'       => 'restaurant',
-				'demo_url'   => 'https://restaurantmodern.shopeyai.com/',
+				'theme_slug' => 'shopeyai-fashion-luxury',
+				'type'       => 'fashion',
+				'demo_url'   => 'https://fashionluxury.shopeyai.com/',
 			),
 			array(
 				'theme_slug' => 'myecommercey-sports',
@@ -62,7 +62,7 @@ class ThemeDemoButtonTest extends TestCase {
 		$this->assertSame( 'https://sportsmodern.shopeyai.com/', $map['myecommercey-sports']['demo'] );
 		$this->assertSame( 'sports', $map['myecommercey-sports']['category'] );
 		// Catalog fallback when no Theme URI at all.
-		$this->assertSame( 'https://restaurantmodern.shopeyai.com/', $map['shopeyai-restaurant-modern']['demo'] );
+		$this->assertSame( 'https://fashionluxury.shopeyai.com/', $map['shopeyai-fashion-luxury']['demo'] );
 		// Storefront parent never gets a View Template button.
 		$this->assertArrayNotHasKey( 'saas-storefront', $map );
 	}
@@ -77,7 +77,7 @@ class ThemeDemoButtonTest extends TestCase {
 
 	public function test_categories_in_filter_order() {
 		$this->assertSame(
-			array( 'general', 'restaurant', 'fashion', 'grocery', 'digital', 'sports' ),
+			array( 'general', 'fashion', 'grocery', 'digital', 'sports' ),
 			array_keys( ThemeDemoButton::categories() )
 		);
 	}

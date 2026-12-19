@@ -1,5 +1,5 @@
 {
-  "version": "1.6.12",
+  "version": "1.7.0",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -10,7 +10,7 @@
         "general",
         "retail"
       ],
-      "version": "1.4.7",
+      "version": "1.4.8",
       "status": "active",
       "path": "templates/general-modern",
       "plan": {
@@ -18,25 +18,6 @@
         "premium": false
       },
       "description": "Shopeyai Modern General Store template for building an online store with Shopeyai."
-    },
-    {
-      "id": "restaurant-modern",
-      "name": "Shopeyai Modern Restaurant",
-      "website_type": "restaurant",
-      "categories": [
-        "indian",
-        "nepali",
-        "pizza",
-        "general"
-      ],
-      "version": "1.1.9",
-      "status": "active",
-      "path": "templates/restaurant-modern",
-      "plan": {
-        "availability": "free",
-        "premium": false
-      },
-      "description": "Shopeyai Modern Restaurant template for building an online store with Shopeyai."
     },
     {
       "id": "fashion-modern",
@@ -48,7 +29,7 @@
         "accessories",
         "general"
       ],
-      "version": "1.1.9",
+      "version": "1.1.10",
       "status": "active",
       "path": "templates/fashion-modern",
       "plan": {
@@ -66,7 +47,7 @@
         "organic",
         "general"
       ],
-      "version": "1.1.9",
+      "version": "1.1.10",
       "status": "active",
       "path": "templates/grocery-modern",
       "plan": {
@@ -86,7 +67,7 @@
         "software",
         "general"
       ],
-      "version": "1.1.9",
+      "version": "1.1.10",
       "status": "active",
       "path": "templates/digital-modern",
       "plan": {
@@ -103,7 +84,7 @@
         "general",
         "retail"
       ],
-      "version": "1.2.9",
+      "version": "1.2.10",
       "status": "active",
       "path": "templates/general-classic",
       "plan": {
@@ -111,24 +92,6 @@
         "premium": false
       },
       "description": "Shopeyai Classic General Store template for building an online store with Shopeyai."
-    },
-    {
-      "id": "restaurant-traditional",
-      "name": "Shopeyai Traditional Restaurant",
-      "website_type": "restaurant",
-      "categories": [
-        "indian",
-        "nepali",
-        "general"
-      ],
-      "version": "1.1.9",
-      "status": "active",
-      "path": "templates/restaurant-traditional",
-      "plan": {
-        "availability": "free",
-        "premium": false
-      },
-      "description": "Shopeyai Traditional Restaurant template for building an online store with Shopeyai."
     },
     {
       "id": "fashion-luxury",
@@ -140,7 +103,7 @@
         "accessories",
         "general"
       ],
-      "version": "1.1.9",
+      "version": "1.1.10",
       "status": "active",
       "path": "templates/fashion-luxury",
       "plan": {
@@ -150,38 +113,6 @@
       "description": "Shopeyai Luxury Fashion template for building an online store with Shopeyai."
     },
     {
-      "id": "indian-restaurant",
-      "name": "Shopeyai Indian Restaurant",
-      "website_type": "restaurant",
-      "categories": [
-        "indian"
-      ],
-      "version": "1.1.9",
-      "status": "active",
-      "path": "templates/indian-restaurant",
-      "plan": {
-        "availability": "free",
-        "premium": false
-      },
-      "description": "Shopeyai Indian Restaurant template for building an online store with Shopeyai."
-    },
-    {
-      "id": "pizza-restaurant",
-      "name": "Shopeyai Pizza Restaurant",
-      "website_type": "restaurant",
-      "categories": [
-        "pizza"
-      ],
-      "version": "1.1.9",
-      "status": "active",
-      "path": "templates/pizza-restaurant",
-      "plan": {
-        "availability": "free",
-        "premium": false
-      },
-      "description": "Shopeyai Pizza Restaurant template for building an online store with Shopeyai."
-    },
-    {
       "id": "general-bold",
       "name": "Shopeyai Bold General Store",
       "website_type": "general",
@@ -189,7 +120,7 @@
         "general",
         "retail"
       ],
-      "version": "1.0.9",
+      "version": "1.0.10",
       "status": "active",
       "path": "templates/general-bold",
       "plan": {
@@ -197,24 +128,6 @@
         "premium": false
       },
       "description": "Shopeyai Bold General Store template for building an online store with Shopeyai."
-    },
-    {
-      "id": "restaurant-elegant",
-      "name": "Shopeyai Elegant Restaurant",
-      "website_type": "restaurant",
-      "categories": [
-        "indian",
-        "nepali",
-        "general"
-      ],
-      "version": "1.0.9",
-      "status": "active",
-      "path": "templates/restaurant-elegant",
-      "plan": {
-        "availability": "premium",
-        "premium": true
-      },
-      "description": "Shopeyai Elegant Restaurant template for building an online store with Shopeyai."
     },
     {
       "id": "fashion-minimal",
@@ -226,7 +139,7 @@
         "accessories",
         "general"
       ],
-      "version": "1.0.9",
+      "version": "1.0.10",
       "status": "active",
       "path": "templates/fashion-minimal",
       "plan": {
@@ -244,7 +157,7 @@
         "organic",
         "general"
       ],
-      "version": "1.0.9",
+      "version": "1.0.10",
       "status": "active",
       "path": "templates/grocery-fresh",
       "plan": {
@@ -264,7 +177,7 @@
         "software",
         "general"
       ],
-      "version": "1.0.9",
+      "version": "1.0.10",
       "status": "active",
       "path": "templates/digital-creator",
       "plan": {
@@ -287,7 +200,7 @@
         "equipment",
         "general"
       ],
-      "version": "1.0.6",
+      "version": "1.0.7",
       "status": "active",
       "path": "templates/sports-modern",
       "plan": {
@@ -299,18 +212,6 @@
     }
   ],
   "datasets": [
-    {
-      "id": "indian-restaurant",
-      "path": "datasets/indian-restaurant.json",
-      "categories": 8,
-      "products": 18
-    },
-    {
-      "id": "pizza-restaurant",
-      "path": "datasets/pizza-restaurant.json",
-      "categories": 7,
-      "products": 17
-    },
     {
       "id": "fashion-store",
       "path": "datasets/fashion-store.json",

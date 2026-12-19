@@ -165,13 +165,15 @@ class ProvisioningTest extends TestCase {
 	}
 
 	/**
-	 * Category templates auto-apply; type templates are the fallback.
+	 * Type templates auto-apply; removed/unknown types fall back
+	 * to the general template.
 	 */
 	public function test_default_template_for() {
-		$this->assertSame( 'pizza-restaurant', WebsiteProvisioningService::default_template_for( 'restaurant', 'pizza-restaurant' ) );
-		$this->assertSame( 'indian-restaurant', WebsiteProvisioningService::default_template_for( 'restaurant', 'indian-restaurant' ) );
-		$this->assertSame( 'indian-restaurant', WebsiteProvisioningService::default_template_for( 'restaurant', 'nepali-restaurant' ) );
-		$this->assertSame( 'restaurant-modern', WebsiteProvisioningService::default_template_for( 'restaurant', 'mexican-restaurant' ) );
+		$this->assertSame( 'general-modern', WebsiteProvisioningService::default_template_for( 'restaurant', 'pizza-restaurant' ) );
+		$this->assertSame( 'general-modern', WebsiteProvisioningService::default_template_for( 'bakery' ) );
+		$this->assertSame( 'general-modern', WebsiteProvisioningService::default_template_for( 'custom-business' ) );
+		$this->assertSame( 'general-modern', WebsiteProvisioningService::default_template_for( 'service-business' ) );
+		$this->assertSame( 'general-modern', WebsiteProvisioningService::default_template_for( 'wholesale' ) );
 		$this->assertSame( 'fashion-modern', WebsiteProvisioningService::default_template_for( 'fashion' ) );
 		$this->assertSame( 'grocery-modern', WebsiteProvisioningService::default_template_for( 'grocery' ) );
 		$this->assertSame( 'digital-modern', WebsiteProvisioningService::default_template_for( 'digital-products' ) );

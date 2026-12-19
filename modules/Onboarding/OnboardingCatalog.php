@@ -179,7 +179,7 @@ class OnboardingCatalog {
 	 *
 	 * Covers spec section 08 business information plus the wizard
 	 * configuration steps, with the section 07 conditional examples
-	 * (restaurant, digital store, flat-rate/free shipping, Stripe).
+	 * (digital store, flat-rate/free shipping, Stripe).
 	 * Payment secrets are never collected as answers — only connection
 	 * choices/status.
 	 *
@@ -219,16 +219,6 @@ class OnboardingCatalog {
 		$add( self::q( $g, 'tiktok_url', __( 'TikTok URL', 'ecommerce-saas-manager' ), 'text', array( 'custom_mapping' => 'saas_social_tiktok', 'validation' => array( 'format' => 'url' ) ) ) );
 		$add( self::q( $g, 'youtube_url', __( 'YouTube URL', 'ecommerce-saas-manager' ), 'text', array( 'custom_mapping' => 'saas_social_youtube', 'validation' => array( 'format' => 'url' ) ) ) );
 
-		// Restaurant-only questions (spec section 07 example).
-		$restaurant = array( 'website_type_slug' => 'restaurant' );
-		$add( self::q( $g, 'restaurant_hours', __( 'Restaurant hours', 'ecommerce-saas-manager' ), 'business_hours', $restaurant + array( 'custom_mapping' => 'saas_business_hours' ) ) );
-		$add( self::q( $g, 'pickup_available', __( 'Pickup available?', 'ecommerce-saas-manager' ), 'toggle', $restaurant + array( 'default_value' => '1' ) ) );
-		$add( self::q( $g, 'local_delivery_available', __( 'Local delivery available?', 'ecommerce-saas-manager' ), 'toggle', $restaurant ) );
-		$add( self::q( $g, 'delivery_radius', __( 'Delivery radius (miles)', 'ecommerce-saas-manager' ), 'number', $restaurant + array( 'min_value' => 0, 'max_value' => 500, 'conditional_rules' => self::show_if( 'local_delivery_available', 'equals', '1' ) ) ) );
-		$add( self::q( $g, 'minimum_order', __( 'Minimum order amount', 'ecommerce-saas-manager' ), 'currency', $restaurant + array( 'min_value' => 0 ) ) );
-		$add( self::q( $g, 'preparation_time', __( 'Food preparation time (minutes)', 'ecommerce-saas-manager' ), 'number', $restaurant + array( 'min_value' => 0, 'max_value' => 1440 ) ) );
-		$add( self::q( $g, 'dine_in_available', __( 'Dine-in available?', 'ecommerce-saas-manager' ), 'toggle', $restaurant ) );
-		$add( self::q( $g, 'catering_available', __( 'Catering available?', 'ecommerce-saas-manager' ), 'toggle', $restaurant ) );
 
 		// --- Store location / WooCommerce settings (section 09). ---
 		$g = 'store_location';

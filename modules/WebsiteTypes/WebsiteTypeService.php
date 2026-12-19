@@ -318,6 +318,8 @@ class WebsiteTypeService {
 			return false;
 		}
 
+		$this->retire_removed_catalog_rows();
+
 		foreach ( WebsiteTypeCatalog::website_types() as $definition ) {
 			if ( $this->repository->get_type_by_slug( $definition['slug'] ) ) {
 				continue;
@@ -409,6 +411,33 @@ class WebsiteTypeService {
 
 		update_site_option( self::SEEDED_OPTION, ECOMMERCE_SAAS_MANAGER_VERSION );
 		return true;
+	}
+
+	/**
+	 * Retire catalog rows removed from the bundled catalog
+	 * (2026-12-18: the five restaurant templates and the Bakery,
+	 * Restaurant, Custom Business, Service Business and Wholesale
+	 * website types).
+	 *
+	 * Template rows and their plan allowances are deleted so the
+	 * templates page, onboarding picker and plan theme lists no
+	 * longer offer them. Website type rows are only deactivated,
+	 * never deleted: existing stores reference their type row and
+	 * must keep loading (they fall back to the general template /
+	 * Storefront theme). Idempotent.
+	 */
+	private function retire_removed_catalog_rows() {
+		foreach ( array( 'restaurant-modern', 'restaurant-traditional', 'restaurant-elegant', 'indian-restaurant', 'pizza-restaurant' ) as $slug ) {
+			if ( $this->repository->get_template_by_slug( $slug ) ) {
+				$this->repository->delete_template_by_slug( $slug );
+			}
+		}
+		foreach ( array( 'bakery', 'restaurant', 'custom-business', 'service-business', 'wholesale' ) as $slug ) {
+			$type = $this->repository->get_type_by_slug( $slug );
+			if ( $type && 'active' === $type->status ) {
+				$this->repository->update_type( (int) $type->id, array( 'status' => 'inactive' ) );
+			}
+		}
 	}
 
 	/**
@@ -539,7 +568,7 @@ class WebsiteTypeService {
 			}
 			if ( '' !== $category_slug ) {
 				$categories = self::decode_list( $template->categories_json );
-				// Category slugs like "indian-restaurant" match the
+				// Category slugs like "indian-grocery" match the
 				// registry's short category keys ("indian").
 				$matched = false;
 				foreach ( $categories as $category ) {

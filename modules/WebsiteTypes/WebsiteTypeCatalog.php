@@ -33,11 +33,6 @@ class WebsiteTypeCatalog {
 			'general-modern'         => 'shopeyai-general-modern',
 			'general-classic'        => 'shopeyai-general-classic',
 			'general-bold'           => 'shopeyai-general-bold',
-			'restaurant-modern'      => 'shopeyai-restaurant-modern',
-			'restaurant-traditional' => 'shopeyai-restaurant-traditional',
-			'restaurant-elegant'     => 'shopeyai-restaurant-elegant',
-			'indian-restaurant'      => 'shopeyai-indian-restaurant',
-			'pizza-restaurant'       => 'shopeyai-pizza-restaurant',
 			'fashion-modern'         => 'shopeyai-fashion-modern',
 			'fashion-luxury'         => 'shopeyai-fashion-luxury',
 			'fashion-minimal'        => 'shopeyai-fashion-minimal',
@@ -65,14 +60,17 @@ class WebsiteTypeCatalog {
 	}
 
 	/**
-	 * The 20 default website types.
+	 * The 15 default website types (Bakery, Restaurant, Custom
+	 * Business, Service Business and Wholesale were removed
+	 * 2026-12-18; existing stores on those
+	 * types keep their type row, deactivated, and fall back to the
+	 * general template/theme).
 	 *
 	 * @return array[]
 	 */
 	public static function website_types() {
 		$rows = array(
 			array( 'General eCommerce Store', 'general-ecommerce', '🛍️', 'general', 'general-store' ),
-			array( 'Restaurant Website', 'restaurant', '🍽️', 'restaurant', 'indian-restaurant' ),
 			array( 'Grocery Store', 'grocery', '🛒', 'grocery', 'grocery-store' ),
 			array( 'Fashion Store', 'fashion', '👗', 'fashion', 'fashion-store' ),
 			array( 'Electronics Store', 'electronics', '💻', 'electronics', 'electronics-store' ),
@@ -80,9 +78,6 @@ class WebsiteTypeCatalog {
 			array( 'Jewelry Store', 'jewelry', '💎', 'jewelry', 'jewelry-store' ),
 			array( 'Furniture Store', 'furniture', '🛋️', 'furniture', 'furniture-store' ),
 			array( 'Digital Product Store', 'digital-products', '⬇️', 'digital', 'digital-products' ),
-			array( 'Wholesale Store', 'wholesale', '📦', 'wholesale', 'wholesale-store' ),
-			array( 'Service Business', 'service-business', '🧰', 'service', 'service-business' ),
-			array( 'Bakery Store', 'bakery', '🥐', 'bakery', 'bakery-store' ),
 			array( 'Pet Supplies Store', 'pet-supplies', '🐾', 'pets', 'pet-store' ),
 			array( 'Health and Wellness Store', 'health-wellness', '🌿', 'wellness', 'wellness-store' ),
 			array( 'Sports and Fitness Store', 'sports-fitness', '🏋️', 'sports', 'sports-store' ),
@@ -90,13 +85,11 @@ class WebsiteTypeCatalog {
 			array( 'Home and Garden Store', 'home-garden', '🏠', 'home-garden', 'home-garden-store' ),
 			array( 'Book Store', 'book', '📚', 'books', 'book-store' ),
 			array( 'Auto Parts Store', 'auto-parts', '🚗', 'automotive', 'auto-parts-store' ),
-			array( 'Custom Business Website', 'custom-business', '✨', 'custom', 'general-store' ),
 		);
 
 		$types = array();
 		foreach ( $rows as $index => $row ) {
 			$is_digital    = 'digital-products' === $row[1];
-			$is_restaurant = 'restaurant' === $row[1];
 			$types[]       = array(
 				'name'                      => $row[0],
 				'slug'                      => $row[1],
@@ -109,10 +102,10 @@ class WebsiteTypeCatalog {
 				'preview_image'             => '',
 				'product_types'             => $is_digital
 					? array( 'virtual', 'downloadable', 'simple' )
-					: ( $is_restaurant ? array( 'food', 'simple', 'variable' ) : array( 'physical', 'simple', 'variable' ) ),
+					: array( 'physical', 'simple', 'variable' ),
 				'shipping_methods'          => $is_digital
 					? array( 'none' )
-					: ( $is_restaurant ? array( 'local_pickup', 'local_delivery', 'flat_rate' ) : array( 'flat_rate', 'free_shipping', 'local_pickup' ) ),
+					: array( 'flat_rate', 'free_shipping', 'local_pickup' ),
 				'default_homepage_pattern'  => 'homepage-' . $row[3],
 				'default_template_category' => $row[3],
 				'default_sample_dataset'    => $row[4],
@@ -134,7 +127,6 @@ class WebsiteTypeCatalog {
 	public static function categories() {
 		return array(
 			'general-ecommerce' => array( 'General Store', 'Retail Store', 'Online Shop', 'Department Store', 'Convenience Store', 'Variety Store', 'Discount Store', 'Wholesale Retail', 'Pop-up Shop', 'Marketplace Seller', 'Subscription Box', 'Local Store' ),
-			'restaurant' => array( 'Indian Restaurant', 'Nepali Restaurant', 'Chinese Restaurant', 'Pizza Restaurant', 'Mexican Restaurant', 'Thai Restaurant', 'American Restaurant', 'Italian Restaurant', 'Japanese Restaurant', 'Korean Restaurant', 'Middle Eastern Restaurant', 'Mediterranean Restaurant', 'Seafood Restaurant', 'Steakhouse', 'Vegetarian Restaurant', 'Vegan Restaurant', 'Cafe', 'Coffee Shop', 'Bakery', 'Food Truck', 'Fast Food', 'Burger Restaurant', 'Chicken Restaurant', 'BBQ Restaurant', 'Fine Dining', 'Family Restaurant', 'Buffet', 'Catering' ),
 			'grocery' => array( 'General Grocery', 'Organic Grocery', 'International Grocery', 'Asian Grocery', 'Indian Grocery', 'Nepali Grocery', 'Mexican Grocery', 'Fresh Produce', 'Meat and Seafood', 'Dairy Products', 'Snacks and Beverages', 'Fresh Market', 'Convenience Grocery', 'Bulk Foods', 'Health Foods', 'Frozen Foods', 'Bakery Grocery', 'Spice Store' ),
 			'fashion' => array( 'General Fashion', 'Men\'s Clothing', 'Women\'s Clothing', 'Children\'s Clothing', 'Shoes', 'Handbags', 'Accessories', 'Traditional Clothing', 'Ethnic Clothing', 'Sportswear', 'Luxury Fashion', 'Boutique', 'Streetwear', 'Formal Wear', 'Bridal Fashion', 'Maternity Fashion', 'Plus Size Fashion', 'Vintage Fashion', 'Jewelry Fashion', 'Watches', 'Sunglasses', 'Lingerie', 'Swimwear' ),
 			'electronics' => array( 'Mobile Phones', 'Computers', 'Laptops', 'Accessories', 'Audio Products', 'Smart Home', 'Cameras', 'Gaming Products', 'TV and Home Theater', 'Wearables', 'Drones', 'Computer Parts', 'Networking', 'Printers', 'Home Appliances', 'Kitchen Appliances', 'Security Systems', 'Car Electronics' ),
@@ -142,9 +134,6 @@ class WebsiteTypeCatalog {
 			'jewelry' => array( 'Gold Jewelry', 'Silver Jewelry', 'Diamond Jewelry', 'Fashion Jewelry', 'Watches', 'Bridal Jewelry', 'Gemstone Jewelry', 'Handmade Jewelry', 'Mens Jewelry', 'Luxury Watches', 'Earrings', 'Necklaces', 'Rings', 'Bracelets' ),
 			'furniture' => array( 'Living Room', 'Bedroom', 'Office Furniture', 'Outdoor Furniture', 'Home Decor', 'Dining Room', 'Kitchen Furniture', 'Kids Furniture', 'Mattresses', 'Lighting', 'Rugs', 'Storage Furniture', 'Luxury Furniture', 'Modern Furniture', 'Traditional Furniture' ),
 			'digital-products' => array( 'General Digital', 'Ebooks', 'Courses', 'Software', 'Music', 'Templates', 'Graphics', 'Creator Products', 'Stock Photos', 'Videos', 'Fonts', 'Plugins', 'Themes', 'Digital Art', 'Audiobooks', 'Podcasts', 'Memberships', 'Online Coaching' ),
-			'wholesale' => array( 'Wholesale General', 'Food Wholesale', 'Clothing Wholesale', 'Electronics Wholesale', 'Beauty Wholesale', 'Furniture Wholesale', 'Grocery Wholesale', 'Restaurant Supplies', 'Packaging Supplies', 'Household Wholesale', 'Toy Wholesale', 'Jewelry Wholesale', 'Auto Parts Wholesale' ),
-			'service-business' => array( 'Home Services', 'Cleaning', 'Repair Services', 'Consulting', 'Salon and Spa', 'Plumbing', 'Electrical', 'HVAC', 'Landscaping', 'Moving Services', 'Photography', 'Event Services', 'Legal Services', 'Accounting', 'Marketing Agency', 'Web Design', 'Tutoring', 'Pet Services', 'Car Repair', 'Real Estate' ),
-			'bakery' => array( 'Bakery', 'Cake Shop', 'Pastry Shop', 'Coffee and Bakery', 'Bread Bakery', 'Donut Shop', 'Cupcake Shop', 'Custom Cakes', 'Gluten Free Bakery', 'Vegan Bakery', 'Dessert Shop', 'Ice Cream Shop' ),
 			'pet-supplies' => array( 'Dog Supplies', 'Cat Supplies', 'Pet Food', 'Aquarium', 'Bird Supplies', 'Small Pets', 'Reptile Supplies', 'Horse Supplies', 'Pet Toys', 'Pet Grooming', 'Pet Health', 'Pet Clothing' ),
 			'health-wellness' => array( 'Vitamins', 'Fitness', 'Organic Products', 'Medical Supplies', 'Personal Care', 'Supplements', 'Herbal Products', 'Yoga Products', 'Mental Wellness', 'Weight Loss', 'Sports Nutrition', 'Pharmacy', 'Natural Remedies', 'Wellness Spa' ),
 			'sports-fitness' => array( 'Soccer', 'Team Sports', 'Soccer Uniforms', 'Fitness', 'Gym Equipment', 'Training Equipment', 'Sports Apparel', 'Goalkeeping Gear', 'Custom Gear', 'Outdoor Gear', 'Bicycles', 'Basketball', 'Baseball', 'Football', 'Tennis', 'Golf', 'Running', 'Yoga', 'Martial Arts', 'Fishing', 'Hunting', 'Camping', 'Winter Sports', 'Water Sports', 'Cycling', 'Skateboarding' ),
@@ -152,7 +141,6 @@ class WebsiteTypeCatalog {
 			'home-garden' => array( 'Garden Supplies', 'Tools', 'Kitchen', 'Home Decor', 'Plants', 'Outdoor Living', 'Lighting', 'Cleaning Supplies', 'Storage and Organization', 'Bathroom', 'Bedding', 'Home Improvement', 'Patio Furniture', 'Seeds and Bulbs' ),
 			'book' => array( 'Fiction', 'Non-Fiction', 'Children Books', 'Educational', 'Comics', 'Manga', 'Religious Books', 'Business Books', 'Cookbooks', 'Audiobooks', 'Ebooks', 'Used Books', 'Textbooks', 'Magazines' ),
 			'auto-parts' => array( 'Car Parts', 'Motorcycle Parts', 'Tires', 'Accessories', 'Tools', 'Car Audio', 'Performance Parts', 'Brakes', 'Engine Parts', 'Lighting', 'Interior Accessories', 'Exterior Accessories', 'Truck Parts', 'EV Accessories' ),
-			'custom-business' => array( 'Custom Business', 'Other Business', 'Local Business', 'Online Business', 'Startup', 'Nonprofit', 'Community', 'Portfolio', 'Booking Business', 'Rental Business' ),
 		);
 	}
 
@@ -166,9 +154,7 @@ class WebsiteTypeCatalog {
 	 */
 	public static function category_defaults( $type_slug, $category_slug ) {
 		$dataset = 'general-store';
-		if ( 'restaurant' === $type_slug ) {
-			$dataset = false !== strpos( $category_slug, 'pizza' ) ? 'pizza-restaurant' : 'indian-restaurant';
-		} elseif ( 'fashion' === $type_slug ) {
+		if ( 'fashion' === $type_slug ) {
 			$dataset = 'fashion-store';
 		} elseif ( 'grocery' === $type_slug ) {
 			$dataset = 'grocery-store';
@@ -186,16 +172,12 @@ class WebsiteTypeCatalog {
 			'suggested_categories' => $suggested,
 			'sample_dataset'       => $dataset,
 			'homepage_sections'    => array( 'hero', 'categories', 'featured_products', 'promo', 'new_arrivals', 'reviews', 'newsletter' ),
-			'navigation'           => 'restaurant' === $type_slug
-				? array( 'Home', 'Menu', 'Order Online', 'About', 'Catering', 'Contact' )
-				: array( 'Home', 'Shop', 'Categories', 'New Arrivals', 'Offers', 'About', 'Contact' ),
+			'navigation'           => array( 'Home', 'Shop', 'Categories', 'New Arrivals', 'Offers', 'About', 'Contact' ),
 			'colors'               => array( 'primary' => '#0866f5', 'secondary' => '#09285d', 'accent' => '#ef233c' ),
-			'product_card_style'   => 'restaurant' === $type_slug ? 'restaurant' : 'modern',
+			'product_card_style'   => 'modern',
 			'recommended_plugins'  => array( 'woocommerce', 'saas-ecommerce-blocks' ),
 			'recommended_payments' => array( 'stripe', 'paypal', 'cash_on_delivery' ),
-			'recommended_shipping' => 'restaurant' === $type_slug
-				? array( 'local_pickup', 'local_delivery' )
-				: array( 'flat_rate', 'free_shipping', 'local_pickup' ),
+			'recommended_shipping' => array( 'flat_rate', 'free_shipping', 'local_pickup' ),
 		);
 	}
 
@@ -215,7 +197,6 @@ class WebsiteTypeCatalog {
 			'indian' => array( 'Starters', 'Curries', 'Tandoori', 'Breads', 'Rice', 'Desserts', 'Drinks' ),
 			'nepali' => array( 'Momo', 'Thali', 'Curries', 'Snacks', 'Drinks' ),
 			'cafe' => array( 'Coffee', 'Tea', 'Bakery', 'Breakfast', 'Sandwiches' ),
-			'bakery' => array( 'Cakes', 'Pastries', 'Breads', 'Cookies', 'Drinks' ),
 			'soccer' => array( 'Soccer Uniforms', 'Soccer Balls', 'Training Equipment', 'Goalkeeping Gear', 'Accessories' ),
 			'team' => array( 'Team Uniforms', 'Custom Gear', 'Training Equipment', 'Accessories' ),
 			'fitness' => array( 'Gym Equipment', 'Fitness Apparel', 'Supplements', 'Accessories' ),
@@ -234,8 +215,6 @@ class WebsiteTypeCatalog {
 			}
 		}
 		switch ( strtolower( (string) $type_slug ) ) {
-			case 'restaurant':
-				return array( 'Starters', 'Main Dishes', 'Sides', 'Desserts', 'Drinks' );
 			case 'fashion':
 				return array( 'New Arrivals', 'Clothing', 'Shoes', 'Accessories', 'Sale' );
 			case 'grocery':
@@ -251,7 +230,7 @@ class WebsiteTypeCatalog {
 	}
 
 	/**
-	 * Seeded template registry rows (the sixteen bundled packages
+	 * Seeded template registry rows (the eleven bundled packages
 	 * in templates/; source of truth is the saas-templates repo).
 	 *
 	 * @return array[]
@@ -284,51 +263,6 @@ class WebsiteTypeCatalog {
 				'categories'        => array( 'general', 'retail' ),
 				'is_premium'        => 0,
 				'display_order'     => 17,
-			),
-			array(
-				'name'              => 'Shopeyai Modern Restaurant',
-				'slug'              => 'restaurant-modern',
-				'description'       => __( 'Shopeyai: Restaurant storefront with menu, pickup and delivery sections.', 'ecommerce-saas-manager' ),
-				'website_type_slug' => 'restaurant',
-				'categories'        => array( 'indian', 'nepali', 'pizza', 'general' ),
-				'is_premium'        => 0,
-				'display_order'     => 20,
-			),
-			array(
-				'name'              => 'Shopeyai Traditional Restaurant',
-				'slug'              => 'restaurant-traditional',
-				'description'       => __( 'Shopeyai: Traditional restaurant storefront with menu sections.', 'ecommerce-saas-manager' ),
-				'website_type_slug' => 'restaurant',
-				'categories'        => array( 'general', 'traditional' ),
-				'is_premium'        => 0,
-				'display_order'     => 25,
-			),
-			array(
-				'name'              => 'Shopeyai Indian Restaurant',
-				'slug'              => 'indian-restaurant',
-				'description'       => __( 'Shopeyai: Indian/Nepali restaurant storefront with menu, pickup and delivery.', 'ecommerce-saas-manager' ),
-				'website_type_slug' => 'restaurant',
-				'categories'        => array( 'indian', 'nepali' ),
-				'is_premium'        => 0,
-				'display_order'     => 27,
-			),
-			array(
-				'name'              => 'Shopeyai Pizza Restaurant',
-				'slug'              => 'pizza-restaurant',
-				'description'       => __( 'Shopeyai: Pizza restaurant storefront with menu and ordering sections.', 'ecommerce-saas-manager' ),
-				'website_type_slug' => 'restaurant',
-				'categories'        => array( 'pizza' ),
-				'is_premium'        => 0,
-				'display_order'     => 28,
-			),
-			array(
-				'name'              => 'Shopeyai Elegant Restaurant',
-				'slug'              => 'restaurant-elegant',
-				'description'       => __( 'Shopeyai: Premium fine-dining restaurant storefront with menu sections.', 'ecommerce-saas-manager' ),
-				'website_type_slug' => 'restaurant',
-				'categories'        => array( 'indian', 'nepali', 'general' ),
-				'is_premium'        => 1,
-				'display_order'     => 29,
 			),
 			array(
 				'name'              => 'Shopeyai Fashion Modern',

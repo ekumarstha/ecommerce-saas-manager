@@ -8,7 +8,7 @@
  * demo store in a new tab: a prominent View Template button in
  * the theme details modal (next to Live Preview / Activate) and
  * on each grid card, plus a category filter (All / General /
- * Restaurant / Fashion / Grocery / Digital / Sports) and
+ * Fashion / Grocery / Digital / Sports) and
  * pagination (8 per page) above the grid.
  *
  * Demo URL source, in order:
@@ -18,7 +18,7 @@
  *  2. The Manager template catalog mapping
  *     (DemoSitesAdminPage::catalog(): theme_slug -> demo_url),
  *     which also covers Sports (sportsmodern.<domain>).
- * Only catalog themes (15 child themes + Sports) get a button;
+ * Only catalog themes (10 child themes + Sports) get a button;
  * the Storefront parent and the main platform theme do not.
  *
  * Update-safe: admin enqueue + JS only, no core edits. The JS
@@ -49,7 +49,6 @@ class ThemeDemoButton {
 	public static function categories() {
 		return array(
 			'general'    => __( 'General', 'ecommerce-saas-manager' ),
-			'restaurant' => __( 'Restaurant', 'ecommerce-saas-manager' ),
 			'fashion'    => __( 'Fashion', 'ecommerce-saas-manager' ),
 			'grocery'    => __( 'Grocery', 'ecommerce-saas-manager' ),
 			'digital'    => __( 'Digital', 'ecommerce-saas-manager' ),

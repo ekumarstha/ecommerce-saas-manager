@@ -46,7 +46,7 @@ class DemoSitesTest extends TestCase {
 			$this->markTestSkipped( 'Plugin dir constant not defined in this harness.' );
 		}
 		$definitions = DemoSitesAdminPage::definitions();
-		$this->assertCount( 16, $definitions );
+		$this->assertCount( 11, $definitions );
 		$subdomains = array_column( $definitions, 'subdomain' );
 		$this->assertSame( $subdomains, array_unique( $subdomains ) );
 		foreach ( $definitions as $definition ) {
@@ -124,12 +124,39 @@ class DemoSitesTest extends TestCase {
 	}
 
 	public function test_block_styles_unique_per_template() {
-		$slugs = array( 'general-modern', 'general-classic', 'general-bold', 'restaurant-modern', 'restaurant-traditional', 'indian-restaurant', 'pizza-restaurant', 'restaurant-elegant', 'fashion-modern', 'fashion-luxury', 'fashion-minimal', 'grocery-modern', 'grocery-fresh', 'digital-modern', 'digital-creator', 'sports-modern' );
+		$slugs = array( 'general-modern', 'general-classic', 'general-bold', 'fashion-modern', 'fashion-luxury', 'fashion-minimal', 'grocery-modern', 'grocery-fresh', 'digital-modern', 'digital-creator', 'sports-modern' );
 		$combos = array();
 		foreach ( $slugs as $slug ) {
 			$styles   = DemoSitesAdminPage::block_styles_for( $slug );
 			$combos[] = $styles['card_style'] . '/' . $styles['category_variant'];
 		}
 		$this->assertSame( $combos, array_unique( $combos ) );
+	}
+
+	public function test_ensure_homepage_sections_inserts_missing_contact() {
+		$pattern = "<!-- wp:saas/faq {\"heading\":\"FAQ\",\"className\":\"saas-section is-style-faq-boxed\"} /-->\n\n"
+			. "<!-- wp:saas/contact-form {\"heading\":\"Contact Us\",\"className\":\"saas-section-alt is-style-contact-info-top\"} /-->\n\n"
+			. "<!-- wp:saas/newsletter {\"heading\":\"News\"} /-->";
+		$content = "<!-- wp:saas/faq {\"heading\":\"FAQ\",\"items\":[],\"className\":\"saas-section\"} /-->\n\n"
+			. "<!-- wp:saas/newsletter {\"heading\":\"News\"} /-->";
+		$out = DemoSitesAdminPage::ensure_homepage_sections( $content, $pattern );
+		$this->assertStringContainsString( 'is-style-faq-boxed', $out );
+		$this->assertStringContainsString( 'wp:saas/contact-form', $out );
+		$this->assertStringContainsString( 'is-style-contact-info-top', $out );
+		// Contact lands after FAQ, before newsletter; idempotent.
+		$this->assertLessThan( strpos( $out, 'wp:saas/newsletter' ), strpos( $out, 'wp:saas/contact-form' ) );
+		$this->assertSame( $out, DemoSitesAdminPage::ensure_homepage_sections( $out, $pattern ) );
+	}
+
+	public function test_ensure_homepage_sections_aligns_existing_variants() {
+		$pattern = "<!-- wp:saas/faq {\"className\":\"saas-section-alt is-style-faq-cards\"} /-->\n"
+			. "<!-- wp:saas/contact-form {\"heading\":\"Contact Us\",\"className\":\"saas-section is-style-contact-info-left\"} /-->";
+		$content = "<!-- wp:saas/faq {\"heading\":\"Mine\",\"className\":\"saas-section is-style-faq-minimal\"} /-->\n"
+			. "<!-- wp:saas/contact-form {\"heading\":\"Mine\",\"className\":\"saas-section-alt\"} /-->";
+		$out = DemoSitesAdminPage::ensure_homepage_sections( $content, $pattern );
+		$this->assertStringContainsString( 'saas-section is-style-faq-cards', $out );
+		$this->assertStringNotContainsString( 'faq-minimal', $out );
+		$this->assertStringContainsString( 'saas-section-alt is-style-contact-info-left', $out );
+		$this->assertSame( 2, substr_count( $out, '\"heading\":\"Mine\"' ) );
 	}
 }

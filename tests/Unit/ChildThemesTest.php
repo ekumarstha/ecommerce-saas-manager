@@ -17,7 +17,7 @@ class ChildThemesTest extends TestCase {
 
 	public function test_every_template_has_child_theme() {
 		$templates = WebsiteTypeCatalog::templates();
-		$this->assertCount( 16, $templates );
+		$this->assertCount( 11, $templates );
 		foreach ( $templates as $definition ) {
 			$theme = WebsiteTypeCatalog::child_theme_slug( $definition['slug'] );
 			$this->assertNotSame( 'saas-storefront', $theme, $definition['slug'] );
@@ -28,15 +28,17 @@ class ChildThemesTest extends TestCase {
 			}
 		}
 		$this->assertSame( 'saas-storefront', WebsiteTypeCatalog::child_theme_slug( 'unknown-template' ) );
+		// Removed restaurant templates fall back to Storefront.
+		$this->assertSame( 'saas-storefront', WebsiteTypeCatalog::child_theme_slug( 'restaurant-modern' ) );
 	}
 
 	public function test_owner_theme_slugs_cover_parent_and_children() {
 		$slugs = WebsiteTypeCatalog::owner_theme_slugs();
 		$this->assertContains( 'saas-storefront', $slugs );
 		$this->assertContains( 'myecommercey-sports', $slugs );
-		$this->assertContains( 'shopeyai-restaurant-modern', $slugs );
+		$this->assertNotContains( 'shopeyai-restaurant-modern', $slugs );
 		$this->assertContains( 'shopeyai-fashion-luxury', $slugs );
-		$this->assertCount( 17, $slugs );
+		$this->assertCount( 12, $slugs );
 		$this->assertSame( $slugs, array_unique( $slugs ) );
 	}
 
