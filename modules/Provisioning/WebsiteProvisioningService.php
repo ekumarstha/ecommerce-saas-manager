@@ -720,6 +720,17 @@ class WebsiteProvisioningService {
 		} elseif ( $session && ! empty( $session->website_type_id ) ) {
 			$type = $this->website_types->get_type( (int) $session->website_type_id );
 		}
+		// "Other" custom type text from chat onboarding: stored
+		// with the website (answers + metadata); General templates.
+		$custom_website_type = '';
+		if ( ! empty( $input['custom_website_type'] ) ) {
+			$custom_website_type = substr( sanitize_text_field( (string) $input['custom_website_type'] ), 0, 100 );
+		} elseif ( ! empty( $answers['custom_website_type'] ) ) {
+			$custom_website_type = substr( sanitize_text_field( (string) $answers['custom_website_type'] ), 0, 100 );
+		}
+		if ( '' !== $custom_website_type && ! $type ) {
+			$type = $this->website_types->get_type_by_slug( 'general-ecommerce' );
+		}
 		if ( $type && 'active' !== $type->status ) {
 			return new \WP_Error( 'esm_website_type_inactive', __( 'The selected website type is not available.', 'ecommerce-saas-manager' ), array( 'status' => 400 ) );
 		}
@@ -808,6 +819,9 @@ class WebsiteProvisioningService {
 		}
 		$answers['subdomain']     = $subdomain;
 		$answers['template_slug'] = $template_slug;
+		if ( '' !== $custom_website_type ) {
+			$answers['custom_website_type'] = $custom_website_type;
+		}
 
 		$store_id = $this->repository->insert_store(
 			array(
@@ -827,6 +841,7 @@ class WebsiteProvisioningService {
 				'metadata_json'           => wp_json_encode(
 					array(
 						'created_via' => $session ? 'onboarding_session' : 'direct',
+						'custom_website_type' => $custom_website_type,
 						'answers'     => $answers,
 					)
 				),

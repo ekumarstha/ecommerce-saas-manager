@@ -859,6 +859,13 @@ class OwnerAuthService {
 				sanitize_title( (string) ( ! empty( $input['website_type_slug'] ) ? $input['website_type_slug'] : $input['website_type'] ) )
 			);
 		}
+		// "Other" type (v1.20.202): owner typed their own type in
+		// chat onboarding. Remember the text; templates/flow use
+		// General eCommerce as the closest match.
+		$custom_website_type = isset( $input['custom_website_type'] ) ? substr( sanitize_text_field( (string) $input['custom_website_type'] ), 0, 100 ) : '';
+		if ( '' !== $custom_website_type && ( ! $type || 'active' !== $type->status ) ) {
+			$type = $this->website_types->get_type_by_slug( 'general-ecommerce' );
+		}
 		if ( ! $type || 'active' !== $type->status ) {
 			$fields['website_type'] = __( 'Please choose your website type.', 'ecommerce-saas-manager' );
 			$type                   = null;
@@ -1153,7 +1160,8 @@ class OwnerAuthService {
 			'color_pattern'           => $color_pattern,
 			'website_type_id'         => (int) $type->id,
 			'website_type_slug'       => $type->slug,
-			'website_type'            => $type->name,
+			'website_type'            => '' !== $custom_website_type ? $custom_website_type : $type->name,
+			'custom_website_type'     => $custom_website_type,
 			'website_subtype_id'      => $category ? (int) $category->id : 0,
 			'website_subtype_slug'    => $category ? $category->slug : '',
 			'website_subtype'         => $category ? $category->name : '',
@@ -1192,6 +1200,8 @@ class OwnerAuthService {
 			// owner to Stripe Checkout (active mode keys).
 			$this->save_pending_onboarding( $subscription, array(
 				'website_type_id'      => (int) $type->id,
+				'custom_website_type'  => $custom_website_type,
+				'custom_website_type'  => $custom_website_type,
 				'business_category_id' => $category ? (int) $category->id : 0,
 				'website_subtype_id'   => $category ? (int) $category->id : 0,
 				'website_subtype_slug' => $category ? $category->slug : '',

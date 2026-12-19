@@ -436,7 +436,7 @@
 			if (!fields) { return; }
 			var stepFor = {
 				name: 1, email: 1, password: 1, password_confirm: 1,
-				business_name: 2, business_logo: 2, facebook_url: 2, instagram_url: 2, x_url: 2, tiktok_url: 2, youtube_url: 2, linkedin_url: 2, website_type: 2, website_type_id: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
+				business_name: 2, business_logo: 2, facebook_url: 2, instagram_url: 2, x_url: 2, tiktok_url: 2, youtube_url: 2, linkedin_url: 2, website_type: 2, website_type_id: 2, custom_website_type: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
 				template_slug: 2, color_pattern: 2, subdomain: 2, address: 2, business_address: 2,
 				city: 2, state: 2, postcode: 2, business_postcode: 2, country: 2, phone: 2,
 				products_mode: 3, first_product_name: 3, first_product_price: 3, import_products: 3,
@@ -1488,6 +1488,7 @@
 					business_logo_data: value('business_logo_data'),
 					business_logo_name: value('business_logo_name'),
 					website_type_id: Number(value('website_type_id')) || 0,
+					custom_website_type: value('custom_website_type'),
 					website_subtype_id: Number(value('website_subtype_id')) || 0,
 					website_subtype_slug: currentSubtype() ? currentSubtype().slug : '',
 					business_category_id: Number(value('website_subtype_id')) || 0,
@@ -1645,7 +1646,7 @@
 				: 'Hello! 👋 Welcome to Shopeyai AI Website Builder! What type of website do you want to build today?';
 			var QUESTIONS = {
 				'Business name': 'Great choice! Let\'s set up your store. What is your business name?',
-				'Business logo (optional)': 'Do you have a logo? You can add it now or skip.',
+				'Business logo (optional)': 'Do you have a logo?',
 				'Website type': greeting,
 				'Website subtype': 'Nice. Which one fits best?',
 				'Design template': 'Pick a design you like. Tap Preview to see it live.',
@@ -1728,10 +1729,43 @@
 				if (typeSelect) {
 					var typeTurn = typeSelect.closest('.esm-chat-turn');
 					panel.insertBefore(typeTurn, panel.firstChild);
-					setupTypeChat(typeTurn, typeSelect);
+				setupTypeChat(typeTurn, typeSelect);
 				}
+				// Logo Yes/No (v1.20.202): right after business name.
+			var logoInput = panel.querySelector('[name=business_logo_file]');
+			if (logoInput) {
+				var logoTurn = logoInput.closest('.esm-chat-turn');
+				var logoBody = logoTurn.querySelector('.esm-chat-body');
+				var logoField = logoInput.closest('.esm-gs-field') || logoInput.parentNode;
+				logoField.hidden = true;
+				var yn = document.createElement('div');
+				yn.className = 'esm-chat-confirm';
+				yn.innerHTML = '<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-logo-yes>Yes, I have a logo</button>' +
+					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-logo-no>No logo yet</button>';
+				logoBody.insertBefore(yn, logoBody.firstChild);
+				var logoNote = document.createElement('div');
+				logoNote.className = 'esm-chat-suggest'; logoNote.hidden = true;
+				logoBody.appendChild(logoNote);
+				yn.querySelector('[data-logo-yes]').addEventListener('click', function () {
+					logoField.hidden = false;
+					logoNote.hidden = true;
+					logoInput.click();
+				});
+				yn.querySelector('[data-logo-no]').addEventListener('click', function () {
+					logoField.hidden = true;
+					var name = value('business_name') || 'your business name';
+					logoNote.hidden = false;
+					logoNote.innerHTML = assistantRow('No problem — we will use “' + esc(name) + '” as your logo text. You can upload a logo later anytime.');
+					setTimeout(function () { advance(panel); }, 1400);
+				});
+				logoInput.addEventListener('change', function () {
+					setTimeout(function () {
+						if (value('business_logo_data')) { advance(panel); }
+					}, 900);
+				});
+			}
 				if (Number(panel.getAttribute('data-gs-step')) === 2) {
-					var order = ['[data-gs-type]','[name=business_name]','[name=address]','[name=phone]','[name=facebook_url]','[data-gs-subtype]','.esm-gs-patterns','[data-gs-template]','[name=business_logo_file]','[data-gs-subdomain]'];
+					var order = ['[data-gs-type]','[name=business_name]','[name=business_logo_file]','[name=address]','[name=phone]','[name=facebook_url]','[data-gs-subtype]','.esm-gs-patterns','[data-gs-template]','[data-gs-subdomain]'];
 					Array.prototype.slice.call(panel.querySelectorAll(':scope > .esm-chat-turn'))
 						.map(function (t, i) {
 							var rank = 99;
@@ -1804,7 +1838,10 @@
 				var icon = '✓';
 				ICONS.forEach(function (pair) { if (turn.querySelector(pair[0])) { icon = pair[1]; } });
 				ansBox.querySelector('.esm-chat-ans-icon').textContent = isType ? '' : icon;
-				ansBox.querySelector('.esm-chat-ans-text').textContent = isType ? ('I want to build a ' + (ans || 'store') + ' website.') : (ans || 'Skip');
+				if (turn.querySelector('[name=business_logo_file]') && !value('business_logo_data')) { ans = 'Text logo: ' + (value('business_name') || 'business name'); }
+				var customTypeEl = turn.querySelector('[name=custom_website_type]');
+				var customType = customTypeEl ? customTypeEl.value.trim() : '';
+				ansBox.querySelector('.esm-chat-ans-text').textContent = isType ? ('I want to build a ' + (customType || ans || 'store') + ' website.') : (ans || 'Skip');
 				turn.classList.add('is-answered');
 				if (panel._chatIndex < list.length - 1) {
 					panel._chatIndex++;
@@ -1871,6 +1908,10 @@
 				var suggest = document.createElement('div');
 				suggest.className = 'esm-chat-suggest'; suggest.hidden = true;
 				body.appendChild(suggest);
+				var custom = document.createElement('input');
+				custom.type = 'hidden'; custom.name = 'custom_website_type';
+				body.appendChild(custom);
+				var otherMode = false;
 				var KEYWORDS = [
 					['fashion', 'shoe|cloth|dress|fashion|boutique|apparel|wear'],
 					['grocery', 'grocery|food|vegetable|fruit|supermarket|meat'],
@@ -1922,8 +1963,33 @@
 						b.addEventListener('click', function () { choose(o); });
 						chips.appendChild(b);
 					});
+					var other = document.createElement('button');
+					other.type = 'button';
+					other.className = 'esm-chat-type-card' + (custom.value ? ' is-selected' : '');
+					other.innerHTML = '<span class="esm-chat-type-icon" aria-hidden="true">✏️</span><span class="esm-chat-type-name">Other</span><span class="esm-chat-type-sub">Type your own</span>';
+					other.addEventListener('click', function () { askOther(''); });
+					chips.appendChild(other);
+				}
+				function askOther(prefill) {
+					otherMode = true;
+					suggest.hidden = false;
+					suggest.innerHTML = assistantRow('No problem! What type of website do you want to build? Type it below and press Enter.');
+					free.placeholder = 'Type your website type… e.g. Toy store';
+					if (prefill) { free.value = prefill; }
+					free.focus();
+				}
+				function chooseOther(text) {
+					custom.value = text.slice(0, 100);
+					otherMode = false;
+					var general = optionFor('general') || Array.prototype.slice.call(select.options).filter(function (o) { return o.value; })[0];
+					if (general) { select.value = general.value; select.dispatchEvent(new Event('change', { bubbles: true })); }
+					renderChips();
+					var panel = turn.closest('[data-gs-step]');
+					setTimeout(function () { advance(panel); }, 250);
 				}
 				function choose(option) {
+					custom.value = '';
+					otherMode = false;
 					select.value = option.value;
 					select.dispatchEvent(new Event('change', { bubbles: true }));
 					renderChips();
@@ -1932,10 +1998,11 @@
 				}
 				new MutationObserver(renderChips).observe(select, { childList: true });
 				renderChips();
-				function showSuggest(found, replyText) {
+				function showSuggest(found, replyText, raw) {
 					suggest.hidden = false;
 					if (!found) {
-						suggest.innerHTML = assistantRow(replyText || 'Please tap the closest type above.');
+						suggest.innerHTML = assistantRow(replyText || 'I could not match that to a type. Tap the closest type above, or use Other and type your own.') + '<div class="esm-chat-confirm"><button type="button" class="esm-gs-btn esm-gs-btn-primary" data-chat-other>Other — type my own</button></div>';
+						suggest.querySelector('[data-chat-other]').addEventListener('click', function () { askOther(raw || ''); });
 						return;
 					}
 					suggest.innerHTML = assistantRow(replyText || ('Sounds like a ' + found.textContent.trim().replace(/^[^\p{L}\p{N}]+/u, '') + ' website — is that right?')) +
@@ -1951,13 +2018,14 @@
 					for (var i = 0; i < KEYWORDS.length && !found; i++) {
 						if (new RegExp(KEYWORDS[i][1]).test(text)) { found = optionFor(KEYWORDS[i][0]); }
 					}
-					showSuggest(found, null);
+					showSuggest(found, null, raw);
 				}
 				free.addEventListener('keydown', function (e) {
 					if (e.key !== 'Enter') { return; }
 					e.preventDefault(); e.stopPropagation();
 					var raw = free.value.trim();
 					if (!raw) { return; }
+					if (otherMode) { chooseOther(raw); return; }
 					// Optional AI assist (v1.20.196): only when a
 					// provider is enabled with a key in Settings >
 					// AI Integrations (DeepSeek default). Any error,
@@ -2000,7 +2068,7 @@
 							}
 						}
 						if (!found && !d.reply) { keywordSuggest(raw); return; }
-						showSuggest(found, d.reply || null);
+						showSuggest(found, d.reply || null, raw);
 					}).catch(function () {
 						if (timer) { clearTimeout(timer); }
 						keywordSuggest(raw);
