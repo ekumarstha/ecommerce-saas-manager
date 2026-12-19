@@ -386,6 +386,7 @@ class OwnerDashboardShortcode {
 		$stores        = array();
 		$active_count  = 0;
 		$expired_count = 0;
+		$draft_count   = 0;
 		foreach ( $store_rows as $row ) {
 			$store = $this->provisioning->format_store( $row );
 			// Admin/network-deleted websites never show to the
@@ -411,8 +412,9 @@ class OwnerDashboardShortcode {
 			if ( $store['is_expired'] ) {
 				$expired_count++;
 			} elseif ( in_array( $store['status'], array( 'published', 'active', 'trial' ), true ) ) {
-				// Draft (preview) websites are not counted Active.
 				$active_count++;
+			} else {
+				$draft_count++;
 			}
 			$stores[] = $store;
 		}
@@ -461,6 +463,7 @@ class OwnerDashboardShortcode {
 			'stores_total'      => count( $stores ),
 			'active_count'      => $active_count,
 			'expired_count'     => $expired_count,
+			'draft_count'       => $draft_count,
 			'subscriptions'     => array_values( $visible_subscriptions ),
 			'subscription'      => $subscription,
 			'invoices'          => $invoice_rows,
@@ -798,12 +801,13 @@ class OwnerDashboardShortcode {
 		$cards = array(
 			array( '▤', __( 'Total Websites', 'ecommerce-saas-manager' ), $data['stores_total'], 'total' ),
 			array( '✓', __( 'Active', 'ecommerce-saas-manager' ), $data['active_count'], 'active' ),
+			array( '✎', __( 'Draft', 'ecommerce-saas-manager' ), isset( $data['draft_count'] ) ? $data['draft_count'] : 0, 'draft' ),
 			array( '◷', __( 'Expired', 'ecommerce-saas-manager' ), $data['expired_count'], 'expired' ),
 		);
 		?>
 		<div class="row g-2 g-md-3 esm-dash-stats">
 			<?php foreach ( $cards as $card ) : ?>
-				<div class="col-4">
+				<div class="col-6 col-md-3">
 					<div class="card esm-dash-card esm-dash-stat-card">
 						<span class="esm-dash-stat-icon esm-dash-stat-<?php echo esc_attr( $card[3] ); ?>" aria-hidden="true"><?php echo esc_html( $card[0] ); ?></span>
 						<span>

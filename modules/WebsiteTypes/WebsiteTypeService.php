@@ -564,9 +564,11 @@ class WebsiteTypeService {
 			: DemoSitesAdminPage::preview_image_for( $template->slug );
 		$network    = function_exists( 'get_network' ) ? get_network() : null;
 		$domain     = $network && ! empty( $network->domain ) ? $network->domain : 'shopeyai.com';
-		$demo_url   = ! empty( $template->preview_url )
-			? (string) $template->preview_url
-			: 'https://' . DemoSitesAdminPage::subdomain_for( $template->slug ) . '.' . $domain . '/';
+		$demo_url   = ! empty( $template->preview_url ) ? (string) $template->preview_url : '';
+		$demo_host  = $demo_url ? wp_parse_url( $demo_url, PHP_URL_HOST ) : '';
+		if ( '' === $demo_url || 0 === strpos( (string) $demo_host, 'demo.' ) || false !== strpos( $demo_url, 'template_preview' ) ) {
+			$demo_url = 'https://' . DemoSitesAdminPage::subdomain_for( $template->slug ) . '.' . $domain . '/';
+		}
 		return array(
 			'id'                => (int) $template->id,
 			'name'              => $template->name,
