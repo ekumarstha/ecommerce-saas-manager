@@ -3,7 +3,7 @@
  * Plugin Name: Shopeyai Manager
  * Plugin URI: https://shopeyai.com/
  * Description: Network-activated SaaS manager for the Shopeyai WordPress Multisite + WooCommerce platform. Central plans, subscriptions, websites, tenants, payments, domains and platform administration.
- * Version: 1.20.195
+ * Version: 1.20.196
  * Author: Shopeyai
  * Author URI: https://shopeyai.com/
  * Text Domain: ecommerce-saas-manager
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.195' );
+define( 'ECOMMERCE_SAAS_MANAGER_VERSION', '1.20.196' );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_FILE', __FILE__ );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -149,3 +149,21 @@ function esm_default_facebook_url( $url ) {
 		: $url;
 }
 add_filter( 'theme_mod_myecommercey_social_facebook', 'esm_default_facebook_url' );
+
+/**
+ * Active AI provider config for other plugins (v1.20.196,
+ * server-side only; the key must never reach the frontend).
+ *
+ * No argument: DeepSeek first when enabled with a key saved
+ * in Network Admin > Settings > AI Integrations, else the
+ * first other enabled provider, else null. With a slug
+ * ('deepseek'|'gemini'|'claude'|'openai'): that provider
+ * only, when enabled with a key saved.
+ *
+ * @param string|null $provider Provider slug or null.
+ * @return array|null {provider, name, model, api_key}
+ */
+function shopeyai_ai_provider_config( $provider = null ) {
+	$integrations = new \EcommerceSaasManager\Modules\Integrations\AiIntegrations();
+	return $integrations->provider_config( $provider );
+}

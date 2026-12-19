@@ -36,6 +36,7 @@ use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Security\MathChallenge;
 use EcommerceSaasManager\Modules\Security\RegisterGuard;
 use EcommerceSaasManager\Modules\Cloud\CloudStorage;
+use EcommerceSaasManager\Modules\Integrations\AiIntegrations;
 use EcommerceSaasManager\Modules\Support\HelpRequests;
 use EcommerceSaasManager\Modules\Users\ShopManagerInvite;
 use EcommerceSaasManager\Modules\Themes\ThemeDemoButton;
@@ -687,6 +688,13 @@ final class Plugin {
 		// to R2 and serve from the CDN URL.
 		$cloud_storage = new CloudStorage( $this->security );
 		$cloud_storage->register();
+		// AI Integrations (v1.20.196): Settings > AI Integrations
+		// (DeepSeek default, Gemini, Claude, OpenAI; keys encrypted).
+		// AI is optional: chat onboarding is structured/keyword
+		// driven and only calls the AI when a provider is enabled
+		// with a key, with fallback on any error.
+		$ai_integrations = new AiIntegrations( $this->security );
+		$ai_integrations->register();
 		// Sensitive settings email verification (v1.20.101): saving
 		// or changing Stripe setup, REST API keys, or Webhooks asks
 		// for a code

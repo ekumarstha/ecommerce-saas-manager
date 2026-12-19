@@ -287,6 +287,15 @@ class GetStartedShortcode {
 			'owner'           => $context ? $context['owner'] : null,
 			'addContext'      => $context,
 			'websitesUrl'     => $this->add_mode ? $this->back_url : '',
+			// Optional AI chat assist (v1.20.196): only a boolean
+			// + nonce reach the browser, never a key. Structured
+			// keyword flow stays primary; AI runs only when a
+			// provider is enabled with a key in Settings >
+			// AI Integrations (DeepSeek default).
+			'aiEnabled'       => class_exists( 'EcommerceSaasManager\\Modules\\Integrations\\AiIntegrations' )
+				&& ( new \EcommerceSaasManager\Modules\Integrations\AiIntegrations() )->is_ai_enabled(),
+			'aiAjaxUrl'       => admin_url( 'admin-ajax.php' ),
+			'aiNonce'         => wp_create_nonce( 'esm_ai_onboarding' ),
 		);
 		wp_add_inline_script(
 			'esm-get-started',

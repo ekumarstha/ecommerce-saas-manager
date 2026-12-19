@@ -1912,24 +1912,79 @@
 				}
 				new MutationObserver(renderChips).observe(select, { childList: true });
 				renderChips();
-				free.addEventListener('keydown', function (e) {
-					if (e.key !== 'Enter') { return; }
-					e.preventDefault(); e.stopPropagation();
-					var text = free.value.toLowerCase(), found = null;
-					for (var i = 0; i < KEYWORDS.length && !found; i++) {
-						if (new RegExp(KEYWORDS[i][1]).test(text)) { found = optionFor(KEYWORDS[i][0]); }
-					}
+				function showSuggest(found, replyText) {
+					suggest.hidden = false;
 					if (!found) {
-						suggest.hidden = false;
-						suggest.innerHTML = assistantRow('Please tap the closest type above.');
+						suggest.innerHTML = assistantRow(replyText || 'Please tap the closest type above.');
 						return;
 					}
-					suggest.hidden = false;
-					suggest.innerHTML = assistantRow('Sounds like a ' + found.textContent.trim() + ' website — is that right?') +
+					suggest.innerHTML = assistantRow(replyText || ('Sounds like a ' + found.textContent.trim() + ' website — is that right?')) +
 						'<div class="esm-chat-confirm"><button type="button" class="esm-gs-btn esm-gs-btn-primary" data-chat-yes>Yes, that\'s right</button>' +
 						'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-chat-no>Choose different</button></div>';
 					suggest.querySelector('[data-chat-yes]').addEventListener('click', function () { choose(found); });
 					suggest.querySelector('[data-chat-no]').addEventListener('click', function () { suggest.hidden = true; free.focus(); });
+				}
+				// Structured keyword flow is primary and always
+				// available; AI below is only an optional assist.
+				function keywordSuggest(raw) {
+					var text = raw.toLowerCase(), found = null;
+					for (var i = 0; i < KEYWORDS.length && !found; i++) {
+						if (new RegExp(KEYWORDS[i][1]).test(text)) { found = optionFor(KEYWORDS[i][0]); }
+					}
+					showSuggest(found, null);
+				}
+				free.addEventListener('keydown', function (e) {
+					if (e.key !== 'Enter') { return; }
+					e.preventDefault(); e.stopPropagation();
+					var raw = free.value.trim();
+					if (!raw) { return; }
+					// Optional AI assist (v1.20.196): only when a
+					// provider is enabled with a key in Settings >
+					// AI Integrations (DeepSeek default). Any error,
+					// timeout or unmapped type falls back to the
+					// structured keyword flow — never blocks.
+					if (!config.aiEnabled || !config.aiAjaxUrl || !config.aiNonce || !window.fetch) {
+						keywordSuggest(raw);
+						return;
+					}
+					suggest.hidden = false;
+					suggest.innerHTML = assistantRow('…');
+					var body = new URLSearchParams();
+					body.set('action', 'esm_ai_onboarding_suggest');
+					body.set('nonce', config.aiNonce);
+					body.set('message', raw);
+					var controller = window.AbortController ? new AbortController() : null;
+					var timer = controller ? setTimeout(function () { controller.abort(); }, 9000) : null;
+					fetch(config.aiAjaxUrl, {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+						body: body.toString(),
+						signal: controller ? controller.signal : undefined
+					}).then(function (res) { return res.json(); }).then(function (data) {
+						if (timer) { clearTimeout(timer); }
+						var d = data && data.success ? data.data : null;
+						if (!d) { keywordSuggest(raw); return; }
+						var found = null;
+						if (d.type_slug && state.options && state.options.website_types) {
+							var match = state.options.website_types.filter(function (t) { return t.slug === d.type_slug; })[0];
+							if (match) {
+								found = Array.prototype.slice.call(select.options).filter(function (o) { return o.value === String(match.id); })[0] || null;
+							}
+						}
+						if (d.business_name) {
+							var nameInput = root.querySelector('[name=business_name]');
+							if (nameInput && !nameInput.value) {
+								nameInput.value = d.business_name;
+								nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+							}
+						}
+						if (!found && !d.reply) { keywordSuggest(raw); return; }
+						showSuggest(found, d.reply || null);
+					}).catch(function () {
+						if (timer) { clearTimeout(timer); }
+						keywordSuggest(raw);
+					});
 				});
 			}
 		}
