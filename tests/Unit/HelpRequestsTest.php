@@ -50,11 +50,18 @@ class HelpRequestsTest extends TestCase {
 		$this->assertStringContainsString( "'saas-help-requests'         => 'Help Requests'", $menu );
 		$this->assertStringContainsString( 'render_network_page', $menu );
 		// Network Delete/Update are explicit submits carrying the
-		// action on the button; confirm via admin.js data-confirm,
-		// never an inline onsubmit (v1.20.228).
+		// action on the button; delete confirm is an in-page modal
+		// (v1.20.229), never native confirm or inline onsubmit.
 		$this->assertStringContainsString( 'name="esm_help_network_action" value="delete"', $src );
 		$this->assertStringContainsString( 'name="esm_help_network_action" value="update"', $src );
-		$this->assertStringContainsString( 'data-confirm=', $src );
+		$this->assertStringContainsString( 'esm-help-delete-open', $src );
+		$this->assertStringContainsString( 'id="esm-help-delete-modal"', $src );
+		$this->assertStringContainsString( 'esm-help-delete-confirm', $src );
+		$this->assertStringContainsString( 'data-esm-help-delete-cancel', $src );
+		$this->assertStringNotContainsString( 'data-confirm=', $src );
+		$js = file_get_contents( $root . '/assets/js/admin.js' );
+		$this->assertStringContainsString( "getElementById( 'esm-help-delete-modal' )", $js );
+		$this->assertStringContainsString( 'requestSubmit( button )', $js );
 		$this->assertStringNotContainsString( 'onsubmit="return confirm', $src );
 		// Mu menu must not redirect Help away from the form.
 		$mu = file_get_contents( $root . '/mu-plugins/shopeyai-store-admin-menu.php' );

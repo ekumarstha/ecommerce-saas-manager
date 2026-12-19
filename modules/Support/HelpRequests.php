@@ -757,7 +757,7 @@ class HelpRequests {
 							<input type="hidden" name="return_tab" value="<?php echo esc_attr( $tab ); ?>">
 							<input type="hidden" name="return_paged" value="<?php echo esc_attr( $result['page'] ); ?>">
 							<input type="hidden" name="return_search" value="<?php echo esc_attr( $search ); ?>">
-							<button type="submit" name="esm_help_network_action" value="delete" class="button button-small button-link-delete" data-confirm="<?php esc_attr_e( 'Delete this help request?', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Delete', 'ecommerce-saas-manager' ); ?></button>
+							<button type="submit" name="esm_help_network_action" value="delete" class="button button-small button-link-delete esm-help-delete-open" aria-haspopup="dialog" aria-controls="esm-help-delete-modal" data-request-label="<?php echo esc_attr( '#' . $row->id . ' ' . $row->subject ); ?>"><?php esc_html_e( 'Delete', 'ecommerce-saas-manager' ); ?></button>
 						</form>
 					</td>
 					<?php endif; ?>
@@ -783,6 +783,19 @@ class HelpRequests {
 				<a class="button" href="<?php echo esc_url( add_query_arg( array_merge( $page_args, array( 'paged' => $result['page'] + 1 ) ), $base_url ) ); ?>"><?php esc_html_e( 'Next', 'ecommerce-saas-manager' ); ?> &rsaquo;</a>
 			<?php endif; ?>
 		</div></div>
+		<?php endif; ?>
+		<?php if ( $is_network ) : ?>
+		<div id="esm-help-delete-modal" class="esm-help-delete-modal" hidden>
+			<div class="esm-help-delete-modal__backdrop" data-esm-help-delete-cancel></div>
+			<div class="esm-help-delete-modal__card" role="dialog" aria-modal="true" aria-labelledby="esm-help-delete-modal-title" aria-describedby="esm-help-delete-modal-message">
+				<h2 id="esm-help-delete-modal-title"><?php esc_html_e( 'Delete help request?', 'ecommerce-saas-manager' ); ?></h2>
+				<p id="esm-help-delete-modal-message"><?php esc_html_e( 'Delete this help request?', 'ecommerce-saas-manager' ); ?></p>
+				<div class="esm-help-delete-modal__actions">
+					<button type="button" class="button" data-esm-help-delete-cancel><?php esc_html_e( 'Cancel', 'ecommerce-saas-manager' ); ?></button>
+					<button type="button" class="button button-primary esm-help-delete-confirm"><?php esc_html_e( 'Delete', 'ecommerce-saas-manager' ); ?></button>
+				</div>
+			</div>
+		</div>
 		<?php endif; ?>
 		<?php
 	}

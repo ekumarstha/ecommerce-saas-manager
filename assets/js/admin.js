@@ -12,6 +12,74 @@
 			event.preventDefault();
 		}
 	} );
+
+	// Help Requests delete uses an in-page modal instead of the
+	// native confirm dialog (auto-dismissed by some automation).
+	var helpDeleteModal = document.getElementById( 'esm-help-delete-modal' );
+	if ( helpDeleteModal ) {
+		var helpDeleteMessage = document.getElementById( 'esm-help-delete-modal-message' );
+		var helpDeleteConfirm = helpDeleteModal.querySelector( '.esm-help-delete-confirm' );
+		var pendingHelpDeleteForm = null;
+		var pendingHelpDeleteButton = null;
+		var helpDeleteConfirmed = false;
+		var closeHelpDeleteModal = function () {
+			helpDeleteModal.hidden = true;
+			if ( pendingHelpDeleteButton ) { pendingHelpDeleteButton.focus(); }
+			pendingHelpDeleteForm = null;
+			pendingHelpDeleteButton = null;
+		};
+		document.addEventListener( 'click', function ( event ) {
+			var opener = event.target.closest( '.esm-help-delete-open' );
+			if ( opener ) {
+				event.preventDefault();
+				pendingHelpDeleteButton = opener;
+				pendingHelpDeleteForm = opener.closest( 'form' );
+				helpDeleteConfirmed = false;
+				if ( helpDeleteMessage ) {
+					var label = opener.getAttribute( 'data-request-label' );
+					helpDeleteMessage.textContent = label ? 'Delete help request ' + label + '?' : 'Delete this help request?';
+				}
+				helpDeleteModal.hidden = false;
+				if ( helpDeleteConfirm ) { helpDeleteConfirm.focus(); }
+				return;
+			}
+			if ( event.target.closest( '[data-esm-help-delete-cancel]' ) ) {
+				event.preventDefault();
+				closeHelpDeleteModal();
+			}
+		} );
+		document.addEventListener( 'keydown', function ( event ) {
+			if ( 'Escape' === event.key && ! helpDeleteModal.hidden ) {
+				closeHelpDeleteModal();
+			}
+		} );
+		if ( helpDeleteConfirm ) {
+			helpDeleteConfirm.addEventListener( 'click', function () {
+				if ( ! pendingHelpDeleteForm ) { closeHelpDeleteModal(); return; }
+				var form = pendingHelpDeleteForm;
+				var button = pendingHelpDeleteButton;
+				helpDeleteConfirmed = true;
+				helpDeleteModal.hidden = true;
+				pendingHelpDeleteForm = null;
+				pendingHelpDeleteButton = null;
+				if ( form.requestSubmit ) {
+					form.requestSubmit( button );
+				} else {
+					var action = document.createElement( 'input' );
+					action.type = 'hidden';
+					action.name = 'esm_help_network_action';
+					action.value = 'delete';
+					form.appendChild( action );
+					form.submit();
+				}
+			} );
+		}
+		document.addEventListener( 'submit', function ( event ) {
+			if ( event.target.classList && event.target.classList.contains( 'esm-help-delete-form' ) && ! helpDeleteConfirmed ) {
+				event.preventDefault();
+			}
+		} );
+	}
 })();
 
 /* Native Network Sites: status + owner + Filter + search in
