@@ -385,9 +385,34 @@ class ProductCompliance {
 				'action'     => sanitize_key( $action ),
 				'detail'     => (string) $detail,
 				'actor_id'   => get_current_user_id(),
-				'created_at' => current_time( 'mysql' ),
+				'created_at' => self::now_utc(),
 			)
 		);
+	}
+
+	/**
+	 * Current time in UTC for storage. Timestamps must not depend on
+	 * the current blog's timezone: a flag created on a store blog
+	 * (often UTC) and reviewed in Network Admin (site timezone)
+	 * otherwise shows two different wall-clock times for one event.
+	 */
+	private static function now_utc() {
+		return gmdate( 'Y-m-d H:i:s' );
+	}
+
+	/**
+	 * Format a stored UTC datetime in the site timezone.
+	 *
+	 * @param string $utc Stored UTC datetime (Y-m-d H:i:s).
+	 * @return string Site-timezone formatted datetime.
+	 */
+	public static function format_site_time( $utc ) {
+		$ts = strtotime( (string) $utc . ' UTC' );
+		if ( ! $ts ) {
+			return (string) $utc;
+		}
+		$format = trim( get_option( 'date_format', 'Y-m-d' ) . ' ' . get_option( 'time_format', 'H:i' ) );
+		return wp_date( $format, $ts, wp_timezone() );
 	}
 
 	/* ---------------------------------------------------------------
@@ -482,7 +507,7 @@ class ProductCompliance {
 			$hit['matched'],
 			$hit['field']
 		);
-		$now = current_time( 'mysql' );
+		$now = self::now_utc();
 		if ( $open ) {
 			$flag_id = (int) $open->id;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom table.
@@ -772,7 +797,7 @@ class ProductCompliance {
 		foreach ( (array) $rows as $row ) {
 			printf(
 				'<tr><td>%s</td><td>#%d</td><td>%d</td><td>%d</td><td>%s</td><td>%s</td></tr>',
-				esc_html( $row->created_at ),
+				esc_html( self::format_site_time( $row->created_at ) ),
 				(int) $row->flag_id,
 				(int) $row->blog_id,
 				(int) $row->product_id,
@@ -919,7 +944,7 @@ class ProductCompliance {
 		}
 		foreach ( $result['rows'] as $row ) {
 			echo '<tr>';
-			printf( '<td><strong>%s</strong><br><small>#%d · %s</small></td>', esc_html( $row->product_name ), (int) $row->product_id, esc_html( $row->created_at ) );
+			printf( '<td><strong>%s</strong><br><small>#%d · %s</small></td>', esc_html( $row->product_name ), (int) $row->product_id, esc_html( self::format_site_time( $row->created_at ) ) );
 			printf( '<td>%s<br><small>%s</small></td>', esc_html( $row->store_name ), esc_html( $row->store_url ) );
 			printf( '<td><strong>%s</strong> (%s)<br><small>%s</small></td>', esc_html( $row->rule_label ), esc_html( $row->matched ), esc_html( $row->reason ) );
 			printf( '<td>%s</td>', esc_html( isset( $statuses[ $row->status ] ) ? $statuses[ $row->status ] : $row->status ) );
@@ -1028,8 +1053,8 @@ class ProductCompliance {
 					'status'      => 'appealed',
 					'appeal_text' => $appeal,
 					'appeal_docs' => $docs,
-					'appeal_at'   => current_time( 'mysql' ),
-					'updated_at'  => current_time( 'mysql' ),
+					'appeal_at'   => self::now_utc(),
+					'updated_at'  => self::now_utc(),
 				),
 				array( 'id' => $flag_id )
 			);
@@ -1065,8 +1090,8 @@ class ProductCompliance {
 					'status'      => $decision,
 					'review_note' => $note,
 					'reviewed_by' => get_current_user_id(),
-					'reviewed_at' => current_time( 'mysql' ),
-					'updated_at'  => current_time( 'mysql' ),
+					'reviewed_at' => self::now_utc(),
+					'updated_at'  => self::now_utc(),
 				),
 				array( 'id' => $flag_id )
 			);
