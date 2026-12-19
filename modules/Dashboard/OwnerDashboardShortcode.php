@@ -539,7 +539,7 @@ class OwnerDashboardShortcode {
 		<?php endif; ?>
 		<p class="esm-dash-actions d-flex flex-wrap gap-2">
 							<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( home_url( '/get-started/' ) ); ?>"><?php esc_html_e( 'Continue with Google', 'ecommerce-saas-manager' ); ?></a>
-							<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( home_url( '/get-started/' ) ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
+							<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="<?php echo esc_url( home_url( '/get-started/' ) ); ?>"><?php esc_html_e( '+ Build new ecommerce website', 'ecommerce-saas-manager' ); ?></a>
 						</p>
 					</div>
 				</div>
@@ -674,7 +674,7 @@ class OwnerDashboardShortcode {
 					} elseif ( 'renew_failed' === $checkout_return ) {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'We could not start Stripe Checkout for that plan. Your current plan is unchanged — please try again.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'trial_started' === $checkout_return ) {
-						echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Your free trial has started — no payment or card required. Your website is being generated as Draft; click Publish Live in My Websites to make it public, or use Create website if it is not linked yet.', 'ecommerce-saas-manager' ) . '</div>';
+						echo '<div class="alert alert-success" role="alert">' . esc_html__( 'Your free trial has started — no payment or card required. Your website is being generated as Draft; click Publish Live in My Websites to make it public, or use Build new ecommerce website if it is not linked yet.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'trial_unavailable' === $checkout_return ) {
 						echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'A free trial is not available for that subscription (trial limit reached or trial already used). Please pay now to activate the plan.', 'ecommerce-saas-manager' ) . '</div>';
 					} elseif ( 'cancelled' === $checkout_return ) {
@@ -765,7 +765,7 @@ class OwnerDashboardShortcode {
 				__( 'Welcome back, %s', 'ecommerce-saas-manager' ),
 				$data['user']->display_name
 			),
-			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['add_website_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
+			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['add_website_url'] ) . '">+ ' . esc_html__( 'Build new ecommerce website', 'ecommerce-saas-manager' ) . '</a>'
 		);
 		$this->render_stat_cards( $data );
 		?>
@@ -876,7 +876,7 @@ class OwnerDashboardShortcode {
 		$this->page_head(
 			__( 'My Websites', 'ecommerce-saas-manager' ),
 			__( 'Manage your websites, plans, and settings.', 'ecommerce-saas-manager' ),
-			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['add_website_url'] ) . '">+ ' . esc_html__( 'Add Website', 'ecommerce-saas-manager' ) . '</a>'
+			'<a class="btn btn-primary esm-dash-btn-primary" href="' . esc_url( $data['add_website_url'] ) . '">+ ' . esc_html__( 'Build new ecommerce website', 'ecommerce-saas-manager' ) . '</a>'
 		);
 		$this->render_stat_cards( $data );
 		$notice = isset( $_GET['esm_notice'] ) ? sanitize_key( wp_unslash( $_GET['esm_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only notice code.
@@ -902,7 +902,7 @@ class OwnerDashboardShortcode {
 			<?php if ( ! $data['stores'] ) : ?>
 				<div class="esm-dash-empty text-center">
 					<p><?php esc_html_e( 'You have no website yet. Create your ecommerce website in a few minutes — design, products and checkout included.', 'ecommerce-saas-manager' ); ?></p>
-					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
+					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( '+ Build new ecommerce website', 'ecommerce-saas-manager' ); ?></a>
 				</div>
 			<?php else : ?>
 				<div class="esm-dash-search">
@@ -1364,7 +1364,7 @@ class OwnerDashboardShortcode {
 			<div class="card esm-dash-card">
 				<div class="esm-dash-empty text-center">
 					<p><?php esc_html_e( 'No subscription yet. Choose a plan when you create your website.', 'ecommerce-saas-manager' ); ?></p>
-					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></a>
+					<a class="btn btn-primary esm-dash-btn-primary" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( '+ Build new ecommerce website', 'ecommerce-saas-manager' ); ?></a>
 				</div>
 			</div>
 			<?php
@@ -1541,7 +1541,7 @@ class OwnerDashboardShortcode {
 										<?php endif; ?>
 										<?php if ( ! $store && in_array( $sub['status'], array( 'active', 'trialing' ), true ) ) : ?>
 											<?php // Paid/trial plan with no website yet: create it right away, the plan is reused automatically. ?>
-											<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( 'Create website', 'ecommerce-saas-manager' ); ?></a>
+											<a class="btn btn-primary btn-sm esm-dash-btn-primary esm-dash-btn-small" href="<?php echo esc_url( $data['add_website_url'] ); ?>"><?php esc_html_e( '+ Build new ecommerce website', 'ecommerce-saas-manager' ); ?></a>
 										<?php endif; ?>
 										<a class="btn btn-outline-secondary btn-sm esm-dash-btn-ghost esm-dash-btn-small" href="<?php echo esc_url( $this->section_url( 'plans', array( 'subscription_id' => (int) $sub['id'] ) ) ); ?>"><?php echo esc_html( $expired ? __( 'Renew Plan', 'ecommerce-saas-manager' ) : __( 'Manage Plan', 'ecommerce-saas-manager' ) ); ?></a>
 										</div>
