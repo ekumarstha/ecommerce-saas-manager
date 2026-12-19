@@ -521,6 +521,25 @@ class GetStartedShortcode {
 										<span class="esm-gs-pattern-name"><?php echo esc_html( $pattern['name'] ); ?></span>
 									</label>
 								<?php endforeach; ?>
+								<label class="esm-gs-pattern esm-gs-pattern-custom">
+									<input type="radio" name="color_pattern" value="custom" data-gs-pattern-name="<?php esc_attr_e( 'Custom colors', 'ecommerce-saas-manager' ); ?>">
+									<span class="esm-gs-pattern-swatches" aria-hidden="true"><span class="esm-gs-pattern-swatch" data-gs-custom-swatch="primary" style="background:#ffffff"></span><span class="esm-gs-pattern-swatch" data-gs-custom-swatch="secondary" style="background:#ffffff"></span></span>
+									<span class="esm-gs-pattern-name"><?php esc_html_e( 'Custom colors', 'ecommerce-saas-manager' ); ?></span>
+								</label>
+							</div>
+							<div class="esm-gs-custom-colors" data-gs-custom-colors hidden>
+								<p class="esm-gs-hint"><?php esc_html_e( 'What are your colors? Fill your Primary color and Secondary color — we apply these exact colors when your website is generated.', 'ecommerce-saas-manager' ); ?></p>
+								<div class="esm-gs-custom-color-row">
+									<label for="<?php echo esc_attr( $uid ); ?>-primary-color"><?php esc_html_e( 'Primary color', 'ecommerce-saas-manager' ); ?></label>
+									<input type="color" data-gs-color-picker="primary_color" value="#0866f5" aria-label="<?php esc_attr_e( 'Primary color picker', 'ecommerce-saas-manager' ); ?>">
+									<input type="text" id="<?php echo esc_attr( $uid ); ?>-primary-color" name="primary_color" data-gs-color-hex="primary_color" placeholder="#0866F5" maxlength="7" autocomplete="off" spellcheck="false">
+								</div>
+								<div class="esm-gs-custom-color-row">
+									<label for="<?php echo esc_attr( $uid ); ?>-secondary-color"><?php esc_html_e( 'Secondary color', 'ecommerce-saas-manager' ); ?></label>
+									<input type="color" data-gs-color-picker="secondary_color" value="#09285d" aria-label="<?php esc_attr_e( 'Secondary color picker', 'ecommerce-saas-manager' ); ?>">
+									<input type="text" id="<?php echo esc_attr( $uid ); ?>-secondary-color" name="secondary_color" data-gs-color-hex="secondary_color" placeholder="#09285D" maxlength="7" autocomplete="off" spellcheck="false">
+								</div>
+								<p class="esm-gs-error" data-error-for="custom_colors" hidden></p>
 							</div>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-subdomain"><?php esc_html_e( 'Store web address', 'ecommerce-saas-manager' ); ?></label>

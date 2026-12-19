@@ -601,6 +601,7 @@
 			$('[data-gs-first-product]').hidden = radioValue('products_mode') !== 'create';
 			$('[data-gs-selling-countries]').hidden = radioValue('selling_locations') !== 'countries';
 			$('[data-gs-tax-fields]').hidden = radioValue('tax_mode') !== 'manual';
+			syncCustomColors();
 			if (subdomainInput.value.trim()) { checkSubdomain(); }
 			updatePhoneHint();
 			if (value('phone')) { finalizePhone(false); }
@@ -648,7 +649,7 @@
 			var stepFor = {
 				name: 1, email: 1, password: 1, password_confirm: 1,
 				business_name: 2, business_logo: 2, facebook_url: 2, instagram_url: 2, x_url: 2, tiktok_url: 2, youtube_url: 2, linkedin_url: 2, website_type: 2, website_type_id: 2, custom_website_type: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
-				template_slug: 2, color_pattern: 2, subdomain: 2, address: 2, business_address: 2,
+				template_slug: 2, color_pattern: 2, custom_colors: 2, primary_color: 2, secondary_color: 2, subdomain: 2, address: 2, business_address: 2,
 				city: 2, state: 2, postcode: 2, business_postcode: 2, country: 2, phone: 2,
 				products_mode: 3, first_product_name: 3, first_product_price: 3, own_products: 3, import_products: 3,
 				product_categories: 3, shipping_methods: 3, flat_rate_cost: 3, free_shipping_minimum: 3,
@@ -1319,6 +1320,31 @@
 			});
 		});
 
+		function normalizeHex(v) { v = String(v || '').trim(); if (/^[0-9a-fA-F]{6}$/.test(v)) { v = '#' + v; } return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : ''; }
+		function validHex(v) { return !!normalizeHex(v); }
+		function syncCustomColors() {
+			var wrap = $('[data-gs-custom-colors]'); if (!wrap) { return; }
+			wrap.hidden = radioValue('color_pattern') !== 'custom';
+			['primary_color','secondary_color'].forEach(function (name) {
+				var hex = normalizeHex(value(name));
+				var picker = root.querySelector('[data-gs-color-picker="' + name + '"]');
+				if (hex && picker) { picker.value = hex; }
+				var sw = root.querySelector('[data-gs-custom-swatch="' + name.replace('_color','') + '"]');
+				if (sw) { sw.style.background = hex || '#ffffff'; }
+			});
+		}
+		$$('[name="color_pattern"]').forEach(function (el) { el.addEventListener('change', syncCustomColors); });
+		$$('[data-gs-color-picker]').forEach(function (picker) {
+			picker.addEventListener('input', function () {
+				var input = field(picker.getAttribute('data-gs-color-picker'));
+				if (input) { input.value = picker.value.toUpperCase(); input.dispatchEvent(new Event('input', { bubbles: true })); }
+				syncCustomColors();
+			});
+		});
+		$$('[data-gs-color-hex]').forEach(function (input) {
+			input.addEventListener('input', syncCustomColors);
+			input.addEventListener('blur', function () { var hex = normalizeHex(input.value); if (hex) { input.value = hex.toUpperCase(); } syncCustomColors(); });
+		});
 		function validateStep(step) {
 			clearErrors();
 			var ok = true;
@@ -1340,6 +1366,7 @@
 			if (step === 2) {
 				if (!value('template_slug')) { fail('template_slug', 'Please choose a design template.'); }
 				if (!checkedValues('color_pattern').length) { fail('color_pattern', 'Please choose your store colors.'); }
+				if (radioValue('color_pattern') === 'custom' && (!validHex(value('primary_color')) || !validHex(value('secondary_color')))) { fail('custom_colors', 'Please fill your Primary color and Secondary color (for example #0866F5).'); }
 				if (!value('business_name')) { fail('business_name', 'Please enter your business name.'); }
 				if (!value('website_type_id')) { fail('website_type', 'Please choose your website type.'); }
 				if (!value('website_subtype_id')) { fail('website_subtype', 'Please choose your website subtype.'); }
@@ -1575,6 +1602,7 @@
 				['Design', templateLabel + (effectiveTemplate() && effectiveTemplate().is_premium ? ' (Premium)' : '')],
 				['Color pattern', (function () {
 					var checked = $('input[name="color_pattern"]:checked');
+					if (checked && checked.value === 'custom') { return 'Custom colors: Primary ' + normalizeHex(value('primary_color')).toUpperCase() + ', Secondary ' + normalizeHex(value('secondary_color')).toUpperCase(); }
 					return checked ? (checked.getAttribute('data-gs-pattern-name') || checked.value) : 'Ocean Blue';
 				})()],
 				['Store address', subdomainInput.value.trim() + suffix],
@@ -1743,6 +1771,8 @@
 					business_category_id: Number(value('website_subtype_id')) || 0,
 					template_slug: value('template_slug'),
 					color_pattern: radioValue('color_pattern') || 'ocean-blue',
+					primary_color: radioValue('color_pattern') === 'custom' ? normalizeHex(value('primary_color')) : '',
+					secondary_color: radioValue('color_pattern') === 'custom' ? normalizeHex(value('secondary_color')) : '',
 					subdomain: subdomainInput.value.trim(),
 					address: value('address'),
 					country: value('country') || 'US',
@@ -2159,7 +2189,10 @@
 					else { setFieldError(name, ''); }
 				}
 				if (turn.querySelector('[data-gs-template]')) { needChoice(!!value('template_slug'), 'template_slug', 'Please choose a design template.'); }
-				if (turn.querySelector('[name=color_pattern]')) { needChoice(!!turn.querySelector('[name=color_pattern]:checked'), 'color_pattern', 'Please choose your store colors.'); }
+				if (turn.querySelector('[name=color_pattern]')) {
+					needChoice(!!turn.querySelector('[name=color_pattern]:checked'), 'color_pattern', 'Please choose your store colors.');
+					if (radioValue('color_pattern') === 'custom') { needChoice(validHex(value('primary_color')) && validHex(value('secondary_color')), 'custom_colors', 'Please fill your Primary color and Secondary color (for example #0866F5).'); }
+				}
 				if (turn.querySelector('[name=products_mode]')) { needChoice(!!radioValue('products_mode'), 'products_mode', 'Please choose how to add products.'); }
 				if (turn.querySelector('[name=shipping_methods]')) { needChoice(!!checkedValues('shipping_methods').length, 'shipping_methods', 'Please choose at least one shipping method.'); }
 				if (turn.querySelector('[name=payment_methods]')) { needChoice(!!checkedValues('payment_methods').length, 'payment_methods', 'Please choose at least one payment method.'); }

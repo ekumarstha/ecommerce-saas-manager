@@ -162,6 +162,43 @@ class ColorPatterns {
 	 * @param string $slug Pattern slug.
 	 * @return bool
 	 */
+	const CUSTOM_SLUG = 'custom';
+
+	public static function is_custom( $slug ) { return self::CUSTOM_SLUG === sanitize_key( (string) $slug ); }
+
+	private static function mix( $hex, $target, $ratio ) {
+		$hex = sanitize_hex_color( (string) $hex ); $target = sanitize_hex_color( (string) $target );
+		if ( ! $hex || ! $target ) { return $hex ? $hex : '#ffffff'; }
+		$out = '#';
+		for ( $i = 1; $i < 7; $i += 2 ) {
+			$a = hexdec( substr( $hex, $i, 2 ) ); $b = hexdec( substr( $target, $i, 2 ) );
+			$out .= sprintf( '%02x', (int) round( $a + ( $b - $a ) * $ratio ) );
+		}
+		return $out;
+	}
+
+	/** Exact user primary/secondary + derived supporting palette. */
+	public static function custom_palette( $primary, $secondary ) {
+		$primary = sanitize_hex_color( (string) $primary );
+		$secondary = sanitize_hex_color( (string) $secondary );
+		if ( ! $primary || ! $secondary ) { return array(); }
+		return array(
+			'primary' => $primary, 'secondary' => $secondary, 'accent' => $secondary,
+			'background' => '#ffffff', 'surface' => self::mix( $primary, '#ffffff', 0.93 ),
+			'text' => self::mix( $secondary, '#000000', 0.25 ),
+			'muted' => self::mix( $secondary, '#ffffff', 0.35 ),
+			'border' => self::mix( $primary, '#ffffff', 0.82 ),
+		);
+	}
+	public static function custom_palette_entries( $primary, $secondary ) {
+		$entries = array();
+		foreach ( self::custom_palette( $primary, $secondary ) as $slug => $color ) {
+			$entries[] = array( 'slug' => $slug, 'color' => $color, 'name' => ucfirst( $slug ) );
+		}
+		return $entries;
+	}
+	public static function custom_palette_hex( $primary, $secondary ) { return self::custom_palette( $primary, $secondary ); }
+
 	public static function exists( $slug ) {
 		$patterns = self::all();
 		return isset( $patterns[ (string) $slug ] );
@@ -191,7 +228,7 @@ class ColorPatterns {
 	 */
 	public static function sanitize( $raw ) {
 		$slug = sanitize_key( (string) $raw );
-		return self::exists( $slug ) ? $slug : self::DEFAULT_SLUG;
+		return ( self::exists( $slug ) || self::is_custom( $slug ) ) ? $slug : self::DEFAULT_SLUG;
 	}
 
 	/**
@@ -201,6 +238,7 @@ class ColorPatterns {
 	 * @return string
 	 */
 	public static function label( $slug ) {
+		if ( self::is_custom( $slug ) ) { return __( 'Custom colors', 'ecommerce-saas-manager' ); }
 		$pattern = self::get( $slug );
 		if ( ! $pattern ) {
 			$pattern = self::get( self::DEFAULT_SLUG );

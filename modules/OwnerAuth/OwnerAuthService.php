@@ -779,6 +779,10 @@ class OwnerAuthService {
 		}
 		// Color pattern preset (invalid/missing = Ocean Blue default).
 		$color_pattern = ColorPatterns::sanitize( isset( $input['color_pattern'] ) ? $input['color_pattern'] : '' );
+		$primary_color = isset( $input['primary_color'] ) ? sanitize_hex_color( (string) $input['primary_color'] ) : '';
+		$secondary_color = isset( $input['secondary_color'] ) ? sanitize_hex_color( (string) $input['secondary_color'] ) : '';
+		$primary_color = $primary_color ? $primary_color : '';
+		$secondary_color = $secondary_color ? $secondary_color : '';
 
 		$first_product_name  = isset( $input['first_product_name'] ) ? sanitize_text_field( (string) $input['first_product_name'] ) : '';
 		$first_product_price = isset( $input['first_product_price'] ) ? $this->money_string( $input['first_product_price'] ) : '0';
@@ -846,7 +850,8 @@ class OwnerAuthService {
 		if ( '' === $tax_mode ) { $fields['tax_mode'] = __( 'Please choose how to handle tax.', 'ecommerce-saas-manager' ); }
 		if ( '' === $billing_cycle ) { $fields['billing_cycle'] = __( 'Please choose Monthly or Yearly.', 'ecommerce-saas-manager' ); }
 		$raw_color = isset( $input['color_pattern'] ) ? sanitize_key( (string) $input['color_pattern'] ) : '';
-		if ( ! isset( ColorPatterns::all()[ $raw_color ] ) ) { $fields['color_pattern'] = __( 'Please choose your store colors.', 'ecommerce-saas-manager' ); }
+		if ( ! isset( ColorPatterns::all()[ $raw_color ] ) && ! ColorPatterns::is_custom( $raw_color ) ) { $fields['color_pattern'] = __( 'Please choose your store colors.', 'ecommerce-saas-manager' ); }
+		if ( ColorPatterns::is_custom( $raw_color ) && ( '' === $primary_color || '' === $secondary_color ) ) { $fields['custom_colors'] = __( 'Please fill your Primary color and Secondary color (for example #0866F5).', 'ecommerce-saas-manager' ); }
 		if ( ! $existing_user && '' === $name ) {
 			$fields['name'] = __( 'Please enter your name.', 'ecommerce-saas-manager' );
 		}
@@ -1242,6 +1247,8 @@ class OwnerAuthService {
 			'business_state'          => $state,
 			'business_postcode'       => $postcode,
 			'color_pattern'           => $color_pattern,
+			'primary_color'           => ColorPatterns::is_custom( $color_pattern ) ? $primary_color : '',
+			'secondary_color'         => ColorPatterns::is_custom( $color_pattern ) ? $secondary_color : '',
 			'website_type_id'         => (int) $type->id,
 			'website_type_slug'       => $type->slug,
 			'website_type'            => '' !== $custom_website_type ? $custom_website_type : $type->name,

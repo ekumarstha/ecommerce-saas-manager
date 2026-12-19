@@ -1109,7 +1109,11 @@ trait StoreSetupTrait {
 		// storefront contract slugs). No pattern answer (for example
 		// admin-created stores) keeps the template palette as-is.
 		$color_pattern = sanitize_key( (string) $this->answer( $ctx, 'color_pattern', '' ) );
-		$pattern_entries = ColorPatterns::palette_entries( $color_pattern );
+		$custom_primary = sanitize_hex_color( (string) $this->answer( $ctx, 'primary_color', '' ) );
+		$custom_secondary = sanitize_hex_color( (string) $this->answer( $ctx, 'secondary_color', '' ) );
+		$pattern_entries = ColorPatterns::is_custom( $color_pattern )
+			? ColorPatterns::custom_palette_entries( $custom_primary, $custom_secondary )
+			: ColorPatterns::palette_entries( $color_pattern );
 		if ( ! $pattern_entries ) {
 			$color_pattern = '';
 		}
@@ -1280,6 +1284,11 @@ trait StoreSetupTrait {
 			update_option( 'ecommerce_saas_manager_color_pattern', $color_pattern );
 		} else {
 			delete_option( 'ecommerce_saas_manager_color_pattern' );
+		}
+		if ( ColorPatterns::is_custom( $color_pattern ) ) {
+			update_option( 'ecommerce_saas_manager_custom_colors', array( 'primary' => $custom_primary, 'secondary' => $custom_secondary ) );
+		} else {
+			delete_option( 'ecommerce_saas_manager_custom_colors' );
 		}
 		if ( $palette ) {
 			$hex = array();

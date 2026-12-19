@@ -776,3 +776,10 @@ body.esm-get-started-page .esm-gs {
 .esm-gs-success-btn.is-edit,.esm-gs-success-btn.is-view{background:#fff;color:#1e2a8a;border:2px solid #dbe4f5;box-shadow:0 6px 18px rgba(11,30,75,.08)}
 .esm-gs-success-btn:disabled{opacity:.75;cursor:default;transform:none}
 @media(max-width:640px){.esm-gs-devices{padding-right:20%}.esm-gs-phone{width:27%}.esm-gs-success-btn{padding:15px 18px}}
+
+.esm-gs-custom-colors{border:1px solid #d7e0ee;border-radius:12px;padding:12px;margin:0 0 16px;background:#f8fbff}
+.esm-gs-custom-color-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.esm-gs-custom-color-row label{flex:0 0 120px;font-weight:600;color:var(--esm-navy)}
+.esm-gs-custom-color-row input[type=color]{width:48px;height:40px;padding:2px;border:1px solid #d7e0ee;border-radius:8px;background:#fff;cursor:pointer}
+.esm-gs-custom-color-row input[type=text]{width:110px;text-transform:uppercase}
+@media(max-width:560px){.esm-gs-custom-color-row label{flex-basis:105px}}

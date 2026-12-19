@@ -887,7 +887,7 @@ final class Plugin {
 			if ( $store && ! empty( $store->metadata_json ) ) {
 				$metadata = json_decode( (string) $store->metadata_json, true );
 				$answer   = isset( $metadata['answers']['color_pattern'] ) ? sanitize_key( (string) $metadata['answers']['color_pattern'] ) : '';
-				if ( ColorPatterns::exists( $answer ) ) {
+				if ( ColorPatterns::exists( $answer ) || ColorPatterns::is_custom( $answer ) ) {
 					$pattern = $answer;
 				}
 			}
@@ -902,7 +902,7 @@ final class Plugin {
 		// stores with no chosen color pattern fall back to it too:
 		// preset vars alone resolved to theme.json navy/blue, so
 		// every demo looked the same (user audit 2026-12-15).
-		if ( '' !== $demo_template || ! ColorPatterns::exists( $pattern ) ) {
+		if ( '' !== $demo_template || ( ! ColorPatterns::exists( $pattern ) && ! ColorPatterns::is_custom( $pattern ) ) ) {
 			$slug = '' !== $demo_template ? $demo_template : $template_id;
 			$hex  = '' !== $slug ? TemplatePackage::palette_hex( $slug ) : array();
 			if ( ! $hex ) {
@@ -923,7 +923,21 @@ final class Plugin {
 		} else {
 			$scope = 'body';
 		}
-		$enforcement = ColorPatterns::enforcement_css( ColorPatterns::palette_hex( $pattern ), $scope );
+		$custom_colors = get_option( 'ecommerce_saas_manager_custom_colors', array() );
+		if ( ColorPatterns::is_custom( $pattern ) && ( empty( $custom_colors['primary'] ) || empty( $custom_colors['secondary'] ) ) ) {
+			$store = ( new ProvisioningRepository() )->get_store_by_blog_id( get_current_blog_id() );
+			if ( $store && ! empty( $store->metadata_json ) ) {
+				$metadata = json_decode( (string) $store->metadata_json, true );
+				$custom_colors = array(
+					'primary' => isset( $metadata['answers']['primary_color'] ) ? $metadata['answers']['primary_color'] : '',
+					'secondary' => isset( $metadata['answers']['secondary_color'] ) ? $metadata['answers']['secondary_color'] : '',
+				);
+			}
+		}
+		$pattern_hex = ColorPatterns::is_custom( $pattern )
+			? ColorPatterns::custom_palette_hex( isset( $custom_colors['primary'] ) ? $custom_colors['primary'] : '', isset( $custom_colors['secondary'] ) ? $custom_colors['secondary'] : '' )
+			: ColorPatterns::palette_hex( $pattern );
+		$enforcement = ColorPatterns::enforcement_css( $pattern_hex, $scope );
 		if ( '' === $enforcement ) {
 			return $css;
 		}
