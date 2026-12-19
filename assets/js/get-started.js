@@ -1277,6 +1277,10 @@
 			$('[data-gs-back]').hidden = step === firstStep;
 			$('[data-gs-next]').hidden = step === 5;
 			$('[data-gs-create]').hidden = step !== 5;
+			// Re-sync chat after nav buttons reset above, so
+			// the type question keeps its own Continue only
+			// (nav Send hidden there, v1.20.214).
+			if (state.syncChatPanels) { state.syncChatPanels(); }
 			if (step === 5) { renderReview(); }
 			queueSave();
 		}
@@ -1845,8 +1849,8 @@
 			if (nextBtn) { nextBtn.textContent = 'Send'; }
 			var firstName = String(config.firstName || (config.owner && config.owner.name) || '').trim().split(/\s+/)[0] || '';
 			var greeting = firstName
-				? 'Hello ' + firstName + '! 👋 Welcome to Shopeyai AI Website Builder! What type of website do you want to build today?'
-				: 'Hello! 👋 Welcome to Shopeyai AI Website Builder! What type of website do you want to build today?';
+				? 'Hello ' + firstName + '! 👋 What type of website would you like to build today?'
+				: 'Hello! 👋 What type of website would you like to build today?';
 			var QUESTIONS = {
 				'Business name': 'Great choice! Let\'s set up your store. What is your business name?',
 				'Business logo (optional)': 'Do you have a logo?',
@@ -2083,6 +2087,9 @@
 					}, 60);
 				}
 				if (backBtn && Number(panel.getAttribute('data-gs-step')) === state.step) { setHidden(backBtn, panel._chatIndex === 0 && state.step === firstStep); }
+				// Type question has its own Continue button
+				// (v1.20.214); hide the nav Send there only.
+				if (nextBtn && isCurrentPanel) { setHidden(nextBtn, !!(cur && cur.querySelector('[data-gs-type]'))); }
 			}
 			function openTurn(panel, turn) {
 				// Editing an answered turn in a past panel moves
@@ -2256,184 +2263,228 @@
 			steps.forEach(showPanel);
 
 			function setupTypeChat(turn, select) {
+				// Type question redesign (v1.20.214, user screenshot):
+				// greeting bubble, "Type your website category" input,
+				// SUGGESTED CATEGORIES list (icon + name + chevron,
+				// all 15 types + Other), typing filters the list,
+				// tap selects/highlights, Continue enables and
+				// advances. Typed text that matches none of the 15
+				// types is saved as Other custom_website_type
+				// (remembered for grouping) and Continue works.
 				var body = turn.querySelector('.esm-chat-body');
+				var label = document.createElement('label');
+				label.className = 'esm-chat-type-label';
+				label.textContent = 'Type your website category';
 				var free = document.createElement('input');
-				free.type = 'text'; free.className = 'esm-chat-free';
-				free.placeholder = 'Type here… e.g. I want to sell shoes';
-				free.setAttribute('aria-label', 'Describe your website');
-				var chips = document.createElement('div');
-				chips.className = 'esm-chat-type-grid';
-				body.appendChild(chips);
-				body.appendChild(free);
-				var suggest = document.createElement('div');
-				suggest.className = 'esm-chat-suggest'; suggest.hidden = true;
-				body.appendChild(suggest);
+				free.type = 'text'; free.className = 'esm-chat-free esm-chat-type-input';
+				free.placeholder = 'e.g. Grocery Store';
+				free.setAttribute('aria-label', 'Type your website category');
+				free.autocomplete = 'off';
+				label.htmlFor = free.id = 'esm-chat-type-input';
+				var listBox = document.createElement('div');
+				listBox.className = 'esm-chat-type-listbox';
+				listBox.innerHTML = '<div class="esm-chat-type-listhead">Suggested categories</div>';
+				var list = document.createElement('div');
+				list.className = 'esm-chat-type-list';
+				list.setAttribute('role', 'listbox');
+				list.setAttribute('aria-label', 'Suggested categories');
+				listBox.appendChild(list);
+				var cont = document.createElement('button');
+				cont.type = 'button';
+				cont.className = 'esm-chat-type-continue';
+				cont.innerHTML = 'Continue <span aria-hidden="true">→</span>';
+				cont.disabled = true;
 				var custom = document.createElement('input');
 				custom.type = 'hidden'; custom.name = 'custom_website_type';
+				body.appendChild(label);
+				body.appendChild(free);
+				body.appendChild(listBox);
+				body.appendChild(cont);
 				body.appendChild(custom);
-				var otherMode = false;
-				var KEYWORDS = [
-					['fashion', 'shoe|cloth|dress|fashion|boutique|apparel|wear'],
-					['grocery', 'grocery|food|vegetable|fruit|supermarket|meat'],
-					['electronics', 'electronic|phone|mobile|laptop|computer|gadget|tv'],
-					['beauty', 'beauty|cosmetic|makeup|salon|skincare|hair'],
-					['jewelry', 'jewel|gold|diamond|ring|necklace'],
-					['furniture', 'furniture|sofa|chair|table|bed'],
-					['digital', 'digital|ebook|course|download|software|app'],
-					['pet', 'pet|dog|cat|animal'],
-					['health', 'health|wellness|vitamin|supplement|fitness|yoga|gym'],
-					['sports', 'sport|jersey|ball|athletic'],
-					['gift', 'gift|flower|bouquet|hamper'],
-					['home', 'home|garden|kitchen|decor|plant'],
-					['book', 'book|novel|stationery'],
-					['auto', 'auto|car part|vehicle|tire|motor'],
-					['general', 'general|store|shop|sell|product']
-				];
-				function optionFor(key) {
-					return Array.prototype.slice.call(select.options).filter(function (o) {
-						return o.textContent.toLowerCase().indexOf(key) >= 0;
-					})[0];
-				}
+				var selectedValue = ''; // select option value, or 'other'
+				var KEYWORDS = {
+					fashion: 'shoe shoes cloth clothes dress boutique apparel wear',
+					grocery: 'food vegetable fruit supermarket meat kirana',
+					electronics: 'phone mobile laptop computer gadget tv',
+					beauty: 'cosmetic makeup salon skincare hair',
+					jewelry: 'jewellery gold diamond ring necklace',
+					furniture: 'sofa chair table bed',
+					digital: 'ebook course download software app',
+					pet: 'dog cat animal',
+					health: 'wellness vitamin supplement yoga gym',
+					sports: 'sport jersey ball athletic fitness',
+					gift: 'flower bouquet hamper',
+					home: 'garden kitchen decor plant',
+					book: 'novel stationery books',
+					auto: 'car vehicle tire tyre motor parts',
+					general: 'general shop sell product products online'
+				};
 				var TYPE_META = [
-					['general','🛒','Sell Products Online'],['grocery','🥦','Food & Groceries'],
-					['fashion','👗','Clothing & Style'],['electronics','💻','Phones & Gadgets'],
-					['beauty','💄','Beauty & Care'],['jewelry','💎','Gold & Diamonds'],
-					['furniture','🛋️','Home Furniture'],['digital','⬇️','Downloads & Courses'],
-					['pet','🐾','Pet Products'],['health','🌿','Health & Wellness'],
-					['sports','🏋️','Sports & Fitness'],['gift','🎁','Gifts & Flowers'],
-					['home','🏠','Home & Garden'],['book','📚','Books & Stationery'],
-					['auto','🚗','Auto Parts']
+					['general','🛍️'],['grocery','🛒'],['fashion','👗'],
+					['electronics','💻'],['beauty','💄'],['jewelry','💎'],
+					['furniture','🛋️'],['digital','⬇️'],['pet','🐾'],
+					['health','🌿'],['sports','🏋️'],['gift','🎁'],
+					['home','🏠'],['book','📚'],['auto','🚗']
 				];
+				function cleanName(option) {
+					return option.textContent.trim().replace(/^[^\p{L}\p{N}]+/u, '');
+				}
 				function typeMeta(option) {
 					var hay = (option.value + ' ' + option.textContent).toLowerCase();
 					for (var i = 0; i < TYPE_META.length; i++) {
 						if (hay.indexOf(TYPE_META[i][0]) >= 0) { return TYPE_META[i]; }
 					}
-					return [null,'🛍️','Sell Products Online'];
+					return [null, '🛍️'];
 				}
-				function renderChips() {
-					chips.innerHTML = '';
-					Array.prototype.slice.call(select.options).forEach(function (o) {
-						if (!o.value) { return; }
+				function options() {
+					return Array.prototype.slice.call(select.options).filter(function (o) { return o.value; });
+				}
+				function optionFor(key) {
+					return options().filter(function (o) {
+						return o.textContent.toLowerCase().indexOf(key) >= 0;
+					})[0];
+				}
+				function exactMatch(text) {
+					var q = text.trim().toLowerCase();
+					if (!q) { return null; }
+					return options().filter(function (o) {
+						return cleanName(o).toLowerCase() === q;
+					})[0] || null;
+				}
+				function matches(option, query) {
+					if (!query) { return true; }
+					var meta = typeMeta(option);
+					var hay = (cleanName(option) + ' ' + (KEYWORDS[meta[0]] || '')).toLowerCase();
+					return query.toLowerCase().split(/\s+/).every(function (w) {
+						return hay.indexOf(w) >= 0;
+					});
+				}
+				function syncContinue() {
+					var text = free.value.trim();
+					cont.disabled = !(selectedValue === 'other' ? text : (selectedValue || text));
+				}
+				function renderList() {
+					var query = free.value.trim();
+					// A selected row stays visible even if the typed
+					// text (its own name) would filter it out.
+					var shown = options().filter(function (o) {
+						return matches(o, query) || o.value === selectedValue;
+					});
+					list.innerHTML = '';
+					shown.forEach(function (o) {
 						var meta = typeMeta(o);
 						var b = document.createElement('button');
-						b.type = 'button'; b.className = 'esm-chat-type-card' + (select.value === o.value ? ' is-selected' : '');
-						b.setAttribute('aria-pressed', select.value === o.value ? 'true' : 'false');
-						b.innerHTML = '<span class="esm-chat-type-icon" aria-hidden="true">' + meta[1] + '</span><span class="esm-chat-type-name">' + esc(o.textContent.trim().replace(/^[^\p{L}\p{N}]+/u, '')) + '</span><span class="esm-chat-type-sub">' + esc(meta[2]) + '</span>';
-						b.addEventListener('click', function () { choose(o); });
-						chips.appendChild(b);
+						b.type = 'button';
+						b.className = 'esm-chat-type-row' + (selectedValue === o.value ? ' is-selected' : '');
+						b.setAttribute('role', 'option');
+						b.setAttribute('aria-selected', selectedValue === o.value ? 'true' : 'false');
+						b.innerHTML = '<span class="esm-chat-type-row-icon" aria-hidden="true">' + meta[1] + '</span>' +
+							'<span class="esm-chat-type-row-name">' + esc(cleanName(o)) + '</span>' +
+							'<span class="esm-chat-type-row-chev" aria-hidden="true">›</span>';
+						b.addEventListener('click', function () { pick(o); });
+						list.appendChild(b);
 					});
+					if (!shown.length) {
+						var none = document.createElement('div');
+						none.className = 'esm-chat-type-none';
+						none.textContent = 'No match — tap Continue and we will save “' + query + '” as your category.';
+						list.appendChild(none);
+					}
 					var other = document.createElement('button');
 					other.type = 'button';
-					other.className = 'esm-chat-type-card' + (custom.value ? ' is-selected' : '');
-					other.innerHTML = '<span class="esm-chat-type-icon" aria-hidden="true">✏️</span><span class="esm-chat-type-name">Other</span><span class="esm-chat-type-sub">Type your own</span>';
-					other.addEventListener('click', function () { askOther(''); });
-					chips.appendChild(other);
+					other.className = 'esm-chat-type-row' + (selectedValue === 'other' ? ' is-selected' : '');
+					other.setAttribute('role', 'option');
+					other.setAttribute('aria-selected', selectedValue === 'other' ? 'true' : 'false');
+					other.innerHTML = '<span class="esm-chat-type-row-icon" aria-hidden="true">✏️</span>' +
+						'<span class="esm-chat-type-row-name">Other</span>' +
+						'<span class="esm-chat-type-row-chev" aria-hidden="true">›</span>';
+					other.addEventListener('click', pickOther);
+					list.appendChild(other);
+					syncContinue();
 				}
-				function askOther(prefill) {
-					otherMode = true;
-					suggest.hidden = false;
-					suggest.innerHTML = assistantRow('No problem! What type of website do you want to build? Type it below and press Enter.');
-					free.placeholder = 'Type your website type… e.g. Toy store';
-					if (prefill) { free.value = prefill; }
-					free.focus();
-				}
-				function chooseOther(text) {
-					custom.value = text.slice(0, 100);
-					otherMode = false;
-					var general = optionFor('general') || Array.prototype.slice.call(select.options).filter(function (o) { return o.value; })[0];
-					if (general) { select.value = general.value; select.dispatchEvent(new Event('change', { bubbles: true })); }
-					renderChips();
-					var panel = turn.closest('[data-gs-step]');
-					setTimeout(function () { advance(panel); }, 250);
-				}
-				function choose(option) {
+				function pick(option) {
+					selectedValue = option.value;
 					custom.value = '';
-					otherMode = false;
 					select.value = option.value;
 					select.dispatchEvent(new Event('change', { bubbles: true }));
-					renderChips();
-					var panel = turn.closest('[data-gs-step]');
-					setTimeout(function () { advance(panel); }, 250);
+					free.value = cleanName(option);
+					renderList();
 				}
-				new MutationObserver(renderChips).observe(select, { childList: true });
-				renderChips();
-				function showSuggest(found, replyText, raw) {
-					suggest.hidden = false;
-					if (!found) {
-						suggest.innerHTML = assistantRow(replyText || 'I could not match that to a type. Tap the closest type above, or use Other and type your own.') + '<div class="esm-chat-confirm"><button type="button" class="esm-gs-btn esm-gs-btn-primary" data-chat-other>Other — type my own</button></div>';
-						suggest.querySelector('[data-chat-other]').addEventListener('click', function () { askOther(raw || ''); });
+				function pickOther() {
+					selectedValue = 'other';
+					if (exactMatch(free.value)) { free.value = ''; }
+					free.placeholder = 'Type your own… e.g. Toy store';
+					renderList();
+					free.focus();
+				}
+				function commit() {
+					var text = free.value.trim();
+					var panel = turn.closest('[data-gs-step]');
+					if (selectedValue && selectedValue !== 'other') {
+						custom.value = '';
+						select.value = selectedValue;
+						select.dispatchEvent(new Event('change', { bubbles: true }));
+					} else if (text) {
+						var exact = exactMatch(text);
+						if (exact && selectedValue !== 'other') {
+							custom.value = '';
+							select.value = exact.value;
+							select.dispatchEvent(new Event('change', { bubbles: true }));
+						} else {
+							// No match with our 15 types: save the
+							// typed category as Other custom type,
+							// remembered for later grouping. The
+							// closest design set is General.
+							custom.value = text.slice(0, 100);
+							var general = optionFor('general') || options()[0];
+							if (general) {
+								select.value = general.value;
+								select.dispatchEvent(new Event('change', { bubbles: true }));
+							}
+						}
+					} else {
 						return;
 					}
-					suggest.innerHTML = assistantRow(replyText || ('Sounds like a ' + found.textContent.trim().replace(/^[^\p{L}\p{N}]+/u, '') + ' website — is that right?')) +
-						'<div class="esm-chat-confirm"><button type="button" class="esm-gs-btn esm-gs-btn-primary" data-chat-yes>Yes, that\'s right</button>' +
-						'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-chat-no>Choose different</button></div>';
-					suggest.querySelector('[data-chat-yes]').addEventListener('click', function () { choose(found); });
-					suggest.querySelector('[data-chat-no]').addEventListener('click', function () { suggest.hidden = true; free.focus(); });
+					advance(panel);
 				}
-				// Structured keyword flow is primary and always
-				// available; AI below is only an optional assist.
-				function keywordSuggest(raw) {
-					var text = raw.toLowerCase(), found = null;
-					for (var i = 0; i < KEYWORDS.length && !found; i++) {
-						if (new RegExp(KEYWORDS[i][1]).test(text)) { found = optionFor(KEYWORDS[i][0]); }
+				cont.addEventListener('click', commit);
+				free.addEventListener('input', function () {
+					var exact = exactMatch(free.value);
+					if (exact) {
+						selectedValue = exact.value;
+						custom.value = '';
+						select.value = exact.value;
+						select.dispatchEvent(new Event('change', { bubbles: true }));
+					} else if (selectedValue !== 'other') {
+						// Typing away from a picked type: this is
+						// now free text (custom category on
+						// Continue if it matches nothing).
+						selectedValue = '';
 					}
-					showSuggest(found, null, raw);
-				}
+					renderList();
+					queueSave();
+				});
 				free.addEventListener('keydown', function (e) {
 					if (e.key !== 'Enter') { return; }
 					e.preventDefault(); e.stopPropagation();
-					var raw = free.value.trim();
-					if (!raw) { return; }
-					if (otherMode) { chooseOther(raw); return; }
-					// Optional AI assist (v1.20.196): only when a
-					// provider is enabled with a key in Settings >
-					// AI Integrations (DeepSeek default). Any error,
-					// timeout or unmapped type falls back to the
-					// structured keyword flow — never blocks.
-					if (!config.aiEnabled || !config.aiAjaxUrl || !config.aiNonce || !window.fetch) {
-						keywordSuggest(raw);
-						return;
-					}
-					suggest.hidden = false;
-					suggest.innerHTML = assistantRow('…');
-					var body = new URLSearchParams();
-					body.set('action', 'esm_ai_onboarding_suggest');
-					body.set('nonce', config.aiNonce);
-					body.set('message', raw);
-					var controller = window.AbortController ? new AbortController() : null;
-					var timer = controller ? setTimeout(function () { controller.abort(); }, 9000) : null;
-					fetch(config.aiAjaxUrl, {
-						method: 'POST',
-						credentials: 'same-origin',
-						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-						body: body.toString(),
-						signal: controller ? controller.signal : undefined
-					}).then(function (res) { return res.json(); }).then(function (data) {
-						if (timer) { clearTimeout(timer); }
-						var d = data && data.success ? data.data : null;
-						if (!d) { keywordSuggest(raw); return; }
-						var found = null;
-						if (d.type_slug && state.options && state.options.website_types) {
-							var match = state.options.website_types.filter(function (t) { return t.slug === d.type_slug; })[0];
-							if (match) {
-								found = Array.prototype.slice.call(select.options).filter(function (o) { return o.value === String(match.id); })[0] || null;
-							}
-						}
-						if (d.business_name) {
-							var nameInput = root.querySelector('[name=business_name]');
-							if (nameInput && !nameInput.value) {
-								nameInput.value = d.business_name;
-								nameInput.dispatchEvent(new Event('input', { bubbles: true }));
-							}
-						}
-						if (!found && !d.reply) { keywordSuggest(raw); return; }
-						showSuggest(found, d.reply || null, raw);
-					}).catch(function () {
-						if (timer) { clearTimeout(timer); }
-						keywordSuggest(raw);
-					});
+					if (!cont.disabled) { commit(); }
 				});
+				// Restore/resume: options arrive async and saved
+				// fields restore after; reflect the saved type or
+				// custom category without stealing typed text.
+				function syncFromSaved() {
+					if (document.activeElement === free && free.value.trim()) { renderList(); return; }
+					if (custom.value.trim()) {
+						selectedValue = 'other';
+						free.value = custom.value.trim();
+					} else if (select.value) {
+						var o = options().filter(function (x) { return x.value === select.value; })[0];
+						if (o) { selectedValue = o.value; free.value = cleanName(o); }
+					}
+					renderList();
+				}
+				new MutationObserver(syncFromSaved).observe(select, { childList: true });
+				renderList();
 			}
 		}
 		initChat();
