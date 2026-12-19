@@ -275,10 +275,22 @@ class GetStartedShortcode {
 
 		$network = function_exists( 'get_network' ) ? get_network() : null;
 		$context = $this->add_mode && $this->owner_auth ? $this->owner_auth->add_website_context() : null;
+		// Personalized chat greeting: signed-in user's first name
+		// (first_name meta, else first word of display name).
+		$first_name = '';
+		if ( is_user_logged_in() ) {
+			$current_user = wp_get_current_user();
+			$first_name   = trim( (string) $current_user->first_name );
+			if ( '' === $first_name ) {
+				$display_parts = preg_split( '/\s+/', trim( (string) $current_user->display_name ) );
+				$first_name    = $display_parts ? (string) $display_parts[0] : '';
+			}
+		}
 		$config  = array(
 			'restBase'        => esc_url_raw( rest_url( 'saas/v1' ) ),
 			'nonce'           => wp_create_nonce( 'wp_rest' ),
 			'loggedIn'        => is_user_logged_in(),
+			'firstName'       => $first_name,
 			'subdomainSuffix' => $network ? '.' . $network->domain : '',
 			'siteName'        => ( in_array( strtolower( trim( (string) get_bloginfo( 'name' ) ) ), array( 'myecommercey', 'myecommercey.com', '' ), true ) ? 'Shopeyai' : get_bloginfo( 'name' ) ),
 			'forgotUrl'       => wp_lostpassword_url(),

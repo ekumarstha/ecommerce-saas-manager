@@ -1639,10 +1639,14 @@
 			root.classList.add('esm-gs-chat');
 			var nextBtn = $('[data-gs-next]'), backBtn = $('[data-gs-back]');
 			if (nextBtn) { nextBtn.textContent = 'Send'; }
+			var firstName = String(config.firstName || (config.owner && config.owner.name) || '').trim().split(/\s+/)[0] || '';
+			var greeting = firstName
+				? 'Hello ' + firstName + '! 👋 Welcome to Shopeyai AI Website Builder! What type of website do you want to build today?'
+				: 'Hello! 👋 Welcome to Shopeyai AI Website Builder! What type of website do you want to build today?';
 			var QUESTIONS = {
 				'Business name': 'Great choice! Let\'s set up your store. What is your business name?',
 				'Business logo (optional)': 'Do you have a logo? You can add it now or skip.',
-				'Website type': 'Hello! 👋 Welcome to Shopeyai AI Website Builder! What type of website do you want to build?',
+				'Website type': greeting,
 				'Website subtype': 'Nice. Which one fits best?',
 				'Design template': 'Pick a design you like. Tap Preview to see it live.',
 				'Color pattern': 'Choose your store colors.',
