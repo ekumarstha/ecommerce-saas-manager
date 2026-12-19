@@ -387,16 +387,6 @@ class GetStartedShortcode {
 						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></h3>
 						<p class="esm-gs-form-sub"><?php esc_html_e( '1 month free trial. No payment or credit card needed.', 'ecommerce-saas-manager' ); ?></p>
 						<?php endif; ?>
-						<div class="esm-gs-step-progress" aria-hidden="true"><span data-gs-step-progress></span></div>
-						<ol class="esm-gs-steps" data-gs-steps>
-							<?php if ( ! $this->add_mode ) : ?>
-							<li class="is-active" data-step-indicator="1"><button type="button" data-gs-step-link="1" aria-current="step"><span data-gs-step-number>1</span><?php esc_html_e( 'Account', 'ecommerce-saas-manager' ); ?></button></li>
-							<?php endif; ?>
-							<li class="<?php echo $this->add_mode ? 'is-active' : ''; ?>" data-step-indicator="2"><button type="button" data-gs-step-link="2"><span data-gs-step-number><?php echo $this->add_mode ? '1' : '2'; ?></span><?php esc_html_e( 'Website', 'ecommerce-saas-manager' ); ?></button></li>
-							<li data-step-indicator="3"><button type="button" data-gs-step-link="3"><span data-gs-step-number><?php echo $this->add_mode ? '2' : '3'; ?></span><?php esc_html_e( 'Store Setup', 'ecommerce-saas-manager' ); ?></button></li>
-							<li data-step-indicator="4"><button type="button" data-gs-step-link="4"><span data-gs-step-number><?php echo $this->add_mode ? '3' : '4'; ?></span><?php esc_html_e( 'Plan', 'ecommerce-saas-manager' ); ?></button></li>
-							<li data-step-indicator="5"><button type="button" data-gs-step-link="5"><span data-gs-step-number><?php echo $this->add_mode ? '4' : '5'; ?></span><?php esc_html_e( 'Create', 'ecommerce-saas-manager' ); ?></button></li>
-						</ol>
 
 						<?php if ( ! $this->add_mode ) : ?>
 						<!-- Step 1: Account -->
@@ -789,14 +779,12 @@ class GetStartedShortcode {
 							<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-gs-next><?php esc_html_e( 'Continue', 'ecommerce-saas-manager' ); ?></button>
 							<button type="submit" class="esm-gs-btn esm-gs-btn-primary" data-gs-create hidden><?php echo esc_html( $this->add_mode ? __( 'Create website', 'ecommerce-saas-manager' ) : __( 'Create my ecommerce website', 'ecommerce-saas-manager' ) ); ?></button>
 						</div>
+						<?php if ( ! $this->add_mode ) : ?>
 						<p class="esm-gs-switch">
-							<?php if ( $this->add_mode ) : ?>
-								<a href="<?php echo esc_url( $this->back_url ); ?>"><?php esc_html_e( '← Back to My Websites', 'ecommerce-saas-manager' ); ?></a>
-							<?php else : ?>
 								<?php esc_html_e( 'Already have an account?', 'ecommerce-saas-manager' ); ?>
 								<button type="button" class="esm-gs-switch-btn" data-gs-tab="login"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></button>
-							<?php endif; ?>
 						</p>
+						<?php endif; ?>
 					</form>
 
 					<!-- Progress / result -->

@@ -1918,7 +1918,7 @@
 						var b = document.createElement('button');
 						b.type = 'button'; b.className = 'esm-chat-type-card' + (select.value === o.value ? ' is-selected' : '');
 						b.setAttribute('aria-pressed', select.value === o.value ? 'true' : 'false');
-						b.innerHTML = '<span class="esm-chat-type-icon" aria-hidden="true">' + meta[1] + '</span><span class="esm-chat-type-name">' + esc(o.textContent.trim()) + '</span><span class="esm-chat-type-sub">' + esc(meta[2]) + '</span>';
+						b.innerHTML = '<span class="esm-chat-type-icon" aria-hidden="true">' + meta[1] + '</span><span class="esm-chat-type-name">' + esc(o.textContent.trim().replace(/^[^\p{L}\p{N}]+/u, '')) + '</span><span class="esm-chat-type-sub">' + esc(meta[2]) + '</span>';
 						b.addEventListener('click', function () { choose(o); });
 						chips.appendChild(b);
 					});
@@ -1938,7 +1938,7 @@
 						suggest.innerHTML = assistantRow(replyText || 'Please tap the closest type above.');
 						return;
 					}
-					suggest.innerHTML = assistantRow(replyText || ('Sounds like a ' + found.textContent.trim() + ' website — is that right?')) +
+					suggest.innerHTML = assistantRow(replyText || ('Sounds like a ' + found.textContent.trim().replace(/^[^\p{L}\p{N}]+/u, '') + ' website — is that right?')) +
 						'<div class="esm-chat-confirm"><button type="button" class="esm-gs-btn esm-gs-btn-primary" data-chat-yes>Yes, that\'s right</button>' +
 						'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-chat-no>Choose different</button></div>';
 					suggest.querySelector('[data-chat-yes]').addEventListener('click', function () { choose(found); });

@@ -1046,7 +1046,6 @@ class OwnerDashboardShortcode {
 	 * @param array $data Owner data.
 	 */
 	private function render_add_website( $data ) {
-		echo '<p class="esm-dash-back"><a class="esm-dash-back-link" href="' . esc_url( $this->section_url( 'websites' ) ) . '">' . esc_html__( '← My Websites', 'ecommerce-saas-manager' ) . '</a></p>';
 		if ( $this->get_started ) {
 			echo $this->get_started->render_add_website( $this->section_url( 'websites' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in wizard render.
 		} else {
