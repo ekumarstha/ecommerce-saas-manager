@@ -191,30 +191,34 @@ body.esm-dash-body .esm-dash-app { margin-top: 0 !important; padding-top: 0 !imp
 .esm-dash-login-wrap .esm-dash-login { max-width: 520px; width: 100%; margin: 0; }
 
 .esm-dash-sidebar {
-	width: 248px; flex: none; background: #0b1030; color: #c7cbe6;
-	display: flex; flex-direction: column; padding: 18px 14px;
-	position: sticky; top: 0; height: 100vh; overflow-y: auto;
+	width: 232px; flex: none; background: #0b1030; color: #c7cbe6;
+	display: flex; flex-direction: column; padding: 12px 12px 10px;
+	position: sticky; top: 0; height: 100vh; height: 100dvh;
+	overflow: hidden; box-sizing: border-box;
 }
-.esm-dash-brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 800; font-size: 17px; text-decoration: none; padding: 4px 8px 18px; }
+.esm-dash-brand { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 800; font-size: 16px; line-height: 1.2; text-decoration: none; padding: 2px 8px 12px; flex: none; }
 .esm-dash-brand:hover { color: #bfdbfe; }
-.esm-dash-logo { width: 30px; height: 30px; object-fit: contain; border-radius: 8px; background: #fff; }
-.esm-dash-logo-mark { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: #ef233c; font-size: 16px; }
-.esm-dash-nav { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; }
-.esm-dash-nav-link {
-	display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
-	padding: 11px 12px; border-radius: 10px; border: 0; background: none;
-	color: #c7cbe6; font-weight: 600; text-decoration: none; cursor: pointer; font: inherit;
+.esm-dash-logo { width: 26px; height: 26px; object-fit: contain; border-radius: 7px; background: #fff; }
+.esm-dash-logo-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: #ef233c; font-size: 14px; }
+.esm-dash-nav { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-height: 0; }
+.esm-dash .esm-dash-sidebar .esm-dash-nav-link {
+	display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+	min-height: 0; margin: 0; padding: 8px 11px; border-radius: 9px; border: 0; background: none;
+	color: #c7cbe6; font-size: 14px; line-height: 1.25; font-weight: 600; text-decoration: none; cursor: pointer;
+	box-sizing: border-box;
 }
-.esm-dash-nav-link:hover { background: rgba(8,102,245,.25); color: #fff; }
-.esm-dash-nav-link.is-active { background: #0866f5; color: #fff; }
-.esm-dash-nav-icon { width: 18px; text-align: center; flex: none; }
+.esm-dash .esm-dash-sidebar .esm-dash-nav-link:hover { background: rgba(8,102,245,.25); color: #fff; }
+.esm-dash .esm-dash-sidebar .esm-dash-nav-link.is-active { background: #0866f5; color: #fff; }
+.esm-dash-nav-icon { width: 17px; text-align: center; flex: none; font-size: 14px; line-height: 1; }
 .esm-dash-side-user {
-	display: flex; align-items: center; gap: 10px;
-	border-top: 1px solid rgba(255,255,255,.14); padding: 14px 8px 8px; margin-top: 14px;
+	display: flex; align-items: center; gap: 9px; flex: none;
+	border-top: 1px solid rgba(255,255,255,.14); padding: 10px 8px 6px; margin-top: 8px;
 }
-.esm-dash-side-user-text { display: flex; flex-direction: column; min-width: 0; }
-.esm-dash-side-user-text strong { color: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.esm-dash-side-user-text small { color: #9aa0c7; font-size: 12px; word-break: break-all; }
+.esm-dash-side-user .esm-dash-avatar { width: 32px; height: 32px; font-size: 12px; }
+.esm-dash-side-user-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.esm-dash-side-user-text strong { color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.esm-dash-side-user-text small { color: #9aa0c7; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.esm-dash .esm-dash-sidebar .esm-dash-nav-logout { flex: none; padding-top: 7px; padding-bottom: 7px; }
 .esm-dash-nav-logout { color: #c7cbe6; }
 .esm-dash-nav-logout:hover { background: rgba(255,255,255,.08); color: #fff; }
 
@@ -351,7 +355,7 @@ body.esm-dash-no-scroll { overflow: hidden; }
 	   drops down or pushes the page content. */
 	.esm-dash-sidebar {
 		position: fixed; top: 0; left: 0; z-index: 1050;
-		width: min(280px, 85vw); height: 100dvh;
+		width: min(280px, 85vw); height: 100dvh; overflow-y: auto;
 		transform: translateX(-105%); visibility: hidden;
 		transition: transform .28s ease, visibility 0s linear .28s;
 		box-shadow: 16px 0 40px rgba(11,16,48,.35);
