@@ -391,7 +391,6 @@ class GetStartedShortcode {
 						<?php if ( ! $this->add_mode ) : ?>
 						<!-- Step 1: Account -->
 						<fieldset class="esm-gs-step" data-gs-step="1">
-							<div class="esm-gs-step-head"><h4>Your account</h4><p>Create your owner account. You will use it to manage every website.</p></div>
 							<?php echo $this->google_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-name"><?php esc_html_e( 'Your name', 'ecommerce-saas-manager' ); ?></label>
@@ -422,7 +421,6 @@ class GetStartedShortcode {
 
 						<!-- Step 2: Website -->
 						<fieldset class="esm-gs-step" data-gs-step="2"<?php echo $this->add_mode ? '' : ' hidden'; ?>>
-							<div class="esm-gs-step-head"><h4>Your website</h4><p>Business details, design, web address and full contact address.</p></div>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-business"><?php esc_html_e( 'Business name', 'ecommerce-saas-manager' ); ?></label>
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-business" name="business_name" autocomplete="organization" required>
@@ -564,7 +562,6 @@ class GetStartedShortcode {
 
 						<!-- Step 3: Store setup -->
 						<fieldset class="esm-gs-step" data-gs-step="3" hidden>
-							<div class="esm-gs-step-head"><h4>Store setup</h4><p>Products, shipping, payment, selling countries and tax. Change anytime later.</p></div>
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Your products', 'ecommerce-saas-manager' ); ?></p>
 							<label class="esm-gs-method">
 								<input type="radio" name="products_mode" value="sample" checked>
@@ -759,7 +756,6 @@ class GetStartedShortcode {
 
 						<!-- Step 4: Plan -->
 						<fieldset class="esm-gs-step" data-gs-step="4" hidden>
-							<div class="esm-gs-step-head"><h4>Choose your plan</h4><p>Launch your online store. Get 1 month free. Grow your business with Shopeyai. No payment required during the trial, and no automatic charge without your authorization.</p></div>
 							<div class="esm-gs-plan-context" data-gs-plan-context hidden></div>
 							<div class="esm-gs-template-notice" data-gs-plan-template-notice hidden></div>
 							<div class="esm-gs-cycle" role="group" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
@@ -774,7 +770,6 @@ class GetStartedShortcode {
 
 						<!-- Step 5: Review + create -->
 						<fieldset class="esm-gs-step" data-gs-step="5" hidden>
-							<div class="esm-gs-step-head"><h4>Review and create</h4><p>Check each section. Use Edit to jump back without losing your answers.</p></div>
 							<div class="esm-gs-review" data-gs-review></div>
 							<p class="esm-gs-muted"><?php echo esc_html( $this->add_mode ? __( 'We will generate your new website as Draft and add it to My Websites. Click Publish Live there to make it public. You can change everything later.', 'ecommerce-saas-manager' ) : __( 'We will create your account, start your trial and generate your store as Draft with sample products. Click Publish Live in My Websites to make it public.', 'ecommerce-saas-manager' ) ); ?></p>
 						</fieldset>

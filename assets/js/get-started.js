@@ -861,11 +861,12 @@
 			var current = select.value;
 			var autoSlug = (subtype && subtype.auto_template_slug) || (type && type.auto_template_slug) || '';
 			var autoTemplate = matching.filter(function (t) { return t.slug === autoSlug; })[0];
-			var autoLabel = autoTemplate ? 'Auto — ' + autoTemplate.name + ' (recommended)' : 'Auto — best design for my subtype';
+			var shortName = function (n) { return String(n || '').replace(/^Shopeyai\s+/i, '').replace(/\s+Store$/i, ''); };
+			var autoLabel = autoTemplate ? 'Auto — ' + shortName(autoTemplate.name) : 'Auto — best design';
 			select.innerHTML = '<option value="">' + esc(autoLabel) + '</option>' +
 				matching.map(function (t) {
-					return '<option value="' + esc(t.slug) + '">' + esc(t.name) +
-						(t.is_premium ? ' — Premium (eligible plan required)' : '') + '</option>';
+					return '<option value="' + esc(t.slug) + '">' + esc(shortName(t.name)) +
+						(t.is_premium ? ' — Premium' : '') + '</option>';
 				}).join('');
 			if (current && matching.some(function (t) { return t.slug === current; })) {
 				select.value = current;
@@ -1629,6 +1630,282 @@
 		window.addEventListener('beforeunload', saveState);
 
 		// ---- Init ------------------------------------------------------
+		// ---- Conversational chat onboarding -------------------------
+		// Presentation layer only: same fields, validation and
+		// provisioning. One question at a time, answers as bubbles.
+		function initChat() {
+			var steps = $$('[data-gs-step]');
+			if (!steps.length) { return; }
+			root.classList.add('esm-gs-chat');
+			var nextBtn = $('[data-gs-next]'), backBtn = $('[data-gs-back]');
+			if (nextBtn) { nextBtn.textContent = 'Send'; }
+			var QUESTIONS = {
+				'Business name': 'Great! What is your business name?',
+				'Business logo (optional)': 'Do you have a logo? You can add it now or skip.',
+				'Website type': 'Hello! What type of website do you want to build today?',
+				'Website subtype': 'Nice. Which one fits best?',
+				'Design template': 'Pick a design you like. Tap Preview to see it live.',
+				'Color pattern': 'Choose your store colors.',
+				'Store web address': 'Choose your store web address.',
+				'Phone': 'What is your phone number?',
+				'Social media links (optional)': 'Add your social media links, or tap Send to skip.',
+				'Business address': 'What is your business address?',
+				'Your name': 'Hello! What is your name?',
+				'Email': 'What is your email?',
+				'Create password': 'Create a password for your account.',
+				'Confirm password': 'Please confirm your password.',
+				'Your products': 'How do you want to add products?',
+				'Shipping methods': 'How will you ship orders?',
+				'Payment methods': 'How do you want to get paid?',
+				'Where will you sell?': 'Where will you sell?',
+				'Tax': 'How do you want to handle tax?'
+			};
+			function turnQuestion(turn) {
+				var label = turn.querySelector(':scope > label, .esm-gs-group-label, label');
+				var text = label ? label.textContent.trim().replace(/\s+/g, ' ') : '';
+				if (turn.querySelector('[data-gs-plans]')) { return 'Choose your plan. 1 month free, no card required.'; }
+				if (turn.querySelector('[data-gs-review]')) { return 'All set! Please check everything, then create your website.'; }
+				return QUESTIONS[text] || (text ? text + '?' : 'Tell me more.');
+			}
+			function answerText(turn) {
+				var parts = [];
+				turn.querySelectorAll('input,select,textarea').forEach(function (el) {
+					if (el.type === 'hidden' || el.disabled || el.closest('[hidden]')) { return; }
+					if ((el.type === 'checkbox' || el.type === 'radio')) {
+						if (el.checked) { var l = el.closest('label'); parts.push(l ? l.textContent.trim().replace(/\s+/g, ' ').slice(0, 60) : el.value); }
+						return;
+					}
+					if (el.type === 'password') { if (el.value) { parts.push('••••••••'); } return; }
+					if (el.type === 'file') { if (el.files && el.files[0]) { parts.push(el.files[0].name); } return; }
+					var v = el.tagName === 'SELECT' ? (el.options[el.selectedIndex] ? el.options[el.selectedIndex].textContent.trim() : '') : el.value.trim();
+					if (v) { parts.push(v); }
+				});
+				return parts.join(' · ');
+			}
+			steps.forEach(function (panel) {
+				// Group direct children into turns.
+				var children = Array.prototype.slice.call(panel.children);
+				var groups = [], current = null;
+				children.forEach(function (child) {
+					var starts = child.classList.contains('esm-gs-field') || child.classList.contains('esm-gs-subcard') ||
+						child.classList.contains('esm-gs-group-label') || child.classList.contains('esm-gs-plans') ||
+						child.classList.contains('esm-gs-review') || child.classList.contains('esm-google-btn') ||
+						child.hasAttribute('data-gs-plans') || child.hasAttribute('data-gs-review');
+					if (starts || !current) { current = []; groups.push(current); }
+					current.push(child);
+				});
+				groups.forEach(function (group) {
+					var turn = document.createElement('div');
+					turn.className = 'esm-chat-turn';
+					panel.insertBefore(turn, group[0]);
+					var q = document.createElement('div');
+					q.className = 'esm-chat-bubble is-assistant';
+					turn.appendChild(q);
+					var body = document.createElement('div');
+					body.className = 'esm-chat-body';
+					turn.appendChild(body);
+					group.forEach(function (child) { body.appendChild(child); });
+					var logoImg = document.querySelector('.custom-logo, .site-logo img, header img');
+					q.innerHTML = '<span class="esm-chat-avatar" aria-hidden="true">' + (logoImg && logoImg.src ? '<img src="' + esc(logoImg.src) + '" alt="">' : 'S') + '</span><span class="esm-chat-qtext"></span>';
+					q.querySelector('.esm-chat-qtext').textContent = turnQuestion(turn);
+					q._question = turnQuestion(turn);
+					var ans = document.createElement('div');
+					ans.className = 'esm-chat-answer';
+					ans.hidden = true;
+					ans.innerHTML = '<div class="esm-chat-bubble is-user"></div><button type="button" class="esm-chat-edit">Edit</button>';
+					turn.appendChild(ans);
+					ans.querySelector('.esm-chat-edit').addEventListener('click', function () { openTurn(panel, turn); });
+				});
+				// Website type first in chat.
+				var typeSelect = panel.querySelector('[data-gs-type]');
+				if (typeSelect) {
+					var typeTurn = typeSelect.closest('.esm-chat-turn');
+					panel.insertBefore(typeTurn, panel.firstChild);
+					setupTypeChat(typeTurn, typeSelect);
+				}
+				if (Number(panel.getAttribute('data-gs-step')) === 2) {
+					var order = ['[data-gs-type]','[name=business_name]','[name=address]','[name=phone]','[name=facebook_url]','[data-gs-subtype]','.esm-gs-patterns','[data-gs-template]','[name=business_logo_file]','[data-gs-subdomain]'];
+					Array.prototype.slice.call(panel.querySelectorAll(':scope > .esm-chat-turn'))
+						.map(function (t, i) {
+							var rank = 99;
+							order.forEach(function (sel, r) { if (t.querySelector(sel)) { rank = r; } });
+							return { t: t, rank: rank, i: i };
+						})
+						.sort(function (a, b) { return a.rank - b.rank || a.i - b.i; })
+						.forEach(function (x) { panel.appendChild(x.t); });
+				}
+				panel._chatIndex = 0;
+			});
+			function turns(panel) { return Array.prototype.slice.call(panel.querySelectorAll(':scope > .esm-chat-turn')); }
+			function showPanel(panel) {
+				var list = turns(panel);
+				list.forEach(function (turn, i) {
+					var answered = turn.classList.contains('is-answered');
+					turn.hidden = !(answered || i === panel._chatIndex);
+					turn.querySelector('.esm-chat-body').hidden = answered && i !== panel._chatIndex;
+					turn.querySelector('.esm-chat-answer').hidden = !answered || i === panel._chatIndex;
+					turn.classList.toggle('is-current', i === panel._chatIndex);
+				});
+				var cur = list[panel._chatIndex];
+				if (cur && !cur.classList.contains('is-answered')) {
+					var bubble = cur.querySelector('.esm-chat-bubble.is-assistant');
+					var qtext = bubble.querySelector('.esm-chat-qtext');
+					if (qtext && cur._typedFor !== panel._chatIndex + ':' + qtext.textContent) {
+						cur._typedFor = panel._chatIndex + ':' + qtext.textContent;
+						var full = bubble._question || qtext.textContent;
+						qtext.innerHTML = '<span class="esm-chat-typing"><span></span><span></span><span></span></span>';
+						cur.querySelector('.esm-chat-body').style.visibility = 'hidden';
+						setTimeout(function () { qtext.textContent = full; cur.querySelector('.esm-chat-body').style.visibility = ''; }, 650);
+					}
+				}
+				if (cur) {
+					setTimeout(function () {
+						cur.scrollIntoView({ behavior: 'smooth', block: 'center' });
+						var input = cur.querySelector('.esm-chat-free, input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]), select');
+						if (input && window.innerWidth > 640) { input.focus({ preventScroll: true }); }
+					}, 60);
+				}
+				if (backBtn) { backBtn.hidden = panel._chatIndex === 0 && panel === steps.filter(function (p) { return !p.hidden; })[0] && Number(panel.getAttribute('data-gs-step')) === firstStep; }
+			}
+			function openTurn(panel, turn) {
+				panel._chatIndex = turns(panel).indexOf(turn);
+				turn.classList.remove('is-answered');
+				showPanel(panel);
+			}
+			function validTurn(turn) {
+				var ok = true;
+				turn.querySelectorAll('input[required],select[required]').forEach(function (el) {
+					if (el.disabled || el.closest('[hidden]')) { return; }
+					if (!el.value.trim()) { ok = false; el.classList.add('esm-chat-shake'); setTimeout(function(){el.classList.remove('esm-chat-shake');},500); }
+				});
+				return ok;
+			}
+			function advance(panel) {
+				var list = turns(panel), turn = list[panel._chatIndex];
+				if (!turn || !validTurn(turn)) { return false; }
+				var ans = answerText(turn);
+				turn.querySelector('.esm-chat-answer .is-user').textContent = ans || 'Skip';
+				turn.classList.add('is-answered');
+				if (panel._chatIndex < list.length - 1) {
+					panel._chatIndex++;
+					showPanel(panel);
+					return true;
+				}
+				showPanel(panel);
+				return false; // last turn: original step validation runs
+			}
+			root.addEventListener('click', function (e) {
+				var panel = steps.filter(function (p) { return !p.hidden; })[0];
+				if (!panel) { return; }
+				if (e.target.closest('[data-gs-next]')) {
+					if (advance(panel)) { e.preventDefault(); e.stopPropagation(); }
+				} else if (e.target.closest('[data-gs-back]')) {
+					if (panel._chatIndex > 0) {
+						e.preventDefault(); e.stopPropagation();
+						panel._chatIndex--;
+						var t = turns(panel)[panel._chatIndex];
+						t.classList.remove('is-answered');
+						showPanel(panel);
+					}
+				}
+			}, true);
+			root.addEventListener('keydown', function (e) {
+				if (e.key === 'Enter' && e.target.matches('.esm-gs-field input[type=text],.esm-gs-field input[type=email],.esm-gs-field input[type=password],.esm-gs-field input[type=tel]')) {
+					e.preventDefault();
+					if (nextBtn && !nextBtn.hidden) { nextBtn.click(); }
+				}
+			});
+			// When step changes, show its first unanswered turn.
+			new MutationObserver(function () {
+				steps.forEach(function (panel) {
+					if (!panel.hidden) {
+						var list = turns(panel);
+						var idx = list.findIndex(function (t) { return !t.classList.contains('is-answered'); });
+						panel._chatIndex = idx >= 0 ? idx : Math.max(0, list.length - 1);
+						showPanel(panel);
+					}
+				});
+			}).observe(steps[0].parentNode, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+			steps.forEach(showPanel);
+
+			function setupTypeChat(turn, select) {
+				var body = turn.querySelector('.esm-chat-body');
+				var free = document.createElement('input');
+				free.type = 'text'; free.className = 'esm-chat-free';
+				free.placeholder = 'Type here… e.g. I want to sell shoes';
+				free.setAttribute('aria-label', 'Describe your website');
+				body.insertBefore(free, body.firstChild);
+				var suggest = document.createElement('div');
+				suggest.className = 'esm-chat-suggest'; suggest.hidden = true;
+				body.appendChild(suggest);
+				var chips = document.createElement('div');
+				chips.className = 'esm-chat-chips';
+				body.appendChild(chips);
+				var KEYWORDS = [
+					['fashion', 'shoe|cloth|dress|fashion|boutique|apparel|wear'],
+					['grocery', 'grocery|food|vegetable|fruit|supermarket|meat'],
+					['electronics', 'electronic|phone|mobile|laptop|computer|gadget|tv'],
+					['beauty', 'beauty|cosmetic|makeup|salon|skincare|hair'],
+					['jewelry', 'jewel|gold|diamond|ring|necklace'],
+					['furniture', 'furniture|sofa|chair|table|bed'],
+					['digital', 'digital|ebook|course|download|software|app'],
+					['pet', 'pet|dog|cat|animal'],
+					['health', 'health|wellness|vitamin|supplement|fitness|yoga|gym'],
+					['sports', 'sport|jersey|ball|athletic'],
+					['gift', 'gift|flower|bouquet|hamper'],
+					['home', 'home|garden|kitchen|decor|plant'],
+					['book', 'book|novel|stationery'],
+					['auto', 'auto|car part|vehicle|tire|motor'],
+					['general', 'general|store|shop|sell|product']
+				];
+				function optionFor(key) {
+					return Array.prototype.slice.call(select.options).filter(function (o) {
+						return o.textContent.toLowerCase().indexOf(key) >= 0;
+					})[0];
+				}
+				function renderChips() {
+					chips.innerHTML = '';
+					Array.prototype.slice.call(select.options).forEach(function (o) {
+						if (!o.value) { return; }
+						var b = document.createElement('button');
+						b.type = 'button'; b.className = 'esm-chat-chip' + (select.value === o.value ? ' is-selected' : '');
+						b.textContent = o.textContent.trim();
+						b.addEventListener('click', function () { choose(o); });
+						chips.appendChild(b);
+					});
+				}
+				function choose(option) {
+					select.value = option.value;
+					select.dispatchEvent(new Event('change', { bubbles: true }));
+					renderChips();
+					var panel = turn.closest('[data-gs-step]');
+					setTimeout(function () { advance(panel); }, 250);
+				}
+				new MutationObserver(renderChips).observe(select, { childList: true });
+				renderChips();
+				free.addEventListener('keydown', function (e) {
+					if (e.key !== 'Enter') { return; }
+					e.preventDefault(); e.stopPropagation();
+					var text = free.value.toLowerCase(), found = null;
+					for (var i = 0; i < KEYWORDS.length && !found; i++) {
+						if (new RegExp(KEYWORDS[i][1]).test(text)) { found = optionFor(KEYWORDS[i][0]); }
+					}
+					if (!found) {
+						suggest.hidden = false;
+						suggest.innerHTML = '<div class="esm-chat-bubble is-assistant">Please tap the closest type below.</div>';
+						return;
+					}
+					suggest.hidden = false;
+					suggest.innerHTML = '<div class="esm-chat-bubble is-assistant">Sounds like a ' + esc(found.textContent.trim()) + ' website — is that right?</div>' +
+						'<div class="esm-chat-confirm"><button type="button" class="esm-gs-btn esm-gs-btn-primary" data-chat-yes>Yes, that\'s right</button>' +
+						'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-chat-no>Choose different</button></div>';
+					suggest.querySelector('[data-chat-yes]').addEventListener('click', function () { choose(found); });
+					suggest.querySelector('[data-chat-no]').addEventListener('click', function () { suggest.hidden = true; free.focus(); });
+				});
+			}
+		}
+		initChat();
+
 		goToStep(firstStep);
 		if (!addMode && window.location.hash === '#login') { showTab('login'); }
 		loadOptions();
