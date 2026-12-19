@@ -440,6 +440,48 @@
 }
 .esm-gs-pattern-name { display: block; font-weight: 600; font-size: 14px; color: var(--esm-navy); }
 
+/* Design template preview cards (screenshot + live demo Preview). */
+.esm-gs-template-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 10px;
+	margin: 10px 0 4px;
+}
+.esm-gs-template-card {
+	display: flex; flex-direction: column; gap: 8px;
+	border: 1px solid #d7e0ee; border-radius: 12px;
+	padding: 8px; cursor: pointer; background: #fff;
+	min-width: 0;
+}
+.esm-gs-template-card:hover { border-color: var(--esm-blue); }
+.esm-gs-template-card:focus-visible { outline: 2px solid var(--esm-blue); outline-offset: 2px; }
+.esm-gs-template-card.is-selected { border-color: var(--esm-blue); background: #f2f7ff; box-shadow: 0 0 0 1px var(--esm-blue); }
+.esm-gs-template-thumb {
+	display: block; width: 100%; aspect-ratio: 16 / 10;
+	object-fit: cover; border-radius: 8px; background: var(--esm-bg);
+}
+.esm-gs-template-thumb-auto {
+	display: flex; align-items: center; justify-content: center;
+	font-weight: 700; color: var(--esm-muted); font-size: 14px;
+}
+.esm-gs-template-card-name { font-weight: 600; font-size: 14px; color: var(--esm-navy); overflow-wrap: anywhere; }
+.esm-gs-template-premium {
+	display: inline-block; padding: 1px 7px; border-radius: 999px;
+	background: #fff3e0; color: #8a5a00; font-size: 11px; font-weight: 700;
+	vertical-align: middle;
+}
+.esm-gs-template-card-actions {
+	display: flex; align-items: center; justify-content: space-between; gap: 8px;
+	margin-top: auto; font-size: 13px;
+}
+.esm-gs-template-preview-link { font-weight: 700; color: var(--esm-blue); text-decoration: none; }
+.esm-gs-template-preview-link:hover { text-decoration: underline; }
+.esm-gs-template-selected-label { font-weight: 700; color: var(--esm-muted); }
+.esm-gs-template-card.is-selected .esm-gs-template-selected-label { color: var(--esm-blue); }
+@media (max-width: 480px) {
+	.esm-gs-template-cards { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+}
+
 /* Embedded in owner dashboard (Add Website section): sidebar/topbar
    stay, wizard fills the content area, compact on mobile. */
 .esm-gs-embedded {

@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.79
+Stable tag: 1.20.192
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,12 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.192 =
+* Bundled templates synced to saas-templates 1.8.3: 45 hero styles, 50 header styles and 15 product-grid styles assigned so every template carries a unique hero/header/product combination (on top of its FAQ/contact pair). Demo refresh aligns hero-banner/image-slider and all product-grid block styles; the assigned header style is recorded per site (saas_template_header_style) on demo refresh and provisioning.
+* Template previews: preview image prefers the bundled screenshot (assets/screenshots/screenshot.png) and falls back to the hero image; template registry rows are seeded with screenshot_url + preview_url (live demo), and REST/onboarding data carries preview_image + demo_url.
+* Get Started design picker: preview cards for the chosen website type (screenshot, Preview link to the live demo in a new tab, clear Selected state, mobile-safe) synced with the design select; all 3 designs per type stay listed (luxury/organic/courses no longer hide current templates) and the ?template= preselect/current selection are exempt from the subtype specialty filter (fashion-luxury, grocery-fresh, digital-creator preselect correctly again).
+* Template demo sites show a persistent top notice bar ("Demo template — orders cannot be placed or fulfilled here" + Build website with this template button). Demo sites only: real stores, the main site and admin/editor screens are unaffected.
 
 = 1.20.79 =
 * Public template catalog for the main site /templates/ page (filter shopeyai_template_catalog): all 16 bundled templates from the registry with name, type/category, premium flag, preview banner image (each template's homepage hero image) and live demo URL (<template-name>.shopeyai.com). Get Started honors ?template=<slug> deep links from the catalog Use Template buttons, preselecting the website type and design.

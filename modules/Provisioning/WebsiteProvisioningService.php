@@ -71,6 +71,9 @@ class WebsiteProvisioningService {
 	/** @var Logger|null */
 	private $logger;
 
+	/** @var bool Demo notice bar already printed (wp_body_open). */
+	private $demo_notice_bar_printed = false;
+
 	/**
 	 * Constructor.
 	 *
@@ -169,6 +172,10 @@ class WebsiteProvisioningService {
 		// the template showcase; the server refuses every submit.
 		add_filter( 'rest_pre_dispatch', array( $this, 'block_demo_form_submissions' ), 10, 3 );
 		add_action( 'wp_footer', array( $this, 'render_demo_disabled_forms' ), 20 );
+		// Template demo sites: persistent top notice bar above the
+		// header (demo only; real stores/main site/admin unaffected).
+		add_action( 'wp_body_open', array( $this, 'render_demo_notice_bar' ), 1 );
+		add_action( 'wp_footer', array( $this, 'render_demo_notice_bar_fallback' ), 5 );
 	}
 
 	// -----------------------------------------------------------------
@@ -4050,6 +4057,78 @@ JS;
 			return $gateways;
 		}
 		return '' !== $this->current_demo_template_slug() ? array() : $gateways;
+	}
+
+	/**
+	 * Demo template slug when the notice bar should show on this
+	 * request, else '' (real stores, main site, admin/editor).
+	 *
+	 * @return string
+	 */
+	private function demo_notice_bar_slug() {
+		$slug = $this->current_demo_template_slug();
+		$main = function_exists( 'get_main_site_id' ) ? (int) get_main_site_id() : 1;
+		$show = DemoSite::notice_bar_should_show(
+			get_current_blog_id(),
+			$main,
+			$slug,
+			is_admin(),
+			function_exists( 'is_customize_preview' ) && is_customize_preview()
+		);
+		return $show ? $slug : '';
+	}
+
+	/**
+	 * Persistent top notice bar on template demo sites only:
+	 * "Demo template — orders cannot be placed or fulfilled here"
+	 * + Build website with this template CTA. Static bar above
+	 * the header (wp_body_open), own scoped CSS class, so none of
+	 * the header designs change; sticky headers stick below it
+	 * once it scrolls away.
+	 */
+	public function render_demo_notice_bar() {
+		$slug = $this->demo_notice_bar_slug();
+		if ( '' === $slug || $this->demo_notice_bar_printed ) {
+			return;
+		}
+		$this->demo_notice_bar_printed = true;
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- DemoSite::notice_bar_html escapes; CSS is a fixed scoped string.
+		echo '<style id="esm-demo-notice-bar-style">' . DemoSite::notice_bar_css() . '</style>'
+			. DemoSite::notice_bar_html( $slug, $this->demo_build_url( $slug ) );
+	}
+
+	/**
+	 * Fallback for themes without wp_body_open: insert the same
+	 * bar as the first body child. No-op when wp_body_open
+	 * already printed it, and on non-demo sites.
+	 */
+	public function render_demo_notice_bar_fallback() {
+		if ( $this->demo_notice_bar_printed ) {
+			return;
+		}
+		$slug = $this->demo_notice_bar_slug();
+		if ( '' === $slug ) {
+			return;
+		}
+		?>
+		<script id="esm-demo-notice-bar-script">
+		(function(){
+			if(document.querySelector('.esm-demo-notice-bar')||!document.body){return;}
+			var style=document.createElement('style');style.id='esm-demo-notice-bar-style';
+			style.textContent=<?php echo wp_json_encode( DemoSite::notice_bar_css() ); ?>;
+			document.head.appendChild(style);
+			var bar=document.createElement('div');bar.className='esm-demo-notice-bar';bar.setAttribute('role','note');
+			bar.setAttribute('data-esm-demo-template',<?php echo wp_json_encode( $slug ); ?>);
+			var text=document.createElement('span');text.className='esm-demo-notice-bar-text';
+			text.textContent=<?php echo wp_json_encode( DemoSite::notice_bar_text() ); ?>;
+			var cta=document.createElement('a');cta.className='esm-demo-notice-bar-cta';
+			cta.href=<?php echo wp_json_encode( $this->demo_build_url( $slug ) ); ?>;
+			cta.textContent='Build website with this template';
+			bar.appendChild(text);bar.appendChild(cta);
+			document.body.insertBefore(bar,document.body.firstChild);
+		})();
+		</script>
+		<?php
 	}
 
 	/**

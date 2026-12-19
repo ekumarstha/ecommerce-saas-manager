@@ -1247,6 +1247,17 @@ trait StoreSetupTrait {
 		// bundled package directory; absent/invalid CSS is skipped.
 		$template_slug = sanitize_title( (string) $ctx['store']->template_slug );
 		update_option( 'saas_storefront_template_id', $template_slug );
+		// Assigned header design (header-01..50): manifest value,
+		// falling back to the assignment map, recorded for the
+		// storefront alongside the template identity.
+		$header_style = isset( $manifest['header_style'] ) ? sanitize_key( (string) $manifest['header_style'] ) : '';
+		if ( ! preg_match( '/^header-\d{2}$/', $header_style ) ) {
+			$assigned     = DemoSitesAdminPage::hero_header_product_styles_for( $template_slug );
+			$header_style = null !== $assigned ? $assigned['header_style'] : '';
+		}
+		if ( '' !== $header_style ) {
+			update_option( 'saas_template_header_style', $header_style );
+		}
 		$template_css = '';
 		if ( ! empty( $manifest['custom_css'] ) && is_string( $manifest['custom_css'] ) ) {
 			$css = TemplatePackage::package_text( $template_slug, $manifest['custom_css'] );

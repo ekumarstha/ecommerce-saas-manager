@@ -458,6 +458,7 @@ class GetStartedShortcode {
 								<select id="<?php echo esc_attr( $uid ); ?>-template" name="template_slug" data-gs-template>
 									<option value=""><?php esc_html_e( 'Auto — best design for my subtype', 'ecommerce-saas-manager' ); ?></option>
 								</select>
+								<div class="esm-gs-template-cards" data-gs-template-cards role="radiogroup" aria-label="<?php esc_attr_e( 'Design template previews', 'ecommerce-saas-manager' ); ?>"></div>
 								<div class="esm-gs-template-notice" data-gs-template-notice hidden></div>
 								<p class="esm-gs-error" data-error-for="template_slug" hidden></p>
 							</div>

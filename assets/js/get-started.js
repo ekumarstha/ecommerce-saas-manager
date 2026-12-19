@@ -605,6 +605,7 @@
 					var free = Array.prototype.filter.call(select.options, function (o) { return o.value && o.textContent.indexOf('Premium') < 0; })[0];
 					select.value = free ? free.value : '';
 					setFieldError('template_slug', '');
+					updateTemplateCardSelection();
 					renderTemplateNotice();
 					renderPlans();
 					queueSave();
@@ -757,6 +758,61 @@
 			if (!subtype) { return []; }
 			return subtype.slug.split('-').filter(function (w) { return w.length > 2 && ['restaurant','store','general','products','clothing'].indexOf(w) < 0; });
 		}
+		function templatePreviewImage(t) {
+			return t.preview_image || t.screenshot_url || '';
+		}
+		function templateDemoUrl(t) {
+			return t.demo_url || t.preview_url || '';
+		}
+		// Preview cards under the design select: screenshot, name,
+		// Preview (live demo, new tab) and a clear selected state.
+		// The select stays the form value; cards sync both ways.
+		function renderTemplateCards(matching, autoLabel) {
+			var wrap = $('[data-gs-template-cards]');
+			if (!wrap) { return; }
+			var selected = $('[data-gs-template]').value;
+			function card(slug, name, image, demoUrl, premium, isAuto) {
+				var isSelected = slug === selected;
+				return '<div class="esm-gs-template-card' + (isSelected ? ' is-selected' : '') + '" role="radio" tabindex="0" aria-checked="' + (isSelected ? 'true' : 'false') + '" data-gs-template-card="' + esc(slug) + '">' +
+					(image
+						? '<img class="esm-gs-template-thumb" src="' + esc(image) + '" alt="' + esc(name) + ' preview" loading="lazy">'
+						: '<span class="esm-gs-template-thumb esm-gs-template-thumb-auto" aria-hidden="true">' + (isAuto ? 'Auto' : 'Preview') + '</span>') +
+					'<span class="esm-gs-template-card-name">' + esc(name) + (premium ? ' <span class="esm-gs-template-premium">Premium</span>' : '') + '</span>' +
+					'<span class="esm-gs-template-card-actions">' +
+						(demoUrl ? '<a class="esm-gs-template-preview-link" href="' + esc(demoUrl) + '" target="_blank" rel="noopener">Preview</a>' : '') +
+						'<span class="esm-gs-template-selected-label">' + (isSelected ? 'Selected ✓' : 'Select') + '</span>' +
+					'</span></div>';
+			}
+			wrap.innerHTML = card('', autoLabel, '', '', false, true) + matching.map(function (t) {
+				return card(t.slug, t.name, templatePreviewImage(t), templateDemoUrl(t), !!t.is_premium, false);
+			}).join('');
+			$$('[data-gs-template-card]').forEach(function (el) {
+				function choose() {
+					var select = $('[data-gs-template]');
+					select.value = el.getAttribute('data-gs-template-card');
+					select.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+				el.addEventListener('click', function (e) {
+					if (e.target.closest('a')) { return; } // Preview link opens the demo.
+					choose();
+				});
+				el.addEventListener('keydown', function (e) {
+					if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); }
+				});
+			});
+		}
+		function updateTemplateCardSelection() {
+			var wrap = $('[data-gs-template-cards]');
+			if (!wrap) { return; }
+			var selected = $('[data-gs-template]').value;
+			$$('[data-gs-template-card]').forEach(function (el) {
+				var isSelected = el.getAttribute('data-gs-template-card') === selected;
+				el.classList.toggle('is-selected', isSelected);
+				el.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+				var label = el.querySelector('.esm-gs-template-selected-label');
+				if (label) { label.textContent = isSelected ? 'Selected ✓' : 'Select'; }
+			});
+		}
 		function renderTemplates() {
 			var select = $('[data-gs-template]');
 			var type = currentType();
@@ -771,11 +827,24 @@
 			}
 			// Subtype-relevant designs first; hide clearly unrelated
 			// specialty designs (e.g. Pizza only for pizza subtypes).
+			var currentSlug = select.value;
 			matching = matching.filter(function (t) {
+				// The deep-linked (?template=) and the currently
+				// selected design are never hidden: fashion-luxury,
+				// grocery-fresh and digital-creator carry specialty
+				// categories (luxury/organic/courses) that the default
+				// subtype does not match, which broke preselection.
+				if (t.slug === state.wantedTemplate || (currentSlug && t.slug === currentSlug)) { return true; }
 				// Sports Modern is the free design for every Sports subtype.
 				if (type && (type.slug === 'sports-fitness' || type.slug === 'sports') && t.slug === 'sports-modern') { return true; }
 				var cats = t.categories || [];
-				var specialty = cats.filter(function (c) { return ['pizza','indian','nepali','luxury','organic','courses'].indexOf(c) >= 0; });
+				// Only legacy cuisine specialties hide a design.
+				// luxury/organic/courses are the distinguishing
+				// categories of current templates (fashion-luxury,
+				// all grocery, digital-creator/classic): hiding on
+				// them left types with fewer than their 3 designs —
+				// grocery with none on the default subtype.
+				var specialty = cats.filter(function (c) { return ['pizza','indian','nepali'].indexOf(c) >= 0; });
 				if (!specialty.length || !subtype) { return true; }
 				return specialty.some(function (c) { return subtype.slug.indexOf(c) >= 0 || keywords.indexOf(c) >= 0; });
 			}).sort(function (a, b) {
@@ -806,6 +875,7 @@
 				select.value = state.wantedTemplate;
 				state.wantedTemplate = '';
 			}
+			renderTemplateCards(matching, autoLabel);
 			renderTemplateNotice();
 		}
 
@@ -880,6 +950,7 @@
 		}
 		$('[data-gs-template]').addEventListener('change', function () {
 			setFieldError('template_slug', '');
+			updateTemplateCardSelection();
 			renderTemplateNotice();
 			renderPlans();
 			queueSave();

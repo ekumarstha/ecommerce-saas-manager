@@ -96,6 +96,72 @@ class DemoSite {
 	}
 
 	/**
+	 * Whether the demo notice bar shows (pure): template demo
+	 * sites only — never real stores, never the main site, never
+	 * admin/editor (customizer) screens.
+	 *
+	 * @param int    $blog_id      Site ID.
+	 * @param int    $main_blog_id Main site ID.
+	 * @param string $demo_slug    Demo template slug ('' = not a demo).
+	 * @param bool   $is_admin     Admin screen.
+	 * @param bool   $is_customizer Customizer/editor preview.
+	 * @return bool
+	 */
+	public static function notice_bar_should_show( $blog_id, $main_blog_id, $demo_slug, $is_admin, $is_customizer = false ) {
+		return (int) $blog_id > 0
+			&& (int) $blog_id !== (int) $main_blog_id
+			&& '' !== trim( (string) $demo_slug )
+			&& ! $is_admin
+			&& ! $is_customizer;
+	}
+
+	/**
+	 * Demo notice bar text (pure).
+	 *
+	 * @return string
+	 */
+	public static function notice_bar_text() {
+		return 'Demo template — orders cannot be placed or fulfilled here';
+	}
+
+	/**
+	 * Demo notice bar markup (pure): persistent small bar above
+	 * the header with the build-with-this-template CTA. Own
+	 * scoped class so the 50 header designs are untouched; the
+	 * bar is static in flow, so sticky headers stick below it
+	 * naturally once it scrolls away.
+	 *
+	 * @param string $demo_slug Demo template slug.
+	 * @param string $build_url Get Started URL (?template=<slug>).
+	 * @return string
+	 */
+	public static function notice_bar_html( $demo_slug, $build_url ) {
+		return '<div class="esm-demo-notice-bar" role="note" data-esm-demo-template="'
+			. htmlspecialchars( (string) $demo_slug, ENT_QUOTES, 'UTF-8' ) . '">'
+			. '<span class="esm-demo-notice-bar-text">'
+			. htmlspecialchars( self::notice_bar_text(), ENT_QUOTES, 'UTF-8' )
+			. '</span>'
+			. '<a class="esm-demo-notice-bar-cta" href="'
+			. htmlspecialchars( (string) $build_url, ENT_QUOTES, 'UTF-8' ) . '">'
+			. 'Build website with this template</a></div>';
+	}
+
+	/**
+	 * Demo notice bar CSS (pure, scoped to the bar's own class).
+	 *
+	 * @return string
+	 */
+	public static function notice_bar_css() {
+		return '.esm-demo-notice-bar{position:relative;z-index:99999;box-sizing:border-box;width:100%;'
+			. 'display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;'
+			. 'padding:8px 14px;background:#09285d;color:#fff;font-size:14px;line-height:1.4;text-align:center}'
+			. '.esm-demo-notice-bar-cta{display:inline-block;padding:5px 14px;border-radius:999px;'
+			. 'background:#ef233c;color:#fff!important;text-decoration:none;font-weight:700;white-space:nowrap}'
+			. '.esm-demo-notice-bar-cta:hover{text-decoration:underline}'
+			. '@media (max-width:640px){.esm-demo-notice-bar{font-size:13px;padding:8px 10px}}';
+	}
+
+	/**
 	 * Whether a REST request is a newsletter/contact form submission
 	 * (pure logic for tests).
 	 *

@@ -9,6 +9,7 @@
 namespace EcommerceSaasManager\Modules\WebsiteTypes;
 
 use EcommerceSaasManager\Core\Logger;
+use EcommerceSaasManager\Modules\Provisioning\DemoSitesAdminPage;
 use EcommerceSaasManager\Permissions\Capabilities;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -358,12 +359,24 @@ class WebsiteTypeService {
 		}
 
 		foreach ( WebsiteTypeCatalog::templates() as $definition ) {
+			// Preview columns: bundled screenshot (or hero image)
+			// and the template's live demo store URL.
+			$network     = function_exists( 'get_network' ) ? get_network() : null;
+			$domain      = $network && ! empty( $network->domain ) ? $network->domain : 'shopeyai.com';
+			$preview     = array(
+				'screenshot_url' => DemoSitesAdminPage::preview_image_for( $definition['slug'] ),
+				'preview_url'    => 'https://' . DemoSitesAdminPage::subdomain_for( $definition['slug'] ) . '.' . $domain . '/',
+			);
 			if ( $this->repository->get_template_by_slug( $definition['slug'] ) ) {
 				// Point existing template rows at their website-type
-				// child theme (admin name/description edits untouched).
+				// child theme (admin name/description edits untouched)
+				// and refresh the preview columns.
 				$this->repository->update_template_by_slug(
 					$definition['slug'],
-					array( 'theme_slug' => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ) )
+					array_merge(
+						array( 'theme_slug' => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ) ),
+						$preview
+					)
 				);
 				// Sports Modern must stay free, active and selectable
 				// for every Sports subtype on existing installs too.
@@ -386,25 +399,28 @@ class WebsiteTypeService {
 				continue;
 			}
 			$this->repository->insert_template(
-				array(
-					'name'              => $definition['name'],
-					'slug'              => $definition['slug'],
-					'description'       => $definition['description'],
-					'website_type_slug' => $definition['website_type_slug'],
-					'categories_json'   => wp_json_encode( $definition['categories'] ),
-					'theme_slug'        => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ),
-					'version'           => '1.0.0',
-					'is_premium'        => (int) $definition['is_premium'],
-					'manifest_json'     => wp_json_encode(
-						array(
-							'id'           => $definition['slug'],
-							'website_type' => $definition['website_type_slug'],
-							'categories'   => $definition['categories'],
-							'theme'        => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ),
-						)
-					),
-					'display_order'     => (int) $definition['display_order'],
-					'status'            => 'active',
+				array_merge(
+					$preview,
+					array(
+						'name'              => $definition['name'],
+						'slug'              => $definition['slug'],
+						'description'       => $definition['description'],
+						'website_type_slug' => $definition['website_type_slug'],
+						'categories_json'   => wp_json_encode( $definition['categories'] ),
+						'theme_slug'        => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ),
+						'version'           => '1.0.0',
+						'is_premium'        => (int) $definition['is_premium'],
+						'manifest_json'     => wp_json_encode(
+							array(
+								'id'           => $definition['slug'],
+								'website_type' => $definition['website_type_slug'],
+								'categories'   => $definition['categories'],
+								'theme'        => WebsiteTypeCatalog::child_theme_slug( $definition['slug'] ),
+							)
+						),
+						'display_order'     => (int) $definition['display_order'],
+						'status'            => 'active',
+					)
 				)
 			);
 		}
@@ -539,6 +555,18 @@ class WebsiteTypeService {
 	 * @return array
 	 */
 	public function format_template_for_rest( $template ) {
+		// Preview fallbacks so rows seeded before the preview
+		// columns were filled still carry a screenshot + demo URL:
+		// bundled screenshot (or hero image) and the live demo
+		// store (<slug-no-hyphens>.<network domain>).
+		$screenshot = ! empty( $template->screenshot_url )
+			? (string) $template->screenshot_url
+			: DemoSitesAdminPage::preview_image_for( $template->slug );
+		$network    = function_exists( 'get_network' ) ? get_network() : null;
+		$domain     = $network && ! empty( $network->domain ) ? $network->domain : 'shopeyai.com';
+		$demo_url   = ! empty( $template->preview_url )
+			? (string) $template->preview_url
+			: 'https://' . DemoSitesAdminPage::subdomain_for( $template->slug ) . '.' . $domain . '/';
 		return array(
 			'id'                => (int) $template->id,
 			'name'              => $template->name,
@@ -549,8 +577,10 @@ class WebsiteTypeService {
 			'theme'             => $template->theme_slug,
 			'version'           => $template->version,
 			'is_premium'        => (bool) $template->is_premium,
-			'screenshot_url'    => $template->screenshot_url,
-			'preview_url'       => $template->preview_url,
+			'screenshot_url'    => $screenshot,
+			'preview_image'     => $screenshot,
+			'preview_url'       => $demo_url,
+			'demo_url'          => $demo_url,
 			'display_order'     => (int) $template->display_order,
 			'status'            => $template->status,
 		);

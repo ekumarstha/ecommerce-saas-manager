@@ -2,10 +2,13 @@
   "id": "digital-modern",
   "name": "Shopeyai Modern Digital Products",
   "description": "Shopeyai Modern Digital Products template for building an online store with Shopeyai.",
-  "version": "1.1.11",
+  "version": "1.1.12",
   "website_type": "digital",
   "faq_style": "faq-pill-rows",
   "contact_style": "contact-info-top",
+  "hero_style": "hero-10",
+  "header_style": "header-14",
+  "product_style": "product-grid-10",
   "categories": [
     "digital",
     "ebooks",
@@ -13,7 +16,7 @@
     "software",
     "general"
   ],
-  "theme": "shopeyai-digital-modern",
+  "theme": "saas-storefront",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",

@@ -1,5 +1,5 @@
 {
-  "version": "1.8.2",
+  "version": "1.8.3",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -8,11 +8,14 @@
       "website_type": "general",
       "faq_style": "faq-cards",
       "contact_style": "contact-info-left",
+      "hero_style": "hero-01",
+      "header_style": "header-01",
+      "product_style": "product-grid-01",
       "categories": [
         "general",
         "retail"
       ],
-      "version": "1.4.9",
+      "version": "1.4.10",
       "status": "active",
       "path": "templates/general-modern",
       "plan": {
@@ -27,13 +30,16 @@
       "website_type": "fashion",
       "faq_style": "faq-boxed",
       "contact_style": "contact-form-left",
+      "hero_style": "hero-04",
+      "header_style": "header-22",
+      "product_style": "product-grid-04",
       "categories": [
         "clothing",
         "shoes",
         "accessories",
         "general"
       ],
-      "version": "1.1.11",
+      "version": "1.1.12",
       "status": "active",
       "path": "templates/fashion-modern",
       "plan": {
@@ -48,12 +54,15 @@
       "website_type": "grocery",
       "faq_style": "faq-three-column",
       "contact_style": "contact-centered",
+      "hero_style": "hero-07",
+      "header_style": "header-43",
+      "product_style": "product-grid-07",
       "categories": [
         "grocery",
         "organic",
         "general"
       ],
-      "version": "1.1.11",
+      "version": "1.1.12",
       "status": "active",
       "path": "templates/grocery-modern",
       "plan": {
@@ -68,6 +77,9 @@
       "website_type": "digital",
       "faq_style": "faq-pill-rows",
       "contact_style": "contact-info-top",
+      "hero_style": "hero-10",
+      "header_style": "header-14",
+      "product_style": "product-grid-10",
       "categories": [
         "digital",
         "ebooks",
@@ -75,7 +87,7 @@
         "software",
         "general"
       ],
-      "version": "1.1.11",
+      "version": "1.1.12",
       "status": "active",
       "path": "templates/digital-modern",
       "plan": {
@@ -90,11 +102,14 @@
       "website_type": "general",
       "faq_style": "faq-minimal",
       "contact_style": "contact-split-dark",
+      "hero_style": "hero-02",
+      "header_style": "header-08",
+      "product_style": "product-grid-02",
       "categories": [
         "general",
         "retail"
       ],
-      "version": "1.2.11",
+      "version": "1.2.12",
       "status": "active",
       "path": "templates/general-classic",
       "plan": {
@@ -109,13 +124,16 @@
       "website_type": "fashion",
       "faq_style": "faq-numbered",
       "contact_style": "contact-card-overlap",
+      "hero_style": "hero-05",
+      "header_style": "header-29",
+      "product_style": "product-grid-05",
       "categories": [
         "clothing",
         "shoes",
         "accessories",
         "general"
       ],
-      "version": "1.1.11",
+      "version": "1.1.12",
       "status": "active",
       "path": "templates/fashion-luxury",
       "plan": {
@@ -130,11 +148,14 @@
       "website_type": "general",
       "faq_style": "faq-two-column",
       "contact_style": "contact-map-split",
+      "hero_style": "hero-03",
+      "header_style": "header-15",
+      "product_style": "product-grid-03",
       "categories": [
         "general",
         "retail"
       ],
-      "version": "1.0.11",
+      "version": "1.0.12",
       "status": "active",
       "path": "templates/general-bold",
       "plan": {
@@ -149,13 +170,16 @@
       "website_type": "fashion",
       "faq_style": "faq-icon-left",
       "contact_style": "contact-gradient-panel",
+      "hero_style": "hero-06",
+      "header_style": "header-36",
+      "product_style": "product-grid-06",
       "categories": [
         "clothing",
         "shoes",
         "accessories",
         "general"
       ],
-      "version": "1.0.11",
+      "version": "1.0.12",
       "status": "active",
       "path": "templates/fashion-minimal",
       "plan": {
@@ -170,12 +194,15 @@
       "website_type": "grocery",
       "faq_style": "faq-split-heading",
       "contact_style": "contact-wide-form",
+      "hero_style": "hero-08",
+      "header_style": "header-50",
+      "product_style": "product-grid-08",
       "categories": [
         "grocery",
         "organic",
         "general"
       ],
-      "version": "1.0.11",
+      "version": "1.0.12",
       "status": "active",
       "path": "templates/grocery-fresh",
       "plan": {
@@ -190,6 +217,9 @@
       "website_type": "digital",
       "faq_style": "faq-timeline",
       "contact_style": "contact-narrow-centered",
+      "hero_style": "hero-11",
+      "header_style": "header-21",
+      "product_style": "product-grid-11",
       "categories": [
         "digital",
         "ebooks",
@@ -197,7 +227,7 @@
         "software",
         "general"
       ],
-      "version": "1.0.11",
+      "version": "1.0.12",
       "status": "active",
       "path": "templates/digital-creator",
       "plan": {
@@ -212,6 +242,9 @@
       "website_type": "sports",
       "faq_style": "faq-outline-grid",
       "contact_style": "contact-info-bottom",
+      "hero_style": "hero-13",
+      "header_style": "header-35",
+      "product_style": "product-grid-13",
       "categories": [
         "sports",
         "team-sports",
@@ -222,7 +255,7 @@
         "equipment",
         "general"
       ],
-      "version": "1.0.8",
+      "version": "1.0.9",
       "status": "active",
       "path": "templates/sports-modern",
       "plan": {
@@ -238,11 +271,14 @@
       "website_type": "electronics",
       "faq_style": "faq-cards",
       "contact_style": "contact-split-dark",
+      "hero_style": "hero-16",
+      "header_style": "header-06",
+      "product_style": "product-grid-01",
       "categories": [
         "electronics",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/electronics-modern",
       "plan": {
@@ -257,11 +293,14 @@
       "website_type": "electronics",
       "faq_style": "faq-minimal",
       "contact_style": "contact-map-split",
+      "hero_style": "hero-17",
+      "header_style": "header-13",
+      "product_style": "product-grid-02",
       "categories": [
         "electronics",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/electronics-classic",
       "plan": {
@@ -276,11 +315,14 @@
       "website_type": "electronics",
       "faq_style": "faq-two-column",
       "contact_style": "contact-info-left",
+      "hero_style": "hero-18",
+      "header_style": "header-20",
+      "product_style": "product-grid-03",
       "categories": [
         "electronics",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/electronics-bold",
       "plan": {
@@ -295,11 +337,14 @@
       "website_type": "beauty",
       "faq_style": "faq-boxed",
       "contact_style": "contact-card-overlap",
+      "hero_style": "hero-19",
+      "header_style": "header-27",
+      "product_style": "product-grid-04",
       "categories": [
         "beauty",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/beauty-modern",
       "plan": {
@@ -314,11 +359,14 @@
       "website_type": "beauty",
       "faq_style": "faq-numbered",
       "contact_style": "contact-gradient-panel",
+      "hero_style": "hero-20",
+      "header_style": "header-34",
+      "product_style": "product-grid-05",
       "categories": [
         "beauty",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/beauty-classic",
       "plan": {
@@ -333,11 +381,14 @@
       "website_type": "beauty",
       "faq_style": "faq-icon-left",
       "contact_style": "contact-form-left",
+      "hero_style": "hero-21",
+      "header_style": "header-41",
+      "product_style": "product-grid-06",
       "categories": [
         "beauty",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/beauty-bold",
       "plan": {
@@ -352,11 +403,14 @@
       "website_type": "jewelry",
       "faq_style": "faq-three-column",
       "contact_style": "contact-wide-form",
+      "hero_style": "hero-22",
+      "header_style": "header-48",
+      "product_style": "product-grid-07",
       "categories": [
         "jewelry",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/jewelry-modern",
       "plan": {
@@ -371,11 +425,14 @@
       "website_type": "jewelry",
       "faq_style": "faq-split-heading",
       "contact_style": "contact-minimal-underline",
+      "hero_style": "hero-23",
+      "header_style": "header-05",
+      "product_style": "product-grid-08",
       "categories": [
         "jewelry",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/jewelry-classic",
       "plan": {
@@ -390,11 +447,14 @@
       "website_type": "jewelry",
       "faq_style": "faq-dark-panel",
       "contact_style": "contact-centered",
+      "hero_style": "hero-24",
+      "header_style": "header-12",
+      "product_style": "product-grid-09",
       "categories": [
         "jewelry",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/jewelry-bold",
       "plan": {
@@ -409,11 +469,14 @@
       "website_type": "furniture",
       "faq_style": "faq-pill-rows",
       "contact_style": "contact-narrow-centered",
+      "hero_style": "hero-25",
+      "header_style": "header-19",
+      "product_style": "product-grid-10",
       "categories": [
         "furniture",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/furniture-modern",
       "plan": {
@@ -428,11 +491,14 @@
       "website_type": "furniture",
       "faq_style": "faq-timeline",
       "contact_style": "contact-two-card",
+      "hero_style": "hero-26",
+      "header_style": "header-26",
+      "product_style": "product-grid-11",
       "categories": [
         "furniture",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/furniture-classic",
       "plan": {
@@ -447,11 +513,14 @@
       "website_type": "furniture",
       "faq_style": "faq-gradient-cards",
       "contact_style": "contact-info-top",
+      "hero_style": "hero-27",
+      "header_style": "header-33",
+      "product_style": "product-grid-12",
       "categories": [
         "furniture",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/furniture-bold",
       "plan": {
@@ -466,11 +535,14 @@
       "website_type": "pet-supplies",
       "faq_style": "faq-outline-grid",
       "contact_style": "contact-info-bar-left",
+      "hero_style": "hero-28",
+      "header_style": "header-40",
+      "product_style": "product-grid-13",
       "categories": [
         "pet-supplies",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/pet-modern",
       "plan": {
@@ -485,11 +557,14 @@
       "website_type": "pet-supplies",
       "faq_style": "faq-compact",
       "contact_style": "contact-stacked-rows",
+      "hero_style": "hero-29",
+      "header_style": "header-47",
+      "product_style": "product-grid-14",
       "categories": [
         "pet-supplies",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/pet-classic",
       "plan": {
@@ -504,11 +579,14 @@
       "website_type": "pet-supplies",
       "faq_style": "faq-qa-badges",
       "contact_style": "contact-info-bottom",
+      "hero_style": "hero-30",
+      "header_style": "header-04",
+      "product_style": "product-grid-15",
       "categories": [
         "pet-supplies",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/pet-bold",
       "plan": {
@@ -523,11 +601,14 @@
       "website_type": "health-wellness",
       "faq_style": "faq-cards",
       "contact_style": "contact-map-split",
+      "hero_style": "hero-31",
+      "header_style": "header-11",
+      "product_style": "product-grid-01",
       "categories": [
         "health-wellness",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/health-modern",
       "plan": {
@@ -542,11 +623,14 @@
       "website_type": "health-wellness",
       "faq_style": "faq-minimal",
       "contact_style": "contact-info-left",
+      "hero_style": "hero-32",
+      "header_style": "header-18",
+      "product_style": "product-grid-02",
       "categories": [
         "health-wellness",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/health-classic",
       "plan": {
@@ -561,11 +645,14 @@
       "website_type": "health-wellness",
       "faq_style": "faq-two-column",
       "contact_style": "contact-split-dark",
+      "hero_style": "hero-33",
+      "header_style": "header-25",
+      "product_style": "product-grid-03",
       "categories": [
         "health-wellness",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/health-bold",
       "plan": {
@@ -580,11 +667,14 @@
       "website_type": "gift",
       "faq_style": "faq-boxed",
       "contact_style": "contact-gradient-panel",
+      "hero_style": "hero-34",
+      "header_style": "header-32",
+      "product_style": "product-grid-04",
       "categories": [
         "gift",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/gift-modern",
       "plan": {
@@ -599,11 +689,14 @@
       "website_type": "gift",
       "faq_style": "faq-numbered",
       "contact_style": "contact-form-left",
+      "hero_style": "hero-35",
+      "header_style": "header-39",
+      "product_style": "product-grid-05",
       "categories": [
         "gift",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/gift-classic",
       "plan": {
@@ -618,11 +711,14 @@
       "website_type": "gift",
       "faq_style": "faq-icon-left",
       "contact_style": "contact-card-overlap",
+      "hero_style": "hero-36",
+      "header_style": "header-46",
+      "product_style": "product-grid-06",
       "categories": [
         "gift",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/gift-bold",
       "plan": {
@@ -637,11 +733,14 @@
       "website_type": "home-garden",
       "faq_style": "faq-three-column",
       "contact_style": "contact-minimal-underline",
+      "hero_style": "hero-37",
+      "header_style": "header-03",
+      "product_style": "product-grid-07",
       "categories": [
         "home-garden",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/home-modern",
       "plan": {
@@ -656,11 +755,14 @@
       "website_type": "home-garden",
       "faq_style": "faq-split-heading",
       "contact_style": "contact-centered",
+      "hero_style": "hero-38",
+      "header_style": "header-10",
+      "product_style": "product-grid-08",
       "categories": [
         "home-garden",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/home-classic",
       "plan": {
@@ -675,11 +777,14 @@
       "website_type": "home-garden",
       "faq_style": "faq-dark-panel",
       "contact_style": "contact-wide-form",
+      "hero_style": "hero-39",
+      "header_style": "header-17",
+      "product_style": "product-grid-09",
       "categories": [
         "home-garden",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/home-bold",
       "plan": {
@@ -694,11 +799,14 @@
       "website_type": "book",
       "faq_style": "faq-pill-rows",
       "contact_style": "contact-two-card",
+      "hero_style": "hero-40",
+      "header_style": "header-24",
+      "product_style": "product-grid-10",
       "categories": [
         "book",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/book-modern",
       "plan": {
@@ -713,11 +821,14 @@
       "website_type": "book",
       "faq_style": "faq-timeline",
       "contact_style": "contact-info-top",
+      "hero_style": "hero-41",
+      "header_style": "header-31",
+      "product_style": "product-grid-11",
       "categories": [
         "book",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/book-classic",
       "plan": {
@@ -732,11 +843,14 @@
       "website_type": "book",
       "faq_style": "faq-gradient-cards",
       "contact_style": "contact-narrow-centered",
+      "hero_style": "hero-42",
+      "header_style": "header-38",
+      "product_style": "product-grid-12",
       "categories": [
         "book",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/book-bold",
       "plan": {
@@ -751,11 +865,14 @@
       "website_type": "auto-parts",
       "faq_style": "faq-outline-grid",
       "contact_style": "contact-stacked-rows",
+      "hero_style": "hero-43",
+      "header_style": "header-45",
+      "product_style": "product-grid-13",
       "categories": [
         "auto-parts",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/auto-modern",
       "plan": {
@@ -770,11 +887,14 @@
       "website_type": "auto-parts",
       "faq_style": "faq-compact",
       "contact_style": "contact-info-bottom",
+      "hero_style": "hero-44",
+      "header_style": "header-02",
+      "product_style": "product-grid-14",
       "categories": [
         "auto-parts",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/auto-classic",
       "plan": {
@@ -789,11 +909,14 @@
       "website_type": "auto-parts",
       "faq_style": "faq-qa-badges",
       "contact_style": "contact-info-bar-left",
+      "hero_style": "hero-45",
+      "header_style": "header-09",
+      "product_style": "product-grid-15",
       "categories": [
         "auto-parts",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/auto-bold",
       "plan": {
@@ -808,12 +931,15 @@
       "website_type": "grocery",
       "faq_style": "faq-dark-panel",
       "contact_style": "contact-minimal-underline",
+      "hero_style": "hero-09",
+      "header_style": "header-07",
+      "product_style": "product-grid-09",
       "categories": [
         "grocery",
         "organic",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/grocery-classic",
       "plan": {
@@ -828,6 +954,9 @@
       "website_type": "digital",
       "faq_style": "faq-gradient-cards",
       "contact_style": "contact-two-card",
+      "hero_style": "hero-12",
+      "header_style": "header-28",
+      "product_style": "product-grid-12",
       "categories": [
         "digital",
         "ebooks",
@@ -835,7 +964,7 @@
         "software",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/digital-classic",
       "plan": {
@@ -850,13 +979,16 @@
       "website_type": "sports",
       "faq_style": "faq-compact",
       "contact_style": "contact-info-bar-left",
+      "hero_style": "hero-14",
+      "header_style": "header-42",
+      "product_style": "product-grid-14",
       "categories": [
         "sports",
         "team-sports",
         "fitness",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/sports-classic",
       "plan": {
@@ -871,13 +1003,16 @@
       "website_type": "sports",
       "faq_style": "faq-qa-badges",
       "contact_style": "contact-stacked-rows",
+      "hero_style": "hero-15",
+      "header_style": "header-49",
+      "product_style": "product-grid-15",
       "categories": [
         "sports",
         "team-sports",
         "fitness",
         "general"
       ],
-      "version": "1.0.1",
+      "version": "1.0.2",
       "status": "active",
       "path": "templates/sports-bold",
       "plan": {

@@ -216,6 +216,84 @@ class DemoSitesAdminPage {
 		return array( 'faq_style' => $map[ $slug ][0], 'contact_style' => $map[ $slug ][1] );
 	}
 
+
+	/**
+	 * Per-template hero + header + product-grid style assignment
+	 * (pure): 45 hero styles (one per template), 50 header styles
+	 * and 15 product-grid styles (Blocks registry) spread over the
+	 * 45 templates so every template carries a unique hero and a
+	 * different header/product layout. Catalog type order i=0..14
+	 * (general, fashion, grocery, digital, sports, electronics,
+	 * beauty, jewelry, furniture, pet-supplies, health-wellness,
+	 * gift, home-garden, book, auto-parts), templates j=0..2 in
+	 * catalog order, t=3i+j: hero=t+1 (hero-01..45),
+	 * header=(7t)%50+1, product=t%15+1. Mirrors
+	 * hero_style/header_style/product_style in each bundled
+	 * template manifest + registry (saas-templates v1.8.3); the
+	 * unit tests assert map, manifests and homepage patterns agree.
+	 *
+	 * @param string $template_slug Template slug.
+	 * @return array|null {hero_style, header_style, product_style} slugs, null when unknown.
+	 */
+	public static function hero_header_product_styles_for( $template_slug ) {
+		$map = array(
+			'general-modern'        => array( 'hero-01', 'header-01', 'product-grid-01' ),
+			'general-classic'       => array( 'hero-02', 'header-08', 'product-grid-02' ),
+			'general-bold'          => array( 'hero-03', 'header-15', 'product-grid-03' ),
+			'fashion-modern'        => array( 'hero-04', 'header-22', 'product-grid-04' ),
+			'fashion-luxury'        => array( 'hero-05', 'header-29', 'product-grid-05' ),
+			'fashion-minimal'       => array( 'hero-06', 'header-36', 'product-grid-06' ),
+			'grocery-modern'        => array( 'hero-07', 'header-43', 'product-grid-07' ),
+			'grocery-fresh'         => array( 'hero-08', 'header-50', 'product-grid-08' ),
+			'grocery-classic'       => array( 'hero-09', 'header-07', 'product-grid-09' ),
+			'digital-modern'        => array( 'hero-10', 'header-14', 'product-grid-10' ),
+			'digital-creator'       => array( 'hero-11', 'header-21', 'product-grid-11' ),
+			'digital-classic'       => array( 'hero-12', 'header-28', 'product-grid-12' ),
+			'sports-modern'         => array( 'hero-13', 'header-35', 'product-grid-13' ),
+			'sports-classic'        => array( 'hero-14', 'header-42', 'product-grid-14' ),
+			'sports-bold'           => array( 'hero-15', 'header-49', 'product-grid-15' ),
+			'electronics-modern'    => array( 'hero-16', 'header-06', 'product-grid-01' ),
+			'electronics-classic'   => array( 'hero-17', 'header-13', 'product-grid-02' ),
+			'electronics-bold'      => array( 'hero-18', 'header-20', 'product-grid-03' ),
+			'beauty-modern'         => array( 'hero-19', 'header-27', 'product-grid-04' ),
+			'beauty-classic'        => array( 'hero-20', 'header-34', 'product-grid-05' ),
+			'beauty-bold'           => array( 'hero-21', 'header-41', 'product-grid-06' ),
+			'jewelry-modern'        => array( 'hero-22', 'header-48', 'product-grid-07' ),
+			'jewelry-classic'       => array( 'hero-23', 'header-05', 'product-grid-08' ),
+			'jewelry-bold'          => array( 'hero-24', 'header-12', 'product-grid-09' ),
+			'furniture-modern'      => array( 'hero-25', 'header-19', 'product-grid-10' ),
+			'furniture-classic'     => array( 'hero-26', 'header-26', 'product-grid-11' ),
+			'furniture-bold'        => array( 'hero-27', 'header-33', 'product-grid-12' ),
+			'pet-modern'            => array( 'hero-28', 'header-40', 'product-grid-13' ),
+			'pet-classic'           => array( 'hero-29', 'header-47', 'product-grid-14' ),
+			'pet-bold'              => array( 'hero-30', 'header-04', 'product-grid-15' ),
+			'health-modern'         => array( 'hero-31', 'header-11', 'product-grid-01' ),
+			'health-classic'        => array( 'hero-32', 'header-18', 'product-grid-02' ),
+			'health-bold'           => array( 'hero-33', 'header-25', 'product-grid-03' ),
+			'gift-modern'           => array( 'hero-34', 'header-32', 'product-grid-04' ),
+			'gift-classic'          => array( 'hero-35', 'header-39', 'product-grid-05' ),
+			'gift-bold'             => array( 'hero-36', 'header-46', 'product-grid-06' ),
+			'home-modern'           => array( 'hero-37', 'header-03', 'product-grid-07' ),
+			'home-classic'          => array( 'hero-38', 'header-10', 'product-grid-08' ),
+			'home-bold'             => array( 'hero-39', 'header-17', 'product-grid-09' ),
+			'book-modern'           => array( 'hero-40', 'header-24', 'product-grid-10' ),
+			'book-classic'          => array( 'hero-41', 'header-31', 'product-grid-11' ),
+			'book-bold'             => array( 'hero-42', 'header-38', 'product-grid-12' ),
+			'auto-modern'           => array( 'hero-43', 'header-45', 'product-grid-13' ),
+			'auto-classic'          => array( 'hero-44', 'header-02', 'product-grid-14' ),
+			'auto-bold'             => array( 'hero-45', 'header-09', 'product-grid-15' ),
+		);
+		$slug = strtolower( trim( (string) $template_slug ) );
+		if ( ! isset( $map[ $slug ] ) ) {
+			return null;
+		}
+		return array(
+			'hero_style'    => $map[ $slug ][0],
+			'header_style'  => $map[ $slug ][1],
+			'product_style' => $map[ $slug ][2],
+		);
+	}
+
 	/**
 	 * Ensure a demo homepage carries the template's FAQ and contact
 	 * form sections with their assigned Gutenberg block-style
@@ -232,6 +310,14 @@ class DemoSitesAdminPage {
 	 * classes; only their is-style-* variant is aligned. A missing
 	 * block is inserted from the pattern (FAQ before contact /
 	 * testimonials / newsletter, contact right after FAQ).
+	 *
+	 * The assigned hero style is likewise aligned on every
+	 * hero-banner / image-slider block and the assigned
+	 * product-grid style on every product-grid block (existing
+	 * blocks only; hero/product sections are never inserted).
+	 * Header style lives in the header template part, not the
+	 * homepage, so it is recorded as an option instead
+	 * (refresh_info / provisioning).
 	 *
 	 * @param string $content Homepage post content.
 	 * @param string $pattern Bundled patterns/homepage.html markup.
@@ -291,7 +377,51 @@ class DemoSitesAdminPage {
 				$content = rtrim( $content ) . "\n\n" . $canonical . "\n";
 			}
 		}
-		return $content;
+		return self::align_hero_product_styles( $content, $pattern, $template_slug );
+	}
+
+	/**
+	 * Align the assigned hero/product-grid is-style-* variants on
+	 * every hero-banner, image-slider and product-grid block in
+	 * homepage content, preserving all other attributes/classes.
+	 * Styles come from hero_header_product_styles_for() when the
+	 * slug is known, otherwise from the bundled homepage pattern.
+	 *
+	 * @param string $content Homepage post content.
+	 * @param string $pattern Bundled patterns/homepage.html markup.
+	 * @param string $template_slug Template slug for the alignment map.
+	 * @return string Updated content.
+	 */
+	private static function align_hero_product_styles( $content, $pattern, $template_slug = '' ) {
+		$assigned = self::hero_header_product_styles_for( $template_slug );
+		$styles   = array();
+		foreach ( array( 'hero' => 'hero-banner', 'product' => 'product-grid' ) as $kind => $block ) {
+			if ( null !== $assigned ) {
+				$styles[ $kind ] = 'is-style-' . $assigned[ $kind . '_style' ];
+				continue;
+			}
+			$canonical = self::pattern_block( $pattern, $block );
+			if ( 'hero' === $kind && '' === $canonical ) {
+				$canonical = self::pattern_block( $pattern, 'image-slider' );
+			}
+			if ( preg_match( '/"className"\s*:\s*"[^"]*\b(is-style-[a-z0-9-]+)/', $canonical, $m ) ) {
+				$styles[ $kind ] = $m[1];
+			}
+		}
+		if ( ! $styles ) {
+			return (string) $content;
+		}
+		$aligned = preg_replace_callback(
+			'/<!-- wp:saas\/(hero-banner|image-slider|product-grid)(?: \{.*?\})? \/-->/s',
+			static function ( $m ) use ( $styles ) {
+				$kind = 'product-grid' === $m[1] ? 'product' : 'hero';
+				return isset( $styles[ $kind ] )
+					? self::with_block_style( $m[0], $m[1], $styles[ $kind ] )
+					: $m[0];
+			},
+			(string) $content
+		);
+		return null === $aligned ? (string) $content : $aligned;
 	}
 
 	/**
@@ -392,6 +522,7 @@ class DemoSitesAdminPage {
 			if ( '' === $slug || ! TemplatePackage::exists( $slug ) ) {
 				continue;
 			}
+			$styles        = self::hero_header_product_styles_for( $slug );
 			$definitions[] = array(
 				'template_slug' => $slug,
 				'registry_name' => isset( $template['name'] ) ? (string) $template['name'] : self::business_name_for( $slug ),
@@ -402,6 +533,9 @@ class DemoSitesAdminPage {
 				'description'   => isset( $template['description'] ) ? (string) $template['description'] : '',
 				'categories'    => isset( $template['categories'] ) && is_array( $template['categories'] ) ? array_map( 'strval', $template['categories'] ) : array(),
 				'premium'       => ! empty( $template['plan']['premium'] ),
+				'hero_style'    => null !== $styles ? $styles['hero_style'] : '',
+				'header_style'  => null !== $styles ? $styles['header_style'] : '',
+				'product_style' => null !== $styles ? $styles['product_style'] : '',
 			);
 		}
 		return $definitions;
@@ -439,6 +573,7 @@ class DemoSitesAdminPage {
 			'subdomain'            => $subdomain,
 			'template_slug'        => $definition['template_slug'],
 			'demo_template'        => $definition['template_slug'],
+			'header_style'         => isset( $definition['header_style'] ) ? $definition['header_style'] : '',
 		);
 	}
 
@@ -484,19 +619,26 @@ class DemoSitesAdminPage {
 				'categories'  => $definition['categories'],
 				'description' => $definition['description'],
 				'premium'     => $definition['premium'],
+				'hero_style'    => $definition['hero_style'],
+				'header_style'  => $definition['header_style'],
+				'product_style' => $definition['product_style'],
 				'preview_image' => self::preview_image_for( $definition['template_slug'] ),
+				'screenshot_url' => self::preview_image_for( $definition['template_slug'] ),
 				// Child theme this template's demo runs and owners can
 				// select in Appearance > Themes.
 				'theme_slug'  => WebsiteTypeCatalog::child_theme_slug( $definition['template_slug'] ),
 				'demo_url'    => 'https://' . $definition['subdomain'] . '.' . $domain . '/',
+				'preview_url' => 'https://' . $definition['subdomain'] . '.' . $domain . '/',
 			);
 		}
 		return $catalog;
 	}
 
 	/**
-	 * Preview banner image for a template: the hero imageUrl from
-	 * its bundled homepage pattern ('' when none).
+	 * Preview banner image for a template: its bundled screenshot
+	 * (assets/screenshots/screenshot.png, the manifest-declared
+	 * screenshot path) when that file exists, otherwise the hero
+	 * imageUrl from its bundled homepage pattern ('' when none).
 	 *
 	 * @param string $template_slug Template slug.
 	 * @return string
@@ -505,6 +647,11 @@ class DemoSitesAdminPage {
 		$dir = TemplatePackage::package_dir( $template_slug );
 		if ( null === $dir ) {
 			return '';
+		}
+		$screenshot = 'assets/screenshots/screenshot.png';
+		if ( is_file( $dir . $screenshot ) && defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL' ) ) {
+			return ECOMMERCE_SAAS_MANAGER_PLUGIN_URL . 'templates/'
+				. strtolower( trim( (string) $template_slug ) ) . '/' . $screenshot;
 		}
 		$homepage = $dir . 'patterns/homepage.html';
 		if ( ! is_file( $homepage ) ) {
@@ -707,6 +854,12 @@ class DemoSitesAdminPage {
 			update_option( 'blogdescription', $answers['business_description'] );
 			update_option( 'saas_demo_template', $definition['template_slug'] );
 			update_option( 'saas_storefront_template_id', $definition['template_slug'] );
+			// Assigned header design (header-01..50): recorded for
+			// the storefront; the header part itself is provisioned
+			// from the bundled template.
+			if ( ! empty( $definition['header_style'] ) ) {
+				update_option( 'saas_template_header_style', $definition['header_style'] );
+			}
 			delete_option( 'ecommerce_saas_manager_color_pattern' );
 			update_option( 'saas_business_name', $definition['business_name'] );
 			update_option( 'saas_business_phone', $answers['business_phone'] );

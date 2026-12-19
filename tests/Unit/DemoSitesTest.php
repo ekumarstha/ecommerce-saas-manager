@@ -252,4 +252,150 @@ class DemoSitesTest extends TestCase {
 		$this->assertStringContainsString( 'saas-section-alt is-style-contact-info-left', $out );
 		$this->assertSame( 2, substr_count( $out, '"heading":"Mine"' ) );
 	}
+
+	public function test_hero_header_product_styles_assignment() {
+		$catalog = array(
+			array( 'general-modern', 'general-classic', 'general-bold' ),
+			array( 'fashion-modern', 'fashion-luxury', 'fashion-minimal' ),
+			array( 'grocery-modern', 'grocery-fresh', 'grocery-classic' ),
+			array( 'digital-modern', 'digital-creator', 'digital-classic' ),
+			array( 'sports-modern', 'sports-classic', 'sports-bold' ),
+			array( 'electronics-modern', 'electronics-classic', 'electronics-bold' ),
+			array( 'beauty-modern', 'beauty-classic', 'beauty-bold' ),
+			array( 'jewelry-modern', 'jewelry-classic', 'jewelry-bold' ),
+			array( 'furniture-modern', 'furniture-classic', 'furniture-bold' ),
+			array( 'pet-modern', 'pet-classic', 'pet-bold' ),
+			array( 'health-modern', 'health-classic', 'health-bold' ),
+			array( 'gift-modern', 'gift-classic', 'gift-bold' ),
+			array( 'home-modern', 'home-classic', 'home-bold' ),
+			array( 'book-modern', 'book-classic', 'book-bold' ),
+			array( 'auto-modern', 'auto-classic', 'auto-bold' ),
+		);
+		$heroes = array();
+		$headers = array();
+		$products = array();
+		$combos = array();
+		foreach ( $catalog as $i => $ids ) {
+			foreach ( $ids as $j => $slug ) {
+				$t      = 3 * $i + $j;
+				$styles = DemoSitesAdminPage::hero_header_product_styles_for( $slug );
+				$this->assertNotNull( $styles, $slug );
+				$this->assertSame( sprintf( 'hero-%02d', $t + 1 ), $styles['hero_style'], $slug );
+				$this->assertSame( sprintf( 'header-%02d', ( 7 * $t ) % 50 + 1 ), $styles['header_style'], $slug );
+				$this->assertSame( sprintf( 'product-grid-%02d', $t % 15 + 1 ), $styles['product_style'], $slug );
+				$heroes[]   = $styles['hero_style'];
+				$headers[]  = $styles['header_style'];
+				$products[] = $styles['product_style'];
+				$combos[]   = implode( '|', $styles );
+			}
+		}
+		$this->assertCount( 45, array_unique( $heroes ) );
+		$this->assertCount( 45, array_unique( $headers ) );
+		$this->assertCount( 45, array_unique( $combos ) );
+		foreach ( array_count_values( $products ) as $style => $count ) {
+			$this->assertSame( 3, $count, $style );
+		}
+		$this->assertNull( DemoSitesAdminPage::hero_header_product_styles_for( 'no-such-template' ) );
+	}
+
+	public function test_hero_header_product_map_matches_bundled_templates() {
+		$base     = dirname( __DIR__, 2 ) . '/templates/';
+		$registry = json_decode( (string) file_get_contents( $base . 'registry.json' ), true );
+		$this->assertCount( 45, $registry['templates'] );
+		foreach ( $registry['templates'] as $entry ) {
+			$slug     = $entry['id'];
+			$styles   = DemoSitesAdminPage::hero_header_product_styles_for( $slug );
+			$manifest = json_decode( (string) file_get_contents( $base . $slug . '/manifest.json' ), true );
+			$homepage = (string) file_get_contents( $base . $slug . '/patterns/homepage.html' );
+			$this->assertSame( $styles['hero_style'], $entry['hero_style'], $slug );
+			$this->assertSame( $styles['header_style'], $entry['header_style'], $slug );
+			$this->assertSame( $styles['product_style'], $entry['product_style'], $slug );
+			$this->assertSame( $styles['hero_style'], $manifest['hero_style'], $slug );
+			$this->assertSame( $styles['header_style'], $manifest['header_style'], $slug );
+			$this->assertSame( $styles['product_style'], $manifest['product_style'], $slug );
+			$this->assertSame( 1, substr_count( $homepage, 'is-style-' . $styles['hero_style'] ), $slug );
+			$this->assertGreaterThanOrEqual( 1, substr_count( $homepage, 'is-style-' . $styles['product_style'] ), $slug );
+			// Every product-grid block carries the assigned style.
+			$this->assertSame(
+				substr_count( $homepage, 'wp:saas/product-grid' ),
+				substr_count( $homepage, 'is-style-' . $styles['product_style'] ),
+				$slug
+			);
+		}
+	}
+
+	public function test_ensure_homepage_sections_aligns_hero_and_product_grids() {
+		$pattern = "<!-- wp:saas/hero-banner {\"heading\":\"Hi\",\"className\":\"is-style-hero-01\"} /-->\n"
+			. "<!-- wp:saas/product-grid {\"heading\":\"New\",\"className\":\"saas-section is-style-product-grid-01\"} /-->";
+		// general-classic: hero-02 + product-grid-02 win over stale
+		// styles on hero-banner, image-slider and every product-grid.
+		$content = "<!-- wp:saas/hero-banner {\"heading\":\"Mine\",\"className\":\"alignfull is-style-hero-40\"} /-->\n"
+			. "<!-- wp:saas/image-slider {\"heading\":\"Slides\"} /-->\n"
+			. "<!-- wp:saas/product-grid {\"heading\":\"A\",\"className\":\"saas-section is-style-product-grid-09\"} /-->\n"
+			. "<!-- wp:saas/product-grid {\"heading\":\"B\",\"className\":\"saas-section-alt\"} /-->\n"
+			. "<!-- wp:saas/product-grid /-->";
+		$out = DemoSitesAdminPage::ensure_homepage_sections( $content, $pattern, 'general-classic' );
+		$this->assertSame( 2, substr_count( $out, 'is-style-hero-02' ) );
+		$this->assertStringContainsString( 'alignfull is-style-hero-02', $out );
+		$this->assertSame( 3, substr_count( $out, 'is-style-product-grid-02' ) );
+		$this->assertStringNotContainsString( 'hero-40', $out );
+		$this->assertStringNotContainsString( 'product-grid-09', $out );
+		$this->assertStringContainsString( '"heading":"Mine"', $out );
+		$this->assertSame( $out, DemoSitesAdminPage::ensure_homepage_sections( $out, $pattern, 'general-classic' ) );
+	}
+
+	public function test_preview_image_prefers_screenshot_then_hero() {
+		if ( ! defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR' ) ) {
+			define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR', dirname( __DIR__, 2 ) . '/' );
+		}
+		if ( ! defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL' ) ) {
+			define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_URL', 'https://example.test/wp-content/plugins/ecommerce-saas-manager/' );
+		}
+		$base = dirname( __DIR__, 2 ) . '/templates/';
+		foreach ( array( 'general-modern', 'fashion-luxury', 'auto-bold' ) as $slug ) {
+			$preview = DemoSitesAdminPage::preview_image_for( $slug );
+			$this->assertNotSame( '', $preview, $slug );
+			if ( is_file( $base . $slug . '/assets/screenshots/screenshot.png' ) ) {
+				$this->assertStringEndsWith( 'templates/' . $slug . '/assets/screenshots/screenshot.png', $preview, $slug );
+			} else {
+				// No bundled screenshot yet: hero imageUrl fallback.
+				$this->assertStringStartsWith( 'https://', $preview, $slug );
+			}
+		}
+		$this->assertSame( '', DemoSitesAdminPage::preview_image_for( 'no-such-template' ) );
+	}
+
+	public function test_demo_notice_bar_only_on_demo_sites() {
+		// Demo site, frontend: shows.
+		$this->assertTrue( DemoSite::notice_bar_should_show( 24, 1, 'fashion-modern', false ) );
+		// Real store (no demo marker): never.
+		$this->assertFalse( DemoSite::notice_bar_should_show( 23, 1, '', false ) );
+		// Main site: never, even with a stray marker.
+		$this->assertFalse( DemoSite::notice_bar_should_show( 1, 1, 'fashion-modern', false ) );
+		// Admin and customizer/editor screens: never.
+		$this->assertFalse( DemoSite::notice_bar_should_show( 24, 1, 'fashion-modern', true ) );
+		$this->assertFalse( DemoSite::notice_bar_should_show( 24, 1, 'fashion-modern', false, true ) );
+
+		$html = DemoSite::notice_bar_html( 'fashion-modern', 'https://shopeyai.com/get-started/?template=fashion-modern' );
+		$this->assertStringContainsString( 'esm-demo-notice-bar', $html );
+		$this->assertStringContainsString( 'Demo template — orders cannot be placed or fulfilled here', $html );
+		$this->assertStringContainsString( 'Build website with this template', $html );
+		$this->assertStringContainsString( 'href="https://shopeyai.com/get-started/?template=fashion-modern"', $html );
+		$this->assertStringContainsString( '.esm-demo-notice-bar{', DemoSite::notice_bar_css() );
+	}
+
+	public function test_get_started_preselect_exempt_and_preview_cards() {
+		// JS regression guard (no JS harness in this suite): the
+		// specialty filter must exempt the wanted/current template,
+		// and the picker must render preview cards with demo links.
+		$js = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/get-started.js' );
+		$this->assertStringContainsString( 't.slug === state.wantedTemplate', $js );
+		$this->assertStringContainsString( 't.slug === currentSlug', $js );
+		$this->assertStringContainsString( 'data-gs-template-card', $js );
+		$this->assertStringContainsString( 'templatePreviewImage', $js );
+		$this->assertStringContainsString( 'templateDemoUrl', $js );
+		$this->assertStringContainsString( 'target="_blank" rel="noopener">Preview</a>', $js );
+		$this->assertStringContainsString( 'Selected ✓', $js );
+		$this->assertStringContainsString( "['pizza','indian','nepali']", $js );
+	}
 }

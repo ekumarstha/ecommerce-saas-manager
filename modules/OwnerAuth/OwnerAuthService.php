@@ -407,6 +407,10 @@ class OwnerAuthService {
 				'website_type_slug' => $formatted['website_type_slug'],
 				'categories'        => $formatted['categories'],
 				'is_premium'        => $formatted['is_premium'],
+				'preview_image'     => $formatted['preview_image'],
+				'screenshot_url'    => $formatted['screenshot_url'],
+				'preview_url'       => $formatted['preview_url'],
+				'demo_url'          => $formatted['demo_url'],
 			);
 		}
 
