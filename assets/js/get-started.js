@@ -1245,12 +1245,18 @@
 			state.maxStep = Math.max(state.maxStep, step);
 			$$('[data-gs-step]').forEach(function (panel) {
 				var n = Number(panel.getAttribute('data-gs-step'));
-				// Chat (v1.20.212): reached steps stay visible as
-				// answered Q+A history; inside each step only the
-				// current question is open (showPanel), future
-				// questions/steps stay hidden until reached.
-				panel.hidden = root.classList.contains('esm-gs-chat') ? n > state.maxStep : n !== step;
+				// Chat (v1.20.213): only the CURRENT step panel is
+				// open. Past steps stay visible only as answered
+				// Q+A history. Future step panels stay hidden
+				// until reached again -- even if maxStep/draft says
+				// they were reached before. Using maxStep here
+				// leaked e.g. the Shipping methods panel below the
+				// type cards after going back / resuming earlier.
+				panel.hidden = root.classList.contains('esm-gs-chat')
+					? (n > step || (n < step && !panel.querySelector('.esm-chat-turn.is-answered')))
+					: n !== step;
 			});
+			if (state.syncChatPanels) { state.syncChatPanels(); }
 			$$('[data-step-indicator]').forEach(function (item) {
 				var n = Number(item.getAttribute('data-step-indicator'));
 				var done = n < step || (n <= state.maxStep && n < 5 && n !== step && validateStepQuiet(n));
@@ -2046,19 +2052,26 @@
 			}
 			function showPanel(panel) {
 				var list = turns(panel);
-				// Step-by-step chat (v1.20.212): only ONE question
-				// is open at a time -- the current turn shows its
-				// question + options/inputs. Future questions stay
-				// hidden until reached (no all-defaults-open page).
-				// Answered turns stay visible as scrollable history:
-				// question bubble + answer pill, body closed. Edit
-				// on an answered turn reopens it as the current one.
+				// Step-by-step chat (v1.20.213): only ONE question
+				// is open at a time, and only in the CURRENT step
+				// panel. Future step panels (shipping/payment/plan/
+				// review...) and their turns stay fully hidden
+				// until that step is reached again -- a resumed
+				// draft or Back/Edit must never leak them below an
+				// earlier question. Past panels show answered
+				// history only (question + answer pill, body
+				// closed). Edit reopens via openTurn/goToStep.
+				var panelStep = Number(panel.getAttribute('data-gs-step'));
+				var isCurrentPanel = panelStep === state.step;
+				var isFuturePanel = panelStep > state.step;
+				var hasAnswered = list.some(function (t) { return t.classList.contains('is-answered'); });
+				setHidden(panel, isFuturePanel || (!isCurrentPanel && !hasAnswered));
 				list.forEach(function (turn, i) {
 					var answered = turn.classList.contains('is-answered');
-					var current = i === panel._chatIndex;
-					setHidden(turn, !(answered || current));
+					var current = isCurrentPanel && i === panel._chatIndex;
+					setHidden(turn, isFuturePanel || !(answered || current));
 					setHidden(turn.querySelector('.esm-chat-body'), !(current && !answered));
-					setHidden(turn.querySelector('.esm-chat-answer'), !answered);
+					setHidden(turn.querySelector('.esm-chat-answer'), isFuturePanel || !answered);
 					turn.classList.toggle('is-current', current);
 				});
 				var cur = list[panel._chatIndex];
@@ -2072,9 +2085,14 @@
 				if (backBtn && Number(panel.getAttribute('data-gs-step')) === state.step) { setHidden(backBtn, panel._chatIndex === 0 && state.step === firstStep); }
 			}
 			function openTurn(panel, turn) {
+				// Editing an answered turn in a past panel moves
+				// back to that step first, so later panels hide
+				// again and only this one question is open.
+				var panelStep = Number(panel.getAttribute('data-gs-step'));
+				if (panelStep !== state.step) { goToStep(panelStep); }
 				panel._chatIndex = turns(panel).indexOf(turn);
 				turn.classList.remove('is-answered');
-				showPanel(panel);
+				steps.forEach(showPanel);
 				queueSave();
 			}
 			function validTurn(turn) {
@@ -2164,6 +2182,17 @@
 				panel._chatIndex = idx >= 0 ? idx : Math.max(0, list.length - 1);
 				showPanel(panel);
 			}).observe(steps[0].parentNode, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+			// goToStep() calls this so every panel re-syncs on a
+			// step change: future panels hide, past panels become
+			// answered-history only, current panel opens one turn.
+			// Marking lastVisiblePanel stops the observer above
+			// from resetting the current turn index afterwards.
+			state.syncChatPanels = function () {
+				steps.forEach(showPanel);
+				lastVisiblePanel = steps.filter(function (p) {
+					return Number(p.getAttribute('data-gs-step')) === state.step;
+				})[0] || null;
+			};
 			// Draft autosave hooks (v1.20.207): collect answered
 			// turns + current index per panel; restore them after
 			// options load so refresh resumes mid-chat with the
@@ -2201,8 +2230,10 @@
 					});
 					panel._chatIndex = Math.max(0, Math.min(list.length - 1, Number(saved.index) || 0));
 					list.forEach(function (t) { t._typedFor = panel._chatIndex + ':' + (t.querySelector('.esm-chat-qtext') || {}).textContent; });
-					showPanel(panel);
 				});
+				// Sync ALL panels, not just saved ones, so a resumed
+				// draft never leaks a future panel (v1.20.213).
+				steps.forEach(showPanel);
 			};
 			// Start over: clear the saved draft everywhere, reload fresh.
 			var startOver = document.createElement('button');
