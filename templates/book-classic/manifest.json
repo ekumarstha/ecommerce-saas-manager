@@ -2,8 +2,10 @@
   "id": "book-classic",
   "name": "Shopeyai Classic Book Store",
   "description": "Shopeyai Classic Book Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "book",
+  "faq_style": "faq-timeline",
+  "contact_style": "contact-info-top",
   "categories": [
     "book",
     "general"

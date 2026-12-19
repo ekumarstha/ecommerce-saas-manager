@@ -117,6 +117,10 @@ class PreviewPasswordTest extends TestCase {
 		$dash = $this->src( 'modules/Dashboard/OwnerDashboardShortcode.php' );
 		$this->assertStringContainsString( "'active' === \$state['status'] ) ? __( 'Live'", $dash );
 		$main = $this->src( 'ecommerce-saas-manager.php' );
-		$this->assertStringContainsString( 'Version: 1.20.162', $main );
+		// Header version and version constant must agree (no
+		// hardcoded version here: it goes stale every release).
+		$this->assertSame( 1, preg_match( '/^ \* Version: ([0-9.]+)$/m', $main, $header ) );
+		$this->assertSame( 1, preg_match( "/define\( 'ECOMMERCE_SAAS_MANAGER_VERSION', '([0-9.]+)' \)/", $main, $constant ) );
+		$this->assertSame( $header[1], $constant[1] );
 	}
 }

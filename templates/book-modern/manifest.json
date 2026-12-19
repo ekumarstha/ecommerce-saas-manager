@@ -2,8 +2,10 @@
   "id": "book-modern",
   "name": "Shopeyai Modern Book Store",
   "description": "Shopeyai Modern Book Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "book",
+  "faq_style": "faq-pill-rows",
+  "contact_style": "contact-two-card",
   "categories": [
     "book",
     "general"

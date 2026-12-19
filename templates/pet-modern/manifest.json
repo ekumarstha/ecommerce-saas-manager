@@ -2,8 +2,10 @@
   "id": "pet-modern",
   "name": "Shopeyai Modern Pet Supplies",
   "description": "Shopeyai Modern Pet Supplies template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "pet-supplies",
+  "faq_style": "faq-outline-grid",
+  "contact_style": "contact-info-bar-left",
   "categories": [
     "pet-supplies",
     "general"

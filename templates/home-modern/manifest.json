@@ -2,8 +2,10 @@
   "id": "home-modern",
   "name": "Shopeyai Modern Home & Garden",
   "description": "Shopeyai Modern Home & Garden template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "home-garden",
+  "faq_style": "faq-three-column",
+  "contact_style": "contact-minimal-underline",
   "categories": [
     "home-garden",
     "general"

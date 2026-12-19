@@ -2,8 +2,10 @@
   "id": "sports-classic",
   "name": "Shopeyai Classic Sports",
   "description": "Shopeyai Classic Sports template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "sports",
+  "faq_style": "faq-compact",
+  "contact_style": "contact-info-bar-left",
   "categories": [
     "sports",
     "team-sports",

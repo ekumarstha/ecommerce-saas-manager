@@ -178,7 +178,7 @@ class CloudStorageTest extends TestCase {
 		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Cloud/CloudStorage.php' );
 		// v1.20.119: Network Admin permanent delete auto-deletes
 		// only that site's R2 prefix, in background batches.
-		$this->assertStringContainsString( "add_action( 'wp_delete_site', array( $this, 'queue_site_cloud_cleanup' ) )", $src );
+		$this->assertStringContainsString( "add_action( 'wp_delete_site', array( \$this, 'queue_site_cloud_cleanup' ) )", $src );
 		$this->assertStringContainsString( "const CLEANUP_HOOK  = 'esm_cloud_site_cleanup_batch'", $src );
 		$this->assertStringContainsString( 'run_site_cleanup_batch', $src );
 		$this->assertStringContainsString( "'list-type' => '2'", $src );

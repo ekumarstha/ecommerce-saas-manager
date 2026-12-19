@@ -133,6 +133,99 @@ class DemoSitesTest extends TestCase {
 		$this->assertSame( $combos, array_unique( $combos ) );
 	}
 
+	public function test_faq_contact_styles_distinct_pairs() {
+		$faq_styles     = array( 'faq-cards', 'faq-minimal', 'faq-two-column', 'faq-boxed', 'faq-numbered', 'faq-icon-left', 'faq-three-column', 'faq-split-heading', 'faq-dark-panel', 'faq-pill-rows', 'faq-timeline', 'faq-gradient-cards', 'faq-outline-grid', 'faq-compact', 'faq-qa-badges' );
+		$contact_styles = array( 'contact-info-left', 'contact-form-left', 'contact-centered', 'contact-info-top', 'contact-info-bottom', 'contact-split-dark', 'contact-card-overlap', 'contact-wide-form', 'contact-narrow-centered', 'contact-info-bar-left', 'contact-map-split', 'contact-gradient-panel', 'contact-minimal-underline', 'contact-two-card', 'contact-stacked-rows' );
+		// Catalog type order; templates in catalog order per type.
+		$catalog = array(
+			array( 'general-modern', 'general-classic', 'general-bold' ),
+			array( 'fashion-modern', 'fashion-luxury', 'fashion-minimal' ),
+			array( 'grocery-modern', 'grocery-fresh', 'grocery-classic' ),
+			array( 'digital-modern', 'digital-creator', 'digital-classic' ),
+			array( 'sports-modern', 'sports-classic', 'sports-bold' ),
+			array( 'electronics-modern', 'electronics-classic', 'electronics-bold' ),
+			array( 'beauty-modern', 'beauty-classic', 'beauty-bold' ),
+			array( 'jewelry-modern', 'jewelry-classic', 'jewelry-bold' ),
+			array( 'furniture-modern', 'furniture-classic', 'furniture-bold' ),
+			array( 'pet-modern', 'pet-classic', 'pet-bold' ),
+			array( 'health-modern', 'health-classic', 'health-bold' ),
+			array( 'gift-modern', 'gift-classic', 'gift-bold' ),
+			array( 'home-modern', 'home-classic', 'home-bold' ),
+			array( 'book-modern', 'book-classic', 'book-bold' ),
+			array( 'auto-modern', 'auto-classic', 'auto-bold' ),
+		);
+		$pairs = array();
+		$faq_count = array();
+		$contact_count = array();
+		foreach ( $catalog as $i => $ids ) {
+			$type_faq = array();
+			$type_contact = array();
+			foreach ( $ids as $j => $slug ) {
+				$styles = DemoSitesAdminPage::faq_contact_styles_for( $slug );
+				$this->assertNotNull( $styles, $slug );
+				// Formula + Blocks-registry sanity (no typos).
+				$this->assertSame( $faq_styles[ ( 3 * $i + $j ) % 15 ], $styles['faq_style'], $slug );
+				$this->assertSame( $contact_styles[ ( $i + 5 * $j ) % 15 ], $styles['contact_style'], $slug );
+				$pairs[] = $styles['faq_style'] . '|' . $styles['contact_style'];
+				$type_faq[] = $styles['faq_style'];
+				$type_contact[] = $styles['contact_style'];
+				$faq_count[ $styles['faq_style'] ] = isset( $faq_count[ $styles['faq_style'] ] ) ? $faq_count[ $styles['faq_style'] ] + 1 : 1;
+				$contact_count[ $styles['contact_style'] ] = isset( $contact_count[ $styles['contact_style'] ] ) ? $contact_count[ $styles['contact_style'] ] + 1 : 1;
+			}
+			$this->assertCount( 3, array_unique( $type_faq ) );
+			$this->assertCount( 3, array_unique( $type_contact ) );
+		}
+		$this->assertCount( 45, array_unique( $pairs ) );
+		foreach ( $faq_styles as $style ) {
+			$this->assertSame( 3, $faq_count[ $style ], $style );
+		}
+		foreach ( $contact_styles as $style ) {
+			$this->assertSame( 3, $contact_count[ $style ], $style );
+		}
+		$this->assertNull( DemoSitesAdminPage::faq_contact_styles_for( 'no-such-template' ) );
+	}
+
+	public function test_faq_contact_map_matches_bundled_templates() {
+		$base     = dirname( __DIR__, 2 ) . '/templates/';
+		$registry = json_decode( (string) file_get_contents( $base . 'registry.json' ), true );
+		$this->assertCount( 45, $registry['templates'] );
+		foreach ( $registry['templates'] as $entry ) {
+			$slug     = $entry['id'];
+			$styles   = DemoSitesAdminPage::faq_contact_styles_for( $slug );
+			$manifest = json_decode( (string) file_get_contents( $base . $slug . '/manifest.json' ), true );
+			$homepage = (string) file_get_contents( $base . $slug . '/patterns/homepage.html' );
+			$this->assertSame( $styles['faq_style'], $entry['faq_style'], $slug );
+			$this->assertSame( $styles['contact_style'], $entry['contact_style'], $slug );
+			$this->assertSame( $styles['faq_style'], $manifest['faq_style'], $slug );
+			$this->assertSame( $styles['contact_style'], $manifest['contact_style'], $slug );
+			$this->assertSame( $entry['version'], $manifest['version'], $slug );
+			$this->assertSame( 1, substr_count( $homepage, 'is-style-' . $styles['faq_style'] ), $slug );
+			$this->assertSame( 1, substr_count( $homepage, 'is-style-' . $styles['contact_style'] ), $slug );
+			$contact_page = (string) file_get_contents( $base . $slug . '/patterns/contact.html' );
+			if ( false !== strpos( $contact_page, 'wp:saas/contact-form' ) ) {
+				$this->assertStringContainsString( 'is-style-' . $styles['contact_style'], $contact_page, $slug );
+			}
+		}
+	}
+
+	public function test_ensure_homepage_sections_map_overrides_stale_pattern() {
+		// Stale pattern styles lose to the assignment map; existing
+		// owner content and section classes are preserved.
+		$pattern = "<!-- wp:saas/faq {\"heading\":\"FAQ\",\"className\":\"saas-section is-style-faq-boxed\"} /-->\n"
+			. "<!-- wp:saas/contact-form {\"heading\":\"Contact Us\",\"className\":\"saas-section-alt is-style-contact-info-top\"} /-->";
+		$content = "<!-- wp:saas/faq {\"heading\":\"Mine\",\"className\":\"saas-section-alt is-style-faq-cards\"} /-->\n"
+			. "<!-- wp:saas/contact-form {\"heading\":\"Mine\",\"className\":\"saas-section\"} /-->";
+		$out = DemoSitesAdminPage::ensure_homepage_sections( $content, $pattern, 'general-classic' );
+		$this->assertStringContainsString( 'saas-section-alt is-style-faq-minimal', $out );
+		$this->assertStringContainsString( 'saas-section is-style-contact-split-dark', $out );
+		$this->assertSame( 2, substr_count( $out, '"heading":"Mine"' ) );
+		$this->assertSame( $out, DemoSitesAdminPage::ensure_homepage_sections( $out, $pattern, 'general-classic' ) );
+		// Missing blocks are inserted with the assigned styles too.
+		$out = DemoSitesAdminPage::ensure_homepage_sections( '<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->', $pattern, 'auto-bold' );
+		$this->assertStringContainsString( 'is-style-faq-qa-badges', $out );
+		$this->assertStringContainsString( 'is-style-contact-info-bar-left', $out );
+	}
+
 	public function test_ensure_homepage_sections_inserts_missing_contact() {
 		$pattern = "<!-- wp:saas/faq {\"heading\":\"FAQ\",\"className\":\"saas-section is-style-faq-boxed\"} /-->\n\n"
 			. "<!-- wp:saas/contact-form {\"heading\":\"Contact Us\",\"className\":\"saas-section-alt is-style-contact-info-top\"} /-->\n\n"
@@ -157,6 +250,6 @@ class DemoSitesTest extends TestCase {
 		$this->assertStringContainsString( 'saas-section is-style-faq-cards', $out );
 		$this->assertStringNotContainsString( 'faq-minimal', $out );
 		$this->assertStringContainsString( 'saas-section-alt is-style-contact-info-left', $out );
-		$this->assertSame( 2, substr_count( $out, '\"heading\":\"Mine\"' ) );
+		$this->assertSame( 2, substr_count( $out, '"heading":"Mine"' ) );
 	}
 }

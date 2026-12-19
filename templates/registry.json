@@ -1,16 +1,18 @@
 {
-  "version": "1.8.1",
+  "version": "1.8.2",
   "generated_for": "saas-storefront",
   "templates": [
     {
       "id": "general-modern",
       "name": "Shopeyai Modern General Store",
       "website_type": "general",
+      "faq_style": "faq-cards",
+      "contact_style": "contact-info-left",
       "categories": [
         "general",
         "retail"
       ],
-      "version": "1.4.8",
+      "version": "1.4.9",
       "status": "active",
       "path": "templates/general-modern",
       "plan": {
@@ -23,13 +25,15 @@
       "id": "fashion-modern",
       "name": "Shopeyai Modern Fashion",
       "website_type": "fashion",
+      "faq_style": "faq-boxed",
+      "contact_style": "contact-form-left",
       "categories": [
         "clothing",
         "shoes",
         "accessories",
         "general"
       ],
-      "version": "1.1.10",
+      "version": "1.1.11",
       "status": "active",
       "path": "templates/fashion-modern",
       "plan": {
@@ -42,12 +46,14 @@
       "id": "grocery-modern",
       "name": "Shopeyai Modern Grocery Store",
       "website_type": "grocery",
+      "faq_style": "faq-three-column",
+      "contact_style": "contact-centered",
       "categories": [
         "grocery",
         "organic",
         "general"
       ],
-      "version": "1.1.10",
+      "version": "1.1.11",
       "status": "active",
       "path": "templates/grocery-modern",
       "plan": {
@@ -60,6 +66,8 @@
       "id": "digital-modern",
       "name": "Shopeyai Modern Digital Products",
       "website_type": "digital",
+      "faq_style": "faq-pill-rows",
+      "contact_style": "contact-info-top",
       "categories": [
         "digital",
         "ebooks",
@@ -67,7 +75,7 @@
         "software",
         "general"
       ],
-      "version": "1.1.10",
+      "version": "1.1.11",
       "status": "active",
       "path": "templates/digital-modern",
       "plan": {
@@ -80,11 +88,13 @@
       "id": "general-classic",
       "name": "Shopeyai Classic General Store",
       "website_type": "general",
+      "faq_style": "faq-minimal",
+      "contact_style": "contact-split-dark",
       "categories": [
         "general",
         "retail"
       ],
-      "version": "1.2.10",
+      "version": "1.2.11",
       "status": "active",
       "path": "templates/general-classic",
       "plan": {
@@ -97,13 +107,15 @@
       "id": "fashion-luxury",
       "name": "Shopeyai Luxury Fashion",
       "website_type": "fashion",
+      "faq_style": "faq-numbered",
+      "contact_style": "contact-card-overlap",
       "categories": [
         "clothing",
         "shoes",
         "accessories",
         "general"
       ],
-      "version": "1.1.10",
+      "version": "1.1.11",
       "status": "active",
       "path": "templates/fashion-luxury",
       "plan": {
@@ -116,11 +128,13 @@
       "id": "general-bold",
       "name": "Shopeyai Bold General Store",
       "website_type": "general",
+      "faq_style": "faq-two-column",
+      "contact_style": "contact-map-split",
       "categories": [
         "general",
         "retail"
       ],
-      "version": "1.0.10",
+      "version": "1.0.11",
       "status": "active",
       "path": "templates/general-bold",
       "plan": {
@@ -133,13 +147,15 @@
       "id": "fashion-minimal",
       "name": "Shopeyai Minimal Fashion",
       "website_type": "fashion",
+      "faq_style": "faq-icon-left",
+      "contact_style": "contact-gradient-panel",
       "categories": [
         "clothing",
         "shoes",
         "accessories",
         "general"
       ],
-      "version": "1.0.10",
+      "version": "1.0.11",
       "status": "active",
       "path": "templates/fashion-minimal",
       "plan": {
@@ -152,12 +168,14 @@
       "id": "grocery-fresh",
       "name": "Shopeyai Fresh Market Grocery",
       "website_type": "grocery",
+      "faq_style": "faq-split-heading",
+      "contact_style": "contact-wide-form",
       "categories": [
         "grocery",
         "organic",
         "general"
       ],
-      "version": "1.0.10",
+      "version": "1.0.11",
       "status": "active",
       "path": "templates/grocery-fresh",
       "plan": {
@@ -170,6 +188,8 @@
       "id": "digital-creator",
       "name": "Shopeyai Creator Digital Store",
       "website_type": "digital",
+      "faq_style": "faq-timeline",
+      "contact_style": "contact-narrow-centered",
       "categories": [
         "digital",
         "ebooks",
@@ -177,7 +197,7 @@
         "software",
         "general"
       ],
-      "version": "1.0.10",
+      "version": "1.0.11",
       "status": "active",
       "path": "templates/digital-creator",
       "plan": {
@@ -190,6 +210,8 @@
       "id": "sports-modern",
       "name": "Shopeyai Sports Theme (Sports Modern)",
       "website_type": "sports",
+      "faq_style": "faq-outline-grid",
+      "contact_style": "contact-info-bottom",
       "categories": [
         "sports",
         "team-sports",
@@ -200,7 +222,7 @@
         "equipment",
         "general"
       ],
-      "version": "1.0.7",
+      "version": "1.0.8",
       "status": "active",
       "path": "templates/sports-modern",
       "plan": {
@@ -214,11 +236,13 @@
       "id": "electronics-modern",
       "name": "Shopeyai Modern Electronics Store",
       "website_type": "electronics",
+      "faq_style": "faq-cards",
+      "contact_style": "contact-split-dark",
       "categories": [
         "electronics",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/electronics-modern",
       "plan": {
@@ -231,11 +255,13 @@
       "id": "electronics-classic",
       "name": "Shopeyai Classic Electronics Store",
       "website_type": "electronics",
+      "faq_style": "faq-minimal",
+      "contact_style": "contact-map-split",
       "categories": [
         "electronics",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/electronics-classic",
       "plan": {
@@ -248,11 +274,13 @@
       "id": "electronics-bold",
       "name": "Shopeyai Bold Electronics Store",
       "website_type": "electronics",
+      "faq_style": "faq-two-column",
+      "contact_style": "contact-info-left",
       "categories": [
         "electronics",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/electronics-bold",
       "plan": {
@@ -265,11 +293,13 @@
       "id": "beauty-modern",
       "name": "Shopeyai Modern Beauty Store",
       "website_type": "beauty",
+      "faq_style": "faq-boxed",
+      "contact_style": "contact-card-overlap",
       "categories": [
         "beauty",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/beauty-modern",
       "plan": {
@@ -282,11 +312,13 @@
       "id": "beauty-classic",
       "name": "Shopeyai Classic Beauty Store",
       "website_type": "beauty",
+      "faq_style": "faq-numbered",
+      "contact_style": "contact-gradient-panel",
       "categories": [
         "beauty",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/beauty-classic",
       "plan": {
@@ -299,11 +331,13 @@
       "id": "beauty-bold",
       "name": "Shopeyai Bold Beauty Store",
       "website_type": "beauty",
+      "faq_style": "faq-icon-left",
+      "contact_style": "contact-form-left",
       "categories": [
         "beauty",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/beauty-bold",
       "plan": {
@@ -316,11 +350,13 @@
       "id": "jewelry-modern",
       "name": "Shopeyai Modern Jewelry Store",
       "website_type": "jewelry",
+      "faq_style": "faq-three-column",
+      "contact_style": "contact-wide-form",
       "categories": [
         "jewelry",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/jewelry-modern",
       "plan": {
@@ -333,11 +369,13 @@
       "id": "jewelry-classic",
       "name": "Shopeyai Classic Jewelry Store",
       "website_type": "jewelry",
+      "faq_style": "faq-split-heading",
+      "contact_style": "contact-minimal-underline",
       "categories": [
         "jewelry",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/jewelry-classic",
       "plan": {
@@ -350,11 +388,13 @@
       "id": "jewelry-bold",
       "name": "Shopeyai Bold Jewelry Store",
       "website_type": "jewelry",
+      "faq_style": "faq-dark-panel",
+      "contact_style": "contact-centered",
       "categories": [
         "jewelry",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/jewelry-bold",
       "plan": {
@@ -367,11 +407,13 @@
       "id": "furniture-modern",
       "name": "Shopeyai Modern Furniture Store",
       "website_type": "furniture",
+      "faq_style": "faq-pill-rows",
+      "contact_style": "contact-narrow-centered",
       "categories": [
         "furniture",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/furniture-modern",
       "plan": {
@@ -384,11 +426,13 @@
       "id": "furniture-classic",
       "name": "Shopeyai Classic Furniture Store",
       "website_type": "furniture",
+      "faq_style": "faq-timeline",
+      "contact_style": "contact-two-card",
       "categories": [
         "furniture",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/furniture-classic",
       "plan": {
@@ -401,11 +445,13 @@
       "id": "furniture-bold",
       "name": "Shopeyai Bold Furniture Store",
       "website_type": "furniture",
+      "faq_style": "faq-gradient-cards",
+      "contact_style": "contact-info-top",
       "categories": [
         "furniture",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/furniture-bold",
       "plan": {
@@ -418,11 +464,13 @@
       "id": "pet-modern",
       "name": "Shopeyai Modern Pet Supplies",
       "website_type": "pet-supplies",
+      "faq_style": "faq-outline-grid",
+      "contact_style": "contact-info-bar-left",
       "categories": [
         "pet-supplies",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/pet-modern",
       "plan": {
@@ -435,11 +483,13 @@
       "id": "pet-classic",
       "name": "Shopeyai Classic Pet Supplies",
       "website_type": "pet-supplies",
+      "faq_style": "faq-compact",
+      "contact_style": "contact-stacked-rows",
       "categories": [
         "pet-supplies",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/pet-classic",
       "plan": {
@@ -452,11 +502,13 @@
       "id": "pet-bold",
       "name": "Shopeyai Bold Pet Supplies",
       "website_type": "pet-supplies",
+      "faq_style": "faq-qa-badges",
+      "contact_style": "contact-info-bottom",
       "categories": [
         "pet-supplies",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/pet-bold",
       "plan": {
@@ -469,11 +521,13 @@
       "id": "health-modern",
       "name": "Shopeyai Modern Health & Wellness",
       "website_type": "health-wellness",
+      "faq_style": "faq-cards",
+      "contact_style": "contact-map-split",
       "categories": [
         "health-wellness",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/health-modern",
       "plan": {
@@ -486,11 +540,13 @@
       "id": "health-classic",
       "name": "Shopeyai Classic Health & Wellness",
       "website_type": "health-wellness",
+      "faq_style": "faq-minimal",
+      "contact_style": "contact-info-left",
       "categories": [
         "health-wellness",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/health-classic",
       "plan": {
@@ -503,11 +559,13 @@
       "id": "health-bold",
       "name": "Shopeyai Bold Health & Wellness",
       "website_type": "health-wellness",
+      "faq_style": "faq-two-column",
+      "contact_style": "contact-split-dark",
       "categories": [
         "health-wellness",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/health-bold",
       "plan": {
@@ -520,11 +578,13 @@
       "id": "gift-modern",
       "name": "Shopeyai Modern Gift Store",
       "website_type": "gift",
+      "faq_style": "faq-boxed",
+      "contact_style": "contact-gradient-panel",
       "categories": [
         "gift",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/gift-modern",
       "plan": {
@@ -537,11 +597,13 @@
       "id": "gift-classic",
       "name": "Shopeyai Classic Gift Store",
       "website_type": "gift",
+      "faq_style": "faq-numbered",
+      "contact_style": "contact-form-left",
       "categories": [
         "gift",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/gift-classic",
       "plan": {
@@ -554,11 +616,13 @@
       "id": "gift-bold",
       "name": "Shopeyai Bold Gift Store",
       "website_type": "gift",
+      "faq_style": "faq-icon-left",
+      "contact_style": "contact-card-overlap",
       "categories": [
         "gift",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/gift-bold",
       "plan": {
@@ -571,11 +635,13 @@
       "id": "home-modern",
       "name": "Shopeyai Modern Home & Garden",
       "website_type": "home-garden",
+      "faq_style": "faq-three-column",
+      "contact_style": "contact-minimal-underline",
       "categories": [
         "home-garden",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/home-modern",
       "plan": {
@@ -588,11 +654,13 @@
       "id": "home-classic",
       "name": "Shopeyai Classic Home & Garden",
       "website_type": "home-garden",
+      "faq_style": "faq-split-heading",
+      "contact_style": "contact-centered",
       "categories": [
         "home-garden",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/home-classic",
       "plan": {
@@ -605,11 +673,13 @@
       "id": "home-bold",
       "name": "Shopeyai Bold Home & Garden",
       "website_type": "home-garden",
+      "faq_style": "faq-dark-panel",
+      "contact_style": "contact-wide-form",
       "categories": [
         "home-garden",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/home-bold",
       "plan": {
@@ -622,11 +692,13 @@
       "id": "book-modern",
       "name": "Shopeyai Modern Book Store",
       "website_type": "book",
+      "faq_style": "faq-pill-rows",
+      "contact_style": "contact-two-card",
       "categories": [
         "book",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/book-modern",
       "plan": {
@@ -639,11 +711,13 @@
       "id": "book-classic",
       "name": "Shopeyai Classic Book Store",
       "website_type": "book",
+      "faq_style": "faq-timeline",
+      "contact_style": "contact-info-top",
       "categories": [
         "book",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/book-classic",
       "plan": {
@@ -656,11 +730,13 @@
       "id": "book-bold",
       "name": "Shopeyai Bold Book Store",
       "website_type": "book",
+      "faq_style": "faq-gradient-cards",
+      "contact_style": "contact-narrow-centered",
       "categories": [
         "book",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/book-bold",
       "plan": {
@@ -673,11 +749,13 @@
       "id": "auto-modern",
       "name": "Shopeyai Modern Auto Parts",
       "website_type": "auto-parts",
+      "faq_style": "faq-outline-grid",
+      "contact_style": "contact-stacked-rows",
       "categories": [
         "auto-parts",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/auto-modern",
       "plan": {
@@ -690,11 +768,13 @@
       "id": "auto-classic",
       "name": "Shopeyai Classic Auto Parts",
       "website_type": "auto-parts",
+      "faq_style": "faq-compact",
+      "contact_style": "contact-info-bottom",
       "categories": [
         "auto-parts",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/auto-classic",
       "plan": {
@@ -707,11 +787,13 @@
       "id": "auto-bold",
       "name": "Shopeyai Bold Auto Parts",
       "website_type": "auto-parts",
+      "faq_style": "faq-qa-badges",
+      "contact_style": "contact-info-bar-left",
       "categories": [
         "auto-parts",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/auto-bold",
       "plan": {
@@ -724,12 +806,14 @@
       "id": "grocery-classic",
       "name": "Shopeyai Classic Grocery Store",
       "website_type": "grocery",
+      "faq_style": "faq-dark-panel",
+      "contact_style": "contact-minimal-underline",
       "categories": [
         "grocery",
         "organic",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/grocery-classic",
       "plan": {
@@ -742,6 +826,8 @@
       "id": "digital-classic",
       "name": "Shopeyai Classic Digital Products",
       "website_type": "digital",
+      "faq_style": "faq-gradient-cards",
+      "contact_style": "contact-two-card",
       "categories": [
         "digital",
         "ebooks",
@@ -749,7 +835,7 @@
         "software",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/digital-classic",
       "plan": {
@@ -762,13 +848,15 @@
       "id": "sports-classic",
       "name": "Shopeyai Classic Sports",
       "website_type": "sports",
+      "faq_style": "faq-compact",
+      "contact_style": "contact-info-bar-left",
       "categories": [
         "sports",
         "team-sports",
         "fitness",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/sports-classic",
       "plan": {
@@ -781,13 +869,15 @@
       "id": "sports-bold",
       "name": "Shopeyai Bold Sports",
       "website_type": "sports",
+      "faq_style": "faq-qa-badges",
+      "contact_style": "contact-stacked-rows",
       "categories": [
         "sports",
         "team-sports",
         "fitness",
         "general"
       ],
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active",
       "path": "templates/sports-bold",
       "plan": {

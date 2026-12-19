@@ -2,8 +2,10 @@
   "id": "gift-bold",
   "name": "Shopeyai Bold Gift Store",
   "description": "Shopeyai Bold Gift Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "gift",
+  "faq_style": "faq-icon-left",
+  "contact_style": "contact-card-overlap",
   "categories": [
     "gift",
     "general"

@@ -2,8 +2,10 @@
   "id": "furniture-bold",
   "name": "Shopeyai Bold Furniture Store",
   "description": "Shopeyai Bold Furniture Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "furniture",
+  "faq_style": "faq-gradient-cards",
+  "contact_style": "contact-info-top",
   "categories": [
     "furniture",
     "general"

@@ -2,8 +2,10 @@
   "id": "digital-classic",
   "name": "Shopeyai Classic Digital Products",
   "description": "Shopeyai Classic Digital Products template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "digital",
+  "faq_style": "faq-gradient-cards",
+  "contact_style": "contact-two-card",
   "categories": [
     "digital",
     "ebooks",

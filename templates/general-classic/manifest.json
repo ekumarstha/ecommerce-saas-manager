@@ -2,8 +2,10 @@
   "id": "general-classic",
   "name": "Shopeyai Classic General Store",
   "description": "Shopeyai Classic General Store template for building an online store with Shopeyai.",
-  "version": "1.2.10",
+  "version": "1.2.11",
   "website_type": "general",
+  "faq_style": "faq-minimal",
+  "contact_style": "contact-split-dark",
   "categories": [
     "general",
     "retail"

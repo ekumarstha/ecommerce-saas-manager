@@ -2,8 +2,10 @@
   "id": "electronics-bold",
   "name": "Shopeyai Bold Electronics Store",
   "description": "Shopeyai Bold Electronics Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "electronics",
+  "faq_style": "faq-two-column",
+  "contact_style": "contact-info-left",
   "categories": [
     "electronics",
     "general"

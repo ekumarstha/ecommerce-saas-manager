@@ -2,8 +2,10 @@
   "id": "grocery-classic",
   "name": "Shopeyai Classic Grocery Store",
   "description": "Shopeyai Classic Grocery Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "grocery",
+  "faq_style": "faq-dark-panel",
+  "contact_style": "contact-minimal-underline",
   "categories": [
     "grocery",
     "organic",

@@ -2,8 +2,10 @@
   "id": "furniture-classic",
   "name": "Shopeyai Classic Furniture Store",
   "description": "Shopeyai Classic Furniture Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "furniture",
+  "faq_style": "faq-timeline",
+  "contact_style": "contact-two-card",
   "categories": [
     "furniture",
     "general"

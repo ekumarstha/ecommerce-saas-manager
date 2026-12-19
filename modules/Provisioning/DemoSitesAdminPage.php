@@ -143,11 +143,90 @@ class DemoSitesAdminPage {
 	}
 
 	/**
+	 * Per-template FAQ + contact block-style assignment (pure):
+	 * 15 FAQ styles + 15 contact styles (Blocks registry) spread
+	 * over the 45 templates so every template carries a different
+	 * FAQ/contact layout pair, and the 3 templates of a website
+	 * type each get a different FAQ and a different contact
+	 * design. Catalog type order i=0..14 (general, fashion,
+	 * grocery, digital, sports, electronics, beauty, jewelry,
+	 * furniture, pet-supplies, health-wellness, gift, home-garden,
+	 * book, auto-parts), templates j=0..2 in catalog order;
+	 * faq_index=(3i+j)%15, contact_index=(i+5j)%15. Each style is
+	 * used exactly 3 times. Mirrors faq_style/contact_style in
+	 * each bundled template manifest + registry (saas-templates
+	 * v1.8.2); the unit tests assert map, manifests and homepage
+	 * patterns agree.
+	 *
+	 * @param string $template_slug Template slug.
+	 * @return array|null {faq_style, contact_style} slugs, null when unknown.
+	 */
+	public static function faq_contact_styles_for( $template_slug ) {
+		$map = array(
+			'general-modern'        => array( 'faq-cards', 'contact-info-left' ),
+			'general-classic'       => array( 'faq-minimal', 'contact-split-dark' ),
+			'general-bold'          => array( 'faq-two-column', 'contact-map-split' ),
+			'fashion-modern'        => array( 'faq-boxed', 'contact-form-left' ),
+			'fashion-luxury'        => array( 'faq-numbered', 'contact-card-overlap' ),
+			'fashion-minimal'       => array( 'faq-icon-left', 'contact-gradient-panel' ),
+			'grocery-modern'        => array( 'faq-three-column', 'contact-centered' ),
+			'grocery-fresh'         => array( 'faq-split-heading', 'contact-wide-form' ),
+			'grocery-classic'       => array( 'faq-dark-panel', 'contact-minimal-underline' ),
+			'digital-modern'        => array( 'faq-pill-rows', 'contact-info-top' ),
+			'digital-creator'       => array( 'faq-timeline', 'contact-narrow-centered' ),
+			'digital-classic'       => array( 'faq-gradient-cards', 'contact-two-card' ),
+			'sports-modern'         => array( 'faq-outline-grid', 'contact-info-bottom' ),
+			'sports-classic'        => array( 'faq-compact', 'contact-info-bar-left' ),
+			'sports-bold'           => array( 'faq-qa-badges', 'contact-stacked-rows' ),
+			'electronics-modern'    => array( 'faq-cards', 'contact-split-dark' ),
+			'electronics-classic'   => array( 'faq-minimal', 'contact-map-split' ),
+			'electronics-bold'      => array( 'faq-two-column', 'contact-info-left' ),
+			'beauty-modern'         => array( 'faq-boxed', 'contact-card-overlap' ),
+			'beauty-classic'        => array( 'faq-numbered', 'contact-gradient-panel' ),
+			'beauty-bold'           => array( 'faq-icon-left', 'contact-form-left' ),
+			'jewelry-modern'        => array( 'faq-three-column', 'contact-wide-form' ),
+			'jewelry-classic'       => array( 'faq-split-heading', 'contact-minimal-underline' ),
+			'jewelry-bold'          => array( 'faq-dark-panel', 'contact-centered' ),
+			'furniture-modern'      => array( 'faq-pill-rows', 'contact-narrow-centered' ),
+			'furniture-classic'     => array( 'faq-timeline', 'contact-two-card' ),
+			'furniture-bold'        => array( 'faq-gradient-cards', 'contact-info-top' ),
+			'pet-modern'            => array( 'faq-outline-grid', 'contact-info-bar-left' ),
+			'pet-classic'           => array( 'faq-compact', 'contact-stacked-rows' ),
+			'pet-bold'              => array( 'faq-qa-badges', 'contact-info-bottom' ),
+			'health-modern'         => array( 'faq-cards', 'contact-map-split' ),
+			'health-classic'        => array( 'faq-minimal', 'contact-info-left' ),
+			'health-bold'           => array( 'faq-two-column', 'contact-split-dark' ),
+			'gift-modern'           => array( 'faq-boxed', 'contact-gradient-panel' ),
+			'gift-classic'          => array( 'faq-numbered', 'contact-form-left' ),
+			'gift-bold'             => array( 'faq-icon-left', 'contact-card-overlap' ),
+			'home-modern'           => array( 'faq-three-column', 'contact-minimal-underline' ),
+			'home-classic'          => array( 'faq-split-heading', 'contact-centered' ),
+			'home-bold'             => array( 'faq-dark-panel', 'contact-wide-form' ),
+			'book-modern'           => array( 'faq-pill-rows', 'contact-two-card' ),
+			'book-classic'          => array( 'faq-timeline', 'contact-info-top' ),
+			'book-bold'             => array( 'faq-gradient-cards', 'contact-narrow-centered' ),
+			'auto-modern'           => array( 'faq-outline-grid', 'contact-stacked-rows' ),
+			'auto-classic'          => array( 'faq-compact', 'contact-info-bottom' ),
+			'auto-bold'             => array( 'faq-qa-badges', 'contact-info-bar-left' ),
+		);
+		$slug = strtolower( trim( (string) $template_slug ) );
+		if ( ! isset( $map[ $slug ] ) ) {
+			return null;
+		}
+		return array( 'faq_style' => $map[ $slug ][0], 'contact_style' => $map[ $slug ][1] );
+	}
+
+	/**
 	 * Ensure a demo homepage carries the template's FAQ and contact
 	 * form sections with their assigned Gutenberg block-style
-	 * variants (is-style-faq-* / is-style-contact-*), taken from the
-	 * template's bundled homepage pattern (pure; the pattern is the
-	 * single source of truth, so demos and new stores agree).
+	 * variants (is-style-faq-* / is-style-contact-*). The assigned
+	 * pair comes from faq_contact_styles_for() when the template
+	 * slug is known, otherwise from the template's bundled
+	 * homepage pattern (new stores are provisioned from that same
+	 * pattern, so demos and new stores agree). Blocks stay normal
+	 * unlocked Gutenberg blocks; only the is-style-* class in
+	 * className carries the layout, so owners keep full editor
+	 * control.
 	 *
 	 * Existing FAQ/contact blocks keep their content and section
 	 * classes; only their is-style-* variant is aligned. A missing
@@ -156,52 +235,40 @@ class DemoSitesAdminPage {
 	 *
 	 * @param string $content Homepage post content.
 	 * @param string $pattern Bundled patterns/homepage.html markup.
+	 * @param string $template_slug Template slug for the alignment map.
 	 * @return string Updated content.
 	 */
-	public static function ensure_homepage_sections( $content, $pattern ) {
-		$content = (string) $content;
+	public static function ensure_homepage_sections( $content, $pattern, $template_slug = '' ) {
+		$content  = (string) $content;
+		$assigned = self::faq_contact_styles_for( $template_slug );
 		foreach ( array( 'faq', 'contact-form' ) as $block ) {
 			$canonical = self::pattern_block( $pattern, $block );
-			if ( '' === $canonical ) {
+			$style     = '';
+			if ( null !== $assigned ) {
+				$style = 'is-style-' . ( 'faq' === $block ? $assigned['faq_style'] : $assigned['contact_style'] );
+			} elseif ( preg_match( '/"className"\s*:\s*"[^"]*\b(is-style-[a-z0-9-]+)/', $canonical, $m ) ) {
+				$style = $m[1];
+			}
+			if ( '' === $canonical && '' === $style ) {
 				continue;
+			}
+			if ( '' !== $canonical && '' !== $style && null !== $assigned ) {
+				$canonical = self::with_block_style( $canonical, $block, $style );
 			}
 			$existing = self::pattern_block( $content, $block );
 			if ( '' !== $existing ) {
-				$style = '';
-				if ( preg_match( '/"className"\s*:\s*"[^"]*\b(is-style-[a-z0-9-]+)/', $canonical, $m ) ) {
-					$style = $m[1];
-				}
 				if ( '' === $style ) {
 					continue;
 				}
-				$aligned = preg_replace_callback(
-					'/("className"\s*:\s*")([^"]*)(")/',
-					static function ( $m ) use ( $style ) {
-						$classes = array_filter(
-							explode( ' ', $m[2] ),
-							static function ( $class ) {
-								return 0 !== strpos( $class, 'is-style-' );
-							}
-						);
-						$classes[] = $style;
-						return $m[1] . implode( ' ', $classes ) . $m[3];
-					},
-					$existing,
-					1
-				);
-				if ( null === $aligned ) {
-					continue;
-				}
-				if ( $aligned === $existing && false === strpos( $existing, '"className"' ) ) {
-					$aligned = false !== strpos( $existing, '{' )
-						? substr( $existing, 0, -strlen( '} /-->' ) ) . ',"className":"' . $style . '"} /-->'
-						: '<!-- wp:saas/' . $block . ' {"className":"' . $style . '"} /-->';
-				}
-				$pos = strpos( $content, $existing );
+				$aligned = self::with_block_style( $existing, $block, $style );
+				$pos     = strpos( $content, $existing );
 				if ( false !== $pos ) {
 					$content = substr( $content, 0, $pos ) . $aligned
 						. substr( $content, $pos + strlen( $existing ) );
 				}
+				continue;
+			}
+			if ( '' === $canonical ) {
 				continue;
 			}
 			// Missing block: insert the canonical pattern block.
@@ -225,6 +292,42 @@ class DemoSitesAdminPage {
 			}
 		}
 		return $content;
+	}
+
+	/**
+	 * Serialized block markup with its is-style-* class replaced by
+	 * $style, preserving every other attribute and class (pure).
+	 *
+	 * @param string $markup Serialized block comment.
+	 * @param string $block Block name without the saas/ prefix.
+	 * @param string $style Full is-style-* class.
+	 * @return string
+	 */
+	private static function with_block_style( $markup, $block, $style ) {
+		$aligned = preg_replace_callback(
+			'/("className"\s*:\s*")([^"]*)(")/',
+			static function ( $m ) use ( $style ) {
+				$classes = array_filter(
+					explode( ' ', $m[2] ),
+					static function ( $class ) {
+						return '' !== $class && 0 !== strpos( $class, 'is-style-' );
+					}
+				);
+				$classes[] = $style;
+				return $m[1] . implode( ' ', $classes ) . $m[3];
+			},
+			(string) $markup,
+			1
+		);
+		if ( null === $aligned ) {
+			return (string) $markup;
+		}
+		if ( $aligned === $markup && false === strpos( $markup, '"className"' ) ) {
+			$aligned = false !== strpos( $markup, '{' )
+				? substr( $markup, 0, -strlen( '} /-->' ) ) . ',"className":"' . $style . '"} /-->'
+				: '<!-- wp:saas/' . $block . ' {"className":"' . $style . '"} /-->';
+		}
+		return $aligned;
 	}
 
 	/**
@@ -737,7 +840,7 @@ class DemoSitesAdminPage {
 		}
 		$pattern = TemplatePackage::package_text( $definition['template_slug'], 'patterns/homepage.html' );
 		if ( null !== $pattern && '' !== trim( $pattern ) ) {
-			$updated = self::ensure_homepage_sections( $updated, $pattern );
+			$updated = self::ensure_homepage_sections( $updated, $pattern, $definition['template_slug'] );
 		}
 		if ( $updated !== $content ) {
 			wp_update_post( array( 'ID' => $front, 'post_content' => wp_slash( $updated ) ) );

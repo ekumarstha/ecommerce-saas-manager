@@ -2,8 +2,10 @@
   "id": "beauty-modern",
   "name": "Shopeyai Modern Beauty Store",
   "description": "Shopeyai Modern Beauty Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "beauty",
+  "faq_style": "faq-boxed",
+  "contact_style": "contact-card-overlap",
   "categories": [
     "beauty",
     "general"

@@ -2,8 +2,10 @@
   "id": "health-modern",
   "name": "Shopeyai Modern Health & Wellness",
   "description": "Shopeyai Modern Health & Wellness template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "health-wellness",
+  "faq_style": "faq-cards",
+  "contact_style": "contact-map-split",
   "categories": [
     "health-wellness",
     "general"

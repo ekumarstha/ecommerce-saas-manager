@@ -2,8 +2,10 @@
   "id": "sports-bold",
   "name": "Shopeyai Bold Sports",
   "description": "Shopeyai Bold Sports template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "sports",
+  "faq_style": "faq-qa-badges",
+  "contact_style": "contact-stacked-rows",
   "categories": [
     "sports",
     "team-sports",

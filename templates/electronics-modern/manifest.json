@@ -2,8 +2,10 @@
   "id": "electronics-modern",
   "name": "Shopeyai Modern Electronics Store",
   "description": "Shopeyai Modern Electronics Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "electronics",
+  "faq_style": "faq-cards",
+  "contact_style": "contact-split-dark",
   "categories": [
     "electronics",
     "general"

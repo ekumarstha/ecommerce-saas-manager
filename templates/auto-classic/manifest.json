@@ -2,8 +2,10 @@
   "id": "auto-classic",
   "name": "Shopeyai Classic Auto Parts",
   "description": "Shopeyai Classic Auto Parts template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "auto-parts",
+  "faq_style": "faq-compact",
+  "contact_style": "contact-info-bottom",
   "categories": [
     "auto-parts",
     "general"

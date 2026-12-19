@@ -2,8 +2,10 @@
   "id": "home-classic",
   "name": "Shopeyai Classic Home & Garden",
   "description": "Shopeyai Classic Home & Garden template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "home-garden",
+  "faq_style": "faq-split-heading",
+  "contact_style": "contact-centered",
   "categories": [
     "home-garden",
     "general"

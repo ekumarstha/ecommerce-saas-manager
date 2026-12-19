@@ -2,8 +2,10 @@
   "id": "auto-bold",
   "name": "Shopeyai Bold Auto Parts",
   "description": "Shopeyai Bold Auto Parts template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "auto-parts",
+  "faq_style": "faq-qa-badges",
+  "contact_style": "contact-info-bar-left",
   "categories": [
     "auto-parts",
     "general"

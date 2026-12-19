@@ -2,8 +2,10 @@
   "id": "pet-bold",
   "name": "Shopeyai Bold Pet Supplies",
   "description": "Shopeyai Bold Pet Supplies template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "pet-supplies",
+  "faq_style": "faq-qa-badges",
+  "contact_style": "contact-info-bottom",
   "categories": [
     "pet-supplies",
     "general"

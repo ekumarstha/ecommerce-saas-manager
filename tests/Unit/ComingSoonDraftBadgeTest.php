@@ -19,7 +19,7 @@ class ComingSoonDraftBadgeTest extends TestCase {
 		$this->assertStringContainsString( "add_action( 'admin_bar_menu', array( \$this, 'add_site_status_badge' ), 32 )", $widgets );
 		$this->assertStringContainsString( "remove_node( 'woocommerce-site-visibility-badge' )", $widgets );
 		$this->assertStringContainsString( "'id'     => 'esm-site-status'", $widgets );
-		$this->assertStringContainsString( "$key   = $draft ? 'draft' : 'live';", $widgets );
+		$this->assertStringContainsString( '$key   = $draft ? \'draft\' : \'live\';', $widgets );
 		// No auto toggle: button opens Site visibility page.
 		$this->assertStringContainsString( "admin_url( 'admin.php?page=wc-settings&tab=site-visibility' )", $widgets );
 		$this->assertStringNotContainsString( 'admin-post.php?action=esm_site_visibility', $widgets );

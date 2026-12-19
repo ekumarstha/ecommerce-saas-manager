@@ -2,8 +2,10 @@
   "id": "pet-classic",
   "name": "Shopeyai Classic Pet Supplies",
   "description": "Shopeyai Classic Pet Supplies template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "pet-supplies",
+  "faq_style": "faq-compact",
+  "contact_style": "contact-stacked-rows",
   "categories": [
     "pet-supplies",
     "general"

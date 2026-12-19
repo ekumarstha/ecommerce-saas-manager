@@ -2,8 +2,10 @@
   "id": "sports-modern",
   "name": "Shopeyai Sports Theme (Sports Modern)",
   "description": "Shopeyai Sports Theme (Sports Modern) template for building an online store with Shopeyai.",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "website_type": "sports",
+  "faq_style": "faq-outline-grid",
+  "contact_style": "contact-info-bottom",
   "categories": [
     "sports",
     "team-sports",

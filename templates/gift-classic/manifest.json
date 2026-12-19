@@ -2,8 +2,10 @@
   "id": "gift-classic",
   "name": "Shopeyai Classic Gift Store",
   "description": "Shopeyai Classic Gift Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "gift",
+  "faq_style": "faq-numbered",
+  "contact_style": "contact-form-left",
   "categories": [
     "gift",
     "general"

@@ -2,8 +2,10 @@
   "id": "health-classic",
   "name": "Shopeyai Classic Health & Wellness",
   "description": "Shopeyai Classic Health & Wellness template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "health-wellness",
+  "faq_style": "faq-minimal",
+  "contact_style": "contact-info-left",
   "categories": [
     "health-wellness",
     "general"

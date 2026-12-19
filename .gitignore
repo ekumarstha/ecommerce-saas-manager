@@ -9,3 +9,4 @@ build/
 dist/
 tests/coverage/
 *.zip
+.phpunit.result.cache

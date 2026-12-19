@@ -2,8 +2,10 @@
   "id": "gift-modern",
   "name": "Shopeyai Modern Gift Store",
   "description": "Shopeyai Modern Gift Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "gift",
+  "faq_style": "faq-boxed",
+  "contact_style": "contact-gradient-panel",
   "categories": [
     "gift",
     "general"

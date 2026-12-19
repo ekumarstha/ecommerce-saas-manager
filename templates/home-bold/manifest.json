@@ -2,8 +2,10 @@
   "id": "home-bold",
   "name": "Shopeyai Bold Home & Garden",
   "description": "Shopeyai Bold Home & Garden template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "home-garden",
+  "faq_style": "faq-dark-panel",
+  "contact_style": "contact-wide-form",
   "categories": [
     "home-garden",
     "general"

@@ -2,8 +2,10 @@
   "id": "electronics-classic",
   "name": "Shopeyai Classic Electronics Store",
   "description": "Shopeyai Classic Electronics Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "electronics",
+  "faq_style": "faq-minimal",
+  "contact_style": "contact-map-split",
   "categories": [
     "electronics",
     "general"

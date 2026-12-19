@@ -2,8 +2,10 @@
   "id": "book-bold",
   "name": "Shopeyai Bold Book Store",
   "description": "Shopeyai Bold Book Store template for building an online store with Shopeyai.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "book",
+  "faq_style": "faq-gradient-cards",
+  "contact_style": "contact-narrow-centered",
   "categories": [
     "book",
     "general"
