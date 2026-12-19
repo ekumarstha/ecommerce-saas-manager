@@ -126,7 +126,7 @@
 		var $ = function (sel) { return root.querySelector(sel); };
 		var $$ = function (sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); };
 
-		// Panel visibility (v1.20.215): hidden attribute alone was
+		// Panel visibility (v1.20.216): hidden attribute alone was
 		// not enough on the live dashboard -- future panels (e.g.
 		// Shipping methods) still showed below the current
 		// question. Force inline display:none !important + class
@@ -1865,8 +1865,8 @@
 			if (nextBtn) { nextBtn.textContent = 'Send'; }
 			var firstName = String(config.firstName || (config.owner && config.owner.name) || '').trim().split(/\s+/)[0] || '';
 			var greeting = firstName
-				? 'Hello ' + firstName + '! 👋 What type of website would you like to build today?'
-				: 'Hello! 👋 What type of website would you like to build today?';
+				? 'Hello ' + firstName + '! 👋 What type of ecommerce website would you like to build today?'
+				: 'Hello! 👋 What type of ecommerce website would you like to build today?';
 			var QUESTIONS = {
 				'Business name': 'Great choice! Let\'s set up your store. What is your business name?',
 				'Business logo (optional)': 'Do you have a logo?',
