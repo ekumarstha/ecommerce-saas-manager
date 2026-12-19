@@ -126,6 +126,21 @@
 		var $ = function (sel) { return root.querySelector(sel); };
 		var $$ = function (sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); };
 
+		// Panel visibility (v1.20.215): hidden attribute alone was
+		// not enough on the live dashboard -- future panels (e.g.
+		// Shipping methods) still showed below the current
+		// question. Force inline display:none !important + class
+		// on every non-visible panel, cleared only when that
+		// panel becomes current / answered history.
+		function setStepPanel(panel, hide, isCurrent) {
+			if (!panel) { return; }
+			panel.hidden = !!hide;
+			panel.classList.toggle('esm-gs-panel-hidden', !!hide);
+			panel.classList.toggle('esm-gs-panel-current', !!isCurrent && !hide);
+			if (hide) { panel.style.setProperty('display', 'none', 'important'); }
+			else { panel.style.removeProperty('display'); }
+		}
+
 		var alertBox = $('[data-gs-alert]');
 		var registerForm = $('[data-gs-panel="register"]');
 		if (!registerForm) { return; } // Public Google-only page: no wizard.
@@ -1252,9 +1267,10 @@
 				// they were reached before. Using maxStep here
 				// leaked e.g. the Shipping methods panel below the
 				// type cards after going back / resuming earlier.
-				panel.hidden = root.classList.contains('esm-gs-chat')
+				var hidePanel = root.classList.contains('esm-gs-chat')
 					? (n > step || (n < step && !panel.querySelector('.esm-chat-turn.is-answered')))
 					: n !== step;
+				setStepPanel(panel, hidePanel, n === step);
 			});
 			if (state.syncChatPanels) { state.syncChatPanels(); }
 			$$('[data-step-indicator]').forEach(function (item) {
@@ -2069,7 +2085,7 @@
 				var isCurrentPanel = panelStep === state.step;
 				var isFuturePanel = panelStep > state.step;
 				var hasAnswered = list.some(function (t) { return t.classList.contains('is-answered'); });
-				setHidden(panel, isFuturePanel || (!isCurrentPanel && !hasAnswered));
+				setStepPanel(panel, isFuturePanel || (!isCurrentPanel && !hasAnswered), isCurrentPanel);
 				list.forEach(function (turn, i) {
 					var answered = turn.classList.contains('is-answered');
 					var current = isCurrentPanel && i === panel._chatIndex;
@@ -2139,11 +2155,11 @@
 				turn.classList.add('is-answered');
 				if (panel._chatIndex < list.length - 1) {
 					panel._chatIndex++;
-					showPanel(panel);
+					steps.forEach(showPanel);
 					queueSave();
 					return true;
 				}
-				showPanel(panel);
+				steps.forEach(showPanel);
 				queueSave();
 				return false; // last turn: original step validation runs
 			}
@@ -2158,7 +2174,7 @@
 						panel._chatIndex--;
 						var t = turns(panel)[panel._chatIndex];
 						t.classList.remove('is-answered');
-						showPanel(panel);
+						steps.forEach(showPanel);
 					}
 				}
 			}, true);

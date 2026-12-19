@@ -436,7 +436,7 @@ class GetStartedShortcode {
 
 						<?php if ( ! $this->add_mode ) : ?>
 						<!-- Step 1: Account -->
-						<fieldset class="esm-gs-step" data-gs-step="1">
+						<fieldset class="esm-gs-step esm-gs-panel-current" data-gs-step="1">
 							<?php echo $this->google_button(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button_html escapes its URL/text. ?>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-name"><?php esc_html_e( 'Your name', 'ecommerce-saas-manager' ); ?></label>
@@ -466,7 +466,7 @@ class GetStartedShortcode {
 						<?php endif; ?>
 
 						<!-- Step 2: Website -->
-						<fieldset class="esm-gs-step" data-gs-step="2"<?php echo $this->add_mode ? '' : ' hidden'; ?>>
+						<fieldset class="esm-gs-step<?php echo $this->add_mode ? ' esm-gs-panel-current' : ' esm-gs-panel-hidden'; ?>" data-gs-step="2"<?php echo $this->add_mode ? '' : ' hidden style="display:none!important"'; ?>>
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-business"><?php esc_html_e( 'Business name', 'ecommerce-saas-manager' ); ?></label>
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-business" name="business_name" autocomplete="organization" required>
@@ -607,7 +607,7 @@ class GetStartedShortcode {
 						</fieldset>
 
 						<!-- Step 3: Store setup -->
-						<fieldset class="esm-gs-step" data-gs-step="3" hidden>
+						<fieldset class="esm-gs-step esm-gs-panel-hidden" data-gs-step="3" hidden style="display:none!important">
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Your products', 'ecommerce-saas-manager' ); ?></p>
 							<label class="esm-gs-method">
 								<input type="radio" name="products_mode" value="sample" checked>
@@ -818,7 +818,7 @@ class GetStartedShortcode {
 						</fieldset>
 
 						<!-- Step 4: Plan -->
-						<fieldset class="esm-gs-step" data-gs-step="4" hidden>
+						<fieldset class="esm-gs-step esm-gs-panel-hidden" data-gs-step="4" hidden style="display:none!important">
 							<div class="esm-gs-plan-context" data-gs-plan-context hidden></div>
 							<div class="esm-gs-template-notice" data-gs-plan-template-notice hidden></div>
 							<div class="esm-gs-cycle" role="group" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
@@ -832,7 +832,7 @@ class GetStartedShortcode {
 						</fieldset>
 
 						<!-- Step 5: Review + create -->
-						<fieldset class="esm-gs-step" data-gs-step="5" hidden>
+						<fieldset class="esm-gs-step esm-gs-panel-hidden" data-gs-step="5" hidden style="display:none!important">
 							<div class="esm-gs-review" data-gs-review></div>
 							<p class="esm-gs-muted"><?php echo esc_html( $this->add_mode ? __( 'We will generate your new website as Draft and add it to My Websites. Click Publish Live there to make it public. You can change everything later.', 'ecommerce-saas-manager' ) : __( 'We will create your account, start your trial and generate your store as Draft with sample products. Click Publish Live in My Websites to make it public.', 'ecommerce-saas-manager' ) ); ?></p>
 						</fieldset>
