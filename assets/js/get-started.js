@@ -1793,9 +1793,10 @@
 				logoField.hidden = true;
 				var yn = document.createElement('div');
 				yn.className = 'esm-chat-confirm';
+				// Only two buttons: "No logo yet" IS the skip
+				// (v1.20.209) -- no separate Skip button.
 				yn.innerHTML = '<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-logo-yes>Yes, upload logo</button>' +
-					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-logo-no>No logo yet</button>' +
-					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-logo-skip>Skip</button>';
+					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-logo-no>No logo yet</button>';
 				logoBody.insertBefore(yn, logoBody.firstChild);
 				var logoNote = document.createElement('div');
 				logoNote.className = 'esm-chat-suggest'; logoNote.hidden = true;
@@ -1805,7 +1806,7 @@
 					logoNote.hidden = true;
 					logoInput.click();
 				});
-				// No and Skip are the same: text logo from the
+				// No logo yet = skip: text logo from the
 				// business name, upload later anytime. Advance
 				// straight to the address question -- no extra
 				// Send click (v1.20.206). The answered pill shows
@@ -1822,7 +1823,6 @@
 					advance(panel);
 				}
 				yn.querySelector('[data-logo-no]').addEventListener('click', logoTextFallback);
-				yn.querySelector('[data-logo-skip]').addEventListener('click', logoTextFallback);
 				logoInput.addEventListener('change', function () {
 					setTimeout(function () {
 						if (value('business_logo_data')) { advance(panel); }
