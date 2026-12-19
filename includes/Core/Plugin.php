@@ -38,6 +38,7 @@ use EcommerceSaasManager\Modules\Security\RegisterGuard;
 use EcommerceSaasManager\Modules\Cloud\CloudStorage;
 use EcommerceSaasManager\Modules\Support\HelpRequests;
 use EcommerceSaasManager\Modules\Users\ShopManagerInvite;
+use EcommerceSaasManager\Modules\Themes\ThemeDemoButton;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -697,6 +698,12 @@ final class Plugin {
 		// this store only as shop_manager + sign-in link email.
 		$shop_manager_invite = new ShopManagerInvite();
 		$shop_manager_invite->register();
+		// Themes screens (v1.20.187): View Template button (live
+		// demo, new tab) in the theme details modal + grid cards,
+		// category filter and pagination above the grid — Network
+		// Admin and store Appearance > Themes.
+		$theme_demo_button = new ThemeDemoButton();
+		$theme_demo_button->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
