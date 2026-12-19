@@ -744,21 +744,3 @@ body.esm-get-started-page .esm-gs {
 /* Only current question body visible (v1.20.217): hidden turn/
    body/answer/panel never show, whatever the scope/cache. */
 .esm-chat-turn[hidden],.esm-chat-body[hidden],.esm-chat-answer[hidden],.esm-gs-step[hidden]{display:none!important}
-
-/* Centered chat onboarding (v1.20.218, user: "Make center"):
-   card centered in the dashboard content area, greeting
-   avatar + text centered, chat content in the center column. */
-.esm-gs-embedded.esm-gs-chat .esm-gs-grid{max-width:720px;margin-left:auto;margin-right:auto;width:100%}
-.esm-gs-chat .esm-chat-assistant{justify-content:center;text-align:center}
-.esm-gs-chat .esm-chat-bubble.is-assistant{text-align:center}
-.esm-gs-chat .esm-chat-body{margin-left:auto;margin-right:auto}
-.esm-gs-chat .esm-chat-answer{margin-left:auto;margin-right:auto;justify-content:center}
-.esm-gs-chat .esm-chat-answer.is-field{justify-content:center}
-.esm-gs-chat .esm-chat-chips,.esm-gs-chat .esm-chat-confirm{justify-content:center}
-.esm-gs-chat .esm-chat-start-over{margin-left:auto;margin-right:auto}
-.esm-gs-chat .esm-gs-nav{justify-content:center}
-.esm-gs-chat .esm-gs-nav .esm-gs-btn-primary{margin-left:0}
-@media(max-width:640px){
- .esm-gs-embedded.esm-gs-chat .esm-gs-grid{max-width:100%}
- .esm-gs-chat .esm-chat-body,.esm-gs-chat .esm-chat-answer{margin-left:auto;margin-right:auto}
-}
