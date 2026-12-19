@@ -1736,8 +1736,9 @@
 				logoField.hidden = true;
 				var yn = document.createElement('div');
 				yn.className = 'esm-chat-confirm';
-				yn.innerHTML = '<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-logo-yes>Yes, I have a logo</button>' +
-					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-logo-no>No logo yet</button>';
+				yn.innerHTML = '<button type="button" class="esm-gs-btn esm-gs-btn-primary" data-logo-yes>Yes, upload logo</button>' +
+					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-logo-no>No logo yet</button>' +
+					'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-logo-skip>Skip</button>';
 				logoBody.insertBefore(yn, logoBody.firstChild);
 				var logoNote = document.createElement('div');
 				logoNote.className = 'esm-chat-suggest'; logoNote.hidden = true;
@@ -1747,13 +1748,17 @@
 					logoNote.hidden = true;
 					logoInput.click();
 				});
-				yn.querySelector('[data-logo-no]').addEventListener('click', function () {
+				// No and Skip are the same: text logo from the
+				// business name, upload later anytime.
+				function logoTextFallback() {
 					logoField.hidden = true;
 					var name = value('business_name') || 'your business name';
 					logoNote.hidden = false;
 					logoNote.innerHTML = assistantRow('No problem — we will use “' + esc(name) + '” as your logo text. You can upload a logo later anytime.');
 					setTimeout(function () { advance(panel); }, 1400);
-				});
+				}
+				yn.querySelector('[data-logo-no]').addEventListener('click', logoTextFallback);
+				yn.querySelector('[data-logo-skip]').addEventListener('click', logoTextFallback);
 				logoInput.addEventListener('change', function () {
 					setTimeout(function () {
 						if (value('business_logo_data')) { advance(panel); }
