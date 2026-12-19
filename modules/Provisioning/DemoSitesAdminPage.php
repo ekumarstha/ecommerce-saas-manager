@@ -716,6 +716,19 @@ class DemoSitesAdminPage {
 		);
 	}
 
+
+	/**
+	 * Demo base domain: dev wildcard (*.dev.shopeyai.com) does
+	 * not resolve, so dev demo links point at live demos.
+	 *
+	 * @param string $domain Network domain.
+	 * @return string
+	 */
+	public static function demo_base_domain( $domain ) {
+		$domain = strtolower( trim( (string) $domain ) );
+		return 0 === strpos( $domain, 'dev.' ) ? substr( $domain, 4 ) : $domain;
+	}
+
 	/**
 	 * Public template catalog for the main site /templates/ page
 	 * (filter: shopeyai_template_catalog). One entry per bundled
@@ -728,7 +741,7 @@ class DemoSitesAdminPage {
 	 */
 	public static function catalog( $ignored = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature.
 		$network = function_exists( 'get_network' ) ? get_network() : null;
-		$domain  = $network && ! empty( $network->domain ) ? $network->domain : 'shopeyai.com';
+		$domain  = self::demo_base_domain( $network && ! empty( $network->domain ) ? $network->domain : 'shopeyai.com' );
 		$labels  = array(
 			'general'    => 'General Store',
 			'fashion'    => 'Fashion',

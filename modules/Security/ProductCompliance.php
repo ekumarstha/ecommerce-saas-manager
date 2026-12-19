@@ -44,6 +44,7 @@ class ProductCompliance {
 	public function register() {
 		add_action( 'esm_settings_security_flags_tab', array( $this, 'render_settings_tab' ) );
 		add_action( 'admin_init', array( $this, 'handle_admin_actions' ), 20 );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_migrate_legacy_times' ), 5 );
 		add_action( 'admin_menu', array( $this, 'register_store_menu' ), 61 );
 		add_action( 'admin_notices', array( $this, 'store_notice' ) );
 		add_filter( 'the_content', array( $this, 'append_legal_clauses' ), 20 );
@@ -413,6 +414,55 @@ class ProductCompliance {
 		}
 		$format = trim( get_option( 'date_format', 'Y-m-d' ) . ' ' . get_option( 'time_format', 'H:i' ) );
 		return wp_date( $format, $ts, wp_timezone() );
+	}
+
+
+	/**
+	 * One-time normalize pre-1.20.232 network-admin timestamps.
+	 * Before UTC storage, appeal_rejected/appeal_approved/
+	 * policy_saved audit rows and flags.reviewed_at were written
+	 * with current_time('mysql') in Network Admin (site timezone),
+	 * while store-side rows used the store blog timezone (UTC).
+	 * Display now treats storage as UTC, so old network rows were
+	 * converted twice. Convert only those rows (before the UTC
+	 * storage cutoff) from site timezone to UTC, once.
+	 */
+	public static function maybe_migrate_legacy_times() {
+		if ( get_site_option( 'esm_security_times_utc_v1' ) ) {
+			return;
+		}
+		global $wpdb;
+		self::ensure_tables();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', self::table( self::AUDIT_TABLE ) ) ) !== self::table( self::AUDIT_TABLE ) ) {
+			update_site_option( 'esm_security_times_utc_v1', gmdate( 'Y-m-d H:i:s' ) );
+			return;
+		}
+		$cutoff = '2026-12-19 08:35:00';
+		$tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new \DateTimeZone( 'America/Los_Angeles' );
+		$convert = static function ( $local ) use ( $tz ) {
+			$dt = \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', (string) $local, $tz );
+			return $dt ? $dt->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ) : $local;
+		};
+		$audit = self::table( self::AUDIT_TABLE );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, created_at FROM {$audit} WHERE action IN ('appeal_rejected','appeal_approved','policy_saved') AND created_at < %s", $cutoff ) );
+		foreach ( (array) $rows as $row ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
+			$wpdb->update( $audit, array( 'created_at' => $convert( $row->created_at ) ), array( 'id' => (int) $row->id ) );
+		}
+		$flags = self::table( self::FLAGS_TABLE );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, reviewed_at, updated_at FROM {$flags} WHERE reviewed_at IS NOT NULL AND reviewed_at < %s", $cutoff ) );
+		foreach ( (array) $rows as $row ) {
+			$data = array( 'reviewed_at' => $convert( $row->reviewed_at ) );
+			if ( $row->updated_at === $row->reviewed_at ) {
+				$data['updated_at'] = $data['reviewed_at'];
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
+			$wpdb->update( $flags, $data, array( 'id' => (int) $row->id ) );
+		}
+		update_site_option( 'esm_security_times_utc_v1', gmdate( 'Y-m-d H:i:s' ) );
 	}
 
 	/* ---------------------------------------------------------------
