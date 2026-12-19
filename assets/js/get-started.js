@@ -1740,13 +1740,19 @@
 				panel._chatIndex = 0;
 			});
 			function turns(panel) { return Array.prototype.slice.call(panel.querySelectorAll(':scope > .esm-chat-turn')); }
+			function setHidden(el, value) {
+				// Only touch the attribute on a real change: writing
+				// .hidden with the same value still queues a mutation
+				// record, which fed the step observer loop below.
+				if (el && el.hidden !== value) { el.hidden = value; }
+			}
 			function showPanel(panel) {
 				var list = turns(panel);
 				list.forEach(function (turn, i) {
 					var answered = turn.classList.contains('is-answered');
-					turn.hidden = !(answered || i === panel._chatIndex);
-					turn.querySelector('.esm-chat-body').hidden = answered && i !== panel._chatIndex;
-					turn.querySelector('.esm-chat-answer').hidden = !answered || i === panel._chatIndex;
+					setHidden(turn, !(answered || i === panel._chatIndex));
+					setHidden(turn.querySelector('.esm-chat-body'), answered && i !== panel._chatIndex);
+					setHidden(turn.querySelector('.esm-chat-answer'), !answered || i === panel._chatIndex);
 					turn.classList.toggle('is-current', i === panel._chatIndex);
 				});
 				var cur = list[panel._chatIndex];
@@ -1768,7 +1774,7 @@
 						if (input && window.innerWidth > 640) { input.focus({ preventScroll: true }); }
 					}, 60);
 				}
-				if (backBtn) { backBtn.hidden = panel._chatIndex === 0 && panel === steps.filter(function (p) { return !p.hidden; })[0] && Number(panel.getAttribute('data-gs-step')) === firstStep; }
+				if (backBtn) { setHidden(backBtn, panel._chatIndex === 0 && panel === steps.filter(function (p) { return !p.hidden; })[0] && Number(panel.getAttribute('data-gs-step')) === firstStep); }
 			}
 			function openTurn(panel, turn) {
 				panel._chatIndex = turns(panel).indexOf(turn);
@@ -1826,15 +1832,25 @@
 				}
 			});
 			// When step changes, show its first unanswered turn.
-			new MutationObserver(function () {
-				steps.forEach(function (panel) {
-					if (!panel.hidden) {
-						var list = turns(panel);
-						var idx = list.findIndex(function (t) { return !t.classList.contains('is-answered'); });
-						panel._chatIndex = idx >= 0 ? idx : Math.max(0, list.length - 1);
-						showPanel(panel);
-					}
-				});
+			// CRASH FIX (1.20.199): this observer used to react to
+			// EVERY hidden change in the subtree, including the
+			// turn/body/answer hidden writes showPanel itself makes
+			// -- observer -> showPanel -> hidden writes -> observer,
+			// an infinite microtask loop that froze/crashed the
+			// renderer on page load. React only when a step panel's
+			// own hidden attribute changes, and only once per
+			// panel becoming visible.
+			var lastVisiblePanel = null;
+			new MutationObserver(function (mutations) {
+				var stepChanged = mutations.some(function (m) { return steps.indexOf(m.target) >= 0; });
+				if (!stepChanged) { return; }
+				var panel = steps.filter(function (p) { return !p.hidden; })[0];
+				if (!panel || panel === lastVisiblePanel) { return; }
+				lastVisiblePanel = panel;
+				var list = turns(panel);
+				var idx = list.findIndex(function (t) { return !t.classList.contains('is-answered'); });
+				panel._chatIndex = idx >= 0 ? idx : Math.max(0, list.length - 1);
+				showPanel(panel);
 			}).observe(steps[0].parentNode, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
 			steps.forEach(showPanel);
 
