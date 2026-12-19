@@ -1140,10 +1140,29 @@ class OwnerDashboardShortcode {
 			array( 'A', '@', $server_ip ),
 			array( 'A', 'www', $server_ip ),
 		);
+		// Tabs (mobile): Info / Website Connection. Desktop keeps
+		// left info / right form, both visible. Default to the
+		// connection tab when arriving to publish, after a
+		// check/add/verify notice, or when a domain is saved.
+		$domain_tab = isset( $_GET['domain_tab'] ) ? sanitize_key( wp_unslash( $_GET['domain_tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only tab routing.
+		if ( ! in_array( $domain_tab, array( 'info', 'connection' ), true ) ) {
+			$domain_tab = ( $saved || $check || $notice || $from_publish ) ? 'connection' : 'info';
+		}
+		$tab_args = array( 'store_id' => (int) $store['id'] );
+		if ( $from_publish ) {
+			$tab_args['from'] = 'publish';
+		}
+		$status_badge = $saved
+			? $this->badge( $status ? $status : 'pending_dns', '● ' . CustomDomainService::status_label( $status ? $status : 'pending_dns' ) )
+			: $this->badge( 'archived', __( 'Not connected', 'ecommerce-saas-manager' ) );
 		?>
+		<nav class="esm-domain-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Custom domain', 'ecommerce-saas-manager' ); ?>">
+			<a role="tab" data-esm-domain-tab="info" aria-selected="<?php echo 'info' === $domain_tab ? 'true' : 'false'; ?>" class="esm-domain-tab<?php echo 'info' === $domain_tab ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( 'custom-domain', array_merge( $tab_args, array( 'domain_tab' => 'info' ) ) ) ); ?>"><?php esc_html_e( 'Info', 'ecommerce-saas-manager' ); ?></a>
+			<a role="tab" data-esm-domain-tab="connection" aria-selected="<?php echo 'connection' === $domain_tab ? 'true' : 'false'; ?>" class="esm-domain-tab<?php echo 'connection' === $domain_tab ? ' is-active' : ''; ?>" href="<?php echo esc_url( $this->section_url( 'custom-domain', array_merge( $tab_args, array( 'domain_tab' => 'connection' ) ) ) ); ?>"><?php esc_html_e( 'Website Connection', 'ecommerce-saas-manager' ); ?><?php if ( $saved ) : ?> <?php echo $status_badge; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?><?php endif; ?></a>
+		</nav>
 		<div class="esm-domain-grid">
-			<div class="card esm-dash-card esm-domain-info">
-				<h3><?php esc_html_e( 'Enter your domain', 'ecommerce-saas-manager' ); ?></h3>
+			<div class="card esm-dash-card esm-domain-info esm-domain-panel<?php echo 'info' === $domain_tab ? ' is-active' : ''; ?>" data-esm-domain-panel="info">
+				<h3><?php esc_html_e( 'How to connect your domain', 'ecommerce-saas-manager' ); ?></h3>
 				<p class="esm-dash-muted">
 					<?php
 					printf(
@@ -1155,25 +1174,39 @@ class OwnerDashboardShortcode {
 					?>
 				</p>
 				<ol class="esm-domain-steps">
-					<li><?php esc_html_e( 'Enter your domain on the right and click Check domain.', 'ecommerce-saas-manager' ); ?></li>
-					<li><?php esc_html_e( 'If the domain is registered, we show your registrar/provider. Go to that provider\'s DNS settings and add the DNS records shown on the right.', 'ecommerce-saas-manager' ); ?></li>
+					<li><?php esc_html_e( 'Open the Website Connection tab, enter your domain and click Check domain.', 'ecommerce-saas-manager' ); ?></li>
+					<li><?php esc_html_e( 'If the domain is registered, we show your registrar/provider. Go to that provider\'s DNS settings and add the DNS records below.', 'ecommerce-saas-manager' ); ?></li>
 					<li><?php esc_html_e( 'If the domain is not registered, register it at any domain registrar/provider first, then add the same DNS records in that provider\'s DNS settings.', 'ecommerce-saas-manager' ); ?></li>
 					<li><?php esc_html_e( 'Click Add custom domain to save it, add the DNS records, then click Verify DNS.', 'ecommerce-saas-manager' ); ?></li>
 					<li><?php esc_html_e( 'After DNS is verified, we queue server mapping + SSL. Only then does the custom domain become primary — until then there is no redirect and your subdomain store never breaks.', 'ecommerce-saas-manager' ); ?></li>
 				</ol>
 				<p class="esm-domain-current">
+					<strong><?php esc_html_e( 'DNS records to add at your provider:', 'ecommerce-saas-manager' ); ?></strong><br>
+					<code>A</code> &nbsp;<code>@</code> &nbsp;→&nbsp; <code><?php echo esc_html( $server_ip ); ?></code><br>
+					<code>A</code> &nbsp;<code>www</code> &nbsp;→&nbsp; <code><?php echo esc_html( $server_ip ); ?></code>
+					<span class="esm-dash-muted">(<?php esc_html_e( 'TTL Auto / 3600. Copy buttons are in the Website Connection tab.', 'ecommerce-saas-manager' ); ?>)</span>
+				</p>
+				<p class="esm-domain-current">
 					<strong><?php esc_html_e( 'Current live address:', 'ecommerce-saas-manager' ); ?></strong>
 					<a href="<?php echo esc_url( $store['url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $store_host ); ?></a>
+					<br><strong><?php esc_html_e( 'Custom domain:', 'ecommerce-saas-manager' ); ?></strong>
 					<?php if ( $saved ) : ?>
-						<br><strong><?php esc_html_e( 'Custom domain:', 'ecommerce-saas-manager' ); ?></strong>
 						<?php echo esc_html( $saved ); ?>
-						<?php echo $this->badge( $status ? $status : 'pending_dns', CustomDomainService::status_label( $status ? $status : 'pending_dns' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
 					<?php endif; ?>
+					<?php echo $status_badge; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
 				</p>
 			</div>
 
-			<div class="card esm-dash-card esm-domain-form-card">
-				<h3><?php esc_html_e( 'Your domain', 'ecommerce-saas-manager' ); ?></h3>
+			<div class="card esm-dash-card esm-domain-form-card esm-domain-panel<?php echo 'connection' === $domain_tab ? ' is-active' : ''; ?>" data-esm-domain-panel="connection">
+				<h3><?php esc_html_e( 'Website Connection', 'ecommerce-saas-manager' ); ?></h3>
+				<p class="esm-domain-status">
+					<?php if ( $saved ) : ?>
+						<strong><?php echo esc_html( $saved ); ?></strong>
+					<?php else : ?>
+						<span class="esm-dash-muted"><?php esc_html_e( 'No custom domain added yet.', 'ecommerce-saas-manager' ); ?></span>
+					<?php endif; ?>
+					<?php echo $status_badge; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>
+				</p>
 				<form method="post" action="<?php echo esc_url( $this->section_url( 'custom-domain', array( 'store_id' => (int) $store['id'] ) ) ); ?>">
 					<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
 					<?php wp_nonce_field( 'esm_custom_domain_' . (int) $store['id'] ); ?>

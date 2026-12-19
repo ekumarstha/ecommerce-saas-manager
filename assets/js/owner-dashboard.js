@@ -126,9 +126,32 @@
 	refresh();
 })();
 
-/* Custom Domain (v1.20.76): copy DNS values, confirm remove. */
+/* Custom Domain (v1.20.76): copy DNS values, confirm remove.
+   Tabs (v1.20.223): Info / Website Connection on mobile —
+   toggle in place, tab links still work without JS. */
 (function () {
 	'use strict';
+	Array.prototype.forEach.call(document.querySelectorAll('[data-esm-domain-tab]'), function (tab) {
+		tab.addEventListener('click', function (event) {
+			var name = tab.getAttribute('data-esm-domain-tab');
+			var panels = document.querySelectorAll('[data-esm-domain-panel]');
+			if (!name || !panels.length) { return; }
+			event.preventDefault();
+			Array.prototype.forEach.call(document.querySelectorAll('[data-esm-domain-tab]'), function (other) {
+				var active = other === tab;
+				other.classList.toggle('is-active', active);
+				other.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+			Array.prototype.forEach.call(panels, function (panel) {
+				panel.classList.toggle('is-active', panel.getAttribute('data-esm-domain-panel') === name);
+			});
+			try {
+				var url = new URL(window.location.href);
+				url.searchParams.set('domain_tab', name);
+				window.history.replaceState(null, '', url.toString());
+			} catch (e) {}
+		});
+	});
 	Array.prototype.forEach.call(document.querySelectorAll('[data-esm-copy]'), function (btn) {
 		btn.addEventListener('click', function () {
 			var value = btn.getAttribute('data-esm-copy') || '';

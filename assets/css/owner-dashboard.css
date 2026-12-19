@@ -495,5 +495,15 @@ body.esm-dash-no-scroll { overflow: hidden; }
 .esm-dash-custom-domain a{font-weight:700}
 .esm-dash .badge.esm-dash-badge-pending_dns{background:#fff3d6;color:#8a5a00}
 .esm-dash .badge.esm-dash-badge-dns_verified,.esm-dash .badge.esm-dash-badge-awaiting_server{background:#e8f1fe;color:#0653c7}
-@media(max-width:991.98px){.esm-domain-grid{grid-template-columns:1fr}}
-@media(max-width:767.98px){.esm-domain-actions .btn{flex:1 1 auto}}
+.esm-domain-tabs{display:none}
+.esm-domain-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+@media(max-width:991.98px){
+.esm-domain-grid{grid-template-columns:1fr}
+.esm-domain-tabs{display:flex;gap:6px;background:#e8eef7;border:1px solid var(--esm-border);border-radius:999px;padding:5px;margin:0 0 16px}
+.esm-domain-tab{flex:1 1 0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;text-align:center;padding:10px 8px;border-radius:999px;color:var(--esm-navy);font-weight:700;font-size:14px;line-height:1.25;text-decoration:none}
+.esm-domain-tab.is-active{background:#0866f5;color:#fff;box-shadow:0 4px 14px rgba(8,102,245,.28)}
+.esm-domain-tab .badge{font-size:11px;white-space:nowrap}
+.esm-domain-panel{display:none}
+.esm-domain-panel.is-active{display:block}
+}
+@media(max-width:767.98px){.esm-domain-actions .btn{flex:1 1 auto}.esm-domain-tab{font-size:13px;padding:9px 6px}}
