@@ -1088,7 +1088,7 @@ class OwnerDashboardShortcode {
 		$this->page_head(
 			__( 'Custom Domain', 'ecommerce-saas-manager' ),
 			__( 'Connect your own domain to your store.', 'ecommerce-saas-manager' ),
-			'<a class="btn btn-outline-secondary esm-dash-btn-ghost" href="' . esc_url( $this->section_url( 'websites' ) ) . '">' . esc_html__( '← My Websites', 'ecommerce-saas-manager' ) . '</a>'
+			'<a class="btn btn-outline-secondary esm-dash-btn-ghost esm-dash-head-tab" href="' . esc_url( $this->section_url( 'websites' ) ) . '">' . esc_html__( '← My Websites', 'ecommerce-saas-manager' ) . '</a>'
 		);
 		if ( ! $store ) {
 			echo '<div class="card esm-dash-card"><p class="esm-dash-muted">' . esc_html__( 'Choose a website from My Websites first, then click Add custom domain under its subdomain.', 'ecommerce-saas-manager' ) . '</p></div>';
