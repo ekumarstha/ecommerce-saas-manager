@@ -229,7 +229,7 @@ class DemoSitesAdminPage {
 	 * catalog order, t=3i+j: hero=t+1 (hero-01..45),
 	 * header=(7t)%50+1, product=t%15+1. Mirrors
 	 * hero_style/header_style/product_style in each bundled
-	 * template manifest + registry (saas-templates v1.8.3); the
+	 * template manifest + registry (saas-templates v1.8.4); the
 	 * unit tests assert map, manifests and homepage patterns agree.
 	 *
 	 * @param string $template_slug Template slug.
