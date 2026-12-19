@@ -1749,13 +1749,20 @@
 					logoInput.click();
 				});
 				// No and Skip are the same: text logo from the
-				// business name, upload later anytime.
+				// business name, upload later anytime. Advance
+				// straight to the address question -- no extra
+				// Send click (v1.20.206). The answered pill shows
+				// "Text logo: <name>", so no waiting note needed.
 				function logoTextFallback() {
+					if (logoTurn.classList.contains('is-answered')) { return; }
 					logoField.hidden = true;
-					var name = value('business_name') || 'your business name';
-					logoNote.hidden = false;
-					logoNote.innerHTML = assistantRow('No problem — we will use “' + esc(name) + '” as your logo text. You can upload a logo later anytime.');
-					setTimeout(function () { advance(panel); }, 1400);
+					logoNote.hidden = true;
+					// Sync the chat index to this turn first, in
+					// case it drifted, so advance() moves from
+					// logo to address and not from another turn.
+					var idx = turns(panel).indexOf(logoTurn);
+					if (idx >= 0) { panel._chatIndex = idx; }
+					advance(panel);
 				}
 				yn.querySelector('[data-logo-no]').addEventListener('click', logoTextFallback);
 				yn.querySelector('[data-logo-skip]').addEventListener('click', logoTextFallback);
