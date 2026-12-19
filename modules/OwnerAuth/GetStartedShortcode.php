@@ -105,6 +105,12 @@ class GetStartedShortcode {
 		if ( ! is_array( $draft ) || empty( $draft['fields'] ) || ! is_array( $draft['fields'] ) ) { wp_send_json_error( array(), 400 ); }
 		// Never store secrets or the logo data URL server-side.
 		unset( $draft['fields']['password'], $draft['fields']['password_confirm'], $draft['fields']['business_logo_data'] );
+		if ( ! empty( $draft['ownProducts'] ) && is_array( $draft['ownProducts'] ) ) {
+			foreach ( $draft['ownProducts'] as &$own_product ) {
+				if ( is_array( $own_product ) ) { unset( $own_product['image_data'] ); }
+			}
+			unset( $own_product );
+		}
 		update_user_meta( get_current_user_id(), self::DRAFT_META_KEY, wp_json_encode( $draft ) );
 		wp_send_json_success();
 	}
@@ -659,23 +665,40 @@ class GetStartedShortcode {
 							</div>
 							<label class="esm-gs-method">
 								<input type="radio" name="products_mode" value="create" data-gs-products-create>
-								<span><strong><?php esc_html_e( 'Create my first product now', 'ecommerce-saas-manager' ); ?></strong>
-								<small><?php esc_html_e( 'Add one product now, more anytime in your store admin.', 'ecommerce-saas-manager' ); ?></small></span>
+								<span><strong><?php esc_html_e( 'Create my products now', 'ecommerce-saas-manager' ); ?></strong>
+								<small><?php esc_html_e( 'Add your own products now — add as many rows as you like.', 'ecommerce-saas-manager' ); ?></small></span>
 							</label>
-							<div class="esm-gs-subfield" data-gs-first-product hidden>
-								<div class="esm-gs-row">
-									<div class="esm-gs-field">
-										<label for="<?php echo esc_attr( $uid ); ?>-first-product"><?php esc_html_e( 'Product name', 'ecommerce-saas-manager' ); ?></label>
-										<input type="text" id="<?php echo esc_attr( $uid ); ?>-first-product" name="first_product_name" placeholder="<?php esc_attr_e( 'e.g. Chicken Burger', 'ecommerce-saas-manager' ); ?>">
-										<p class="esm-gs-error" data-error-for="first_product_name" hidden></p>
-									</div>
-									<div class="esm-gs-field">
-										<label for="<?php echo esc_attr( $uid ); ?>-first-price"><?php esc_html_e( 'Price', 'ecommerce-saas-manager' ); ?></label>
-										<input type="number" min="0" step="0.01" id="<?php echo esc_attr( $uid ); ?>-first-price" name="first_product_price" placeholder="9.99">
-									</div>
-								</div>
+							<div class="esm-gs-subfield esm-gs-own-products" data-gs-first-product hidden>
+								<div data-gs-own-product-rows></div>
+								<datalist id="<?php echo esc_attr( $uid ); ?>-product-category-list" data-gs-product-category-list></datalist>
+								<template data-gs-own-product-template>
+									<article class="esm-gs-product-row" data-gs-own-product-row>
+										<div class="esm-gs-product-row-head">
+											<strong data-gs-own-product-title><?php esc_html_e( 'Product', 'ecommerce-saas-manager' ); ?></strong>
+											<button type="button" class="esm-gs-product-remove" data-gs-own-product-remove><?php esc_html_e( 'Remove', 'ecommerce-saas-manager' ); ?></button>
+										</div>
+										<div class="esm-gs-product-grid">
+											<div class="esm-gs-field esm-gs-product-image">
+												<label><?php esc_html_e( 'Image', 'ecommerce-saas-manager' ); ?></label>
+												<img data-gs-own-product-preview alt="" hidden>
+												<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-gs-own-product-file aria-label="<?php esc_attr_e( 'Product image', 'ecommerce-saas-manager' ); ?>">
+												<input type="hidden" data-gs-own-product-field="image_data">
+												<input type="hidden" data-gs-own-product-field="image_name">
+												<button type="button" class="esm-gs-switch-btn" data-gs-own-product-image-remove hidden><?php esc_html_e( 'Remove image', 'ecommerce-saas-manager' ); ?></button>
+											</div>
+											<div class="esm-gs-field"><label><?php esc_html_e( 'Name *', 'ecommerce-saas-manager' ); ?></label><input type="text" data-gs-own-product-field="name" placeholder="<?php esc_attr_e( 'e.g. Chicken Burger', 'ecommerce-saas-manager' ); ?>"></div>
+											<div class="esm-gs-field"><label><?php esc_html_e( 'SKU', 'ecommerce-saas-manager' ); ?></label><input type="text" data-gs-own-product-field="sku" placeholder="<?php esc_attr_e( 'e.g. BRG-001', 'ecommerce-saas-manager' ); ?>"></div>
+											<div class="esm-gs-field"><label><?php esc_html_e( 'Category', 'ecommerce-saas-manager' ); ?></label><input type="text" data-gs-own-product-field="category" list="<?php echo esc_attr( $uid ); ?>-product-category-list" placeholder="<?php esc_attr_e( 'e.g. Burgers', 'ecommerce-saas-manager' ); ?>"></div>
+											<div class="esm-gs-field esm-gs-product-description"><label><?php esc_html_e( 'Description', 'ecommerce-saas-manager' ); ?></label><textarea rows="3" data-gs-own-product-field="description" placeholder="<?php esc_attr_e( 'Tell customers about this product', 'ecommerce-saas-manager' ); ?>"></textarea></div>
+											<div class="esm-gs-field"><label><?php esc_html_e( 'Price', 'ecommerce-saas-manager' ); ?></label><input type="number" min="0" step="0.01" data-gs-own-product-field="price" placeholder="9.99"></div>
+										</div>
+									</article>
+								</template>
+								<button type="button" class="esm-gs-btn esm-gs-btn-ghost esm-gs-product-add" data-gs-own-product-add><?php esc_html_e( '+ Add another product', 'ecommerce-saas-manager' ); ?></button>
+								<p class="esm-gs-hint"><?php esc_html_e( 'Categories you type are saved and suggested on the next product row.', 'ecommerce-saas-manager' ); ?></p>
+								<p class="esm-gs-error" data-error-for="own_products" hidden></p>
+								<p class="esm-gs-error" data-error-for="first_product_name" hidden></p>
 							</div>
-							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-categories"><?php esc_html_e( 'Your product categories (optional)', 'ecommerce-saas-manager' ); ?></label>
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-categories" name="product_categories" placeholder="<?php esc_attr_e( 'e.g. Pizza, Burgers, Drinks', 'ecommerce-saas-manager' ); ?>">
 								<p class="esm-gs-hint"><?php esc_html_e( 'Separate with commas. We create these categories in your store automatically.', 'ecommerce-saas-manager' ); ?></p>

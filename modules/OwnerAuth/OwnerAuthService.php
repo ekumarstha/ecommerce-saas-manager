@@ -764,6 +764,59 @@ class OwnerAuthService {
 		$first_product_name  = isset( $input['first_product_name'] ) ? sanitize_text_field( (string) $input['first_product_name'] ) : '';
 		$first_product_price = isset( $input['first_product_price'] ) ? $this->money_string( $input['first_product_price'] ) : '0';
 
+		// Own product rows (v1.20.211): repeatable onboarding rows
+		// with image/SKU/category/description/price. Legacy
+		// first-product fields become one row when rows are absent.
+		$own_products = array();
+		$own_products_image_error = false;
+		if ( isset( $input['own_products'] ) && is_array( $input['own_products'] ) ) {
+			foreach ( $input['own_products'] as $item ) {
+				if ( ! is_array( $item ) || empty( $item['name'] ) ) {
+					continue;
+				}
+				$image_data = isset( $item['image_data'] ) ? trim( (string) $item['image_data'] ) : '';
+				if ( '' !== $image_data ) {
+					$image_ok = false;
+					if ( preg_match( '#^data:image/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$#', $image_data, $image_match ) ) {
+						$image_bytes = base64_decode( $image_match[2], true );
+						$image_info  = false !== $image_bytes ? @getimagesizefromstring( $image_bytes ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid uploads rejected below.
+						$image_ok    = false !== $image_bytes && strlen( $image_bytes ) <= 2 * 1024 * 1024 && $image_info && 'image/' . $image_match[1] === $image_info['mime'];
+					}
+					if ( ! $image_ok ) {
+						$own_products_image_error = true;
+						$image_data = '';
+					}
+				}
+				$category = isset( $item['category'] ) ? sanitize_text_field( (string) $item['category'] ) : '';
+				$own_products[] = array(
+					'name'        => sanitize_text_field( (string) $item['name'] ),
+					'sku'         => isset( $item['sku'] ) ? sanitize_text_field( (string) $item['sku'] ) : '',
+					'category'    => $category,
+					'description' => isset( $item['description'] ) ? sanitize_textarea_field( (string) $item['description'] ) : '',
+					'price'       => isset( $item['price'] ) ? $this->money_string( $item['price'] ) : '0',
+					'image_data'  => $image_data,
+					'image_name'  => isset( $item['image_name'] ) ? sanitize_file_name( (string) $item['image_name'] ) : '',
+				);
+				if ( '' !== $category && ! in_array( $category, $product_categories, true ) && count( $product_categories ) < 50 ) {
+					$product_categories[] = $category;
+				}
+				if ( count( $own_products ) >= 50 ) {
+					break;
+				}
+			}
+		}
+		if ( ! $own_products && '' !== $first_product_name ) {
+			$own_products[] = array(
+				'name' => $first_product_name, 'sku' => '', 'category' => '',
+				'description' => '', 'price' => $first_product_price,
+				'image_data' => '', 'image_name' => '',
+			);
+		}
+		if ( $own_products ) {
+			$first_product_name  = $own_products[0]['name'];
+			$first_product_price = $own_products[0]['price'];
+		}
+
 		$fields = array();
 		if ( ! $existing_user && '' === $name ) {
 			$fields['name'] = __( 'Please enter your name.', 'ecommerce-saas-manager' );
@@ -791,6 +844,11 @@ class OwnerAuthService {
 				$fields['business_logo'] = __( 'Please choose a PNG, JPG, WebP or GIF logo up to 2 MB, or remove it to use a text logo.', 'ecommerce-saas-manager' );
 				$business_logo_data      = '';
 			}
+		}
+		if ( 'create' === $products_mode && ! $own_products ) {
+			$fields['own_products'] = __( 'Please enter at least one product name.', 'ecommerce-saas-manager' );
+		} elseif ( $own_products_image_error ) {
+			$fields['own_products'] = __( 'Please choose a PNG, JPG, WebP or GIF product image up to 2 MB, or remove it.', 'ecommerce-saas-manager' );
 		}
 		if ( '' === $address ) {
 			$fields['address'] = __( 'Please enter your street address.', 'ecommerce-saas-manager' );
@@ -1183,6 +1241,7 @@ class OwnerAuthService {
 			'product_categories'      => $product_categories,
 			'first_product_name'      => $first_product_name,
 			'first_product_price'     => $first_product_price,
+			'own_products'            => $own_products,
 			'import_products'         => $import_products,
 			'generate_sample_content' => 'sample' === $products_mode,
 		);

@@ -349,6 +349,128 @@
 		// Read chat history early so initChat can restore it
 		// immediately, before the options fetch returns.
 		try { var earlyDraft = readSavedDraft(); if (earlyDraft && earlyDraft.chat) { state.chatDraft = earlyDraft.chat; } } catch (e) {}
+
+		// ---- Own product rows (v1.20.211) -------------------------
+		// Repeatable Image/Name/SKU/Category/Description/Price rows.
+		// Categories typed in any row are remembered and suggested
+		// (datalist) on every row, and prefilled on a new row.
+		state.ownProductCategories = [];
+		function ownProductRows() { return $$('[data-gs-own-product-row]'); }
+		function ownRowField(row, key) { return row.querySelector('[data-gs-own-product-field="' + key + '"]'); }
+		function rememberOwnCategory(category) {
+			category = String(category || '').trim();
+			if (category && state.ownProductCategories.indexOf(category) < 0) {
+				state.ownProductCategories.push(category);
+			}
+		}
+		function updateOwnCategorySuggestions() {
+			ownProductRows().forEach(function (row) { rememberOwnCategory(ownRowField(row, 'category').value); });
+			value('product_categories').split(',').forEach(rememberOwnCategory);
+			var list = $('[data-gs-product-category-list]');
+			if (list) {
+				list.innerHTML = state.ownProductCategories.map(function (c) {
+					return '<option value="' + esc(c) + '"></option>';
+				}).join('');
+			}
+		}
+		function collectOwnProducts(namedOnly) {
+			var products = ownProductRows().map(function (row) {
+				var item = {};
+				['image_data', 'image_name', 'name', 'sku', 'category', 'description', 'price'].forEach(function (key) {
+					var el = ownRowField(row, key);
+					item[key] = el ? String(el.value || '').trim() : '';
+				});
+				return item;
+			});
+			return namedOnly ? products.filter(function (item) { return !!item.name; }) : products;
+		}
+		function updateOwnProductUi() {
+			ownProductRows().forEach(function (row, i) {
+				var title = row.querySelector('[data-gs-own-product-title]');
+				if (title) { title.textContent = 'Product ' + (i + 1); }
+				var remove = row.querySelector('[data-gs-own-product-remove]');
+				if (remove) { remove.disabled = ownProductRows().length < 2; }
+				var data = ownRowField(row, 'image_data').value;
+				var preview = row.querySelector('[data-gs-own-product-preview]');
+				if (preview) { preview.hidden = !data; if (data) { preview.src = data; } }
+				var imageRemove = row.querySelector('[data-gs-own-product-image-remove]');
+				if (imageRemove) { imageRemove.hidden = !data; }
+			});
+			updateOwnCategorySuggestions();
+		}
+		function addOwnProduct(data, focusName) {
+			var template = $('[data-gs-own-product-template]');
+			var box = $('[data-gs-own-product-rows]');
+			if (!template || !box || ownProductRows().length >= 50) { return null; }
+			var row = template.content.firstElementChild.cloneNode(true);
+			box.appendChild(row);
+			data = data || {};
+			['image_data', 'image_name', 'name', 'sku', 'category', 'description', 'price'].forEach(function (key) {
+				if (data[key] != null) { ownRowField(row, key).value = data[key]; }
+			});
+			rememberOwnCategory(data.category);
+			updateOwnProductUi();
+			if (focusName) { ownRowField(row, 'name').focus(); }
+			return row;
+		}
+		function renderOwnProducts(products) {
+			var box = $('[data-gs-own-product-rows]');
+			if (!box) { return; }
+			box.innerHTML = '';
+			(products && products.length ? products.slice(0, 50) : [{}]).forEach(function (item) {
+				addOwnProduct(item || {}, false);
+			});
+			updateOwnProductUi();
+		}
+		renderOwnProducts([]);
+		registerForm.addEventListener('click', function (e) {
+			if (e.target.closest('[data-gs-own-product-add]')) {
+				var rows = collectOwnProducts(false);
+				var lastCategory = rows.length ? rows[rows.length - 1].category : '';
+				addOwnProduct({ category: lastCategory }, true);
+				queueSave();
+				return;
+			}
+			var remove = e.target.closest('[data-gs-own-product-remove]');
+			if (remove && ownProductRows().length > 1) {
+				remove.closest('[data-gs-own-product-row]').remove();
+				updateOwnProductUi(); queueSave();
+				return;
+			}
+			var imageRemove = e.target.closest('[data-gs-own-product-image-remove]');
+			if (imageRemove) {
+				var row = imageRemove.closest('[data-gs-own-product-row]');
+				ownRowField(row, 'image_data').value = '';
+				ownRowField(row, 'image_name').value = '';
+				row.querySelector('[data-gs-own-product-file]').value = '';
+				updateOwnProductUi(); queueSave();
+			}
+		});
+		registerForm.addEventListener('input', function (e) {
+			if (e.target.matches('[data-gs-own-product-field="category"], [name="product_categories"]')) {
+				updateOwnCategorySuggestions();
+			}
+		});
+		registerForm.addEventListener('change', function (e) {
+			var fileInput = e.target.closest ? e.target.closest('[data-gs-own-product-file]') : null;
+			if (!fileInput) { return; }
+			var file = fileInput.files && fileInput.files[0];
+			var row = fileInput.closest('[data-gs-own-product-row]');
+			if (!file || !row) { return; }
+			if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
+				setFieldError('own_products', 'Please choose a PNG, JPG, WebP or GIF product image up to 2 MB.');
+				fileInput.value = ''; return;
+			}
+			setFieldError('own_products', '');
+			var reader = new FileReader();
+			reader.onload = function () {
+				ownRowField(row, 'image_data').value = String(reader.result || '');
+				ownRowField(row, 'image_name').value = file.name;
+				updateOwnProductUi(); queueSave();
+			};
+			reader.readAsDataURL(file);
+		});
+
 		// Onboarding draft autosave (v1.20.207): every input + the
 		// current chat step/answers are saved to localStorage and,
 		// when signed in, to user meta on the server -- refresh or
@@ -367,6 +489,8 @@
 				fields: fields, step: state.step, maxStep: state.maxStep,
 				cycle: state.cycle, planSlug: state.planSlug, startMode: state.startMode,
 				subdomainTouched: state.subdomainTouched,
+				ownProducts: collectOwnProducts(false),
+				ownProductCategories: state.ownProductCategories.slice(),
 				chat: state.collectChat ? state.collectChat() : (state.chatDraft || null),
 				savedAt: Date.now()
 			};
@@ -388,6 +512,7 @@
 			serverTimer = setTimeout(function () {
 				var server = JSON.parse(JSON.stringify(payload));
 				delete server.fields.business_logo_data; // logo stays local only
+				(server.ownProducts || []).forEach(function (item) { delete item.image_data; }); // product images stay local only
 				var body = new URLSearchParams();
 				body.set('action', 'esm_onboarding_draft_save');
 				body.set('nonce', config.draftNonce);
@@ -432,6 +557,12 @@
 					} else { el.value = saved.fields[name]; }
 				});
 			});
+			state.ownProductCategories = Array.isArray(saved.ownProductCategories) ? saved.ownProductCategories.slice() : [];
+			if (Array.isArray(saved.ownProducts) && saved.ownProducts.length) {
+				renderOwnProducts(saved.ownProducts);
+			} else if (saved.fields.first_product_name) {
+				renderOwnProducts([{ name: saved.fields.first_product_name, price: saved.fields.first_product_price || '' }]);
+			}
 			state.cycle = saved.cycle === 'yearly' ? 'yearly' : 'monthly';
 			state.planSlug = saved.planSlug || state.planSlug;
 			state.startMode = saved.startMode === 'paid' ? 'paid' : 'trial';
@@ -492,7 +623,7 @@
 				business_name: 2, business_logo: 2, facebook_url: 2, instagram_url: 2, x_url: 2, tiktok_url: 2, youtube_url: 2, linkedin_url: 2, website_type: 2, website_type_id: 2, custom_website_type: 2, website_subtype: 2, website_subtype_id: 2, business_category: 2,
 				template_slug: 2, color_pattern: 2, subdomain: 2, address: 2, business_address: 2,
 				city: 2, state: 2, postcode: 2, business_postcode: 2, country: 2, phone: 2,
-				products_mode: 3, first_product_name: 3, first_product_price: 3, import_products: 3,
+				products_mode: 3, first_product_name: 3, first_product_price: 3, own_products: 3, import_products: 3,
 				product_categories: 3, shipping_methods: 3, flat_rate_cost: 3, free_shipping_minimum: 3,
 				payment_methods: 3, selling_locations: 3, selling_countries: 3, tax_mode: 3, tax_rate: 3,
 				plan_slug: 4, billing_cycle: 4, start_mode: 4
@@ -1412,9 +1543,9 @@
 				['Phone', value('phone')],
 				['Products', radioValue('products_mode') === 'import'
 					? ((mappedProducts() || []).length ? ('Import ' + mappedProducts().length + ' products from CSV') : 'Import products later')
-					: radioValue('products_mode') === 'create' ? ('Create first product: ' + value('first_product_name'))
+					: radioValue('products_mode') === 'create' ? ('Create ' + collectOwnProducts(true).length + ' product(s): ' + collectOwnProducts(true).map(function (item) { return item.name; }).join(', '))
 					: 'Sample products'],
-				['Categories', value('product_categories') || (currentSubtype() && currentSubtype().suggested_categories ? 'Auto: ' + currentSubtype().suggested_categories.join(', ') : 'Auto for my subtype')],
+				['Categories', (function () { var cats = value('product_categories').split(',').map(function (c) { return c.trim(); }).filter(Boolean); collectOwnProducts(true).forEach(function (item) { if (item.category && cats.indexOf(item.category) < 0) { cats.push(item.category); } }); return cats.join(', '); })() || (currentSubtype() && currentSubtype().suggested_categories ? 'Auto: ' + currentSubtype().suggested_categories.join(', ') : 'Auto for my subtype')],
 				['Shipping', methodNames('shipping_methods')],
 				['Payment', methodNames('payment_methods')],
 				['Sell to', radioValue('selling_locations') === 'worldwide' ? 'Worldwide'
@@ -1572,9 +1703,10 @@
 					free_shipping_minimum: value('free_shipping_minimum'),
 					payment_methods: checkedValues('payment_methods'),
 					products_mode: radioValue('products_mode') || 'sample',
-					product_categories: value('product_categories').split(',').map(function (c) { return c.trim(); }).filter(Boolean),
-					first_product_name: value('first_product_name'),
-					first_product_price: value('first_product_price'),
+					product_categories: (function () { var cats = value('product_categories').split(',').map(function (c) { return c.trim(); }).filter(Boolean); collectOwnProducts(true).forEach(function (item) { if (item.category && cats.indexOf(item.category) < 0) { cats.push(item.category); } }); return cats; })(),
+					own_products: radioValue('products_mode') === 'create' ? collectOwnProducts(true) : [],
+					first_product_name: collectOwnProducts(true).length ? collectOwnProducts(true)[0].name : '',
+					first_product_price: collectOwnProducts(true).length ? collectOwnProducts(true)[0].price : '',
 					import_products: radioValue('products_mode') === 'import' ? (mappedProducts() || []) : [],
 					selling_locations: radioValue('selling_locations') || 'country',
 					selling_countries: checkedValues('selling_countries'),
@@ -1942,6 +2074,12 @@
 			}
 			function validTurn(turn) {
 				var ok = true;
+				if (turn.querySelector('[data-gs-own-product-rows]') && radioValue('products_mode') === 'create' && !collectOwnProducts(true).length) {
+					var firstNameInput = turn.querySelector('[data-gs-own-product-field="name"]');
+					if (firstNameInput) { firstNameInput.classList.add('esm-chat-shake'); setTimeout(function(){firstNameInput.classList.remove('esm-chat-shake');},500); }
+					setFieldError('own_products', 'Please enter at least one product name.');
+					return false;
+				}
 				turn.querySelectorAll('input[required],select[required]').forEach(function (el) {
 					if (el.disabled || el.closest('[hidden]')) { return; }
 					if (!el.value.trim()) { ok = false; el.classList.add('esm-chat-shake'); setTimeout(function(){el.classList.remove('esm-chat-shake');},500); }
@@ -1955,12 +2093,16 @@
 				var ansBox = turn.querySelector('.esm-chat-answer');
 				var isType = !!turn.querySelector('[data-gs-type]');
 				ansBox.classList.toggle('is-field', !isType);
-				var ICONS = [['[name=business_name]','🏪'],['[name=address]','📍'],['[name=phone]','📞'],['[type=email]','✉️'],['[name=facebook_url]','🔗'],['.esm-gs-patterns','🎨'],['[data-gs-template]','🖼️'],['[data-gs-subdomain]','🌐'],['[data-gs-subtype]','🗂️'],['[name=business_logo_file]','🖼️'],['[data-gs-plans]','💳']];
+				var ICONS = [['[name=business_name]','🏪'],['[name=address]','📍'],['[name=phone]','📞'],['[type=email]','✉️'],['[name=facebook_url]','🔗'],['.esm-gs-patterns','🎨'],['[data-gs-template]','🖼️'],['[data-gs-subdomain]','🌐'],['[data-gs-subtype]','🗂️'],['[name=business_logo_file]','🖼️'],['[data-gs-plans]','💳'],['[data-gs-own-product-rows]','🛍️']];
 				var icon = '✓';
 				ICONS.forEach(function (pair) { if (turn.querySelector(pair[0])) { icon = pair[1]; } });
 				ansBox.querySelector('.esm-chat-ans-icon').textContent = isType ? '' : icon;
 				if (turn.querySelector('[name=business_logo_file]') && !value('business_logo_data')) { ans = 'Text logo: ' + (value('business_name') || 'business name'); }
 				if (turn.querySelector('[data-gs-plans]')) { var selPlan = selectedPlan(); if (selPlan) { ans = selPlan.name + ' plan · ' + (state.cycle === 'yearly' ? 'Yearly' : 'Monthly'); } }
+				if (turn.querySelector('[data-gs-own-product-rows]') && radioValue('products_mode') === 'create') {
+					var own = collectOwnProducts(true);
+					ans = 'Create ' + own.length + ' product(s): ' + own.map(function (item) { return item.name; }).join(', ');
+				}
 				var customTypeEl = turn.querySelector('[name=custom_website_type]');
 				var customType = customTypeEl ? customTypeEl.value.trim() : '';
 				ansBox.querySelector('.esm-chat-ans-text').textContent = isType ? ('I want to build a ' + (customType || ans || 'store') + ' website.') : (ans || 'Skip');
@@ -1991,7 +2133,7 @@
 				}
 			}, true);
 			root.addEventListener('keydown', function (e) {
-				if (e.key === 'Enter' && e.target.matches('.esm-gs-field input[type=text],.esm-gs-field input[type=email],.esm-gs-field input[type=password],.esm-gs-field input[type=tel]')) {
+				if (e.key === 'Enter' && !e.target.closest('[data-gs-own-product-row]') && e.target.matches('.esm-gs-field input[type=text],.esm-gs-field input[type=email],.esm-gs-field input[type=password],.esm-gs-field input[type=tel]')) {
 					e.preventDefault();
 					if (nextBtn && !nextBtn.hidden) { nextBtn.click(); }
 				}

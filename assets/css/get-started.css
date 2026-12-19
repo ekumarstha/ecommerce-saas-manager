@@ -697,3 +697,20 @@ body.esm-get-started-page .esm-gs {
 /* Start over (v1.20.207): small text button above the chat. */
 .esm-chat-start-over{background:none;border:0;color:#64748b;font-size:13px;font-weight:600;cursor:pointer;padding:4px 2px;margin:0 0 6px auto;display:block}
 .esm-chat-start-over:hover{color:#0b6ff0;text-decoration:underline}
+
+/* Own product rows (v1.20.211) */
+.esm-gs-own-products{margin-left:0}
+.esm-gs-product-row{border:1.5px solid var(--esm-border);border-radius:18px;padding:16px;margin:0 0 14px;background:#fff;box-shadow:0 4px 16px rgba(9,40,93,.05)}
+.esm-gs-product-row-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.esm-gs-product-row-head strong{color:var(--esm-navy);font-size:16px}
+.esm-gs-product-remove{border:1.5px solid #fecdd3;background:#fff1f2;color:#be123c;border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.esm-gs-product-remove:disabled{opacity:.45;cursor:not-allowed}
+.esm-gs-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.esm-gs-product-grid .esm-gs-field{margin-bottom:12px;min-width:0}
+.esm-gs-product-grid textarea{width:100%;box-sizing:border-box;padding:12px 16px;border:1.5px solid var(--esm-border);border-radius:18px;font:inherit;font-size:15px;color:var(--esm-ink);background:#fff;outline:none;resize:vertical}
+.esm-gs-product-grid textarea:focus{border-color:var(--esm-blue);box-shadow:0 0 0 3px rgba(8,102,245,.15)}
+.esm-gs-product-description{grid-column:1/-1}
+.esm-gs-product-image img{display:block;width:96px;height:96px;object-fit:cover;border-radius:14px;border:1.5px solid var(--esm-border);margin-bottom:8px}
+.esm-gs-product-image input[type=file]{border-radius:18px;padding:10px 12px}
+.esm-gs-product-add{width:100%;justify-content:center}
+@media(max-width:640px){.esm-gs-product-grid{grid-template-columns:1fr}.esm-gs-product-row{padding:14px}.esm-gs-own-products{margin-left:0}}

@@ -225,41 +225,170 @@ trait ContentSetupTrait {
 	}
 
 	/**
-	 * Create the owner's first product from sign-up answers.
+	 * Create all owner-entered product rows from sign-up answers
+	 * (v1.20.211): image, name, SKU, category, description, price.
+	 * Legacy first-product answers are treated as one row.
 	 *
 	 * @param array $ctx Provisioning context (by reference).
 	 * @return array Step context.
 	 */
 	private function create_first_product( &$ctx ) {
-		$name = sanitize_text_field( (string) $this->answer( $ctx, 'first_product_name', '' ) );
-		if ( '' === $name || ! class_exists( 'WC_Product_Simple' ) ) {
-			return array( 'skipped' => 'no first product given' );
+		if ( ! class_exists( 'WC_Product_Simple' ) ) {
+			return array( 'skipped' => 'WooCommerce product API unavailable' );
 		}
-		$existing = get_posts(
-			array(
-				'post_type'      => 'product',
-				'post_status'    => array( 'publish', 'draft' ),
-				'title'          => $name,
-				'posts_per_page' => 1,
-				'fields'         => 'ids',
-			)
+		$items = isset( $ctx['answers']['own_products'] ) && is_array( $ctx['answers']['own_products'] )
+			? $ctx['answers']['own_products'] : array();
+		if ( ! $items ) {
+			$name = sanitize_text_field( (string) $this->answer( $ctx, 'first_product_name', '' ) );
+			if ( '' !== $name ) {
+				$items[] = array(
+					'name' => $name, 'sku' => '', 'category' => '', 'description' => '',
+					'price' => $this->answer( $ctx, 'first_product_price', '' ),
+					'image_data' => '', 'image_name' => '',
+				);
+			}
+		}
+		if ( ! $items ) {
+			return array( 'skipped' => 'no own products given' );
+		}
+
+		$limit    = $this->plan_limit_value( $ctx['store'], 'products' );
+		$imported = 0;
+		$skipped  = 0;
+		$ids      = array();
+		foreach ( array_slice( $items, 0, 50 ) as $item ) {
+			if ( ! is_array( $item ) || empty( $item['name'] ) ) {
+				$skipped++;
+				continue;
+			}
+			if ( null !== $limit && $imported >= $limit ) {
+				$skipped++;
+				continue;
+			}
+			$name = sanitize_text_field( (string) $item['name'] );
+			$sku  = isset( $item['sku'] ) ? sanitize_text_field( (string) $item['sku'] ) : '';
+			if ( $sku && function_exists( 'wc_get_product_id_by_sku' ) && wc_get_product_id_by_sku( $sku ) ) {
+				$ids[] = (int) wc_get_product_id_by_sku( $sku );
+				$skipped++;
+				continue;
+			}
+			if ( ! $sku ) {
+				$existing = get_posts(
+					array(
+						'post_type'      => 'product',
+						'post_status'    => array( 'publish', 'draft' ),
+						'title'          => $name,
+						'posts_per_page' => 1,
+						'fields'         => 'ids',
+					)
+				);
+				if ( $existing ) {
+					$ids[] = (int) $existing[0];
+					$skipped++;
+					continue;
+				}
+			}
+
+			$product = new \WC_Product_Simple();
+			$product->set_name( $name );
+			if ( $sku ) {
+				try {
+					$product->set_sku( $sku );
+				} catch ( \Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Duplicate/invalid SKU: create without it.
+				}
+			}
+			$product->set_status( 'publish' );
+			$product->set_catalog_visibility( 'visible' );
+			if ( isset( $item['price'] ) && is_numeric( $item['price'] ) ) {
+				$product->set_regular_price( (string) max( 0, (float) $item['price'] ) );
+			}
+			if ( ! empty( $item['description'] ) ) {
+				$product->set_description( sanitize_textarea_field( (string) $item['description'] ) );
+			}
+			$category_name = isset( $item['category'] ) ? sanitize_text_field( (string) $item['category'] ) : '';
+			$category_id   = 0;
+			if ( '' !== $category_name ) {
+				$slug = sanitize_title( $category_name );
+				$term = get_term_by( 'slug', $slug, 'product_cat' );
+				if ( ! $term ) {
+					$result      = wp_insert_term( $category_name, 'product_cat', array( 'slug' => $slug ) );
+					$category_id = is_wp_error( $result ) ? 0 : (int) $result['term_id'];
+				} else {
+					$category_id = (int) $term->term_id;
+				}
+				if ( $category_id ) {
+					$ctx['category_ids'][ $slug ] = $category_id;
+				}
+			} elseif ( ! empty( $ctx['owner_category_id'] ) ) {
+				$category_id = (int) $ctx['owner_category_id'];
+			}
+			if ( $category_id ) {
+				$product->set_category_ids( array( $category_id ) );
+			}
+			$product_id = $product->save();
+			if ( ! $product_id ) {
+				$skipped++;
+				continue;
+			}
+			$image_id = $this->import_own_product_image( $item, (int) $product_id, $name );
+			if ( $image_id ) {
+				$product->set_image_id( $image_id );
+				$product->save();
+			}
+			$ids[] = (int) $product_id;
+			$imported++;
+		}
+		return array(
+			'imported'         => $imported,
+			'skipped_count'    => $skipped,
+			'first_product_id' => $ids ? (int) $ids[0] : 0,
+			'product_ids'      => $ids,
 		);
-		if ( $existing ) {
-			return array( 'imported' => 0, 'skipped_count' => 1, 'first_product_id' => (int) $existing[0] );
+	}
+
+	/**
+	 * Import one onboarding product image (data URL) into the
+	 * store media library. Returns attachment ID or 0.
+	 *
+	 * @param array  $item       Product row.
+	 * @param int    $product_id Product post ID.
+	 * @param string $name       Product name.
+	 * @return int
+	 */
+	private function import_own_product_image( $item, $product_id, $name ) {
+		$data = isset( $item['image_data'] ) ? trim( (string) $item['image_data'] ) : '';
+		if ( '' === $data || ! preg_match( '#^data:image/(png|jpeg|webp|gif);base64,(.+)$#s', $data, $match ) ) {
+			return 0;
 		}
-		$product = new \WC_Product_Simple();
-		$product->set_name( $name );
-		$product->set_status( 'publish' );
-		$product->set_catalog_visibility( 'visible' );
-		$price = $this->answer( $ctx, 'first_product_price', '' );
-		if ( is_numeric( $price ) ) {
-			$product->set_regular_price( (string) max( 0, (float) $price ) );
+		$bytes = base64_decode( $match[2], true );
+		$info  = false !== $bytes ? @getimagesizefromstring( $bytes ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid uploads skipped.
+		if ( false === $bytes || strlen( $bytes ) > 2 * 1024 * 1024 || ! $info || 'image/' . $match[1] !== $info['mime'] ) {
+			return 0;
 		}
-		if ( ! empty( $ctx['owner_category_id'] ) ) {
-			$product->set_category_ids( array( (int) $ctx['owner_category_id'] ) );
+		$ext       = 'jpeg' === $match[1] ? 'jpg' : $match[1];
+		$file_name = sanitize_file_name( isset( $item['image_name'] ) ? (string) $item['image_name'] : '' );
+		if ( '' === $file_name || false === strpos( $file_name, '.' ) ) {
+			$file_name = sanitize_title( $name ) . '.' . $ext;
 		}
-		$product_id = $product->save();
-		return array( 'imported' => $product_id ? 1 : 0, 'first_product_id' => (int) $product_id );
+		$upload = wp_upload_bits( $file_name, null, $bytes );
+		if ( ! empty( $upload['error'] ) || empty( $upload['file'] ) ) {
+			return 0;
+		}
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => $info['mime'],
+				'post_title'     => sanitize_text_field( $name ),
+				'post_status'    => 'inherit',
+			),
+			$upload['file'],
+			$product_id
+		);
+		if ( ! $attachment_id || is_wp_error( $attachment_id ) ) {
+			return 0;
+		}
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $upload['file'] ) );
+		return (int) $attachment_id;
 	}
 
 	/**
