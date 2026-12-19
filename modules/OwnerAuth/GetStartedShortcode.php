@@ -79,7 +79,7 @@ class GetStartedShortcode {
 		add_shortcode( 'saas_get_started', array( $this, 'render' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
 		add_action( 'template_redirect', array( $this, 'hide_page_heading' ) );
-		// Onboarding draft autosave (v1.20.207): resume where left.
+		// Onboarding draft autosave (v1.20.208): resume where left.
 		add_action( 'wp_ajax_esm_onboarding_draft_save', array( $this, 'ajax_draft_save' ) );
 		add_action( 'wp_ajax_esm_onboarding_draft_clear', array( $this, 'ajax_draft_clear' ) );
 	}
@@ -345,7 +345,7 @@ class GetStartedShortcode {
 				&& ( new \EcommerceSaasManager\Modules\Integrations\AiIntegrations() )->is_ai_enabled(),
 			'aiAjaxUrl'       => admin_url( 'admin-ajax.php' ),
 			'aiNonce'         => wp_create_nonce( 'esm_ai_onboarding' ),
-			// Onboarding draft autosave/resume (v1.20.207).
+			// Onboarding draft autosave/resume (v1.20.208).
 			'draft'           => $this->saved_draft(),
 			'draftNonce'      => wp_create_nonce( 'esm_onboarding_draft' ),
 		);

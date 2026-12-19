@@ -119,7 +119,8 @@
 			subdomainTouched: false,
 			pollTimer: null,
 			submitting: false,
-			maxStep: firstStep
+			maxStep: firstStep,
+			draftReady: false // no autosave until saved draft restored (v1.20.208)
 		};
 
 		var $ = function (sel) { return root.querySelector(sel); };
@@ -345,6 +346,9 @@
 
 		var storageKey = 'esm-onboarding-' + (addMode ? 'add-' + ((config.owner && config.owner.email) || 'owner') : 'register');
 		var saveTimer = null, serverTimer = null;
+		// Read chat history early so initChat can restore it
+		// immediately, before the options fetch returns.
+		try { var earlyDraft = readSavedDraft(); if (earlyDraft && earlyDraft.chat) { state.chatDraft = earlyDraft.chat; } } catch (e) {}
 		// Onboarding draft autosave (v1.20.207): every input + the
 		// current chat step/answers are saved to localStorage and,
 		// when signed in, to user meta on the server -- refresh or
@@ -368,6 +372,10 @@
 			};
 		}
 		function saveState() {
+			// v1.20.208: init goToStep() queueSave fired 250ms after
+			// load, before options/restore returned, overwriting the
+			// saved draft with an empty one -- refresh restarted.
+			if (!state.draftReady) { return; }
 			try {
 				var payload = draftPayload();
 				localStorage.setItem(storageKey, JSON.stringify(payload));
@@ -971,8 +979,11 @@
 				renderPlans();
 				goToStep(state.step);
 				if (state.restoreChat) { state.restoreChat(); }
+				state.draftReady = true;
 				queueSave();
 			}).catch(function () {
+				try { restoreState(); if (state.restoreChat) { state.restoreChat(); } } catch (e) {}
+				state.draftReady = true;
 				showAlert('We could not load the signup options. Please refresh the page and try again.');
 			});
 		}
@@ -1942,13 +1953,14 @@
 				var customType = customTypeEl ? customTypeEl.value.trim() : '';
 				ansBox.querySelector('.esm-chat-ans-text').textContent = isType ? ('I want to build a ' + (customType || ans || 'store') + ' website.') : (ans || 'Skip');
 				turn.classList.add('is-answered');
-				queueSave();
 				if (panel._chatIndex < list.length - 1) {
 					panel._chatIndex++;
 					showPanel(panel);
+					queueSave();
 					return true;
 				}
 				showPanel(panel);
+				queueSave();
 				return false; // last turn: original step validation runs
 			}
 			root.addEventListener('click', function (e) {
@@ -2050,6 +2062,7 @@
 				steps.forEach(function (panel) { if (panel.querySelector('.esm-chat-turn.is-answered')) { has = true; } });
 				startOver.hidden = !has;
 			}, 800);
+			if (state.chatDraft) { state.restoreChat(); }
 			steps.forEach(showPanel);
 
 			function setupTypeChat(turn, select) {
