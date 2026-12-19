@@ -35,6 +35,7 @@ use EcommerceSaasManager\Modules\EmailTemplates\EmailTemplatesAdminPage;
 use EcommerceSaasManager\Modules\Logs\LogsAdminPage;
 use EcommerceSaasManager\Modules\Security\MathChallenge;
 use EcommerceSaasManager\Modules\Security\RegisterGuard;
+use EcommerceSaasManager\Modules\Security\ProductCompliance;
 use EcommerceSaasManager\Modules\Cloud\CloudStorage;
 use EcommerceSaasManager\Modules\Integrations\AiIntegrations;
 use EcommerceSaasManager\Modules\Support\HelpRequests;
@@ -665,6 +666,11 @@ final class Plugin {
 		// username block on all register pages.
 		$register_guard = new RegisterGuard();
 		$register_guard->register();
+		// Product compliance security flags (v1.20.224): restricted/
+		// regulated detection on publish/import -> auto Draft + flag
+		// + owner email/notice + appeal; Settings > Security Flags.
+		$product_compliance = new ProductCompliance();
+		$product_compliance->register();
 		// Store fonts (v1.20.96): Appearance > Fonts opens a
 		// settings form that applies to the store theme;
 		// Appearance > Editor opens the Home page in the

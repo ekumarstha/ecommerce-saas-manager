@@ -46,7 +46,7 @@ class PlatformAdminPages {
 		$settings_tab = '';
 		if ( 'saas-settings' === $slug ) {
 			$requested = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant', 'quickbooks', 'apps', 'ai-integrations' ), true ) ? $requested : 'general';
+			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant', 'quickbooks', 'apps', 'ai-integrations', 'security-flags' ), true ) ? $requested : 'general';
 			if ( 'payments' === $settings_tab ) {
 				$slug = 'saas-payments-settings';
 			} elseif ( 'email-smtp' === $settings_tab ) {
@@ -65,6 +65,8 @@ class PlatformAdminPages {
 				$slug = 'saas-apps-settings';
 			} elseif ( 'ai-integrations' === $settings_tab ) {
 				$slug = 'saas-ai-integrations';
+			} elseif ( 'security-flags' === $settings_tab ) {
+				$slug = 'saas-security-flags';
 			}
 		}
 
@@ -85,6 +87,7 @@ class PlatformAdminPages {
 				'quickbooks'      => 'QuickBooks',
 				'apps'            => 'Apps',
 				'ai-integrations' => 'AI Integrations',
+				'security-flags'  => 'Security Flags',
 			);
 			echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Settings tabs', 'ecommerce-saas-manager' ) . '">';
 			foreach ( $tabs as $tab_key => $tab_label ) {
@@ -173,6 +176,16 @@ class PlatformAdminPages {
 				do_action( 'esm_settings_ai_integrations_tab' );
 			} else {
 				echo '<p>' . esc_html__( 'AI Integrations settings are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
+			}
+			echo '</div>';
+			return;
+		}
+
+		if ( 'saas-security-flags' === $slug ) {
+			if ( has_action( 'esm_settings_security_flags_tab' ) ) {
+				do_action( 'esm_settings_security_flags_tab' );
+			} else {
+				echo '<p>' . esc_html__( 'Security Flags settings are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
 			}
 			echo '</div>';
 			return;
