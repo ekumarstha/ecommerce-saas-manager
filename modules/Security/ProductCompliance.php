@@ -418,51 +418,113 @@ class ProductCompliance {
 
 
 	/**
-	 * One-time normalize pre-1.20.232 network-admin timestamps.
-	 * Before UTC storage, appeal_rejected/appeal_approved/
-	 * policy_saved audit rows and flags.reviewed_at were written
-	 * with current_time('mysql') in Network Admin (site timezone),
-	 * while store-side rows used the store blog timezone (UTC).
-	 * Display now treats storage as UTC, so old network rows were
-	 * converted twice. Convert only those rows (before the UTC
-	 * storage cutoff) from site timezone to UTC, once.
+	 * Convert a legacy site-timezone wall clock to UTC, but only
+	 * when chronology proves it was never converted: the stored
+	 * value sits before a reference event that must precede it
+	 * (the flag appeal / previous audit row, already in UTC) and
+	 * converting it lands at/after that reference. An already
+	 * converted value is at/after the reference, so re-running
+	 * is a no-op (idempotent, no double conversion).
+	 *
+	 * @param string        $stored    Stored Y-m-d H:i:s.
+	 * @param string        $reference Reference UTC Y-m-d H:i:s.
+	 * @param \DateTimeZone $tz        Legacy site timezone.
+	 * @return string|null Converted UTC value, or null to leave as-is.
+	 */
+	public static function legacy_time_correction( $stored, $reference, $tz ) {
+		$stored    = (string) $stored;
+		$reference = (string) $reference;
+		if ( '' === $stored || '' === $reference || $stored >= $reference ) {
+			return null;
+		}
+		$dt = \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', $stored, $tz );
+		if ( ! $dt ) {
+			return null;
+		}
+		$converted = $dt->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+		// Allow small clock skew against the reference event.
+		return $converted >= gmdate( 'Y-m-d H:i:s', strtotime( $reference . ' UTC' ) - 300 ) ? $converted : null;
+	}
+
+	/**
+	 * Normalize pre-1.20.232 network-admin timestamps to UTC.
+	 *
+	 * v1 (1.20.234) ran on ANY blog's admin_init and used that
+	 * blog's wp_timezone(): on a UTC store blog the conversion
+	 * was an identity no-op, yet the done-marker was still set,
+	 * so the historical appeal_rejected row stayed in site time
+	 * (displayed Dec 18 4:32pm beside Dec 19 12:31am rows). v2
+	 * therefore runs only in Network Admin / on Security Flags
+	 * tab load, resolves the timezone from the main site, and
+	 * uses chronology (legacy_time_correction) so it fixes the
+	 * unconverted row without double-converting correct rows.
+	 * The marker is set only after the tables were read OK.
 	 */
 	public static function maybe_migrate_legacy_times() {
-		if ( get_site_option( 'esm_security_times_utc_v1' ) ) {
+		if ( get_site_option( 'esm_security_times_utc_v2' ) ) {
+			return;
+		}
+		if ( ! is_network_admin() && ! current_user_can( 'manage_network' ) ) {
 			return;
 		}
 		global $wpdb;
 		self::ensure_tables();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', self::table( self::AUDIT_TABLE ) ) ) !== self::table( self::AUDIT_TABLE ) ) {
-			update_site_option( 'esm_security_times_utc_v1', gmdate( 'Y-m-d H:i:s' ) );
-			return;
-		}
-		$cutoff = '2026-12-19 08:35:00';
-		$tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new \DateTimeZone( 'America/Los_Angeles' );
-		$convert = static function ( $local ) use ( $tz ) {
-			$dt = \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', (string) $local, $tz );
-			return $dt ? $dt->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ) : $local;
-		};
 		$audit = self::table( self::AUDIT_TABLE );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, created_at FROM {$audit} WHERE action IN ('appeal_rejected','appeal_approved','policy_saved') AND created_at < %s", $cutoff ) );
-		foreach ( (array) $rows as $row ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
-			$wpdb->update( $audit, array( 'created_at' => $convert( $row->created_at ) ), array( 'id' => (int) $row->id ) );
-		}
 		$flags = self::table( self::FLAGS_TABLE );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, reviewed_at, updated_at FROM {$flags} WHERE reviewed_at IS NOT NULL AND reviewed_at < %s", $cutoff ) );
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $audit ) ) !== $audit
+			|| $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $flags ) ) !== $flags ) {
+			return; // No marker: retry once tables exist.
+		}
+		// Legacy rows were written in the main (Network Admin)
+		// site timezone, never the current store blog's.
+		$switched = false;
+		if ( function_exists( 'switch_to_blog' ) && get_current_blog_id() !== 1 ) {
+			switch_to_blog( 1 );
+			$switched = true;
+		}
+		$tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new \DateTimeZone( 'America/Los_Angeles' );
+		if ( $switched ) {
+			restore_current_blog();
+		}
+		if ( 'UTC' === $tz->getName() ) {
+			$tz = new \DateTimeZone( 'America/Los_Angeles' );
+		}
+		$cutoff = '2026-12-19 08:35:00';
+		// Audit rows: reference = flag appeal time, else the
+		// previous audit row (insertion order is chronological).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT a.id, a.created_at, f.appeal_at, (SELECT p.created_at FROM {$audit} p WHERE p.id < a.id ORDER BY p.id DESC LIMIT 1) AS prev_at FROM {$audit} a LEFT JOIN {$flags} f ON f.id = a.flag_id WHERE a.action IN ('appeal_rejected','appeal_approved','policy_saved') AND a.created_at < %s", $cutoff ) );
+		if ( $wpdb->last_error ) {
+			return;
+		}
 		foreach ( (array) $rows as $row ) {
-			$data = array( 'reviewed_at' => $convert( $row->reviewed_at ) );
+			$reference = ! empty( $row->appeal_at ) ? $row->appeal_at : $row->prev_at;
+			$converted = self::legacy_time_correction( $row->created_at, $reference, $tz );
+			if ( null !== $converted ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
+				$wpdb->update( $audit, array( 'created_at' => $converted ), array( 'id' => (int) $row->id ) );
+			}
+		}
+		// Flags reviewed_at: must be at/after the appeal.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, appeal_at, reviewed_at, updated_at FROM {$flags} WHERE reviewed_at IS NOT NULL AND appeal_at IS NOT NULL AND reviewed_at < %s", $cutoff ) );
+		if ( $wpdb->last_error ) {
+			return;
+		}
+		foreach ( (array) $rows as $row ) {
+			$converted = self::legacy_time_correction( $row->reviewed_at, $row->appeal_at, $tz );
+			if ( null === $converted ) {
+				continue;
+			}
+			$data = array( 'reviewed_at' => $converted );
 			if ( $row->updated_at === $row->reviewed_at ) {
-				$data['updated_at'] = $data['reviewed_at'];
+				$data['updated_at'] = $converted;
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one-time migration.
 			$wpdb->update( $flags, $data, array( 'id' => (int) $row->id ) );
 		}
-		update_site_option( 'esm_security_times_utc_v1', gmdate( 'Y-m-d H:i:s' ) );
+		update_site_option( 'esm_security_times_utc_v2', gmdate( 'Y-m-d H:i:s' ) );
 	}
 
 	/* ---------------------------------------------------------------
@@ -741,6 +803,7 @@ class ProductCompliance {
 			echo '<p>' . esc_html__( 'You do not have permission to manage security flags.', 'ecommerce-saas-manager' ) . '</p>';
 			return;
 		}
+		self::maybe_migrate_legacy_times();
 		$policy = self::policy();
 		$labels = self::default_rules();
 		?>
