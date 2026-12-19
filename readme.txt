@@ -4,7 +4,7 @@ Tags: multisite, woocommerce, saas, subscriptions, ecommerce
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.20.192
+Stable tag: 1.20.193
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,10 @@ Plans, Subscriptions, Payments (including Stripe settings),
 Invoices are managed in Network Admin > System Manager.
 
 == Changelog ==
+
+= 1.20.193 =
+* Assigned header design now reaches the store: provisioning injects is-style-header-XX (manifest header_style, else the assignment map) into the header group class when the template package header part is copied into the DB part (block comment + serialized div, stale is-style-header-* replaced, other classes/content preserved, idempotent; an existing DB part on a resumed job is aligned the same way). Demo refresh aligns the demo's DB header part class too, so existing demos show their assigned header instead of the default. No DB header part = left alone (the theme part carries the class).
+* Editor Global tab Header group gains a Header style dropdown (Template default + Header design 01-50) with live canvas preview; saving in "Choose my own" mode writes the Storefront option saas_storefront_header_style (Template default clears it), the same option Storefront Settings > General uses, and the tab opens on the currently rendered design.
 
 = 1.20.192 =
 * Bundled templates synced to saas-templates 1.8.3: 45 hero styles, 50 header styles and 15 product-grid styles assigned so every template carries a unique hero/header/product combination (on top of its FAQ/contact pair). Demo refresh aligns hero-banner/image-slider and all product-grid block styles; the assigned header style is recorded per site (saas_template_header_style) on demo refresh and provisioning.

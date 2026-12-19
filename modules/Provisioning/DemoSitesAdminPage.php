@@ -295,6 +295,144 @@ class DemoSitesAdminPage {
 	}
 
 	/**
+	 * Assigned header design slug for a template (pure): the
+	 * manifest header_style when valid (header-01..50), else the
+	 * assignment map, else '' (no assigned design).
+	 *
+	 * @param mixed  $manifest Template manifest array, if any.
+	 * @param string $template_slug Template slug.
+	 * @return string
+	 */
+	public static function header_style_for( $manifest, $template_slug ) {
+		$style = is_array( $manifest ) && isset( $manifest['header_style'] ) && is_scalar( $manifest['header_style'] )
+			? strtolower( trim( (string) $manifest['header_style'] ) ) : '';
+		if ( preg_match( '/^header-(0[1-9]|[1-4][0-9]|50)$/', $style ) ) {
+			return $style;
+		}
+		$assigned = self::hero_header_product_styles_for( $template_slug );
+		return null !== $assigned ? $assigned['header_style'] : '';
+	}
+
+	/**
+	 * Header template-part markup carrying the assigned header
+	 * design class (pure, idempotent). Storefront header designs
+	 * key off is-style-header-XX on the header group
+	 * (.saas-site-header) in parts/header.html; child themes carry
+	 * the assigned class, but provisioning copies the template
+	 * package header part into a DB part, so the class is injected
+	 * here on copy/refresh or the store renders the default header.
+	 *
+	 * Both the block comment className and the serialized wrapper
+	 * div class are aligned; any existing is-style-header-* token
+	 * is replaced, every other class and all content is preserved.
+	 * When no group carries saas-site-header yet (generated
+	 * fallback header), the first group gains both classes. Empty
+	 * markup, markup without a group, and an invalid style slug
+	 * are returned unchanged (safe fallback: the theme part, when
+	 * no DB part exists, already carries its assigned class).
+	 *
+	 * @param string $content Header part block markup.
+	 * @param string $header_style Assigned slug (header-01..50).
+	 * @return string
+	 */
+	public static function with_header_style_class( $content, $header_style ) {
+		$content      = (string) $content;
+		$header_style = strtolower( trim( (string) $header_style ) );
+		if ( '' === $content || ! preg_match( '/^header-(0[1-9]|[1-4][0-9]|50)$/', $header_style ) ) {
+			return $content;
+		}
+		$style_class      = 'is-style-' . $header_style;
+		$has_header_group = (bool) preg_match(
+			'/<!-- wp:group \{[^>]*?"className"\s*:\s*"[^"]*\bsaas-site-header\b/',
+			$content
+		);
+		$done             = false;
+		$aligned          = preg_replace_callback(
+			'/<!-- wp:group( \{.*?\})? -->([ \t\r\n]*<div class="([^"]*)")?/s',
+			static function ( $m ) use ( &$done, $has_header_group, $style_class ) {
+				if ( $done ) {
+					return $m[0];
+				}
+				$attrs      = isset( $m[1] ) ? trim( $m[1] ) : '';
+				$class_name = '';
+				if ( preg_match( '/"className"\s*:\s*"([^"]*)"/', $attrs, $cm ) ) {
+					$class_name = $cm[1];
+				}
+				$tokens    = array_filter( preg_split( '/\s+/', trim( $class_name ) ) );
+				$is_header = in_array( 'saas-site-header', $tokens, true );
+				if ( $has_header_group && ! $is_header ) {
+					return $m[0];
+				}
+				$done      = true;
+				$new_class = self::header_class_tokens( $class_name, $style_class );
+				if ( preg_match( '/"className"\s*:\s*"[^"]*"/', $attrs ) ) {
+					$attrs = (string) preg_replace(
+						'/"className"\s*:\s*"[^"]*"/',
+						'"className":"' . $new_class . '"',
+						$attrs,
+						1
+					);
+				} elseif ( '' !== $attrs ) {
+					$attrs = '{"className":"' . $new_class . '",' . substr( $attrs, 1 );
+				} else {
+					$attrs = '{"className":"' . $new_class . '"}';
+				}
+				$out = '<!-- wp:group ' . $attrs . ' -->';
+				if ( isset( $m[2] ) && '' !== $m[2] ) {
+					$div_class = self::header_class_tokens( isset( $m[3] ) ? $m[3] : '', $style_class );
+					$out      .= (string) preg_replace(
+						'/<div class="[^"]*"/',
+						'<div class="' . $div_class . '"',
+						$m[2],
+						1
+					);
+				}
+				return $out;
+			},
+			$content
+		);
+		return null === $aligned ? $content : $aligned;
+	}
+
+	/**
+	 * Class list with saas-site-header + the assigned
+	 * is-style-header-XX ensured and any stale is-style-header-*
+	 * removed, preserving every other token and its order (pure).
+	 * An already-correct list is returned byte-identical.
+	 *
+	 * @param string $classes Space-separated class list.
+	 * @param string $style_class Full is-style-header-XX class.
+	 * @return string
+	 */
+	private static function header_class_tokens( $classes, $style_class ) {
+		$tokens = array_values( array_filter( preg_split( '/\s+/', trim( (string) $classes ) ) ) );
+		$stale  = array_filter(
+			$tokens,
+			static function ( $token ) use ( $style_class ) {
+				return 0 === strpos( $token, 'is-style-header-' ) && $token !== $style_class;
+			}
+		);
+		if ( ! $stale
+			&& in_array( 'saas-site-header', $tokens, true )
+			&& in_array( $style_class, $tokens, true ) ) {
+			return (string) $classes;
+		}
+		$tokens = array_values(
+			array_filter(
+				$tokens,
+				static function ( $token ) {
+					return 0 !== strpos( $token, 'is-style-header-' );
+				}
+			)
+		);
+		if ( ! in_array( 'saas-site-header', $tokens, true ) ) {
+			$tokens[] = 'saas-site-header';
+		}
+		$tokens[] = $style_class;
+		return implode( ' ', $tokens );
+	}
+
+	/**
 	 * Ensure a demo homepage carries the template's FAQ and contact
 	 * form sections with their assigned Gutenberg block-style
 	 * variants (is-style-faq-* / is-style-contact-*). The assigned
@@ -316,8 +454,9 @@ class DemoSitesAdminPage {
 	 * product-grid style on every product-grid block (existing
 	 * blocks only; hero/product sections are never inserted).
 	 * Header style lives in the header template part, not the
-	 * homepage, so it is recorded as an option instead
-	 * (refresh_info / provisioning).
+	 * homepage: refresh_info aligns the DB header part class via
+	 * with_header_style_class() (provisioning injects it on copy)
+	 * and records the assigned slug as an option.
 	 *
 	 * @param string $content Homepage post content.
 	 * @param string $pattern Bundled patterns/homepage.html markup.
@@ -855,8 +994,9 @@ class DemoSitesAdminPage {
 			update_option( 'saas_demo_template', $definition['template_slug'] );
 			update_option( 'saas_storefront_template_id', $definition['template_slug'] );
 			// Assigned header design (header-01..50): recorded for
-			// the storefront; the header part itself is provisioned
-			// from the bundled template.
+			// the storefront and aligned on the DB header part
+			// below (refresh_header_part_style), since the copied
+			// package part carries no is-style-header-* class.
 			if ( ! empty( $definition['header_style'] ) ) {
 				update_option( 'saas_template_header_style', $definition['header_style'] );
 			}
@@ -896,6 +1036,7 @@ class DemoSitesAdminPage {
 			update_option( 'woocommerce_store_postcode', $answers['business_postcode'] );
 			update_option( 'woocommerce_default_country', 'US:CA' );
 			$this->refresh_footer_copyright( $definition );
+			$this->refresh_header_part_style( $definition );
 			$this->refresh_homepage_styles( $definition );
 			$this->refresh_homepage_products();
 		} finally {
@@ -938,6 +1079,48 @@ class DemoSitesAdminPage {
 		);
 		if ( null === $updated || $updated === $content ) {
 			$updated = $content . "\n<!-- wp:paragraph -->\n<p class=\"has-text-align-center has-small-font-size\">" . $linked . "</p>\n<!-- /wp:paragraph -->\n";
+		}
+		wp_update_post(
+			array(
+				'ID'           => (int) $part->ID,
+				'post_content' => wp_slash( $updated ),
+			)
+		);
+	}
+
+	/**
+	 * Align the demo's DB header template part with its assigned
+	 * header design class (is-style-header-XX on the
+	 * .saas-site-header group). Existing demos were provisioned
+	 * from the package header part without the class, so without
+	 * this they render the default header instead of their
+	 * assigned design. Only the class tokens change; all other
+	 * part content is preserved, and a demo with no DB header
+	 * part is left alone (the theme part carries the class).
+	 * Demo site context.
+	 *
+	 * @param array $definition Demo definition.
+	 */
+	private function refresh_header_part_style( $definition ) {
+		if ( empty( $definition['header_style'] ) ) {
+			return;
+		}
+		$parts = get_posts(
+			array(
+				'post_type'      => 'wp_template_part',
+				'post_status'    => 'publish',
+				'name'           => 'header',
+				'posts_per_page' => 1,
+			)
+		);
+		if ( ! $parts ) {
+			return;
+		}
+		$part    = $parts[0];
+		$content = (string) $part->post_content;
+		$updated = self::with_header_style_class( $content, $definition['header_style'] );
+		if ( $updated === $content ) {
+			return;
 		}
 		wp_update_post(
 			array(

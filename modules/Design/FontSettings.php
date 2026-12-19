@@ -157,6 +157,12 @@ final class FontSettings {
 			'content_width'  => 1200,
 			'corner_radius'  => 12,
 			'button_style'   => 'rounded',
+			// Header design (header-01..50); '' = the template's
+			// assigned design. Mirrors the Storefront option
+			// saas_storefront_header_style (render_block swap):
+			// global_settings() reads it, the Global tab save
+			// writes it, so both dropdowns stay in sync.
+			'header_style'   => '',
 			'sticky_header'  => false,
 			'header_shadow'  => false,
 			'link_underline' => false,
@@ -232,6 +238,18 @@ final class FontSettings {
 	}
 
 	/**
+	 * Sanitize a header design slug: header-01..50, else ''
+	 * (the template's assigned design).
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_header_style( $value ) {
+		$value = is_scalar( $value ) ? strtolower( trim( (string) $value ) ) : '';
+		return preg_match( '/^header-(0[1-9]|[1-4][0-9]|50)$/', $value ) ? $value : '';
+	}
+
+	/**
 	 * Sanitize global design settings against the defaults.
 	 *
 	 * @param mixed $raw Raw input.
@@ -263,6 +281,9 @@ final class FontSettings {
 		}
 		if ( isset( $raw['button_style'] ) && in_array( $raw['button_style'], array( 'rounded', 'pill', 'square' ), true ) ) {
 			$out['button_style'] = (string) $raw['button_style'];
+		}
+		if ( array_key_exists( 'header_style', $raw ) ) {
+			$out['header_style'] = self::sanitize_header_style( $raw['header_style'] );
 		}
 		if ( array_key_exists( 'custom_css', $raw ) ) {
 			$out['custom_css'] = self::sanitize_custom_css( $raw['custom_css'] );
@@ -299,17 +320,25 @@ final class FontSettings {
 	public static function global_settings() {
 		$saved = get_option( self::GLOBAL_OPTION, false );
 		if ( is_array( $saved ) ) {
-			return self::sanitize_global( $saved );
+			$settings = self::sanitize_global( $saved );
+		} else {
+			$settings = self::global_defaults();
+			$fonts    = self::settings();
+			$settings['enabled'] = 'theme' !== $fonts['heading'] || 'theme' !== $fonts['body']
+				|| 16 !== (int) $fonts['size'] || 700 !== (int) $fonts['weight'];
+			$settings['mode']    = $settings['enabled'] ? 'custom' : 'default';
+			// Colors/layout have never been saved, so they must not
+			// switch on just because fonts already exist.
+			$settings['colors_enabled'] = false;
+			$settings['layout_enabled'] = false;
 		}
-		$settings = self::global_defaults();
-		$fonts    = self::settings();
-		$settings['enabled'] = 'theme' !== $fonts['heading'] || 'theme' !== $fonts['body']
-			|| 16 !== (int) $fonts['size'] || 700 !== (int) $fonts['weight'];
-		$settings['mode']    = $settings['enabled'] ? 'custom' : 'default';
-		// Colors/layout have never been saved, so they must not
-		// switch on just because fonts already exist.
-		$settings['colors_enabled'] = false;
-		$settings['layout_enabled'] = false;
+		// The Storefront header-style option is the source of
+		// truth (its Settings > General dropdown writes the same
+		// option), so the Global tab always opens on the design
+		// the store actually renders.
+		$settings['header_style'] = self::sanitize_header_style(
+			get_option( 'saas_storefront_header_style', '' )
+		);
 		return $settings;
 	}
 
@@ -921,6 +950,11 @@ final class FontSettings {
 				array(
 					'settings' => self::global_settings(),
 					'fonts'    => self::settings(),
+					// Assigned design, for previewing the
+					// "Template default" header-style choice.
+					'templateHeaderStyle' => self::sanitize_header_style(
+						get_option( 'saas_template_header_style', '' )
+					),
 					'catalog'  => $catalog,
 					'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
 					'nonce'    => wp_create_nonce( 'esm_global_settings' ),
@@ -970,6 +1004,19 @@ final class FontSettings {
 		$fonts  = self::sanitize( isset( $raw['fonts'] ) && is_array( $raw['fonts'] ) ? $raw['fonts'] : array() );
 		update_option( self::GLOBAL_OPTION, $global );
 		update_option( self::OPTION, $fonts );
+		// Header design: write the Storefront option its
+		// Settings > General dropdown uses (render_block swap).
+		// Only on a custom-mode save that carried the key, so a
+		// default-mode save (or an older script) never clears a
+		// design chosen in Storefront settings; '' removes the
+		// override and the template's assigned design shows.
+		if ( 'custom' === $global['mode'] && array_key_exists( 'header_style', $raw ) ) {
+			if ( '' !== $global['header_style'] ) {
+				update_option( 'saas_storefront_header_style', $global['header_style'] );
+			} else {
+				delete_option( 'saas_storefront_header_style' );
+			}
+		}
 		wp_send_json_success(
 			array(
 				'settings' => $global,

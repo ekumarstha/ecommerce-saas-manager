@@ -931,6 +931,11 @@ trait ContentSetupTrait {
 		$manifest = isset( $ctx['manifest'] ) && is_array( $ctx['manifest'] ) ? $ctx['manifest'] : array();
 		$business = $this->business_values( $ctx );
 		$parts    = array();
+		// Assigned header design (manifest, else assignment map):
+		// injected into the copied header part below, since the
+		// package part carries no is-style-header-* class and the
+		// DB part would otherwise render the default header.
+		$header_style = DemoSitesAdminPage::header_style_for( $manifest, $ctx['store']->template_slug );
 
 		foreach ( array( 'header', 'footer' ) as $slug ) {
 			$relative = isset( $manifest[ $slug ] ) ? $manifest[ $slug ] : 'parts/' . $slug . '.html';
@@ -941,6 +946,9 @@ trait ContentSetupTrait {
 					: "<!-- wp:group {\"align\":\"full\",\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group alignfull\"><!-- wp:site-title /-->\n\n<!-- wp:saas/contact-info /-->\n\n<!-- wp:paragraph -->\n<p><a href=\"/shipping-policy/\">Shipping Policy</a> · <a href=\"/return-policy/\">Return Policy</a> · <a href=\"/refund-policy/\">Refund Policy</a> · <a href=\"/terms-and-conditions/\">Terms and Conditions</a> · <a href=\"/privacy-policy/\">Privacy Policy</a></p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>© Your Business Name. All rights reserved.</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n";
 			}
 			$content = TemplatePackage::substitute( $content, $business );
+			if ( 'header' === $slug && '' !== $header_style ) {
+				$content = DemoSitesAdminPage::with_header_style_class( $content, $header_style );
+			}
 
 			// Point the header navigation block at the generated menu
 			// (resolve by slug on resumed jobs too).
@@ -974,6 +982,26 @@ trait ContentSetupTrait {
 			$part_id = $this->ensure_template_part( $ctx, $slug, ucfirst( $slug ), $content );
 			if ( $part_id ) {
 				$parts[ $slug ] = $part_id;
+				if ( 'header' === $slug && '' !== $header_style ) {
+					// Resumed/re-run provisioning: an existing DB
+					// header part keeps its content, only its
+					// header design class is aligned (idempotent).
+					$existing_part = get_post( $part_id );
+					if ( $existing_part ) {
+						$aligned = DemoSitesAdminPage::with_header_style_class(
+							(string) $existing_part->post_content,
+							$header_style
+						);
+						if ( $aligned !== (string) $existing_part->post_content ) {
+							wp_update_post(
+								array(
+									'ID'           => (int) $part_id,
+									'post_content' => wp_slash( $aligned ),
+								)
+							);
+						}
+					}
+				}
 			}
 		}
 

@@ -328,4 +328,33 @@ class FontSettingsTest extends TestCase {
 		$this->assertStringContainsString( 'maybe_enqueue_global_settings', $php );
 		$this->assertStringContainsString( 'ajax_save_global_settings', $php );
 	}
+
+	public function test_global_header_style_dropdown_sanitizes() {
+		// Header design slug: header-01..50 only, '' = template
+		// default; anything else sanitizes to ''.
+		$this->assertSame( 'header-01', FontSettings::sanitize_header_style( 'header-01' ) );
+		$this->assertSame( 'header-50', FontSettings::sanitize_header_style( ' Header-50 ' ) );
+		foreach ( array( '', 'header-00', 'header-51', 'header-1', 'bogus', null, array() ) as $bad ) {
+			$this->assertSame( '', FontSettings::sanitize_header_style( $bad ) );
+		}
+		$this->assertSame( '', FontSettings::global_defaults()['header_style'] );
+		$this->assertSame(
+			'header-22',
+			FontSettings::sanitize_global( array( 'header_style' => 'header-22' ) )['header_style']
+		);
+		$this->assertSame(
+			'',
+			FontSettings::sanitize_global( array( 'header_style' => 'evil' ) )['header_style']
+		);
+		// JS regression guard: Header group dropdown with the
+		// template-default choice + canvas class-swap preview,
+		// PHP writes the Storefront option on custom-mode save.
+		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/global-settings-editor.js' );
+		$this->assertStringContainsString( "label: 'Header style'", $js );
+		$this->assertStringContainsString( "'Template default'", $js );
+		$this->assertStringContainsString( 'applyHeaderStylePreview', $js );
+		$php = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Design/FontSettings.php' );
+		$this->assertStringContainsString( "update_option( 'saas_storefront_header_style'", $php );
+		$this->assertStringContainsString( "delete_option( 'saas_storefront_header_style' )", $php );
+	}
 }

@@ -1249,12 +1249,10 @@ trait StoreSetupTrait {
 		update_option( 'saas_storefront_template_id', $template_slug );
 		// Assigned header design (header-01..50): manifest value,
 		// falling back to the assignment map, recorded for the
-		// storefront alongside the template identity.
-		$header_style = isset( $manifest['header_style'] ) ? sanitize_key( (string) $manifest['header_style'] ) : '';
-		if ( ! preg_match( '/^header-\d{2}$/', $header_style ) ) {
-			$assigned     = DemoSitesAdminPage::hero_header_product_styles_for( $template_slug );
-			$header_style = null !== $assigned ? $assigned['header_style'] : '';
-		}
+		// storefront alongside the template identity. The class
+		// itself is injected into the DB header part when it is
+		// copied (step_generate_template_parts).
+		$header_style = DemoSitesAdminPage::header_style_for( $manifest, $template_slug );
 		if ( '' !== $header_style ) {
 			update_option( 'saas_template_header_style', $header_style );
 		}

@@ -61,6 +61,7 @@
 		content_width: 1200,
 		corner_radius: 12,
 		button_style: 'rounded',
+		header_style: '',
 		sticky_header: false,
 		header_shadow: false,
 		link_underline: false,
@@ -343,6 +344,34 @@
 			: '';
 	}
 
+	// Header design preview: swap the is-style-header-* class on
+	// the rendered header group in the canvas (the saved design
+	// applies through the Storefront render swap; '' previews
+	// the template's assigned design). Preview only — block
+	// attributes are never touched.
+	function applyHeaderStylePreview( s, docs ) {
+		var chosen = /^header-(0[1-9]|[1-4][0-9]|50)$/.test( s.header_style || '' )
+			? s.header_style : '';
+		var effective = chosen || data.templateHeaderStyle || '';
+		docs.forEach( function ( doc ) {
+			if ( ! doc || ! doc.querySelectorAll ) {
+				return;
+			}
+			doc.querySelectorAll( '.saas-site-header' ).forEach( function ( node ) {
+				if ( undefined === node.dataset.esmHeaderClassOrig ) {
+					node.dataset.esmHeaderClassOrig = node.className;
+				}
+				var tokens = node.dataset.esmHeaderClassOrig.split( /\s+/ ).filter( function ( token ) {
+					return token && 0 !== token.indexOf( 'is-style-header-' );
+				} );
+				if ( effective ) {
+					tokens.push( 'is-style-' + effective );
+				}
+				node.className = tokens.join( ' ' );
+			} );
+		} );
+	}
+
 	function applyPreview( s, fonts ) {
 		var css = previewCss( s, fonts );
 		var url = googleFontsUrl( s, fonts );
@@ -381,6 +410,7 @@
 				link.remove();
 			}
 		} );
+		applyHeaderStylePreview( s, docs );
 	}
 
 	function GlobalPanel() {
@@ -534,9 +564,24 @@
 		// behavior under Header, button shape under Buttons.
 		function groupExtras( title ) {
 			if ( 'Header' === title ) {
+				var headerOptions = [ { value: '', label: 'Template default' } ];
+				for ( var n = 1; n <= 50; n++ ) {
+					var slug = 'header-' + ( n < 10 ? '0' : '' ) + n;
+					headerOptions.push( { value: slug, label: 'Header design ' + slug.slice( 7 ) } );
+				}
 				return h(
 					Fragment,
 					null,
+					h( SelectControl, {
+						label: 'Header style',
+						value: s.header_style || '',
+						options: headerOptions,
+						disabled: ! s.enabled,
+						help: 'Pick one of the 50 header designs, or keep your template\u2019s assigned design. Previews here; Save applies it site-wide.',
+						onChange: function ( value ) {
+							setSetting( 'header_style', value );
+						}
+					} ),
 					toggle( 'sticky_header', 'Sticky header', 'Keep the header visible while scrolling.' ),
 					toggle( 'header_shadow', 'Header shadow' )
 				);

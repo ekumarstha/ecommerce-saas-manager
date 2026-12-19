@@ -344,6 +344,74 @@ class DemoSitesTest extends TestCase {
 		$this->assertSame( $out, DemoSitesAdminPage::ensure_homepage_sections( $out, $pattern, 'general-classic' ) );
 	}
 
+	public function test_with_header_style_class_injects_and_replaces() {
+		// Package header part as copied into a DB part: header
+		// group without any is-style-header-* class.
+		$part = "<!-- wp:saas/announcement-bar {\"text\":\"Free shipping\"} /-->\n\n"
+			. "<!-- wp:group {\"align\":\"full\",\"className\":\"saas-site-header owner-keep\",\"layout\":{\"type\":\"constrained\"}} -->\n"
+			. "<div class=\"wp-block-group alignfull saas-site-header owner-keep has-background\"><!-- wp:group {\"className\":\"saas-header-main\"} -->\n"
+			. "<div class=\"wp-block-group saas-header-main\"><!-- wp:site-title /--></div>\n"
+			. "<!-- /wp:group --></div>\n<!-- /wp:group -->\n";
+		$out = DemoSitesAdminPage::with_header_style_class( $part, 'header-22' );
+		// Block comment className and serialized div both carry it.
+		$this->assertSame( 2, substr_count( $out, 'is-style-header-22' ) );
+		$this->assertStringContainsString( '"className":"saas-site-header owner-keep is-style-header-22"', $out );
+		$this->assertStringContainsString( 'class="wp-block-group alignfull saas-site-header owner-keep has-background is-style-header-22"', $out );
+		// Other classes/content preserved; inner group untouched.
+		$this->assertStringContainsString( '"className":"saas-header-main"', $out );
+		$this->assertStringContainsString( 'wp:site-title', $out );
+		// Idempotent, byte-identical.
+		$this->assertSame( $out, DemoSitesAdminPage::with_header_style_class( $out, 'header-22' ) );
+		// A stale assigned class is replaced, not stacked.
+		$swapped = DemoSitesAdminPage::with_header_style_class( $out, 'header-07' );
+		$this->assertSame( 2, substr_count( $swapped, 'is-style-header-07' ) );
+		$this->assertStringNotContainsString( 'is-style-header-22', $swapped );
+		$this->assertSame( $swapped, DemoSitesAdminPage::with_header_style_class( $swapped, 'header-07' ) );
+		// Already-correct markup is returned unchanged.
+		$correct = str_replace( 'saas-site-header owner-keep', 'saas-site-header is-style-header-22 owner-keep', $part );
+		$this->assertSame( $correct, DemoSitesAdminPage::with_header_style_class( $correct, 'header-22' ) );
+	}
+
+	public function test_with_header_style_class_fallbacks_are_safe() {
+		// No header part / no group / invalid style: unchanged.
+		$this->assertSame( '', DemoSitesAdminPage::with_header_style_class( '', 'header-01' ) );
+		$no_group = "<!-- wp:paragraph -->\n<p>Hi</p>\n<!-- /wp:paragraph -->\n";
+		$this->assertSame( $no_group, DemoSitesAdminPage::with_header_style_class( $no_group, 'header-01' ) );
+		$part = "<!-- wp:group {\"className\":\"saas-site-header\"} -->\n<div class=\"wp-block-group saas-site-header\"></div>\n<!-- /wp:group -->\n";
+		foreach ( array( '', 'header-00', 'header-51', 'header-1', 'bogus' ) as $bad ) {
+			$this->assertSame( $part, DemoSitesAdminPage::with_header_style_class( $part, $bad ), $bad );
+		}
+		// Generated fallback header (group without saas-site-header
+		// or className): first group gains both classes.
+		$fallback = "<!-- wp:group {\"align\":\"full\",\"layout\":{\"type\":\"flex\"}} -->\n"
+			. "<div class=\"wp-block-group alignfull\"><!-- wp:site-logo {\"width\":140} /--></div>\n<!-- /wp:group -->\n";
+		$out = DemoSitesAdminPage::with_header_style_class( $fallback, 'header-50' );
+		$this->assertStringContainsString( '"className":"saas-site-header is-style-header-50","align":"full"', $out );
+		$this->assertStringContainsString( 'class="wp-block-group alignfull saas-site-header is-style-header-50"', $out );
+		$this->assertSame( $out, DemoSitesAdminPage::with_header_style_class( $out, 'header-50' ) );
+	}
+
+	public function test_header_style_for_manifest_map_and_bundled_parts() {
+		// Manifest wins when valid; map fills in otherwise.
+		$this->assertSame( 'header-33', DemoSitesAdminPage::header_style_for( array( 'header_style' => 'header-33' ), 'general-modern' ) );
+		$this->assertSame( 'header-01', DemoSitesAdminPage::header_style_for( array( 'header_style' => 'bogus' ), 'general-modern' ) );
+		$this->assertSame( 'header-22', DemoSitesAdminPage::header_style_for( null, 'fashion-modern' ) );
+		$this->assertSame( '', DemoSitesAdminPage::header_style_for( null, 'no-such-template' ) );
+		// Every bundled package header part gains its assigned
+		// class on copy (comment + div), idempotently.
+		$base     = dirname( __DIR__, 2 ) . '/templates/';
+		$registry = json_decode( (string) file_get_contents( $base . 'registry.json' ), true );
+		foreach ( $registry['templates'] as $entry ) {
+			$slug     = $entry['id'];
+			$manifest = json_decode( (string) file_get_contents( $base . $slug . '/manifest.json' ), true );
+			$style    = DemoSitesAdminPage::header_style_for( $manifest, $slug );
+			$part     = (string) file_get_contents( $base . $slug . '/parts/header.html' );
+			$out      = DemoSitesAdminPage::with_header_style_class( $part, $style );
+			$this->assertSame( 2, substr_count( $out, 'is-style-' . $style ), $slug );
+			$this->assertSame( $out, DemoSitesAdminPage::with_header_style_class( $out, $style ), $slug );
+		}
+	}
+
 	public function test_preview_image_prefers_screenshot_then_hero() {
 		if ( ! defined( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR' ) ) {
 			define( 'ECOMMERCE_SAAS_MANAGER_PLUGIN_DIR', dirname( __DIR__, 2 ) . '/' );
