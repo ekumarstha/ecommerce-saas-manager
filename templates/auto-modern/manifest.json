@@ -1,0 +1,59 @@
+{
+  "id": "auto-modern",
+  "name": "Shopeyai Modern Auto Parts",
+  "description": "Shopeyai Modern Auto Parts template for building an online store with Shopeyai.",
+  "version": "1.0.0",
+  "website_type": "auto-parts",
+  "categories": [
+    "auto-parts",
+    "general"
+  ],
+  "theme": "shopeyai-auto-modern",
+  "homepage": "patterns/homepage.html",
+  "shop": "patterns/shop.html",
+  "category": "patterns/category.html",
+  "contact": "patterns/contact.html",
+  "about": "patterns/about.html",
+  "header": "parts/header.html",
+  "footer": "parts/footer.html",
+  "global_styles": "styles/global-styles.json",
+  "sample_products": "data/products.json",
+  "sample_categories": "data/categories.json",
+  "sample_dataset": "general-store",
+  "pages": "data/pages.json",
+  "navigation": "data/navigation.json",
+  "settings": "data/settings.json",
+  "screenshot": "assets/screenshots/screenshot.png",
+  "required_plugins": [
+    "woocommerce",
+    "ecommerce-saas-manager",
+    "saas-ecommerce-blocks"
+  ],
+  "required_blocks": [
+    "saas/account-icon",
+    "saas/announcement-bar",
+    "saas/business-hours",
+    "saas/cart-icon",
+    "saas/category-grid",
+    "saas/contact-form",
+    "saas/contact-info",
+    "saas/copyright",
+    "saas/faq",
+    "saas/footer-links",
+    "saas/hero-banner",
+    "saas/newsletter",
+    "saas/product-grid",
+    "saas/product-search",
+    "saas/promo-banner",
+    "saas/social-links",
+    "saas/testimonials",
+    "saas/trust-badges",
+    "saas/wishlist-icon"
+  ],
+  "supported_api_version": "v1",
+  "status": "active",
+  "plan": {
+    "availability": "free",
+    "premium": false
+  }
+}

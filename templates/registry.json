@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "generated_for": "saas-storefront",
   "templates": [
     {
@@ -209,6 +209,592 @@
       },
       "theme": "myecommercey-sports",
       "description": "Shopeyai Sports Theme (Sports Modern) template for building an online store with Shopeyai."
+    },
+    {
+      "id": "electronics-modern",
+      "name": "Shopeyai Modern Electronics Store",
+      "website_type": "electronics",
+      "categories": [
+        "electronics",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/electronics-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Electronics Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "electronics-classic",
+      "name": "Shopeyai Classic Electronics Store",
+      "website_type": "electronics",
+      "categories": [
+        "electronics",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/electronics-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Electronics Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "electronics-bold",
+      "name": "Shopeyai Bold Electronics Store",
+      "website_type": "electronics",
+      "categories": [
+        "electronics",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/electronics-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Electronics Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "beauty-modern",
+      "name": "Shopeyai Modern Beauty Store",
+      "website_type": "beauty",
+      "categories": [
+        "beauty",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/beauty-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Beauty Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "beauty-classic",
+      "name": "Shopeyai Classic Beauty Store",
+      "website_type": "beauty",
+      "categories": [
+        "beauty",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/beauty-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Beauty Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "beauty-bold",
+      "name": "Shopeyai Bold Beauty Store",
+      "website_type": "beauty",
+      "categories": [
+        "beauty",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/beauty-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Beauty Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "jewelry-modern",
+      "name": "Shopeyai Modern Jewelry Store",
+      "website_type": "jewelry",
+      "categories": [
+        "jewelry",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/jewelry-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Jewelry Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "jewelry-classic",
+      "name": "Shopeyai Classic Jewelry Store",
+      "website_type": "jewelry",
+      "categories": [
+        "jewelry",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/jewelry-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Jewelry Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "jewelry-bold",
+      "name": "Shopeyai Bold Jewelry Store",
+      "website_type": "jewelry",
+      "categories": [
+        "jewelry",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/jewelry-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Jewelry Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "furniture-modern",
+      "name": "Shopeyai Modern Furniture Store",
+      "website_type": "furniture",
+      "categories": [
+        "furniture",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/furniture-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Furniture Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "furniture-classic",
+      "name": "Shopeyai Classic Furniture Store",
+      "website_type": "furniture",
+      "categories": [
+        "furniture",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/furniture-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Furniture Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "furniture-bold",
+      "name": "Shopeyai Bold Furniture Store",
+      "website_type": "furniture",
+      "categories": [
+        "furniture",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/furniture-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Furniture Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "pet-modern",
+      "name": "Shopeyai Modern Pet Supplies",
+      "website_type": "pet-supplies",
+      "categories": [
+        "pet-supplies",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/pet-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Pet Supplies template for building an online store with Shopeyai."
+    },
+    {
+      "id": "pet-classic",
+      "name": "Shopeyai Classic Pet Supplies",
+      "website_type": "pet-supplies",
+      "categories": [
+        "pet-supplies",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/pet-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Pet Supplies template for building an online store with Shopeyai."
+    },
+    {
+      "id": "pet-bold",
+      "name": "Shopeyai Bold Pet Supplies",
+      "website_type": "pet-supplies",
+      "categories": [
+        "pet-supplies",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/pet-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Pet Supplies template for building an online store with Shopeyai."
+    },
+    {
+      "id": "health-modern",
+      "name": "Shopeyai Modern Health & Wellness",
+      "website_type": "health-wellness",
+      "categories": [
+        "health-wellness",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/health-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Health & Wellness template for building an online store with Shopeyai."
+    },
+    {
+      "id": "health-classic",
+      "name": "Shopeyai Classic Health & Wellness",
+      "website_type": "health-wellness",
+      "categories": [
+        "health-wellness",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/health-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Health & Wellness template for building an online store with Shopeyai."
+    },
+    {
+      "id": "health-bold",
+      "name": "Shopeyai Bold Health & Wellness",
+      "website_type": "health-wellness",
+      "categories": [
+        "health-wellness",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/health-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Health & Wellness template for building an online store with Shopeyai."
+    },
+    {
+      "id": "gift-modern",
+      "name": "Shopeyai Modern Gift Store",
+      "website_type": "gift",
+      "categories": [
+        "gift",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/gift-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Gift Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "gift-classic",
+      "name": "Shopeyai Classic Gift Store",
+      "website_type": "gift",
+      "categories": [
+        "gift",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/gift-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Gift Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "gift-bold",
+      "name": "Shopeyai Bold Gift Store",
+      "website_type": "gift",
+      "categories": [
+        "gift",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/gift-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Gift Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "home-modern",
+      "name": "Shopeyai Modern Home & Garden",
+      "website_type": "home-garden",
+      "categories": [
+        "home-garden",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/home-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Home & Garden template for building an online store with Shopeyai."
+    },
+    {
+      "id": "home-classic",
+      "name": "Shopeyai Classic Home & Garden",
+      "website_type": "home-garden",
+      "categories": [
+        "home-garden",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/home-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Home & Garden template for building an online store with Shopeyai."
+    },
+    {
+      "id": "home-bold",
+      "name": "Shopeyai Bold Home & Garden",
+      "website_type": "home-garden",
+      "categories": [
+        "home-garden",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/home-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Home & Garden template for building an online store with Shopeyai."
+    },
+    {
+      "id": "book-modern",
+      "name": "Shopeyai Modern Book Store",
+      "website_type": "book",
+      "categories": [
+        "book",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/book-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Book Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "book-classic",
+      "name": "Shopeyai Classic Book Store",
+      "website_type": "book",
+      "categories": [
+        "book",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/book-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Book Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "book-bold",
+      "name": "Shopeyai Bold Book Store",
+      "website_type": "book",
+      "categories": [
+        "book",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/book-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Book Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "auto-modern",
+      "name": "Shopeyai Modern Auto Parts",
+      "website_type": "auto-parts",
+      "categories": [
+        "auto-parts",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/auto-modern",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Modern Auto Parts template for building an online store with Shopeyai."
+    },
+    {
+      "id": "auto-classic",
+      "name": "Shopeyai Classic Auto Parts",
+      "website_type": "auto-parts",
+      "categories": [
+        "auto-parts",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/auto-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Auto Parts template for building an online store with Shopeyai."
+    },
+    {
+      "id": "auto-bold",
+      "name": "Shopeyai Bold Auto Parts",
+      "website_type": "auto-parts",
+      "categories": [
+        "auto-parts",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/auto-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Auto Parts template for building an online store with Shopeyai."
+    },
+    {
+      "id": "grocery-classic",
+      "name": "Shopeyai Classic Grocery Store",
+      "website_type": "grocery",
+      "categories": [
+        "grocery",
+        "organic",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/grocery-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Grocery Store template for building an online store with Shopeyai."
+    },
+    {
+      "id": "digital-classic",
+      "name": "Shopeyai Classic Digital Products",
+      "website_type": "digital",
+      "categories": [
+        "digital",
+        "ebooks",
+        "courses",
+        "software",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/digital-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Digital Products template for building an online store with Shopeyai."
+    },
+    {
+      "id": "sports-classic",
+      "name": "Shopeyai Classic Sports",
+      "website_type": "sports",
+      "categories": [
+        "sports",
+        "team-sports",
+        "fitness",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/sports-classic",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Shopeyai Classic Sports template for building an online store with Shopeyai."
+    },
+    {
+      "id": "sports-bold",
+      "name": "Shopeyai Bold Sports",
+      "website_type": "sports",
+      "categories": [
+        "sports",
+        "team-sports",
+        "fitness",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/sports-bold",
+      "plan": {
+        "availability": "premium",
+        "premium": true
+      },
+      "description": "Shopeyai Bold Sports template for building an online store with Shopeyai."
     }
   ],
   "datasets": [

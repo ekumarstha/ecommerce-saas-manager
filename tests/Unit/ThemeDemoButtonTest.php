@@ -77,7 +77,7 @@ class ThemeDemoButtonTest extends TestCase {
 
 	public function test_categories_in_filter_order() {
 		$this->assertSame(
-			array( 'general', 'fashion', 'grocery', 'digital', 'sports' ),
+			array( 'general', 'fashion', 'grocery', 'digital', 'sports', 'electronics', 'beauty', 'jewelry', 'furniture', 'pet-supplies', 'health-wellness', 'gift', 'home-garden', 'book', 'auto-parts' ),
 			array_keys( ThemeDemoButton::categories() )
 		);
 	}

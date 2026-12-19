@@ -1,0 +1,29 @@
+{
+  "categories": [
+    {
+      "name": "Dog",
+      "slug": "dog",
+      "image": "https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Cat",
+      "slug": "cat",
+      "image": "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Small Pets",
+      "slug": "small-pets",
+      "image": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Toys",
+      "slug": "toys",
+      "image": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Grooming & Care",
+      "slug": "grooming-care",
+      "image": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=80&auto=format&fit=crop"
+    }
+  ]
+}

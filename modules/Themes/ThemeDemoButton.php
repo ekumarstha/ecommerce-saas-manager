@@ -7,8 +7,8 @@
  * Appearance > Themes) owners/admins can open a template's live
  * demo store in a new tab: a prominent View Template button in
  * the theme details modal (next to Live Preview / Activate) and
- * on each grid card, plus a category filter (All / General /
- * Fashion / Grocery / Digital / Sports) and
+ * on each grid card, plus a category filter (All + the 15
+ * website types, wrapping toolbar) and
  * pagination (8 per page) above the grid.
  *
  * Demo URL source, in order:
@@ -18,7 +18,7 @@
  *  2. The Manager template catalog mapping
  *     (DemoSitesAdminPage::catalog(): theme_slug -> demo_url),
  *     which also covers Sports (sportsmodern.<domain>).
- * Only catalog themes (10 child themes + Sports) get a button;
+ * Only catalog themes (44 child themes + Sports) get a button;
  * the Storefront parent and the main platform theme do not.
  *
  * Update-safe: admin enqueue + JS only, no core edits. The JS
@@ -53,6 +53,16 @@ class ThemeDemoButton {
 			'grocery'    => __( 'Grocery', 'ecommerce-saas-manager' ),
 			'digital'    => __( 'Digital', 'ecommerce-saas-manager' ),
 			'sports'     => __( 'Sports', 'ecommerce-saas-manager' ),
+			'electronics' => __( 'Electronics', 'ecommerce-saas-manager' ),
+			'beauty'     => __( 'Beauty', 'ecommerce-saas-manager' ),
+			'jewelry'    => __( 'Jewelry', 'ecommerce-saas-manager' ),
+			'furniture'  => __( 'Furniture', 'ecommerce-saas-manager' ),
+			'pet-supplies' => __( 'Pet', 'ecommerce-saas-manager' ),
+			'health-wellness' => __( 'Health', 'ecommerce-saas-manager' ),
+			'gift'       => __( 'Gift', 'ecommerce-saas-manager' ),
+			'home-garden' => __( 'Home', 'ecommerce-saas-manager' ),
+			'book'       => __( 'Book', 'ecommerce-saas-manager' ),
+			'auto-parts' => __( 'Auto', 'ecommerce-saas-manager' ),
 		);
 	}
 

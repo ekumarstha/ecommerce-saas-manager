@@ -409,6 +409,16 @@ class WebsiteTypeService {
 			);
 		}
 
+		// Free templates are selectable on every plan, including
+		// plans with a restricted template allowance list (new
+		// templates land here on version bump; premium templates
+		// stay plan-gated).
+		foreach ( WebsiteTypeCatalog::templates() as $definition ) {
+			if ( empty( $definition['is_premium'] ) ) {
+				$this->repository->ensure_template_allowed_for_restricted_plans( $definition['slug'] );
+			}
+		}
+
 		update_site_option( self::SEEDED_OPTION, ECOMMERCE_SAAS_MANAGER_VERSION );
 		return true;
 	}

@@ -1,0 +1,29 @@
+{
+  "categories": [
+    {
+      "name": "Team Uniforms",
+      "slug": "team-uniforms",
+      "image": "https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Training Equipment",
+      "slug": "training-equipment",
+      "image": "https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Sports Apparel",
+      "slug": "sports-apparel",
+      "image": "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Accessories",
+      "slug": "accessories",
+      "image": "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Custom Gear",
+      "slug": "custom-gear",
+      "image": "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80&auto=format&fit=crop"
+    }
+  ]
+}

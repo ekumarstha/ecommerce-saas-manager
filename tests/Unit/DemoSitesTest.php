@@ -46,7 +46,7 @@ class DemoSitesTest extends TestCase {
 			$this->markTestSkipped( 'Plugin dir constant not defined in this harness.' );
 		}
 		$definitions = DemoSitesAdminPage::definitions();
-		$this->assertCount( 11, $definitions );
+		$this->assertCount( 45, $definitions );
 		$subdomains = array_column( $definitions, 'subdomain' );
 		$this->assertSame( $subdomains, array_unique( $subdomains ) );
 		foreach ( $definitions as $definition ) {
@@ -124,7 +124,7 @@ class DemoSitesTest extends TestCase {
 	}
 
 	public function test_block_styles_unique_per_template() {
-		$slugs = array( 'general-modern', 'general-classic', 'general-bold', 'fashion-modern', 'fashion-luxury', 'fashion-minimal', 'grocery-modern', 'grocery-fresh', 'digital-modern', 'digital-creator', 'sports-modern' );
+		$slugs = array( 'general-modern', 'general-classic', 'general-bold', 'fashion-modern', 'fashion-luxury', 'fashion-minimal', 'grocery-modern', 'grocery-fresh', 'digital-modern', 'digital-creator', 'sports-modern', 'electronics-modern', 'electronics-classic', 'electronics-bold', 'beauty-modern', 'beauty-classic', 'beauty-bold', 'jewelry-modern', 'jewelry-classic', 'jewelry-bold', 'furniture-modern', 'furniture-classic', 'furniture-bold', 'pet-modern', 'pet-classic', 'pet-bold', 'health-modern', 'health-classic', 'health-bold', 'gift-modern', 'gift-classic', 'gift-bold', 'home-modern', 'home-classic', 'home-bold', 'book-modern', 'book-classic', 'book-bold', 'auto-modern', 'auto-classic', 'auto-bold', 'grocery-classic', 'digital-classic', 'sports-classic', 'sports-bold' );
 		$combos = array();
 		foreach ( $slugs as $slug ) {
 			$styles   = DemoSitesAdminPage::block_styles_for( $slug );

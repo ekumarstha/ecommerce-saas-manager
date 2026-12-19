@@ -1,0 +1,90 @@
+{
+  "primary": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "Shop",
+      "url": "/shop/"
+    },
+    {
+      "title": "Categories",
+      "url": "/product-categories/"
+    },
+    {
+      "title": "New Arrivals",
+      "url": "/shop/?orderby=date"
+    },
+    {
+      "title": "Best Sellers",
+      "url": "/shop/"
+    },
+    {
+      "title": "Sale",
+      "url": "/shop/",
+      "className": "saas-menu-sale"
+    }
+  ],
+  "footer": [
+    {
+      "title": "About Us",
+      "url": "/about/"
+    },
+    {
+      "title": "Contact Us",
+      "url": "/contact/"
+    },
+    {
+      "title": "FAQ",
+      "url": "/faq/"
+    },
+    {
+      "title": "Shipping Policy",
+      "url": "/shipping-policy/"
+    },
+    {
+      "title": "Return Policy",
+      "url": "/return-policy/"
+    },
+    {
+      "title": "Refund Policy",
+      "url": "/refund-policy/"
+    },
+    {
+      "title": "Terms and Conditions",
+      "url": "/terms-and-conditions/"
+    },
+    {
+      "title": "Privacy Policy",
+      "url": "/privacy-policy/"
+    }
+  ],
+  "mobile": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "Shop",
+      "url": "/shop/"
+    },
+    {
+      "title": "Categories",
+      "url": "/product-categories/"
+    },
+    {
+      "title": "New Arrivals",
+      "url": "/shop/?orderby=date"
+    },
+    {
+      "title": "Best Sellers",
+      "url": "/shop/"
+    },
+    {
+      "title": "Sale",
+      "url": "/shop/",
+      "className": "saas-menu-sale"
+    }
+  ]
+}

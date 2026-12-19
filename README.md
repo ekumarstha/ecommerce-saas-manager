@@ -57,9 +57,9 @@ What v1.5.0 adds:
   the owner site administrator, record plan restrictions, set
   noindex preview state, run health checks, mark preview-ready and
   fire notification hooks.
-- **Bundled templates** (`templates/`) — copies of the eleven
-  template packages (general x3, fashion x3, grocery x2, digital x2,
-  sports; the five restaurant templates were removed 2026-12-18),
+- **Bundled templates** (`templates/`) — copies of the forty-five
+  template packages (3 per website type x 15 types; the five
+  restaurant templates were removed 2026-12-18),
   five sample datasets and `registry.json`, so provisioning needs no
   external fetches. **The `saas-templates` repository is the source
   of truth — re-sync these bundled copies whenever a package changes

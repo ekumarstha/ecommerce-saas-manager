@@ -1,0 +1,29 @@
+{
+  "categories": [
+    {
+      "name": "Skincare",
+      "slug": "skincare",
+      "image": "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Makeup",
+      "slug": "makeup",
+      "image": "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Hair Care",
+      "slug": "hair-care",
+      "image": "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Fragrance",
+      "slug": "fragrance",
+      "image": "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Bath & Body",
+      "slug": "bath-body",
+      "image": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800&q=80&auto=format&fit=crop"
+    }
+  ]
+}

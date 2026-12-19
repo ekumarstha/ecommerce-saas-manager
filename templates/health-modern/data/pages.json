@@ -1,0 +1,134 @@
+{
+  "pages": [
+    {
+      "title": "Home",
+      "slug": "home",
+      "template": "patterns/homepage.html",
+      "status": "publish"
+    },
+    {
+      "title": "Shop",
+      "slug": "shop",
+      "template": "patterns/shop.html",
+      "status": "publish"
+    },
+    {
+      "title": "Product Categories",
+      "slug": "product-categories",
+      "template": "patterns/category.html",
+      "status": "publish"
+    },
+    {
+      "title": "Shopping Cart",
+      "slug": "cart",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Checkout",
+      "slug": "checkout",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Customer Login",
+      "slug": "customer-login",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Customer Registration",
+      "slug": "customer-registration",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Forgot Password",
+      "slug": "forgot-password",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Reset Password",
+      "slug": "reset-password",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "My Account",
+      "slug": "my-account",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "My Orders",
+      "slug": "my-orders",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Wishlist",
+      "slug": "wishlist",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Contact Us",
+      "slug": "contact",
+      "template": "patterns/contact.html",
+      "status": "publish"
+    },
+    {
+      "title": "About Us",
+      "slug": "about",
+      "template": "patterns/about.html",
+      "status": "publish"
+    },
+    {
+      "title": "FAQ",
+      "slug": "faq",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Privacy Policy",
+      "slug": "privacy-policy",
+      "template": null,
+      "status": "draft",
+      "requires_owner_review": true,
+      "note": "Legal policy draft — business owner must review before publishing."
+    },
+    {
+      "title": "Terms and Conditions",
+      "slug": "terms-and-conditions",
+      "template": null,
+      "status": "draft",
+      "requires_owner_review": true,
+      "note": "Legal policy draft — business owner must review before publishing."
+    },
+    {
+      "title": "Shipping Policy",
+      "slug": "shipping-policy",
+      "template": null,
+      "status": "draft",
+      "requires_owner_review": true,
+      "note": "Legal policy draft — business owner must review before publishing."
+    },
+    {
+      "title": "Return Policy",
+      "slug": "return-policy",
+      "template": null,
+      "status": "draft",
+      "requires_owner_review": true,
+      "note": "Legal policy draft — business owner must review before publishing."
+    },
+    {
+      "title": "Refund Policy",
+      "slug": "refund-policy",
+      "template": null,
+      "status": "draft",
+      "requires_owner_review": true,
+      "note": "Legal policy draft — business owner must review before publishing."
+    }
+  ]
+}

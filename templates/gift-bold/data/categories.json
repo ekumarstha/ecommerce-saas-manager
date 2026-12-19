@@ -1,0 +1,29 @@
+{
+  "categories": [
+    {
+      "name": "Birthday",
+      "slug": "birthday",
+      "image": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Anniversary",
+      "slug": "anniversary",
+      "image": "https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Home Gifts",
+      "slug": "home-gifts",
+      "image": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "For Kids",
+      "slug": "for-kids",
+      "image": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800&q=80&auto=format&fit=crop"
+    },
+    {
+      "name": "Gift Cards & Sets",
+      "slug": "gift-cards-sets",
+      "image": "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80&auto=format&fit=crop"
+    }
+  ]
+}

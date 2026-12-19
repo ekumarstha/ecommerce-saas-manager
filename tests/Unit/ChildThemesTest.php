@@ -17,7 +17,7 @@ class ChildThemesTest extends TestCase {
 
 	public function test_every_template_has_child_theme() {
 		$templates = WebsiteTypeCatalog::templates();
-		$this->assertCount( 11, $templates );
+		$this->assertCount( 45, $templates );
 		foreach ( $templates as $definition ) {
 			$theme = WebsiteTypeCatalog::child_theme_slug( $definition['slug'] );
 			$this->assertNotSame( 'saas-storefront', $theme, $definition['slug'] );
@@ -38,7 +38,7 @@ class ChildThemesTest extends TestCase {
 		$this->assertContains( 'myecommercey-sports', $slugs );
 		$this->assertNotContains( 'shopeyai-restaurant-modern', $slugs );
 		$this->assertContains( 'shopeyai-fashion-luxury', $slugs );
-		$this->assertCount( 12, $slugs );
+		$this->assertCount( 46, $slugs );
 		$this->assertSame( $slugs, array_unique( $slugs ) );
 	}
 

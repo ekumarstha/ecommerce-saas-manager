@@ -418,8 +418,27 @@ class WebsiteProvisioningService {
 	public static function default_template_for( $type_slug, $category_slug = '' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- kept for caller compatibility.
 		switch ( strtolower( (string) $type_slug ) ) {
 			case 'fashion':
-			case 'jewelry':
 				return 'fashion-modern';
+			case 'electronics':
+				return 'electronics-modern';
+			case 'beauty':
+				return 'beauty-modern';
+			case 'jewelry':
+				return 'jewelry-modern';
+			case 'furniture':
+				return 'furniture-modern';
+			case 'pet-supplies':
+				return 'pet-modern';
+			case 'health-wellness':
+				return 'health-modern';
+			case 'gift':
+				return 'gift-modern';
+			case 'home-garden':
+				return 'home-modern';
+			case 'book':
+				return 'book-modern';
+			case 'auto-parts':
+				return 'auto-modern';
 			case 'grocery':
 				return 'grocery-modern';
 			case 'sports-fitness':

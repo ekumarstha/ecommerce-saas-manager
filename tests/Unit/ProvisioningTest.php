@@ -175,6 +175,10 @@ class ProvisioningTest extends TestCase {
 		$this->assertSame( 'general-modern', WebsiteProvisioningService::default_template_for( 'service-business' ) );
 		$this->assertSame( 'general-modern', WebsiteProvisioningService::default_template_for( 'wholesale' ) );
 		$this->assertSame( 'fashion-modern', WebsiteProvisioningService::default_template_for( 'fashion' ) );
+		$this->assertSame( 'electronics-modern', WebsiteProvisioningService::default_template_for( 'electronics' ) );
+		$this->assertSame( 'jewelry-modern', WebsiteProvisioningService::default_template_for( 'jewelry' ) );
+		$this->assertSame( 'pet-modern', WebsiteProvisioningService::default_template_for( 'pet-supplies' ) );
+		$this->assertSame( 'auto-modern', WebsiteProvisioningService::default_template_for( 'auto-parts' ) );
 		$this->assertSame( 'grocery-modern', WebsiteProvisioningService::default_template_for( 'grocery' ) );
 		$this->assertSame( 'digital-modern', WebsiteProvisioningService::default_template_for( 'digital-products' ) );
 		$this->assertSame( 'general-modern', WebsiteProvisioningService::default_template_for( 'general-ecommerce' ) );
