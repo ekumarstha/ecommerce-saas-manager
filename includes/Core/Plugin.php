@@ -20,6 +20,7 @@ use EcommerceSaasManager\Modules\Customers\StoreCustomersAdminPage;
 use EcommerceSaasManager\Modules\Customers\TenantLoginGuard;
 use EcommerceSaasManager\Modules\Customize\ProductCustomizer;
 use EcommerceSaasManager\Modules\Customers\WooCommerceBridge;
+use EcommerceSaasManager\Modules\Dashboard\CustomDomainAutomation;
 use EcommerceSaasManager\Modules\Dashboard\NetworkListColumns;
 use EcommerceSaasManager\Modules\Dashboard\OwnerDashboardShortcode;
 use EcommerceSaasManager\Modules\Dashboard\StoreAnalyticsAdminPage;
@@ -540,6 +541,12 @@ final class Plugin {
 		$soft_delete_site = new SoftDeleteSitePage( $this->provisioning );
 		$soft_delete_site->register();
 		$this->provisioning_rest = new ProvisioningRestController( $this->provisioning );
+		// Automatic custom domain setup (v1.20.227): signed VPS
+		// worker queue -> CyberPanel alias (apex+www) + Let's
+		// Encrypt SSL -> Connected -> auto Publish Live. Settings
+		// > Custom Domains shows worker status/secret.
+		$custom_domain_automation = new CustomDomainAutomation( $this->provisioning, $this->security, $this->logger );
+		$custom_domain_automation->register();
 		$this->websites_admin    = new WebsitesAdminPage(
 			$this->provisioning,
 			$website_type_repository,

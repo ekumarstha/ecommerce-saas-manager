@@ -46,7 +46,7 @@ class PlatformAdminPages {
 		$settings_tab = '';
 		if ( 'saas-settings' === $slug ) {
 			$requested = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant', 'quickbooks', 'apps', 'ai-integrations', 'security-flags' ), true ) ? $requested : 'general';
+			$settings_tab = in_array( $requested, array( 'general', 'payments', 'email-smtp', 'api', 'authentication', 'cloud-r2', 'google-merchant', 'quickbooks', 'apps', 'ai-integrations', 'security-flags', 'custom-domains' ), true ) ? $requested : 'general';
 			if ( 'payments' === $settings_tab ) {
 				$slug = 'saas-payments-settings';
 			} elseif ( 'email-smtp' === $settings_tab ) {
@@ -67,6 +67,8 @@ class PlatformAdminPages {
 				$slug = 'saas-ai-integrations';
 			} elseif ( 'security-flags' === $settings_tab ) {
 				$slug = 'saas-security-flags';
+			} elseif ( 'custom-domains' === $settings_tab ) {
+				$slug = 'saas-custom-domains';
 			}
 		}
 
@@ -88,6 +90,7 @@ class PlatformAdminPages {
 				'apps'            => 'Apps',
 				'ai-integrations' => 'AI Integrations',
 				'security-flags'  => 'Security Flags',
+				'custom-domains'  => 'Custom Domains',
 			);
 			echo '<nav class="esm-onboarding-tabs" aria-label="' . esc_attr__( 'Settings tabs', 'ecommerce-saas-manager' ) . '">';
 			foreach ( $tabs as $tab_key => $tab_label ) {
@@ -186,6 +189,19 @@ class PlatformAdminPages {
 				do_action( 'esm_settings_security_flags_tab' );
 			} else {
 				echo '<p>' . esc_html__( 'Security Flags settings are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
+			}
+			echo '</div>';
+			return;
+		}
+
+		if ( 'saas-custom-domains' === $slug ) {
+			// Custom Domains tab (v1.20.227): automatic CyberPanel
+			// alias + SSL worker status/secret, rendered by the
+			// Dashboard module via hook.
+			if ( has_action( 'esm_settings_custom_domains_tab' ) ) {
+				do_action( 'esm_settings_custom_domains_tab' );
+			} else {
+				echo '<p>' . esc_html__( 'Custom Domains settings are unavailable.', 'ecommerce-saas-manager' ) . '</p>';
 			}
 			echo '</div>';
 			return;

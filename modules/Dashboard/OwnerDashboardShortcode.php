@@ -1118,7 +1118,7 @@ class OwnerDashboardShortcode {
 			'domain_taken'     => array( 'warning', __( 'That domain is already connected to another store.', 'ecommerce-saas-manager' ) ),
 			'domain_checked'   => array( 'info', __( 'Domain checked — see the result and DNS records below.', 'ecommerce-saas-manager' ) ),
 			'domain_saved'     => array( 'success', __( 'Custom domain saved as Pending DNS. Your store keeps working on its subdomain until DNS is verified and server setup is ready.', 'ecommerce-saas-manager' ) ),
-			'dns_verified'     => array( 'success', __( 'DNS verified. Server mapping + SSL setup is queued — your subdomain stays live until setup is ready, then the custom domain becomes primary.', 'ecommerce-saas-manager' ) ),
+			'dns_verified'     => array( 'success', __( 'DNS verified. Automatic setup is running — we create the server alias and SSL for you, then your domain becomes Connected and your website publishes Live automatically. Nothing else to do.', 'ecommerce-saas-manager' ) ),
 			'dns_pending'      => array( 'warning', __( 'DNS is not pointing here yet. Add the records below at your domain provider, wait for DNS to update, then click Verify DNS again. Your store keeps working on its subdomain meanwhile.', 'ecommerce-saas-manager' ) ),
 			'domain_removed'   => array( 'success', __( 'Custom domain removed. Your store continues on its subdomain.', 'ecommerce-saas-manager' ) ),
 			'domain_not_found' => array( 'warning', __( 'Website not found.', 'ecommerce-saas-manager' ) ),
@@ -1312,9 +1312,9 @@ class OwnerDashboardShortcode {
 						</form>
 					</div>
 					<?php if ( 'dns_verified' === $status || 'awaiting_server' === $status ) : ?>
-						<p class="alert alert-info"><?php esc_html_e( 'DNS verified — server mapping + SSL setup is queued. Your store stays live on its subdomain until setup is ready; only then does the custom domain become primary.', 'ecommerce-saas-manager' ); ?></p>
+						<p class="alert alert-info"><?php esc_html_e( 'DNS verified — automatic setup is running (server alias + SSL). This usually takes a few minutes. When it finishes, your domain shows Connected and your website publishes Live automatically.', 'ecommerce-saas-manager' ); ?></p>
 					<?php elseif ( 'active' === $status ) : ?>
-						<p class="alert alert-success"><?php esc_html_e( 'Connected — DNS verified and server mapping/SSL ready. The custom domain is primary; your subdomain still works too.', 'ecommerce-saas-manager' ); ?></p>
+						<p class="alert alert-success"><?php esc_html_e( 'Connected — DNS, server alias and SSL are ready. The custom domain is primary; your subdomain still works too.', 'ecommerce-saas-manager' ); ?></p>
 					<?php endif; ?>
 				<?php endif; ?>
 			</div>
@@ -2258,7 +2258,15 @@ class OwnerDashboardShortcode {
 			$service    = new CustomDomainService( $repository );
 			$store_host = ! empty( $store->blog_id ) ? preg_replace( '#^https?://#', '', rtrim( (string) get_blog_option( (int) $store->blog_id, 'siteurl' ), '/' ) ) : '';
 			if ( 'custom_domain_remove' === $action ) {
+				$old_state = CustomDomainService::state_from_store( $store );
 				$service->save_state( $store, array() );
+				if ( ! empty( $old_state['domain'] ) && in_array( $old_state['status'] ?? '', array( 'active', 'dns_verified', 'awaiting_server', 'server_failed' ), true ) ) {
+					// Worker deletes the CyberPanel alias too.
+					$fresh = $repository->get_store( $store_id );
+					if ( $fresh ) {
+						$service->queue_removal( $fresh, $old_state['domain'] );
+					}
+				}
 				delete_user_meta( get_current_user_id(), 'esm_custom_domain_check_' . $store_id );
 				$redirect( 'domain_removed' );
 			}
@@ -2271,9 +2279,13 @@ class OwnerDashboardShortcode {
 				$state['dns']     = $dns;
 				$was_active       = isset( $state['status'] ) && 'active' === $state['status'];
 				$state['status']  = $was_active ? 'active' : ( ! empty( $dns['verified'] ) ? 'dns_verified' : 'pending_dns' );
-				if ( ! empty( $dns['verified'] ) && empty( $state['dns_verified_at'] ) ) {
-					$state['dns_verified_at'] = gmdate( 'Y-m-d H:i:s' );
-					$state['server_queue']    = 'queued'; // Mapping + SSL pending admin/server automation.
+				if ( ! empty( $dns['verified'] ) && ! $was_active ) {
+					$state['dns_verified_at']  = gmdate( 'Y-m-d H:i:s' );
+					$state['server_queue']     = 'queued'; // VPS worker: CyberPanel alias + SSL + auto Publish Live.
+					$state['attempts']         = 0;
+					$state['next_retry_at']    = '';
+					$state['worker_claim_until'] = '';
+					$state['last_error']       = '';
 				}
 				$service->save_state( $store, $state );
 				$redirect( ! empty( $dns['verified'] ) ? 'dns_verified' : 'dns_pending' );
@@ -2319,6 +2331,13 @@ class OwnerDashboardShortcode {
 				$state['server_ready'] = true;
 			}
 			$service->save_state( $store, $state );
+			if ( ! empty( $existing['domain'] ) && $existing['domain'] !== $domain
+				&& in_array( $existing['status'] ?? '', array( 'active', 'dns_verified', 'awaiting_server', 'server_failed' ), true ) ) {
+				$fresh = $repository->get_store( $store_id );
+				if ( $fresh ) {
+					$service->queue_removal( $fresh, $existing['domain'] );
+				}
+			}
 			delete_user_meta( get_current_user_id(), 'esm_custom_domain_check_' . $store_id );
 			$redirect( ! empty( $dns['verified'] ) ? 'dns_verified' : 'domain_saved' );
 		}

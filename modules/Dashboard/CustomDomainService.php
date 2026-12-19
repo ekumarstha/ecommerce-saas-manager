@@ -136,8 +136,9 @@ class CustomDomainService {
 	public static function status_label( $status ) {
 		$labels = array(
 			'pending_dns'     => 'Pending DNS',
-			'dns_verified'    => 'DNS verified — server setup queued',
-			'awaiting_server' => 'DNS verified — server setup queued',
+			'dns_verified'    => 'DNS verified — automatic setup running',
+			'awaiting_server' => 'DNS verified — automatic setup running',
+			'server_failed'   => 'Setup needs attention — retrying automatically',
 			'active'          => 'Connected',
 			'available'       => 'Not registered yet',
 			'registered'      => 'Registered',
@@ -391,11 +392,38 @@ class CustomDomainService {
 		$data = array( 'metadata_json' => wp_json_encode( $metadata ) );
 		if ( $state && 'active' === ( isset( $state['status'] ) ? $state['status'] : '' ) ) {
 			$data['custom_domain'] = $state['domain'];
-		} elseif ( ! $state && ! empty( $store->custom_domain ) ) {
-			// Removing the domain also clears the active column.
+		} elseif ( ! empty( $store->custom_domain )
+			&& ( ! $state || strtolower( (string) $store->custom_domain ) !== strtolower( (string) ( $state['domain'] ?? '' ) ) ) ) {
+			// Removing/replacing the domain also clears the
+			// active column, so sunrise mapping for the old
+			// domain stops immediately.
 			$data['custom_domain'] = null;
 		}
 		return $this->repository->update_store( (int) $store->id, $data );
+	}
+
+	/**
+	 * Queue CyberPanel alias removal for a domain the owner
+	 * removed/replaced. The VPS worker polls this tombstone and
+	 * deletes the alias (apex + www) in CyberPanel.
+	 *
+	 * @param object $store  Store row (fresh).
+	 * @param string $domain Apex domain to remove.
+	 * @return bool
+	 */
+	public function queue_removal( $store, $domain ) {
+		$domain = self::normalize_domain( $domain );
+		if ( '' === $domain ) {
+			return false;
+		}
+		$metadata = json_decode( (string) $store->metadata_json, true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		$metadata['custom_domain_removal'] = array(
+			'domain'    => $domain,
+			'queued_at' => gmdate( 'Y-m-d H:i:s' ),
+			'attempts'  => 0,
+		);
+		return $this->repository->update_store( (int) $store->id, array( 'metadata_json' => wp_json_encode( $metadata ) ) );
 	}
 
 	/**
@@ -412,10 +440,11 @@ class CustomDomainService {
 			return false;
 		}
 		$state = self::state_from_store( $store );
-		if ( empty( $state['domain'] ) || ! in_array( isset( $state['status'] ) ? $state['status'] : '', array( 'dns_verified', 'awaiting_server' ), true ) ) {
+		if ( empty( $state['domain'] ) || ! in_array( isset( $state['status'] ) ? $state['status'] : '', array( 'dns_verified', 'awaiting_server', 'server_failed' ), true ) ) {
 			return false;
 		}
 		$state['status']        = 'active';
+		$state['server_queue']  = 'done';
 		$state['activated_at']  = gmdate( 'Y-m-d H:i:s' );
 		$state['server_ready']  = true;
 		return $this->save_state( $store, $state );

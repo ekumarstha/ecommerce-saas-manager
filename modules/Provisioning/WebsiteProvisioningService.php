@@ -2219,6 +2219,65 @@ class WebsiteProvisioningService {
 				return new \WP_Error( 'esm_subscription_inactive', __( 'Renew your plan before publishing this website live.', 'ecommerce-saas-manager' ), array( 'status' => 402 ) );
 			}
 		}
+		return $this->do_publish_live( $store, $metadata, 'Draft website published live by owner click.' );
+	}
+
+	/**
+	 * System auto-publish (v1.20.227): called by the custom
+	 * domain automation after CyberPanel alias + SSL + HTTPS
+	 * are verified and the domain is Connected. No current
+	 * user; safety gates still apply — blog exists, not
+	 * deleted, publishable status, active custom domain
+	 * required for real stores, subscription entitled unless
+	 * demo. Owner/admin do nothing.
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|WP_Error Formatted store.
+	 */
+	public function publish_live_store_system( $store_id ) {
+		$store = $this->repository->get_store( (int) $store_id );
+		if ( ! $store ) {
+			return new \WP_Error( 'esm_store_not_found', __( 'Website not found.', 'ecommerce-saas-manager' ), array( 'status' => 404 ) );
+		}
+		if ( ! $store->blog_id ) {
+			return new \WP_Error( 'esm_store_not_generated', __( 'Generate the website before publishing it.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		$metadata = json_decode( (string) ( $store->metadata_json ?? '' ), true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( ! empty( $metadata['soft_deleted_at'] ) || ! empty( $metadata['network_deleted_at'] ) ) {
+			return new \WP_Error( 'esm_store_deleted', __( 'Restore this website before publishing it live.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		if ( 'published' === $store->status ) {
+			return $this->format_store( $store );
+		}
+		if ( ! in_array( $store->status, array( 'preview', 'draft', 'active', 'trial' ), true ) ) {
+			return new \WP_Error( 'esm_store_not_publishable', __( 'Only a Draft website can be published live.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		if ( ! self::is_demo_store( $store ) && '' === self::live_custom_domain( $store ) ) {
+			return new \WP_Error(
+				'esm_custom_domain_required',
+				__( 'Connect your custom domain first — a custom domain is required to publish your website live.', 'ecommerce-saas-manager' ),
+				array( 'status' => 409, 'custom_domain_url' => self::custom_domain_page_url( (int) $store->id ) )
+			);
+		}
+		if ( ! self::is_demo_store( $store ) ) {
+			$subscription = ! empty( $store->subscription_id ) ? $this->subscriptions->get( (int) $store->subscription_id ) : null;
+			if ( ! $subscription || ! $this->entitlements->subscription_is_entitled( $subscription ) ) {
+				return new \WP_Error( 'esm_subscription_inactive', __( 'Renew your plan before publishing this website live.', 'ecommerce-saas-manager' ), array( 'status' => 402 ) );
+			}
+		}
+		return $this->do_publish_live( $store, $metadata, 'Website auto-published Live after custom domain connected (CyberPanel alias + SSL verified).' );
+	}
+
+	/**
+	 * Shared publish steps for owner click + system auto-publish.
+	 *
+	 * @param object $store         Store row.
+	 * @param array  $metadata      Decoded store metadata.
+	 * @param string $audit_message Audit log message.
+	 * @return array Formatted store.
+	 */
+	private function do_publish_live( $store, $metadata, $audit_message ) {
 		$now = gmdate( 'Y-m-d H:i:s' );
 		unset( $metadata['built_draft_at'], $metadata['trial_draft_at'] );
 		$metadata['published_live_at'] = $now;
@@ -2236,11 +2295,11 @@ class WebsiteProvisioningService {
 		$this->sync_visibility_options( (int) $store->blog_id, 'published' );
 		$this->purge_blog_page_cache( (int) $store->blog_id );
 		if ( $this->logger ) {
-			$this->logger->audit( 'website.published_live', 'Draft website published live by owner click.', array( 'store_id' => (int) $store->id ), (int) $store->blog_id );
+			$this->logger->audit( 'website.published_live', $audit_message, array( 'store_id' => (int) $store->id ), (int) $store->blog_id );
 		}
 		do_action( 'ecommerce_saas_manager_notification', 'website_published', array( 'store_id' => (int) $store->id, 'owner_id' => (int) $store->owner_id, 'website_url' => $this->store_url( $store ) ) );
 		do_action( 'ecommerce_saas_manager_website_published', (int) $store->id );
-		return $this->format_store( $this->repository->get_store( $store_id ) );
+		return $this->format_store( $this->repository->get_store( (int) $store->id ) );
 	}
 
 	/**
