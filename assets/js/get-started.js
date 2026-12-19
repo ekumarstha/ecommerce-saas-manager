@@ -1336,7 +1336,6 @@
 				['Business', value('business_name')],
 				['Logo', value('business_logo_data') ? ('Uploaded logo' + (value('business_logo_name') ? ': ' + value('business_logo_name') : '')) : ('Text logo: ' + value('business_name'))],
 				['Type', type ? type.name : ''],
-				['Subtype', currentSubtype() ? currentSubtype().name : ''],
 				['Design', templateLabel + (effectiveTemplate() && effectiveTemplate().is_premium ? ' (Premium)' : '')],
 				['Color pattern', (function () {
 					var checked = $('input[name="color_pattern"]:checked');
@@ -1345,7 +1344,6 @@
 				['Store address', subdomainInput.value.trim() + suffix],
 				['Address', [value('address'), value('city'), value('state'), value('postcode'), value('country')].filter(Boolean).join(', ')],
 				['Phone', value('phone')],
-				['Social media', [['Facebook','facebook_url'],['Instagram','instagram_url'],['X','x_url'],['TikTok','tiktok_url'],['YouTube','youtube_url'],['LinkedIn','linkedin_url']].filter(function (n) { return value(n[1]); }).map(function (n) { return n[0]; }).join(', ') || 'None'],
 				['Products', radioValue('products_mode') === 'import'
 					? ((mappedProducts() || []).length ? ('Import ' + mappedProducts().length + ' products from CSV') : 'Import products later')
 					: radioValue('products_mode') === 'create' ? ('Create first product: ' + value('first_product_name'))
@@ -1363,14 +1361,14 @@
 					(state.startMode === 'paid' ? ' — Pay now with Stripe' : price.trialEnabled ? ' (' + trialLabel(price.trialDays) + ', no payment or card needed)' : '') : (plan ? plan.name : '')]
 			];
 			var groups = addMode ? [
-				['Website', 2, rows.slice(2, 12)],
-				['Store setup', 3, rows.slice(12, 18)],
-				['Plan', 4, rows.slice(18)]
+				['Website', 2, rows.slice(2, 10)],
+				['Store setup', 3, rows.slice(10, 16)],
+				['Plan', 4, rows.slice(16)]
 			] : [
 				['Account', 1, rows.slice(0, 2)],
-				['Website', 2, rows.slice(2, 12)],
-				['Store setup', 3, rows.slice(12, 18)],
-				['Plan', 4, rows.slice(18)]
+				['Website', 2, rows.slice(2, 10)],
+				['Store setup', 3, rows.slice(10, 16)],
+				['Plan', 4, rows.slice(16)]
 			];
 			$('[data-gs-review]').innerHTML = groups.map(function (group) {
 				return '<section class="esm-gs-review-group"><div class="esm-gs-review-head"><h4>' + esc(group[0]) + '</h4>' +
@@ -1648,12 +1646,10 @@
 				'Business name': 'Great choice! Let\'s set up your store. What is your business name?',
 				'Business logo (optional)': 'Do you have a logo?',
 				'Website type': greeting,
-				'Website subtype': 'Nice. Which one fits best?',
-				'Design template': 'Pick a design you like. Tap Preview to see it live.',
+				'Design template': 'Select what design you like for your website.',
 				'Color pattern': 'Choose your store colors.',
 				'Store web address': 'Choose your store web address.',
 				'Phone': 'Perfect! 📞 What is your contact phone number?',
-				'Social media links (optional)': 'Add your social media links, or tap Send to skip.',
 				'Business address': 'Nice! Where is your business located? Please provide the full address, city, state and ZIP code.',
 				'Your name': 'Hello! What is your name?',
 				'Email': 'What is your email?',
@@ -1765,7 +1761,7 @@
 				});
 			}
 				if (Number(panel.getAttribute('data-gs-step')) === 2) {
-					var order = ['[data-gs-type]','[name=business_name]','[name=business_logo_file]','[name=address]','[name=phone]','[name=facebook_url]','[data-gs-subtype]','.esm-gs-patterns','[data-gs-template]','[data-gs-subdomain]'];
+					var order = ['[data-gs-type]','[name=business_name]','[name=business_logo_file]','[name=address]','[name=phone]','[data-gs-template]','.esm-gs-patterns','[data-gs-subdomain]'];
 					Array.prototype.slice.call(panel.querySelectorAll(':scope > .esm-chat-turn'))
 						.map(function (t, i) {
 							var rank = 99;
@@ -1775,9 +1771,26 @@
 						.sort(function (a, b) { return a.rank - b.rank || a.i - b.i; })
 						.forEach(function (x) { panel.appendChild(x.t); });
 				}
+				// Removed questions (v1.20.203): social links and
+				// subtype are not asked in chat. Fields stay in the
+				// form with defaults behind the scenes: social blank,
+				// subtype = first subtype of the chosen type
+				// (renderSubtypes default). Color pattern is asked
+				// after the design/template choice.
+				panel.querySelectorAll(':scope > .esm-chat-turn').forEach(function (turn) {
+					if (turn.querySelector('[name=facebook_url],[data-gs-subtype]')) {
+						turn.classList.add('esm-chat-skip');
+						turn.hidden = true;
+					}
+				});
+				panel.querySelectorAll('[name=facebook_url],[name=instagram_url],[name=x_url],[name=tiktok_url],[name=youtube_url],[name=linkedin_url]').forEach(function (el) { el.value = ''; });
+				if (!panel.querySelector('input[name=color_pattern]:checked')) {
+					var firstPattern = panel.querySelector('input[name=color_pattern]');
+					if (firstPattern) { firstPattern.checked = true; }
+				}
 				panel._chatIndex = 0;
 			});
-			function turns(panel) { return Array.prototype.slice.call(panel.querySelectorAll(':scope > .esm-chat-turn')); }
+			function turns(panel) { return Array.prototype.slice.call(panel.querySelectorAll(':scope > .esm-chat-turn:not(.esm-chat-skip)')); }
 			function setHidden(el, value) {
 				// Only touch the attribute on a real change: writing
 				// .hidden with the same value still queues a mutation
