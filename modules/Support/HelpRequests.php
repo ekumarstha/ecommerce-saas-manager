@@ -738,7 +738,6 @@ class HelpRequests {
 					<td style="min-width:190px;">
 						<form method="post" action="<?php echo esc_url( $base_url ); ?>">
 							<?php wp_nonce_field( 'esm_help_network' ); ?>
-							<input type="hidden" name="esm_help_network_action" value="update">
 							<input type="hidden" name="request_id" value="<?php echo esc_attr( $row->id ); ?>">
 							<input type="hidden" name="return_tab" value="<?php echo esc_attr( $tab ); ?>">
 							<input type="hidden" name="return_paged" value="<?php echo esc_attr( $result['page'] ); ?>">
@@ -749,17 +748,16 @@ class HelpRequests {
 								<?php endforeach; ?>
 							</select>
 							<textarea name="admin_note" rows="2" style="width:100%;" placeholder="<?php esc_attr_e( 'Support note (optional)', 'ecommerce-saas-manager' ); ?>"><?php echo esc_textarea( (string) $row->admin_note ); ?></textarea>
-							<button class="button button-primary button-small" style="margin-top:6px;"><?php esc_html_e( 'Update', 'ecommerce-saas-manager' ); ?></button>
+							<button type="submit" name="esm_help_network_action" value="update" class="button button-primary button-small" style="margin-top:6px;"><?php esc_html_e( 'Update', 'ecommerce-saas-manager' ); ?></button>
 							<a class="button button-small" style="margin-top:6px;" href="mailto:<?php echo esc_attr( $row->email ); ?>?subject=<?php echo esc_attr( rawurlencode( 'Re: ' . $row->subject ) ); ?>"><?php esc_html_e( 'Reply Email', 'ecommerce-saas-manager' ); ?></a>
 						</form>
-						<form method="post" action="<?php echo esc_url( $base_url ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Delete this help request?', 'ecommerce-saas-manager' ) ); ?>');" style="margin-top:6px;">
+						<form method="post" action="<?php echo esc_url( $base_url ); ?>" class="esm-help-delete-form" style="margin-top:6px;">
 							<?php wp_nonce_field( 'esm_help_network' ); ?>
-							<input type="hidden" name="esm_help_network_action" value="delete">
 							<input type="hidden" name="request_id" value="<?php echo esc_attr( $row->id ); ?>">
 							<input type="hidden" name="return_tab" value="<?php echo esc_attr( $tab ); ?>">
 							<input type="hidden" name="return_paged" value="<?php echo esc_attr( $result['page'] ); ?>">
 							<input type="hidden" name="return_search" value="<?php echo esc_attr( $search ); ?>">
-							<button class="button button-small button-link-delete"><?php esc_html_e( 'Delete', 'ecommerce-saas-manager' ); ?></button>
+							<button type="submit" name="esm_help_network_action" value="delete" class="button button-small button-link-delete" data-confirm="<?php esc_attr_e( 'Delete this help request?', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Delete', 'ecommerce-saas-manager' ); ?></button>
 						</form>
 					</td>
 					<?php endif; ?>

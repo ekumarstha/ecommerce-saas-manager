@@ -49,6 +49,13 @@ class HelpRequestsTest extends TestCase {
 		$menu = file_get_contents( $root . '/includes/Core/AdminMenu.php' );
 		$this->assertStringContainsString( "'saas-help-requests'         => 'Help Requests'", $menu );
 		$this->assertStringContainsString( 'render_network_page', $menu );
+		// Network Delete/Update are explicit submits carrying the
+		// action on the button; confirm via admin.js data-confirm,
+		// never an inline onsubmit (v1.20.228).
+		$this->assertStringContainsString( 'name="esm_help_network_action" value="delete"', $src );
+		$this->assertStringContainsString( 'name="esm_help_network_action" value="update"', $src );
+		$this->assertStringContainsString( 'data-confirm=', $src );
+		$this->assertStringNotContainsString( 'onsubmit="return confirm', $src );
 		// Mu menu must not redirect Help away from the form.
 		$mu = file_get_contents( $root . '/mu-plugins/shopeyai-store-admin-menu.php' );
 		$this->assertStringNotContainsString( "'esm-help-support'     => network_site_url", $mu );
