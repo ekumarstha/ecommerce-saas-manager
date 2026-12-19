@@ -25,7 +25,7 @@ class PlanCatalog {
 	const TRIAL_DAYS = 30;
 
 	/** Catalog revision; bump to re-sync existing plan rows once. */
-	const CATALOG_VERSION = '2026-12-19-plans-v4';
+	const CATALOG_VERSION = '2026-12-19-plans-v5';
 
 	/**
 	 * Billing cycles a plan price can use (spec section 11).
@@ -93,7 +93,7 @@ class PlanCatalog {
 			array( 'tax_integrations', 'Tax integrations', 'integrations' ),
 			array( 'marketing_integrations', 'Marketing integrations', 'integrations' ),
 			array( 'ai_website_builder', 'AI Website Builder', 'platform' ),
-			array( 'website_hosting_ssl', 'Free SSL + Free Free Website Hosting included', 'platform' ),
+			array( 'website_hosting_ssl', 'Free SSL included + Free Website Hosting included', 'platform' ),
 			array( 'payment_gateway', 'Payment Gateway Integration', 'payments' ),
 			array( 'inventory_management', 'Inventory Management', 'products' ),
 			array( 'basic_seo_tools', 'Basic SEO Tools', 'marketing' ),
@@ -212,7 +212,7 @@ class PlanCatalog {
 			array(
 				'name'              => 'Starter',
 				'slug'              => 'starter',
-				'short_description' => __( '1 online store, 500 Product SKUs, basic templates. Free SSL, free website hosting & custom domain included. 1 month free trial.', 'ecommerce-saas-manager' ),
+				'short_description' => __( '1 online store, 500 Product SKUs, basic templates. Free SSL included, Free Website Hosting included, Custom Domain. 1 month free trial.', 'ecommerce-saas-manager' ),
 				'description'       => __( "1 Online Store\n500 Product SKUs\nBasic Website Templates\nFree SSL included\nFree Website Hosting included\nCustom Domain\nPayment Gateway Integration\nInventory Management\nBasic SEO Tools\nSales Analytics\nEmail Support", 'ecommerce-saas-manager' ),
 				'display_order'     => 10,
 				'is_recommended'    => 0,
@@ -235,7 +235,7 @@ class PlanCatalog {
 			array(
 				'name'              => 'Professional',
 				'slug'              => 'professional',
-				'short_description' => __( '1 online store, 5,000 Product SKUs, premium templates and AI Website Builder. Free SSL, free website hosting & custom domain included. 1 month free trial.', 'ecommerce-saas-manager' ),
+				'short_description' => __( '1 online store, 5,000 Product SKUs, premium templates and AI Website Builder. Free SSL included, Free Website Hosting included, Custom Domain. 1 month free trial.', 'ecommerce-saas-manager' ),
 				'description'       => __( "1 Online Store\n5,000 Product SKUs\nPremium Website Templates\nAI Website Builder\nFree SSL included\nFree Website Hosting included\nCustom Domain\nAdvanced SEO Tools\nInventory Management\nDiscount & Coupon Management\nAbandoned Cart Recovery\nMarketing Integrations\nAdvanced Sales Analytics\nPriority Support", 'ecommerce-saas-manager' ),
 				'display_order'     => 20,
 				'is_recommended'    => 1,
@@ -258,7 +258,7 @@ class PlanCatalog {
 			array(
 				'name'              => 'Business',
 				'slug'              => 'business',
-				'short_description' => __( '1 online store, 25,000 Product SKUs, everything in Professional plus API access. Free SSL, free website hosting & custom domain included. 1 month free trial.', 'ecommerce-saas-manager' ),
+				'short_description' => __( '1 online store, 25,000 Product SKUs, everything in Professional plus API access. Free SSL included, Free Website Hosting included, Custom Domain. 1 month free trial.', 'ecommerce-saas-manager' ),
 				'description'       => __( "1 Online Store\n25,000 Product SKUs\nEverything in Professional\nFree SSL included\nFree Website Hosting included\nCustom Domain\nMultiple Staff Accounts\nAdvanced Reports\nAPI Access\nBulk Product Import & Export\nAdvanced Shipping Rules\nMulti-Currency Support\nAdvanced Marketing Tools\nPriority Support", 'ecommerce-saas-manager' ),
 				'display_order'     => 30,
 				'is_recommended'    => 0,
@@ -281,7 +281,7 @@ class PlanCatalog {
 			array(
 				'name'              => 'Enterprise',
 				'slug'              => 'enterprise',
-				'short_description' => __( 'Custom pricing. Unlimited Product SKUs (custom capacity), multiple online stores, dedicated account manager. Free SSL, free website hosting & custom domain included.', 'ecommerce-saas-manager' ),
+				'short_description' => __( 'Custom pricing. Unlimited Product SKUs (custom capacity), multiple online stores, dedicated account manager. Free SSL included, Free Website Hosting included, Custom Domain.', 'ecommerce-saas-manager' ),
 				'description'       => __( "Custom Pricing\nUnlimited Product SKUs (custom capacity)\nMultiple Online Stores\nEverything in Business\nFree SSL included\nFree Website Hosting included\nCustom Domain\nCustom Integrations\nAdvanced Security\nDedicated Infrastructure Options\nCustom API Development\nDedicated Account Manager\nPremium Support", 'ecommerce-saas-manager' ),
 				'display_order'     => 40,
 				'is_recommended'    => 0,

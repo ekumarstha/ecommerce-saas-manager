@@ -38,7 +38,7 @@
 		multi_currency: 'Multi-currency',
 		basic_themes: 'Basic Website Templates',
 		ai_website_builder: 'AI Website Builder',
-		website_hosting_ssl: 'Free SSL + Free Free Website Hosting included',
+		website_hosting_ssl: ['Free SSL included', 'Free Website Hosting included'],
 		payment_gateway: 'Payment Gateway Integration',
 		inventory_management: 'Inventory Management',
 		basic_seo_tools: 'Basic SEO Tools',
@@ -854,8 +854,8 @@
 					if (i > -1) { featureKeys.splice(i, 1); featureKeys.unshift(key); }
 				});
 				var features = featureKeys
-					.map(function (key) { return FEATURE_LABELS[key]; })
-					.filter(Boolean).slice(0, 4);
+					.flatMap(function (key) { var label = FEATURE_LABELS[key]; return Array.isArray(label) ? label : (label ? [label] : []); })
+					.slice(0, 4);
 				var lines = limitLine(plan).concat(features).slice(0, 6);
 				var premiumBlocked = !planEligibleForTemplate(plan);
 				var blocked = planBlocked(plan) || premiumBlocked || !p;

@@ -147,7 +147,7 @@ class PlanCatalogTest extends TestCase {
 			$this->assertStringContainsString( 'Free SSL included', $plan['description'] );
 			$this->assertStringContainsString( 'Free Website Hosting included', $plan['description'] );
 			$this->assertStringContainsString( 'Custom Domain', $plan['description'] );
-			$this->assertStringContainsString( 'Free SSL, free website hosting & custom domain included', $plan['short_description'] );
+			$this->assertStringContainsString( 'Free SSL included, Free Website Hosting included, Custom Domain', $plan['short_description'] );
 			$this->assertContains( 'custom_domain', $plan['features'] );
 			$this->assertContains( 'website_hosting_ssl', $plan['features'] );
 		}
