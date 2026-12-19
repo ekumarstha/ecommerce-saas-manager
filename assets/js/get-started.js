@@ -682,6 +682,11 @@
 					if (eligible) { state.planSlug = eligible.slug; }
 				}
 			}
+			if (!(state.options.plans || []).length) {
+				box.innerHTML = '<p class="esm-gs-muted">Plans are loading… if this stays empty, please refresh the page.</p>';
+				renderStartChoice();
+				return;
+			}
 			box.innerHTML = state.options.plans.map(function (plan) {
 				var p = planPrice(plan, state.cycle);
 				var features = (plan.features || [])
@@ -1108,7 +1113,11 @@
 			state.step = step;
 			state.maxStep = Math.max(state.maxStep, step);
 			$$('[data-gs-step]').forEach(function (panel) {
-				panel.hidden = Number(panel.getAttribute('data-gs-step')) !== step;
+				var n = Number(panel.getAttribute('data-gs-step'));
+				// Chat (v1.20.210): nothing hidden start to end --
+				// every reached step stays visible/scrollable as
+				// history; only not-yet-reached steps wait.
+				panel.hidden = root.classList.contains('esm-gs-chat') ? n > state.maxStep : n !== step;
 			});
 			$$('[data-step-indicator]').forEach(function (item) {
 				var n = Number(item.getAttribute('data-step-indicator'));
@@ -1753,6 +1762,15 @@
 						child.classList.contains('esm-gs-group-label') || child.classList.contains('esm-gs-plans') ||
 						child.classList.contains('esm-gs-review') || child.classList.contains('esm-google-btn') ||
 						child.hasAttribute('data-gs-plans') || child.hasAttribute('data-gs-review');
+					// Plan step is ONE chat turn (v1.20.210): the
+					// context note + Monthly/Yearly toggle belong with
+					// the plan cards below them. Grouping them apart
+					// showed a "Tell me more." turn with only the
+					// toggle and hid the cards in the next turn.
+					if (starts && child.hasAttribute('data-gs-plans') && current &&
+						current.some(function (c) { return c.classList.contains('esm-gs-cycle') || c.hasAttribute('data-gs-plan-context'); })) {
+						starts = false;
+					}
 					if (starts || !current) { current = []; groups.push(current); }
 					current.push(child);
 				});
@@ -1895,33 +1913,26 @@
 			}
 			function showPanel(panel) {
 				var list = turns(panel);
+				// Nothing collapsed/hidden (v1.20.210): every
+				// question, its options/body and (once answered)
+				// its answer pill stay visible and scrollable
+				// through the whole flow.
 				list.forEach(function (turn, i) {
 					var answered = turn.classList.contains('is-answered');
-					setHidden(turn, !(answered || i === panel._chatIndex));
-					setHidden(turn.querySelector('.esm-chat-body'), answered && i !== panel._chatIndex);
-					setHidden(turn.querySelector('.esm-chat-answer'), !answered || i === panel._chatIndex);
+					setHidden(turn, false);
+					setHidden(turn.querySelector('.esm-chat-body'), false);
+					setHidden(turn.querySelector('.esm-chat-answer'), !answered);
 					turn.classList.toggle('is-current', i === panel._chatIndex);
 				});
 				var cur = list[panel._chatIndex];
-				if (cur && !cur.classList.contains('is-answered')) {
-					var bubble = cur.querySelector('.esm-chat-bubble.is-assistant');
-					var qtext = bubble.querySelector('.esm-chat-qtext');
-					if (qtext && cur._typedFor !== panel._chatIndex + ':' + qtext.textContent) {
-						cur._typedFor = panel._chatIndex + ':' + qtext.textContent;
-						var full = bubble._question || qtext.textContent;
-						qtext.innerHTML = '<span class="esm-chat-typing"><span></span><span></span><span></span></span>';
-						cur.querySelector('.esm-chat-body').style.visibility = 'hidden';
-						setTimeout(function () { qtext.textContent = full; cur.querySelector('.esm-chat-body').style.visibility = ''; }, 650);
-					}
-				}
-				if (cur) {
+				if (cur && Number(panel.getAttribute('data-gs-step')) === state.step) {
 					setTimeout(function () {
 						cur.scrollIntoView({ behavior: 'smooth', block: 'center' });
 						var input = cur.querySelector('.esm-chat-free, input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]), select');
 						if (input && window.innerWidth > 640) { input.focus({ preventScroll: true }); }
 					}, 60);
 				}
-				if (backBtn) { setHidden(backBtn, panel._chatIndex === 0 && panel === steps.filter(function (p) { return !p.hidden; })[0] && Number(panel.getAttribute('data-gs-step')) === firstStep); }
+				if (backBtn && Number(panel.getAttribute('data-gs-step')) === state.step) { setHidden(backBtn, panel._chatIndex === 0 && state.step === firstStep); }
 			}
 			function openTurn(panel, turn) {
 				panel._chatIndex = turns(panel).indexOf(turn);
@@ -1949,6 +1960,7 @@
 				ICONS.forEach(function (pair) { if (turn.querySelector(pair[0])) { icon = pair[1]; } });
 				ansBox.querySelector('.esm-chat-ans-icon').textContent = isType ? '' : icon;
 				if (turn.querySelector('[name=business_logo_file]') && !value('business_logo_data')) { ans = 'Text logo: ' + (value('business_name') || 'business name'); }
+				if (turn.querySelector('[data-gs-plans]')) { var selPlan = selectedPlan(); if (selPlan) { ans = selPlan.name + ' plan · ' + (state.cycle === 'yearly' ? 'Yearly' : 'Monthly'); } }
 				var customTypeEl = turn.querySelector('[name=custom_website_type]');
 				var customType = customTypeEl ? customTypeEl.value.trim() : '';
 				ansBox.querySelector('.esm-chat-ans-text').textContent = isType ? ('I want to build a ' + (customType || ans || 'store') + ' website.') : (ans || 'Skip');
@@ -1964,7 +1976,7 @@
 				return false; // last turn: original step validation runs
 			}
 			root.addEventListener('click', function (e) {
-				var panel = steps.filter(function (p) { return !p.hidden; })[0];
+				var panel = steps.filter(function (p) { return Number(p.getAttribute('data-gs-step')) === state.step; })[0];
 				if (!panel) { return; }
 				if (e.target.closest('[data-gs-next]')) {
 					if (advance(panel)) { e.preventDefault(); e.stopPropagation(); }
@@ -1997,7 +2009,7 @@
 			new MutationObserver(function (mutations) {
 				var stepChanged = mutations.some(function (m) { return steps.indexOf(m.target) >= 0; });
 				if (!stepChanged) { return; }
-				var panel = steps.filter(function (p) { return !p.hidden; })[0];
+				var panel = steps.filter(function (p) { return Number(p.getAttribute('data-gs-step')) === state.step; })[0];
 				if (!panel || panel === lastVisiblePanel) { return; }
 				lastVisiblePanel = panel;
 				var list = turns(panel);

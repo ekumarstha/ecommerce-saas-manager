@@ -295,11 +295,12 @@
 	border-radius: 999px;
 	text-transform: uppercase;
 }
-.esm-gs-plan-name { font-weight: 800; font-size: 17px; color: var(--esm-navy); margin: 0 0 4px; }
-.esm-gs-plan-price { font-size: 26px; font-weight: 800; color: var(--esm-ink); }
+.esm-gs-plan-name { display: block; font-weight: 800; font-size: 17px; color: var(--esm-navy); margin: 0 0 6px; padding-right: 28px; }
+.esm-gs-plan-price { display: block; font-size: 26px; line-height: 1.15; font-weight: 800; color: var(--esm-ink); margin: 0 0 4px; }
 .esm-gs-plan-price small { font-size: 13px; font-weight: 600; color: var(--esm-muted); }
 .esm-gs-plan-trial {
 	display: inline-block;
+	max-width: 100%;
 	background: #e7f6ec;
 	color: #14532d;
 	font-size: 12px;
