@@ -211,12 +211,43 @@ class DevEnvironment {
 		if ( null !== $result || is_user_logged_in() ) {
 			return $result;
 		}
+		// Sole exemption: HMAC-signed custom-domain worker
+		// routes only. Their permission callback verifies the
+		// worker secret signature; all other REST stays private.
+		if ( self::is_custom_domain_worker_route( $request ) ) {
+			return $result;
+		}
 		self::send_noindex_header();
 		return new \WP_Error(
 			'esm_dev_private',
 			__( 'Private development site.', 'ecommerce-saas-manager' ),
 			array( 'status' => 401 )
 		);
+	}
+
+	/**
+	 * Whether this REST request targets only the signed
+	 * custom-domain worker namespace (/saas/v1/custom-domain-worker/*).
+	 *
+	 * @param mixed $request REST request.
+	 * @return bool
+	 */
+	public static function is_custom_domain_worker_route( $request ) {
+		$route = '';
+		if ( is_object( $request ) && method_exists( $request, 'get_route' ) ) {
+			$route = (string) $request->get_route();
+		}
+		if ( '' === $route && isset( $_GET['rest_route'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$route = (string) wp_unslash( $_GET['rest_route'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
+		if ( '' === $route && isset( $_SERVER['REQUEST_URI'] ) ) {
+			$path  = (string) parse_url( (string) $_SERVER['REQUEST_URI'], PHP_URL_PATH );
+			$pos   = strpos( $path, '/wp-json/' );
+			$route = false !== $pos ? substr( $path, $pos + 8 ) : '';
+		}
+		$route = '/' . trim( rawurldecode( $route ), '/' );
+		return 0 === strpos( $route, '/saas/v1/custom-domain-worker/' )
+			&& false === strpos( $route, '..' );
 	}
 
 	/**

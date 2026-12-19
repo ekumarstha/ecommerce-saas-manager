@@ -123,9 +123,18 @@ chmod 600 "$CONFIG"
 unset SECRET
 
 CRON="/etc/cron.d/shopeyai-custom-domain-worker${NAME:+-$NAME}"
+# Stagger environments so dev/live never collide: dev (and
+# unnamed) on even minutes, live on odd minutes; other names
+# by checksum parity. Lock is also per-environment.
+case "$NAME" in
+  live) SCHEDULE="1-59/2 * * * *" ;;
+  dev|"") SCHEDULE="*/2 * * * *" ;;
+  *) if [ $(( $(printf %s "$NAME" | cksum | cut -d' ' -f1) % 2 )) -eq 1 ]; then SCHEDULE="1-59/2 * * * *"; else SCHEDULE="*/2 * * * *"; fi ;;
+esac
+LOCK="/tmp/shopeyai-custom-domain-worker${NAME:+-$NAME}.lock"
 cat > "$CRON" <<EOF
 # Shopeyai automatic custom domains (CyberPanel alias + SSL).
-*/2 * * * * root ESM_WORKER_CONFIG=$CONFIG /usr/local/sbin/shopeyai-custom-domain-worker >> /var/log/shopeyai-custom-domain-worker.log 2>&1
+$SCHEDULE root ESM_WORKER_CONFIG=$CONFIG ESM_WORKER_LOCK=$LOCK /usr/local/sbin/shopeyai-custom-domain-worker >> /var/log/shopeyai-custom-domain-worker.log 2>&1
 EOF
 chmod 644 "$CRON"
 touch /var/log/shopeyai-custom-domain-worker.log

@@ -46,6 +46,18 @@ class DevEnvironmentTest extends TestCase {
 		$this->assertStringContainsString( 'is_user_logged_in()', $src );
 	}
 
+	public function test_worker_route_only_rest_exemption() {
+		$src = $this->src( 'includes/Core/DevEnvironment.php' );
+		$this->assertStringContainsString( 'is_custom_domain_worker_route', $src );
+		$this->assertStringContainsString( "'/saas/v1/custom-domain-worker/'", $src );
+		$worker = $this->src( 'server/custom-domain-worker.py' );
+		$this->assertStringContainsString( 'ESM_WORKER_LOCK', $worker );
+		$this->assertStringContainsString( '_lock_path', $worker );
+		$installer = $this->src( 'server/install-custom-domain-worker.sh' );
+		$this->assertStringContainsString( '1-59/2 * * * *', $installer );
+		$this->assertStringContainsString( 'ESM_WORKER_LOCK=', $installer );
+	}
+
 	public function test_copied_db_cannot_act_on_live() {
 		$src = $this->src( 'includes/Core/DevEnvironment.php' );
 		$this->assertStringContainsString( "add_filter( 'pre_wp_mail'", $src );

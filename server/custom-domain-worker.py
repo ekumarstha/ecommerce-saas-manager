@@ -41,7 +41,18 @@ from datetime import datetime, timezone
 
 CONFIG_PATH = os.environ.get("ESM_WORKER_CONFIG", "/etc/shopeyai/custom-domain-worker.json")
 LOG_PATH = os.environ.get("ESM_WORKER_LOG", "/var/log/shopeyai-custom-domain-worker.log")
-LOCK_PATH = "/tmp/shopeyai-custom-domain-worker.lock"
+def _lock_path():
+    # Per-environment lock: dev and live workers (separate
+    # configs) must never block each other.
+    override = os.environ.get("ESM_WORKER_LOCK")
+    if override:
+        return override
+    stem = os.path.splitext(os.path.basename(CONFIG_PATH))[0]
+    stem = re.sub(r"[^A-Za-z0-9_.-]+", "-", stem).strip("-.") or "custom-domain-worker"
+    return "/tmp/shopeyai-%s.lock" % stem
+
+
+LOCK_PATH = _lock_path()
 DOMAIN_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$")
 BLOCKED = ("shopeyai.com", "myecommercey.com", "localhost")
 
@@ -250,7 +261,7 @@ def main():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        log("another worker run is active; exiting")
+        log("another worker run is active (%s); exiting" % LOCK_PATH)
         return 0
     try:
         queue = signed_request(cfg, "GET", "/saas/v1/custom-domain-worker/queue")
