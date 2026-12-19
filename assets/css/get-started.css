@@ -692,3 +692,7 @@ body.esm-get-started-page .esm-gs {
  .esm-chat-bubble{max-width:calc(100% - 48px)}
  .esm-chat-answer.is-field .esm-chat-bubble.is-user{max-width:none}
 }
+
+/* Start over (v1.20.207): small text button above the chat. */
+.esm-chat-start-over{background:none;border:0;color:#64748b;font-size:13px;font-weight:600;cursor:pointer;padding:4px 2px;margin:0 0 6px auto;display:block}
+.esm-chat-start-over:hover{color:#0b6ff0;text-decoration:underline}

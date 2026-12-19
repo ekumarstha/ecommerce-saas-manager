@@ -79,6 +79,43 @@ class GetStartedShortcode {
 		add_shortcode( 'saas_get_started', array( $this, 'render' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
 		add_action( 'template_redirect', array( $this, 'hide_page_heading' ) );
+		// Onboarding draft autosave (v1.20.207): resume where left.
+		add_action( 'wp_ajax_esm_onboarding_draft_save', array( $this, 'ajax_draft_save' ) );
+		add_action( 'wp_ajax_esm_onboarding_draft_clear', array( $this, 'ajax_draft_clear' ) );
+	}
+
+	/** User-meta key for the saved onboarding draft. */
+	const DRAFT_META_KEY = 'esm_onboarding_draft';
+
+	/** Saved draft for the current user (array) or null. */
+	private function saved_draft() {
+		if ( ! is_user_logged_in() ) { return null; }
+		$raw = get_user_meta( get_current_user_id(), self::DRAFT_META_KEY, true );
+		$draft = is_string( $raw ) && '' !== $raw ? json_decode( $raw, true ) : null;
+		return is_array( $draft ) && ! empty( $draft['fields'] ) ? $draft : null;
+	}
+
+	/** AJAX: save onboarding draft to user meta (logged-in only). */
+	public function ajax_draft_save() {
+		check_ajax_referer( 'esm_onboarding_draft', 'nonce' );
+		if ( ! is_user_logged_in() ) { wp_send_json_error( array(), 401 ); }
+		$raw = isset( $_POST['draft'] ) ? wp_unslash( $_POST['draft'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- JSON validated below.
+		if ( ! is_string( $raw ) || strlen( $raw ) > 65536 ) { wp_send_json_error( array(), 400 ); }
+		$draft = json_decode( $raw, true );
+		if ( ! is_array( $draft ) || empty( $draft['fields'] ) || ! is_array( $draft['fields'] ) ) { wp_send_json_error( array(), 400 ); }
+		// Never store secrets or the logo data URL server-side.
+		unset( $draft['fields']['password'], $draft['fields']['password_confirm'], $draft['fields']['business_logo_data'] );
+		update_user_meta( get_current_user_id(), self::DRAFT_META_KEY, wp_json_encode( $draft ) );
+		wp_send_json_success();
+	}
+
+	/** AJAX: clear the saved onboarding draft (store created / start over). */
+	public function ajax_draft_clear() {
+		check_ajax_referer( 'esm_onboarding_draft', 'nonce' );
+		if ( is_user_logged_in() ) {
+			delete_user_meta( get_current_user_id(), self::DRAFT_META_KEY );
+		}
+		wp_send_json_success();
 	}
 
 	/**
@@ -308,6 +345,9 @@ class GetStartedShortcode {
 				&& ( new \EcommerceSaasManager\Modules\Integrations\AiIntegrations() )->is_ai_enabled(),
 			'aiAjaxUrl'       => admin_url( 'admin-ajax.php' ),
 			'aiNonce'         => wp_create_nonce( 'esm_ai_onboarding' ),
+			// Onboarding draft autosave/resume (v1.20.207).
+			'draft'           => $this->saved_draft(),
+			'draftNonce'      => wp_create_nonce( 'esm_onboarding_draft' ),
 		);
 		wp_add_inline_script(
 			'esm-get-started',

@@ -344,31 +344,76 @@
 		})();
 
 		var storageKey = 'esm-onboarding-' + (addMode ? 'add-' + ((config.owner && config.owner.email) || 'owner') : 'register');
-		var saveTimer = null;
+		var saveTimer = null, serverTimer = null;
+		// Onboarding draft autosave (v1.20.207): every input + the
+		// current chat step/answers are saved to localStorage and,
+		// when signed in, to user meta on the server -- refresh or
+		// reopen resumes exactly where they left. Cleared when the
+		// store is created or they tap Start over.
+		function draftPayload() {
+			var fields = {};
+			$$('input, select, textarea').forEach(function (el) {
+				if (!el.name || el.type === 'password' || el.type === 'file') { return; }
+				if (el.type === 'checkbox' || el.type === 'radio') {
+					fields[el.name] = fields[el.name] || [];
+					if (el.checked) { fields[el.name].push(el.value); }
+				} else { fields[el.name] = el.value; }
+			});
+			return {
+				fields: fields, step: state.step, maxStep: state.maxStep,
+				cycle: state.cycle, planSlug: state.planSlug, startMode: state.startMode,
+				subdomainTouched: state.subdomainTouched,
+				chat: state.collectChat ? state.collectChat() : (state.chatDraft || null),
+				savedAt: Date.now()
+			};
+		}
 		function saveState() {
 			try {
-				var fields = {};
-				$$('input, select, textarea').forEach(function (el) {
-					if (!el.name || el.type === 'password' || el.type === 'file') { return; }
-					if (el.type === 'checkbox' || el.type === 'radio') {
-						fields[el.name] = fields[el.name] || [];
-						if (el.checked) { fields[el.name].push(el.value); }
-					} else { fields[el.name] = el.value; }
-				});
-				sessionStorage.setItem(storageKey, JSON.stringify({
-					fields: fields, step: state.step, maxStep: state.maxStep,
-					cycle: state.cycle, planSlug: state.planSlug, startMode: state.startMode,
-					subdomainTouched: state.subdomainTouched
-				}));
+				var payload = draftPayload();
+				localStorage.setItem(storageKey, JSON.stringify(payload));
+				syncDraftToServer(payload);
 			} catch (e) {}
 		}
+		function syncDraftToServer(payload) {
+			if (!config.loggedIn || !config.draftNonce || !config.aiAjaxUrl || !window.fetch) { return; }
+			clearTimeout(serverTimer);
+			serverTimer = setTimeout(function () {
+				var server = JSON.parse(JSON.stringify(payload));
+				delete server.fields.business_logo_data; // logo stays local only
+				var body = new URLSearchParams();
+				body.set('action', 'esm_onboarding_draft_save');
+				body.set('nonce', config.draftNonce);
+				body.set('draft', JSON.stringify(server));
+				fetch(config.aiAjaxUrl, { method: 'POST', credentials: 'same-origin', keepalive: true,
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() }).catch(function () {});
+			}, 1200);
+		}
 		function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 250); }
-		function clearSavedState() { try { sessionStorage.removeItem(storageKey); } catch (e) {} }
+		function clearSavedState() {
+			try { localStorage.removeItem(storageKey); } catch (e) {}
+			try { sessionStorage.removeItem(storageKey); } catch (e) {}
+			state.chatDraft = null;
+			if (config.loggedIn && config.draftNonce && config.aiAjaxUrl && window.fetch) {
+				var body = new URLSearchParams();
+				body.set('action', 'esm_onboarding_draft_clear');
+				body.set('nonce', config.draftNonce);
+				fetch(config.aiAjaxUrl, { method: 'POST', credentials: 'same-origin', keepalive: true,
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() }).catch(function () {});
+			}
+		}
+		function readSavedDraft() {
+			var local = null;
+			try { local = JSON.parse(localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey) || 'null'); } catch (e) {}
+			var server = (config.draft && config.draft.fields) ? config.draft : null;
+			if (local && server) { return (Number(server.savedAt) || 0) > (Number(local.savedAt) || 0) ? server : local; }
+			return local || server;
+		}
 		function restoreState() {
-			var saved;
-			try { saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (e) { saved = null; }
+			var saved = readSavedDraft();
 			if (!saved || !saved.fields) { return; }
 			state.savedFields = saved.fields;
+			state.chatDraft = saved.chat || null;
+			state.resumedDraft = !!(saved.chat || Number(saved.step) > firstStep);
 			Object.keys(saved.fields).forEach(function (name) {
 				if (name === 'password' || name === 'password_confirm') { return; }
 				var els = $$('[name="' + name + '"]');
@@ -925,6 +970,7 @@
 				renderMiniPlans();
 				renderPlans();
 				goToStep(state.step);
+				if (state.restoreChat) { state.restoreChat(); }
 				queueSave();
 			}).catch(function () {
 				showAlert('We could not load the signup options. Please refresh the page and try again.');
@@ -1870,6 +1916,7 @@
 				panel._chatIndex = turns(panel).indexOf(turn);
 				turn.classList.remove('is-answered');
 				showPanel(panel);
+				queueSave();
 			}
 			function validTurn(turn) {
 				var ok = true;
@@ -1895,6 +1942,7 @@
 				var customType = customTypeEl ? customTypeEl.value.trim() : '';
 				ansBox.querySelector('.esm-chat-ans-text').textContent = isType ? ('I want to build a ' + (customType || ans || 'store') + ' website.') : (ans || 'Skip');
 				turn.classList.add('is-answered');
+				queueSave();
 				if (panel._chatIndex < list.length - 1) {
 					panel._chatIndex++;
 					showPanel(panel);
@@ -1945,6 +1993,63 @@
 				panel._chatIndex = idx >= 0 ? idx : Math.max(0, list.length - 1);
 				showPanel(panel);
 			}).observe(steps[0].parentNode, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+			// Draft autosave hooks (v1.20.207): collect answered
+			// turns + current index per panel; restore them after
+			// options load so refresh resumes mid-chat with the
+			// full answer history visible.
+			state.collectChat = function () {
+				var out = {};
+				steps.forEach(function (panel) {
+					var answered = [];
+					turns(panel).forEach(function (turn, i) {
+						if (!turn.classList.contains('is-answered')) { return; }
+						var box = turn.querySelector('.esm-chat-answer');
+						answered.push({ i: i,
+							text: box.querySelector('.esm-chat-ans-text').textContent,
+							icon: box.querySelector('.esm-chat-ans-icon').textContent,
+							isField: box.classList.contains('is-field') });
+					});
+					out[panel.getAttribute('data-gs-step')] = { index: panel._chatIndex || 0, answered: answered };
+				});
+				return out;
+			};
+			state.restoreChat = function () {
+				if (!state.chatDraft) { return; }
+				steps.forEach(function (panel) {
+					var saved = state.chatDraft[panel.getAttribute('data-gs-step')];
+					if (!saved) { return; }
+					var list = turns(panel);
+					(saved.answered || []).forEach(function (a) {
+						var turn = list[a.i];
+						if (!turn) { return; }
+						var box = turn.querySelector('.esm-chat-answer');
+						box.classList.toggle('is-field', !!a.isField);
+						box.querySelector('.esm-chat-ans-icon').textContent = a.icon || '';
+						box.querySelector('.esm-chat-ans-text').textContent = a.text || '';
+						turn.classList.add('is-answered');
+					});
+					panel._chatIndex = Math.max(0, Math.min(list.length - 1, Number(saved.index) || 0));
+					list.forEach(function (t) { t._typedFor = panel._chatIndex + ':' + (t.querySelector('.esm-chat-qtext') || {}).textContent; });
+					showPanel(panel);
+				});
+			};
+			// Start over: clear the saved draft everywhere, reload fresh.
+			var startOver = document.createElement('button');
+			startOver.type = 'button';
+			startOver.className = 'esm-chat-start-over';
+			startOver.textContent = '↺ Start over';
+			startOver.hidden = true;
+			steps[0].parentNode.insertBefore(startOver, steps[0]);
+			startOver.addEventListener('click', function () {
+				if (!window.confirm('Start over? Your saved answers will be cleared.')) { return; }
+				clearSavedState();
+				setTimeout(function () { window.location.reload(); }, 350);
+			});
+			setInterval(function () {
+				var has = false;
+				steps.forEach(function (panel) { if (panel.querySelector('.esm-chat-turn.is-answered')) { has = true; } });
+				startOver.hidden = !has;
+			}, 800);
 			steps.forEach(showPanel);
 
 			function setupTypeChat(turn, select) {
