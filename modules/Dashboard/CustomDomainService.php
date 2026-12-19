@@ -63,7 +63,7 @@ class CustomDomainService {
 	public static function normalize_domain( $input ) {
 		$domain = strtolower( trim( (string) $input ) );
 		$domain = preg_replace( '#^[a-z][a-z0-9+.-]*://#', '', $domain );
-		$domain = preg_replace( '#[/?#].*$#', '', $domain );
+		$domain = preg_replace( '~[/?#].*$~', '', $domain );
 		$domain = preg_replace( '#:\d+$#', '', $domain );
 		$domain = trim( $domain, " \t\n\r\0\x0B." );
 		if ( 0 === strpos( $domain, 'www.' ) ) {

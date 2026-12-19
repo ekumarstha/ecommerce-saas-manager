@@ -925,7 +925,7 @@ class OwnerDashboardShortcode {
 										} else {
 											echo $this->badge( $store['status'], $this->store_status_label( $store['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
 											if ( in_array( $store['status'], array( 'preview', 'draft' ), true ) && empty( $store['is_soft_deleted'] ) ) {
-												echo '<br><small class="esm-dash-muted">' . esc_html__( 'Not public — click Publish Live', 'ecommerce-saas-manager' ) . '</small>';
+												echo '<br><small class="esm-dash-muted">' . esc_html__( 'Not public — connect a custom domain to publish live', 'ecommerce-saas-manager' ) . '</small>';
 											}
 										}
 										?>
@@ -952,12 +952,17 @@ class OwnerDashboardShortcode {
 										</form>
 									<?php endif; ?>
 									<?php if ( in_array( $store['status'], array( 'preview', 'draft' ), true ) && empty( $store['is_soft_deleted'] ) ) : ?>
+									<?php $domain_active = ! empty( $store['custom_domain_state']['domain'] ) && 'active' === ( $store['custom_domain_state']['status'] ?? '' ); ?>
+									<?php if ( ! $domain_active ) : ?>
+										<a class="btn btn-success btn-sm esm-dash-btn-small" href="<?php echo esc_url( $this->section_url( 'custom-domain', array( 'store_id' => (int) $store['id'], 'from' => 'publish' ) ) ); ?>"><?php esc_html_e( 'Publish Live', 'ecommerce-saas-manager' ); ?></a>
+									<?php else : ?>
 										<form method="post" class="esm-dash-publish-form">
 											<input type="hidden" name="esm_dashboard_action" value="publish_website">
 											<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
 											<?php wp_nonce_field( 'esm_publish_website_' . (int) $store['id'] ); ?>
 											<button type="submit" class="btn btn-success btn-sm esm-dash-btn-small"><?php esc_html_e( 'Publish Live', 'ecommerce-saas-manager' ); ?></button>
 										</form>
+									<?php endif; ?>
 									<?php elseif ( in_array( $store['status'], array( 'published', 'active', 'trial' ), true ) && empty( $store['is_soft_deleted'] ) ) : ?>
 										<form method="post" class="esm-dash-unpublish-form">
 											<input type="hidden" name="esm_dashboard_action" value="unpublish_website">
@@ -1113,6 +1118,23 @@ class OwnerDashboardShortcode {
 		);
 		if ( isset( $notices[ $notice ] ) ) {
 			echo '<div class="alert alert-' . esc_attr( $notices[ $notice ][0] ) . '" role="alert">' . esc_html( $notices[ $notice ][1] ) . '</div>';
+		}
+		$from_publish = isset( $_GET['from'] ) && 'publish' === sanitize_key( wp_unslash( $_GET['from'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only flag.
+		if ( $from_publish && 'active' !== $status ) {
+			echo '<div class="alert alert-warning" role="alert">' . esc_html__( 'Connect your custom domain to publish live. A custom domain is required — your website cannot go live on the subdomain. Enter your domain, add the DNS records, and verify; once the domain is connected you can publish live here.', 'ecommerce-saas-manager' ) . '</div>';
+		}
+		if ( 'active' === $status && in_array( $store['status'], array( 'preview', 'draft' ), true ) ) {
+			?>
+			<div class="card esm-dash-card">
+				<p><?php esc_html_e( 'Your custom domain is connected. Publish your website live now:', 'ecommerce-saas-manager' ); ?></p>
+				<form method="post">
+					<input type="hidden" name="esm_dashboard_action" value="publish_website">
+					<input type="hidden" name="store_id" value="<?php echo esc_attr( (int) $store['id'] ); ?>">
+					<?php wp_nonce_field( 'esm_publish_website_' . (int) $store['id'] ); ?>
+					<button type="submit" class="btn btn-success esm-dash-btn-primary"><?php esc_html_e( 'Publish Live', 'ecommerce-saas-manager' ); ?></button>
+				</form>
+			</div>
+			<?php
 		}
 		$dns_rows = array(
 			array( 'A', '@', $server_ip ),
@@ -2075,6 +2097,12 @@ class OwnerDashboardShortcode {
 			// Click Live = public. Ownership + entitled plan are
 			// enforced inside publish_live_store().
 			$result = $store_id ? $this->provisioning->publish_live_store( $store_id ) : null;
+			if ( is_wp_error( $result ) && 'esm_custom_domain_required' === $result->get_error_code() ) {
+				// Custom domain mandatory: ask for it on the
+				// custom-domain page, no subdomain publish.
+				wp_safe_redirect( $this->section_url( 'custom-domain', array( 'store_id' => $store_id, 'from' => 'publish' ) ) );
+				exit;
+			}
 			wp_safe_redirect(
 				$this->section_url(
 					'websites',

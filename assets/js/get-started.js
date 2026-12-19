@@ -1671,32 +1671,15 @@
 							'<p class="esm-gs-ready-text">Your ecommerce website ' +
 							(storeUrl ? '<a class="esm-gs-store-url" href="' + esc(storeUrl) + '">' + esc(storeUrl) + '</a>' : '') +
 							' is generated as <span class="esm-gs-draft-badge" data-gs-draft-badge>Draft</span> (not public yet). ' +
-							'Add your real products, then click <span class="esm-gs-publish-pill">Publish Site</span> to make it live.</p>' +
+							'Add your real products, then click <span class="esm-gs-publish-pill">Publish Site</span> and connect your custom domain to make it live. A custom domain is required to go live.</p>' +
 							'<p class="esm-gs-publish-msg" data-gs-publish-msg aria-live="polite"></p>' +
 							'<div class="esm-gs-success-actions">' +
 							(dashboardUrl ? '<a class="esm-gs-success-btn is-admin" href="' + esc(dashboardUrl) + '"><span aria-hidden="true">⚙</span> Go to my store admin <b aria-hidden="true">›</b></a>' : '') +
 							(dashboardUrl ? '<a class="esm-gs-success-btn is-edit" href="' + esc(dashboardUrl + 'edit.php?post_type=page') + '"><span aria-hidden="true">✎</span> Edit Website <b aria-hidden="true">›</b></a>' : '') +
-							(storeId ? '<button type="button" class="esm-gs-success-btn is-publish" data-gs-publish-site><span aria-hidden="true">☁</span> Publish Site <b aria-hidden="true">›</b></button>' : '') +
+							(storeId ? '<a class="esm-gs-success-btn is-publish" href="' + esc('/dashboard/?section=custom-domain&store_id=' + storeId + '&from=publish') + '"><span aria-hidden="true">☁</span> Publish Site <b aria-hidden="true">›</b></a>' : '') +
 							(storeUrl ? '<a class="esm-gs-success-btn is-view" href="' + esc(storeUrl) + '"><span aria-hidden="true">↗</span> View my ecommerce website <b aria-hidden="true">›</b></a>' : '') +
 							'</div>'
 						);
-						var pubBtn = $('[data-gs-publish-site]');
-						if (pubBtn) {
-							pubBtn.addEventListener('click', function () {
-								pubBtn.disabled = true;
-								pubBtn.innerHTML = 'Publishing…';
-								api('/owner/websites/' + storeId + '/publish', { method: 'POST', body: {} }).then(function (data) {
-									pubBtn.innerHTML = '<span aria-hidden="true">✓</span> Published — your website is live!';
-									var badge = $('[data-gs-draft-badge]');
-									if (badge) { badge.textContent = 'Live'; badge.classList.add('is-live'); }
-									$('[data-gs-publish-msg]').textContent = data.message || 'Your ecommerce website is now live!';
-								}).catch(function (err) {
-									pubBtn.disabled = false;
-									pubBtn.innerHTML = '<span aria-hidden="true">☁</span> Publish Site <b aria-hidden="true">›</b>';
-									$('[data-gs-publish-msg]').textContent = err.message;
-								});
-							});
-						}
 						return;
 					}
 					if (job.status === 'failed') {

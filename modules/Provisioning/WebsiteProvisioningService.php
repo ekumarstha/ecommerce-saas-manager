@@ -1882,7 +1882,7 @@ class WebsiteProvisioningService {
 		}
 		$domain = strtolower( trim( $domain ) );
 		$domain = preg_replace( '#^https?://#', '', $domain );
-		$domain = preg_replace( '#[/?#].*$#', '', $domain );
+		$domain = preg_replace( '~[/?#].*$~', '', $domain );
 		$domain = preg_replace( '#:\d+$#', '', $domain );
 		if ( 0 === strpos( $domain, 'www.' ) ) {
 			$domain = substr( $domain, 4 );
@@ -1891,6 +1891,51 @@ class WebsiteProvisioningService {
 			return '';
 		}
 		return $domain;
+	}
+
+	/**
+	 * Custom-domain page URL for a store (dashboard section).
+	 *
+	 * @param int $store_id Store ID.
+	 * @return string
+	 */
+	public static function custom_domain_page_url( $store_id ) {
+		$slug = function_exists( 'apply_filters' ) ? apply_filters( 'esm_owner_dashboard_slug', 'dashboard' ) : 'dashboard';
+		return add_query_arg(
+			array(
+				'section'  => 'custom-domain',
+				'store_id' => (int) $store_id,
+				'from'     => 'publish',
+			),
+			home_url( '/' . $slug . '/' )
+		);
+	}
+
+	/**
+	 * Custom domain is mandatory to go Live (owner rule
+	 * 2026-12-18): no subdomain publish, no skip. Only an
+	 * active/connected custom domain lets a real store
+	 * publish. Template demos and platform admins are
+	 * exempt (demos stay live on their subdomain).
+	 *
+	 * @param object $store Store row.
+	 * @return \WP_Error|null Error when publish is blocked.
+	 */
+	public function publish_custom_domain_gate( $store ) {
+		if ( ! $store || self::is_demo_store( $store ) || $this->current_user_is_platform_admin() ) {
+			return null;
+		}
+		if ( '' !== self::live_custom_domain( $store ) ) {
+			return null;
+		}
+		return new \WP_Error(
+			'esm_custom_domain_required',
+			__( 'Connect your custom domain first — a custom domain is required to publish your website live. Your website stays Draft on its subdomain until your custom domain is connected.', 'ecommerce-saas-manager' ),
+			array(
+				'status'            => 409,
+				'custom_domain_url' => self::custom_domain_page_url( (int) $store->id ),
+			)
+		);
 	}
 
 	/**
@@ -2054,7 +2099,20 @@ class WebsiteProvisioningService {
 		if ( ! empty( $metadata['soft_deleted_at'] ) || ! empty( $metadata['network_deleted_at'] ) || 'deleted' === $store->status ) {
 			return;
 		}
-		$draft  = 'yes' === $value;
+		$draft = 'yes' === $value;
+		if ( ! $draft && 'published' !== $store->status && $this->publish_custom_domain_gate( $store ) ) {
+			// Custom domain mandatory for Live: keep Draft,
+			// force Coming soon back on (no subdomain publish).
+			$syncing = true;
+			try {
+				update_option( 'woocommerce_coming_soon', 'yes' );
+				update_option( 'blog_public', 0 );
+				update_option( 'ecommerce_saas_manager_store_status', 'preview' );
+			} finally {
+				$syncing = false;
+			}
+			return;
+		}
 		$status = $draft ? 'preview' : 'published';
 		if ( $status === $store->status
 			&& (string) get_option( 'ecommerce_saas_manager_store_status', '' ) === $status ) {
@@ -2151,6 +2209,10 @@ class WebsiteProvisioningService {
 		if ( ! in_array( $store->status, array( 'preview', 'draft', 'active', 'trial' ), true ) ) {
 			return new \WP_Error( 'esm_store_not_publishable', __( 'Only a Draft website can be published live.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
 		}
+		$domain_gate = $this->publish_custom_domain_gate( $store );
+		if ( $domain_gate ) {
+			return $domain_gate;
+		}
 		if ( ! self::is_demo_store( $store ) && ! $this->current_user_is_platform_admin() ) {
 			$subscription = ! empty( $store->subscription_id ) ? $this->subscriptions->get( (int) $store->subscription_id ) : null;
 			if ( ! $subscription || ! $this->entitlements->subscription_is_entitled( $subscription ) ) {
@@ -2203,6 +2265,10 @@ class WebsiteProvisioningService {
 		}
 		if ( ! in_array( $store->status, array( 'preview', 'active', 'trial' ), true ) ) {
 			return new \WP_Error( 'esm_store_not_publishable', __( 'Only a preview website can be published.', 'ecommerce-saas-manager' ), array( 'status' => 409 ) );
+		}
+		$domain_gate = $this->publish_custom_domain_gate( $store );
+		if ( $domain_gate ) {
+			return $domain_gate;
 		}
 
 		$confirmations = $this->strip_secrets( is_array( $confirmations ) ? $confirmations : array() );
