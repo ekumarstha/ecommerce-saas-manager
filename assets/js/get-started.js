@@ -1640,16 +1640,16 @@
 			var nextBtn = $('[data-gs-next]'), backBtn = $('[data-gs-back]');
 			if (nextBtn) { nextBtn.textContent = 'Send'; }
 			var QUESTIONS = {
-				'Business name': 'Great! What is your business name?',
+				'Business name': 'Great choice! Let\'s set up your store. What is your business name?',
 				'Business logo (optional)': 'Do you have a logo? You can add it now or skip.',
-				'Website type': 'Hello! What type of website do you want to build today?',
+				'Website type': 'Hello! 👋 Welcome to Shopeyai AI Website Builder! What type of website do you want to build?',
 				'Website subtype': 'Nice. Which one fits best?',
 				'Design template': 'Pick a design you like. Tap Preview to see it live.',
 				'Color pattern': 'Choose your store colors.',
 				'Store web address': 'Choose your store web address.',
-				'Phone': 'What is your phone number?',
+				'Phone': 'Perfect! 📞 What is your contact phone number?',
 				'Social media links (optional)': 'Add your social media links, or tap Send to skip.',
-				'Business address': 'What is your business address?',
+				'Business address': 'Nice! Where is your business located? Please provide the full address, city, state and ZIP code.',
 				'Your name': 'Hello! What is your name?',
 				'Email': 'What is your email?',
 				'Create password': 'Create a password for your account.',
@@ -1660,6 +1660,10 @@
 				'Where will you sell?': 'Where will you sell?',
 				'Tax': 'How do you want to handle tax?'
 			};
+			var ROBOT = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#0b6ff0"/><circle cx="24" cy="24" r="20" fill="#2f9bf0"/><line x1="24" y1="9" x2="24" y2="14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="8" r="2.6" fill="#fff"/><rect x="12" y="15" width="24" height="19" rx="8" fill="#fff"/><rect x="15.5" y="19" width="17" height="10" rx="5" fill="#0a2a5e"/><circle cx="20" cy="24" r="2.2" fill="#4dd8ff"/><circle cx="28" cy="24" r="2.2" fill="#4dd8ff"/><rect x="9" y="21" width="3.4" height="7" rx="1.7" fill="#fff"/><rect x="35.6" y="21" width="3.4" height="7" rx="1.7" fill="#fff"/><rect x="19" y="36" width="10" height="4.6" rx="2.3" fill="#fff"/></svg>';
+			function assistantRow(text) {
+				return '<div class="esm-chat-assistant"><span class="esm-chat-avatar" aria-hidden="true">' + ROBOT + '</span><div class="esm-chat-bubble is-assistant"><span class="esm-chat-qtext">' + esc(text) + '</span></div></div>';
+			}
 			function turnQuestion(turn) {
 				var label = turn.querySelector(':scope > label, .esm-gs-group-label, label');
 				var text = label ? label.textContent.trim().replace(/\s+/g, ' ') : '';
@@ -1699,20 +1703,19 @@
 					turn.className = 'esm-chat-turn';
 					panel.insertBefore(turn, group[0]);
 					var q = document.createElement('div');
-					q.className = 'esm-chat-bubble is-assistant';
+					q.className = 'esm-chat-assistant';
+					q.innerHTML = '<span class="esm-chat-avatar" aria-hidden="true">' + ROBOT + '</span><div class="esm-chat-bubble is-assistant"><span class="esm-chat-qtext"></span></div>';
 					turn.appendChild(q);
 					var body = document.createElement('div');
 					body.className = 'esm-chat-body';
 					turn.appendChild(body);
 					group.forEach(function (child) { body.appendChild(child); });
-					var logoImg = document.querySelector('.custom-logo, .site-logo img, header img');
-					q.innerHTML = '<span class="esm-chat-avatar" aria-hidden="true">' + (logoImg && logoImg.src ? '<img src="' + esc(logoImg.src) + '" alt="">' : 'S') + '</span><span class="esm-chat-qtext"></span>';
 					q.querySelector('.esm-chat-qtext').textContent = turnQuestion(turn);
-					q._question = turnQuestion(turn);
+					q.querySelector('.esm-chat-bubble')._question = turnQuestion(turn);
 					var ans = document.createElement('div');
 					ans.className = 'esm-chat-answer';
 					ans.hidden = true;
-					ans.innerHTML = '<div class="esm-chat-bubble is-user"></div><button type="button" class="esm-chat-edit">Edit</button>';
+					ans.innerHTML = '<div class="esm-chat-bubble is-user"><span class="esm-chat-ans-icon" aria-hidden="true"></span><span class="esm-chat-ans-text"></span><span class="esm-chat-ans-check" aria-hidden="true">✓</span></div><button type="button" class="esm-chat-edit">Edit</button>';
 					turn.appendChild(ans);
 					ans.querySelector('.esm-chat-edit').addEventListener('click', function () { openTurn(panel, turn); });
 				});
@@ -1784,7 +1787,14 @@
 				var list = turns(panel), turn = list[panel._chatIndex];
 				if (!turn || !validTurn(turn)) { return false; }
 				var ans = answerText(turn);
-				turn.querySelector('.esm-chat-answer .is-user').textContent = ans || 'Skip';
+				var ansBox = turn.querySelector('.esm-chat-answer');
+				var isType = !!turn.querySelector('[data-gs-type]');
+				ansBox.classList.toggle('is-field', !isType);
+				var ICONS = [['[name=business_name]','🏪'],['[name=address]','📍'],['[name=phone]','📞'],['[type=email]','✉️'],['[name=facebook_url]','🔗'],['.esm-gs-patterns','🎨'],['[data-gs-template]','🖼️'],['[data-gs-subdomain]','🌐'],['[data-gs-subtype]','🗂️'],['[name=business_logo_file]','🖼️'],['[data-gs-plans]','💳']];
+				var icon = '✓';
+				ICONS.forEach(function (pair) { if (turn.querySelector(pair[0])) { icon = pair[1]; } });
+				ansBox.querySelector('.esm-chat-ans-icon').textContent = isType ? '' : icon;
+				ansBox.querySelector('.esm-chat-ans-text').textContent = isType ? ('I want to build a ' + (ans || 'store') + ' website.') : (ans || 'Skip');
 				turn.classList.add('is-answered');
 				if (panel._chatIndex < list.length - 1) {
 					panel._chatIndex++;
@@ -1834,13 +1844,13 @@
 				free.type = 'text'; free.className = 'esm-chat-free';
 				free.placeholder = 'Type here… e.g. I want to sell shoes';
 				free.setAttribute('aria-label', 'Describe your website');
-				body.insertBefore(free, body.firstChild);
+				var chips = document.createElement('div');
+				chips.className = 'esm-chat-type-grid';
+				body.appendChild(chips);
+				body.appendChild(free);
 				var suggest = document.createElement('div');
 				suggest.className = 'esm-chat-suggest'; suggest.hidden = true;
 				body.appendChild(suggest);
-				var chips = document.createElement('div');
-				chips.className = 'esm-chat-chips';
-				body.appendChild(chips);
 				var KEYWORDS = [
 					['fashion', 'shoe|cloth|dress|fashion|boutique|apparel|wear'],
 					['grocery', 'grocery|food|vegetable|fruit|supermarket|meat'],
@@ -1863,13 +1873,32 @@
 						return o.textContent.toLowerCase().indexOf(key) >= 0;
 					})[0];
 				}
+				var TYPE_META = [
+					['general','🛒','Sell Products Online'],['grocery','🥦','Food & Groceries'],
+					['fashion','👗','Clothing & Style'],['electronics','💻','Phones & Gadgets'],
+					['beauty','💄','Beauty & Care'],['jewelry','💎','Gold & Diamonds'],
+					['furniture','🛋️','Home Furniture'],['digital','⬇️','Downloads & Courses'],
+					['pet','🐾','Pet Products'],['health','🌿','Health & Wellness'],
+					['sports','🏋️','Sports & Fitness'],['gift','🎁','Gifts & Flowers'],
+					['home','🏠','Home & Garden'],['book','📚','Books & Stationery'],
+					['auto','🚗','Auto Parts']
+				];
+				function typeMeta(option) {
+					var hay = (option.value + ' ' + option.textContent).toLowerCase();
+					for (var i = 0; i < TYPE_META.length; i++) {
+						if (hay.indexOf(TYPE_META[i][0]) >= 0) { return TYPE_META[i]; }
+					}
+					return [null,'🛍️','Sell Products Online'];
+				}
 				function renderChips() {
 					chips.innerHTML = '';
 					Array.prototype.slice.call(select.options).forEach(function (o) {
 						if (!o.value) { return; }
+						var meta = typeMeta(o);
 						var b = document.createElement('button');
-						b.type = 'button'; b.className = 'esm-chat-chip' + (select.value === o.value ? ' is-selected' : '');
-						b.textContent = o.textContent.trim();
+						b.type = 'button'; b.className = 'esm-chat-type-card' + (select.value === o.value ? ' is-selected' : '');
+						b.setAttribute('aria-pressed', select.value === o.value ? 'true' : 'false');
+						b.innerHTML = '<span class="esm-chat-type-icon" aria-hidden="true">' + meta[1] + '</span><span class="esm-chat-type-name">' + esc(o.textContent.trim()) + '</span><span class="esm-chat-type-sub">' + esc(meta[2]) + '</span>';
 						b.addEventListener('click', function () { choose(o); });
 						chips.appendChild(b);
 					});
@@ -1892,11 +1921,11 @@
 					}
 					if (!found) {
 						suggest.hidden = false;
-						suggest.innerHTML = '<div class="esm-chat-bubble is-assistant">Please tap the closest type below.</div>';
+						suggest.innerHTML = assistantRow('Please tap the closest type above.');
 						return;
 					}
 					suggest.hidden = false;
-					suggest.innerHTML = '<div class="esm-chat-bubble is-assistant">Sounds like a ' + esc(found.textContent.trim()) + ' website — is that right?</div>' +
+					suggest.innerHTML = assistantRow('Sounds like a ' + found.textContent.trim() + ' website — is that right?') +
 						'<div class="esm-chat-confirm"><button type="button" class="esm-gs-btn esm-gs-btn-primary" data-chat-yes>Yes, that\'s right</button>' +
 						'<button type="button" class="esm-gs-btn esm-gs-btn-ghost" data-chat-no>Choose different</button></div>';
 					suggest.querySelector('[data-chat-yes]').addEventListener('click', function () { choose(found); });
