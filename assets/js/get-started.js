@@ -1245,9 +1245,10 @@
 			state.maxStep = Math.max(state.maxStep, step);
 			$$('[data-gs-step]').forEach(function (panel) {
 				var n = Number(panel.getAttribute('data-gs-step'));
-				// Chat (v1.20.210): nothing hidden start to end --
-				// every reached step stays visible/scrollable as
-				// history; only not-yet-reached steps wait.
+				// Chat (v1.20.212): reached steps stay visible as
+				// answered Q+A history; inside each step only the
+				// current question is open (showPanel), future
+				// questions/steps stay hidden until reached.
 				panel.hidden = root.classList.contains('esm-gs-chat') ? n > state.maxStep : n !== step;
 			});
 			$$('[data-step-indicator]').forEach(function (item) {
@@ -2045,16 +2046,20 @@
 			}
 			function showPanel(panel) {
 				var list = turns(panel);
-				// Nothing collapsed/hidden (v1.20.210): every
-				// question, its options/body and (once answered)
-				// its answer pill stay visible and scrollable
-				// through the whole flow.
+				// Step-by-step chat (v1.20.212): only ONE question
+				// is open at a time -- the current turn shows its
+				// question + options/inputs. Future questions stay
+				// hidden until reached (no all-defaults-open page).
+				// Answered turns stay visible as scrollable history:
+				// question bubble + answer pill, body closed. Edit
+				// on an answered turn reopens it as the current one.
 				list.forEach(function (turn, i) {
 					var answered = turn.classList.contains('is-answered');
-					setHidden(turn, false);
-					setHidden(turn.querySelector('.esm-chat-body'), false);
+					var current = i === panel._chatIndex;
+					setHidden(turn, !(answered || current));
+					setHidden(turn.querySelector('.esm-chat-body'), !(current && !answered));
 					setHidden(turn.querySelector('.esm-chat-answer'), !answered);
-					turn.classList.toggle('is-current', i === panel._chatIndex);
+					turn.classList.toggle('is-current', current);
 				});
 				var cur = list[panel._chatIndex];
 				if (cur && Number(panel.getAttribute('data-gs-step')) === state.step) {
