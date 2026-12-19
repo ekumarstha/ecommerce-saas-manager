@@ -500,7 +500,7 @@ class GetStartedShortcode {
 							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-template"><?php esc_html_e( 'Design template', 'ecommerce-saas-manager' ); ?></label>
 								<select id="<?php echo esc_attr( $uid ); ?>-template" name="template_slug" data-gs-template>
-									<option value=""><?php esc_html_e( 'Auto — best design for my subtype', 'ecommerce-saas-manager' ); ?></option>
+									<option value=""><?php esc_html_e( 'Select design template', 'ecommerce-saas-manager' ); ?></option>
 								</select>
 								<div class="esm-gs-template-cards" data-gs-template-cards role="radiogroup" aria-label="<?php esc_attr_e( 'Design template previews', 'ecommerce-saas-manager' ); ?>"></div>
 								<div class="esm-gs-template-notice" data-gs-template-notice hidden></div>
@@ -508,10 +508,11 @@ class GetStartedShortcode {
 							</div>
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Color pattern', 'ecommerce-saas-manager' ); ?></p>
 							<p class="esm-gs-hint"><?php esc_html_e( 'Pick your store colors. We apply them to your header, hero banner, buttons and sections.', 'ecommerce-saas-manager' ); ?></p>
+							<p class="esm-gs-error" data-error-for="color_pattern" hidden></p>
 							<div class="esm-gs-patterns" role="radiogroup" aria-label="<?php esc_attr_e( 'Color pattern', 'ecommerce-saas-manager' ); ?>">
 								<?php foreach ( ColorPatterns::all() as $pattern_slug => $pattern ) : ?>
 									<label class="esm-gs-pattern">
-										<input type="radio" name="color_pattern" value="<?php echo esc_attr( $pattern_slug ); ?>" data-gs-pattern-name="<?php echo esc_attr( $pattern['name'] ); ?>" <?php checked( ColorPatterns::DEFAULT_SLUG, $pattern_slug ); ?>>
+										<input type="radio" name="color_pattern" value="<?php echo esc_attr( $pattern_slug ); ?>" data-gs-pattern-name="<?php echo esc_attr( $pattern['name'] ); ?>">
 										<span class="esm-gs-pattern-swatches" aria-hidden="true">
 											<?php foreach ( array( 'primary', 'secondary', 'accent', 'background' ) as $swatch ) : ?>
 												<span class="esm-gs-pattern-swatch" style="background:<?php echo esc_attr( $pattern['palette'][ $swatch ] ); ?>"></span>
@@ -557,8 +558,9 @@ class GetStartedShortcode {
 								<div class="esm-gs-field">
 									<label for="<?php echo esc_attr( $uid ); ?>-country"><?php esc_html_e( 'Country', 'ecommerce-saas-manager' ); ?></label>
 									<select id="<?php echo esc_attr( $uid ); ?>-country" name="country" autocomplete="country" required>
+											<option value=""><?php esc_html_e( 'Select country', 'ecommerce-saas-manager' ); ?></option>
 										<?php foreach ( $this->countries() as $code => $label ) : ?>
-											<option value="<?php echo esc_attr( $code ); ?>" <?php selected( 'US', $code ); ?>><?php echo esc_html( $label ); ?></option>
+											<option value="<?php echo esc_attr( $code ); ?>"><?php echo esc_html( $label ); ?></option>
 										<?php endforeach; ?>
 									</select>
 									<p class="esm-gs-error" data-error-for="country" hidden></p>
@@ -609,8 +611,9 @@ class GetStartedShortcode {
 						<!-- Step 3: Store setup -->
 						<fieldset class="esm-gs-step esm-gs-panel-hidden" data-gs-step="3" hidden style="display:none!important">
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Your products', 'ecommerce-saas-manager' ); ?></p>
+							<p class="esm-gs-error" data-error-for="products_mode" hidden></p>
 							<label class="esm-gs-method">
-								<input type="radio" name="products_mode" value="sample" checked>
+								<input type="radio" name="products_mode" value="sample">
 								<span><strong><?php esc_html_e( 'Start with sample products', 'ecommerce-saas-manager' ); ?></strong>
 								<small><?php esc_html_e( 'We add demo products for your category. Replace them with yours later.', 'ecommerce-saas-manager' ); ?></small></span>
 							</label>
@@ -699,6 +702,7 @@ class GetStartedShortcode {
 								<p class="esm-gs-error" data-error-for="own_products" hidden></p>
 								<p class="esm-gs-error" data-error-for="first_product_name" hidden></p>
 							</div>
+							<div class="esm-gs-field">
 								<label for="<?php echo esc_attr( $uid ); ?>-categories"><?php esc_html_e( 'Your product categories (optional)', 'ecommerce-saas-manager' ); ?></label>
 								<input type="text" id="<?php echo esc_attr( $uid ); ?>-categories" name="product_categories" placeholder="<?php esc_attr_e( 'e.g. Pizza, Burgers, Drinks', 'ecommerce-saas-manager' ); ?>">
 								<p class="esm-gs-hint"><?php esc_html_e( 'Separate with commas. We create these categories in your store automatically.', 'ecommerce-saas-manager' ); ?></p>
@@ -706,7 +710,7 @@ class GetStartedShortcode {
 
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Shipping methods', 'ecommerce-saas-manager' ); ?></p>
 							<label class="esm-gs-method">
-								<input type="checkbox" name="shipping_methods" value="free_shipping" checked>
+								<input type="checkbox" name="shipping_methods" value="free_shipping">
 								<span><strong><?php esc_html_e( 'Free shipping', 'ecommerce-saas-manager' ); ?></strong>
 								<small><?php esc_html_e( 'Customers pay no shipping charge.', 'ecommerce-saas-manager' ); ?></small></span>
 							</label>
@@ -732,7 +736,7 @@ class GetStartedShortcode {
 
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Payment methods', 'ecommerce-saas-manager' ); ?></p>
 							<label class="esm-gs-method">
-								<input type="checkbox" name="payment_methods" value="cash_on_delivery" checked>
+								<input type="checkbox" name="payment_methods" value="cash_on_delivery">
 								<span><strong><?php esc_html_e( 'Cash on delivery', 'ecommerce-saas-manager' ); ?></strong>
 								<small><?php esc_html_e( 'Customers pay cash when the order arrives.', 'ecommerce-saas-manager' ); ?></small></span>
 							</label>
@@ -754,8 +758,10 @@ class GetStartedShortcode {
 							<p class="esm-gs-error" data-error-for="payment_methods" hidden></p>
 
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Where will you sell?', 'ecommerce-saas-manager' ); ?></p>
+							<p class="esm-gs-error" data-error-for="selling_locations" hidden></p>
+							<p class="esm-gs-error" data-error-for="selling_countries" hidden></p>
 							<label class="esm-gs-method">
-								<input type="radio" name="selling_locations" value="country" checked>
+								<input type="radio" name="selling_locations" value="country">
 								<span><strong><?php esc_html_e( 'Only my country', 'ecommerce-saas-manager' ); ?></strong>
 								<small><?php esc_html_e( 'Sell only in the country you chose above (for example, only USA).', 'ecommerce-saas-manager' ); ?></small></span>
 							</label>
@@ -777,7 +783,7 @@ class GetStartedShortcode {
 								foreach ( $selling_options as $code => $label ) :
 									?>
 									<label class="esm-gs-check">
-										<input type="checkbox" name="selling_countries" value="<?php echo esc_attr( $code ); ?>" <?php checked( 'US', $code ); ?>>
+										<input type="checkbox" name="selling_countries" value="<?php echo esc_attr( $code ); ?>">
 										<?php echo esc_html( $label ); ?>
 									</label>
 								<?php endforeach; ?>
@@ -789,8 +795,9 @@ class GetStartedShortcode {
 							</label>
 
 							<p class="esm-gs-group-label"><?php esc_html_e( 'Tax', 'ecommerce-saas-manager' ); ?></p>
+							<p class="esm-gs-error" data-error-for="tax_mode" hidden></p>
 							<label class="esm-gs-method">
-								<input type="radio" name="tax_mode" value="later" checked>
+								<input type="radio" name="tax_mode" value="later">
 								<span><strong><?php esc_html_e( 'Set up tax later', 'ecommerce-saas-manager' ); ?></strong>
 								<small><?php esc_html_e( 'No tax charged until you configure it.', 'ecommerce-saas-manager' ); ?></small></span>
 							</label>
@@ -822,9 +829,10 @@ class GetStartedShortcode {
 							<div class="esm-gs-plan-context" data-gs-plan-context hidden></div>
 							<div class="esm-gs-template-notice" data-gs-plan-template-notice hidden></div>
 							<div class="esm-gs-cycle" role="group" aria-label="<?php esc_attr_e( 'Billing cycle', 'ecommerce-saas-manager' ); ?>">
-								<button type="button" class="is-active" data-gs-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
+								<button type="button" data-gs-cycle="monthly"><?php esc_html_e( 'Monthly', 'ecommerce-saas-manager' ); ?></button>
 								<button type="button" data-gs-cycle="yearly"><?php esc_html_e( 'Yearly', 'ecommerce-saas-manager' ); ?></button>
 							</div>
+							<p class="esm-gs-error" data-error-for="billing_cycle" hidden></p>
 							<div class="esm-gs-plans" data-gs-plans></div>
 							<p class="esm-gs-error" data-error-for="plan_slug" hidden></p>
 							<div class="esm-gs-start-choice" data-gs-start-choice></div>

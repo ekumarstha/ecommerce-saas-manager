@@ -740,3 +740,7 @@ body.esm-get-started-page .esm-gs {
  .esm-chat-type-row-name{font-size:16px}
  .esm-chat-type-row-icon{font-size:23px;width:30px}
 }
+
+/* Only current question body visible (v1.20.217): hidden turn/
+   body/answer/panel never show, whatever the scope/cache. */
+.esm-chat-turn[hidden],.esm-chat-body[hidden],.esm-chat-answer[hidden],.esm-gs-step[hidden]{display:none!important}

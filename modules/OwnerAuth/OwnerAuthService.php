@@ -668,16 +668,17 @@ class OwnerAuthService {
 		$city          = sanitize_text_field( (string) ( $input['city'] ?? $input['business_city'] ?? '' ) );
 		$state         = sanitize_text_field( (string) ( $input['state'] ?? $input['business_state'] ?? '' ) );
 		$postcode      = sanitize_text_field( (string) ( $input['postcode'] ?? $input['business_postcode'] ?? $input['zip_code'] ?? '' ) );
-		$country       = isset( $input['country'] ) ? strtoupper( sanitize_text_field( (string) $input['country'] ) ) : 'US';
-		$billing_cycle = isset( $input['billing_cycle'] ) ? sanitize_key( (string) $input['billing_cycle'] ) : 'monthly';
+		$country       = isset( $input['country'] ) ? strtoupper( sanitize_text_field( (string) $input['country'] ) ) : '';
+		// No defaults (v1.20.217): user chooses every option.
+		$billing_cycle = isset( $input['billing_cycle'] ) ? sanitize_key( (string) $input['billing_cycle'] ) : '';
 		if ( ! in_array( $billing_cycle, array( 'monthly', 'yearly' ), true ) ) {
-			$billing_cycle = 'monthly';
+			$billing_cycle = '';
 		}
 		// Trial or Paid choice (v1.20.1): trial = free, no card;
 		// paid = Stripe Checkout now, webhook activates.
-		$start_mode = isset( $input['start_mode'] ) ? sanitize_key( (string) $input['start_mode'] ) : 'trial';
+		$start_mode = isset( $input['start_mode'] ) ? sanitize_key( (string) $input['start_mode'] ) : '';
 		if ( ! in_array( $start_mode, array( 'trial', 'paid' ), true ) ) {
-			$start_mode = 'trial';
+			$start_mode = '';
 		}
 
 		// Shipping + payment choices (WooCommerce methods). Defaults:
@@ -685,20 +686,20 @@ class OwnerAuthService {
 		$shipping_methods = $this->method_list(
 			isset( $input['shipping_methods'] ) ? $input['shipping_methods'] : array(),
 			array( 'free_shipping', 'flat_rate', 'local_pickup' ),
-			array( 'free_shipping' )
+			array()
 		);
 		$payment_methods = $this->method_list(
 			isset( $input['payment_methods'] ) ? $input['payment_methods'] : array(),
 			array( 'cash_on_delivery', 'bank_transfer', 'stripe', 'paypal', 'square' ),
-			array( 'cash_on_delivery' )
+			array()
 		);
 		$flat_rate_cost       = isset( $input['flat_rate_cost'] ) ? $this->money_string( $input['flat_rate_cost'] ) : '0';
 		$free_shipping_minimum = isset( $input['free_shipping_minimum'] ) ? $this->money_string( $input['free_shipping_minimum'] ) : '';
 
 		// Selling countries + tax (saved into WooCommerce settings).
-		$selling_locations = isset( $input['selling_locations'] ) ? sanitize_key( (string) $input['selling_locations'] ) : 'country';
+		$selling_locations = isset( $input['selling_locations'] ) ? sanitize_key( (string) $input['selling_locations'] ) : '';
 		if ( ! in_array( $selling_locations, array( 'country', 'countries', 'worldwide' ), true ) ) {
-			$selling_locations = 'country';
+			$selling_locations = '';
 		}
 		$selling_countries = array();
 		if ( isset( $input['selling_countries'] ) && is_array( $input['selling_countries'] ) ) {
@@ -709,9 +710,9 @@ class OwnerAuthService {
 				}
 			}
 		}
-		$tax_mode = isset( $input['tax_mode'] ) ? sanitize_key( (string) $input['tax_mode'] ) : 'later';
+		$tax_mode = isset( $input['tax_mode'] ) ? sanitize_key( (string) $input['tax_mode'] ) : '';
 		if ( ! in_array( $tax_mode, array( 'manual', 'later', 'exempt' ), true ) ) {
-			$tax_mode = 'later';
+			$tax_mode = '';
 		}
 		$tax_rate = isset( $input['tax_rate'] ) && is_numeric( $input['tax_rate'] ) ? (float) $input['tax_rate'] : 0;
 		$tax_rate = max( 0, min( 100, $tax_rate ) );
@@ -719,9 +720,9 @@ class OwnerAuthService {
 
 		// Products: sample / import later / create first product now,
 		// plus owner-named product categories to auto-create.
-		$products_mode = isset( $input['products_mode'] ) ? sanitize_key( (string) $input['products_mode'] ) : 'sample';
+		$products_mode = isset( $input['products_mode'] ) ? sanitize_key( (string) $input['products_mode'] ) : '';
 		if ( ! in_array( $products_mode, array( 'sample', 'import', 'create' ), true ) ) {
-			$products_mode = 'sample';
+			$products_mode = '';
 		}
 		$product_categories = array();
 		$raw_categories     = isset( $input['product_categories'] ) ? $input['product_categories'] : array();
@@ -818,6 +819,16 @@ class OwnerAuthService {
 		}
 
 		$fields = array();
+		// No defaults (v1.20.217): every choice is required.
+		if ( '' === $products_mode ) { $fields['products_mode'] = __( 'Please choose how to add products.', 'ecommerce-saas-manager' ); }
+		if ( ! $shipping_methods ) { $fields['shipping_methods'] = __( 'Please choose at least one shipping method.', 'ecommerce-saas-manager' ); }
+		if ( ! $payment_methods ) { $fields['payment_methods'] = __( 'Please choose at least one payment method.', 'ecommerce-saas-manager' ); }
+		if ( '' === $selling_locations ) { $fields['selling_locations'] = __( 'Please choose where you will sell.', 'ecommerce-saas-manager' ); }
+		if ( 'countries' === $selling_locations && ! $selling_countries ) { $fields['selling_countries'] = __( 'Please choose at least one country.', 'ecommerce-saas-manager' ); }
+		if ( '' === $tax_mode ) { $fields['tax_mode'] = __( 'Please choose how to handle tax.', 'ecommerce-saas-manager' ); }
+		if ( '' === $billing_cycle ) { $fields['billing_cycle'] = __( 'Please choose Monthly or Yearly.', 'ecommerce-saas-manager' ); }
+		$raw_color = isset( $input['color_pattern'] ) ? sanitize_key( (string) $input['color_pattern'] ) : '';
+		if ( ! isset( ColorPatterns::all()[ $raw_color ] ) ) { $fields['color_pattern'] = __( 'Please choose your store colors.', 'ecommerce-saas-manager' ); }
 		if ( ! $existing_user && '' === $name ) {
 			$fields['name'] = __( 'Please enter your name.', 'ecommerce-saas-manager' );
 		}
@@ -975,16 +986,11 @@ class OwnerAuthService {
 			}
 		}
 
-		// Template optional: empty means category auto-apply.
+		// No default template (v1.20.217): user chooses a design.
 		$template_slug = isset( $input['template_slug'] ) ? sanitize_title( (string) $input['template_slug'] ) : '';
-		if ( 'auto' === $template_slug ) {
+		if ( '' === $template_slug || 'auto' === $template_slug ) {
 			$template_slug = '';
-		}
-		// Resolve Auto to its effective template NOW: Auto can be
-		// premium (Fashion/Jewelry -> Fashion Modern), so eligibility
-		// must be checked against the resolved design, not empty.
-		if ( '' === $template_slug && $type ) {
-			$template_slug = WebsiteProvisioningService::default_template_for( $type->slug, $category ? $category->slug : '' );
+			$fields['template_slug'] = __( 'Please choose a design template.', 'ecommerce-saas-manager' );
 		}
 		$template = null;
 		if ( '' !== $template_slug ) {
@@ -1082,9 +1088,11 @@ class OwnerAuthService {
 				}
 			} elseif ( 'paid' === $start_mode && ! $this->stripe_configured() ) {
 				$fields['start_mode'] = __( 'Online payment is not available yet. Please start with the free trial instead.', 'ecommerce-saas-manager' );
+			} elseif ( '' === $start_mode ) {
+				$fields['start_mode'] = __( 'Please choose how to start: free trial or pay now.', 'ecommerce-saas-manager' );
 			} elseif ( 'trial' === $start_mode && ! $trial_ok ) {
 				if ( $this->stripe_configured() ) {
-					$start_mode = 'paid';
+					$fields['start_mode'] = __( 'This plan has no free trial. Please choose Pay now.', 'ecommerce-saas-manager' );
 				} else {
 					$fields['start_mode'] = __( 'This plan has no free trial and online payment is not available yet. Please choose another plan.', 'ecommerce-saas-manager' );
 				}
