@@ -371,21 +371,10 @@ class GetStartedShortcode {
 
 					<!-- Register wizard -->
 					<form class="esm-gs-panel" data-gs-panel="register" novalidate>
-						<h3 class="esm-gs-form-title"><?php echo esc_html( $this->add_mode ? __( 'Add a new website', 'ecommerce-saas-manager' ) : __( 'Create your ecommerce website', 'ecommerce-saas-manager' ) ); ?></h3>
-						<p class="esm-gs-form-sub">
-							<?php
-							if ( $this->add_mode && $context && $context['owner'] ) {
-								printf(
-									/* translators: 1: owner name, 2: owner email. */
-									esc_html__( 'Signed in as %1$s (%2$s). No account step needed — just your new website.', 'ecommerce-saas-manager' ),
-									esc_html( $context['owner']['name'] ),
-									esc_html( $context['owner']['email'] )
-								);
-							} else {
-								esc_html_e( '1 month free trial. No payment or credit card needed.', 'ecommerce-saas-manager' );
-							}
-							?>
-						</p>
+						<?php if ( ! $this->add_mode ) : ?>
+						<h3 class="esm-gs-form-title"><?php esc_html_e( 'Create your ecommerce website', 'ecommerce-saas-manager' ); ?></h3>
+						<p class="esm-gs-form-sub"><?php esc_html_e( '1 month free trial. No payment or credit card needed.', 'ecommerce-saas-manager' ); ?></p>
+						<?php endif; ?>
 						<div class="esm-gs-step-progress" aria-hidden="true"><span data-gs-step-progress></span></div>
 						<ol class="esm-gs-steps" data-gs-steps>
 							<?php if ( ! $this->add_mode ) : ?>

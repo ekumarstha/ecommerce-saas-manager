@@ -260,6 +260,9 @@ body.esm-dash-body .esm-dash-app { margin-top: 0 !important; padding-top: 0 !imp
    out over the sidebar with viewport widths or transforms. */
 .esm-dash-content > * { max-width: 100%; min-width: 0; box-sizing: border-box; }
 .esm-dash-content .esm-gs-embedded { width: 100%; max-width: 100%; left: auto; transform: none; margin: 0; }
+.esm-dash-back { margin: 0 0 12px; }
+.esm-dash .esm-dash-back-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #d9e2f0; border-radius: 999px; background: #fff; color: #09285d; font-size: 13px; font-weight: 600; text-decoration: none; }
+.esm-dash .esm-dash-back-link:hover, .esm-dash .esm-dash-back-link:focus { background: #f4f7fc; color: #09285d; text-decoration: none; }
 .esm-dash-page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
 .esm-dash-page-head h2 { font-size: 27px; }
 .esm-dash-stats { margin-bottom: 14px; }
