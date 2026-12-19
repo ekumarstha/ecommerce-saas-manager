@@ -631,6 +631,10 @@ body.esm-get-started-page .esm-gs {
 .esm-chat-body{margin:10px 0 0}
 .esm-gs-chat .esm-chat-body>.esm-gs-field>label,.esm-gs-chat .esm-chat-body>.esm-gs-group-label{display:none}
 .esm-gs-chat select[data-gs-type]{display:none}
+/* One template design selection in chat: preview cards only.
+   The underlying select stays in the form (cards sync it) but
+   is not shown again above the cards as a duplicate picker. */
+.esm-gs-chat select[data-gs-template]{display:none}
 .esm-chat-free{width:100%;padding:13px 16px;border:1.5px solid var(--esm-border);border-radius:999px;font-size:15px;outline:none;margin-bottom:12px;background:#fff}
 .esm-chat-free:focus{border-color:var(--esm-blue);box-shadow:0 0 0 3px rgba(8,102,245,.15)}
 .esm-chat-chips{display:flex;flex-wrap:wrap;gap:8px}

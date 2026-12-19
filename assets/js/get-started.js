@@ -1783,6 +1783,33 @@
 						turn.hidden = true;
 					}
 				});
+				// One template design selection only (v1.20.204),
+				// before the color pattern: if a second template
+				// turn ever appears after color, skip it. The
+				// select dropdown itself is hidden in chat (CSS);
+				// the preview cards are the single picker and
+				// sync the select value.
+				var templateSeen = false;
+				panel.querySelectorAll(':scope > .esm-chat-turn').forEach(function (turn) {
+					if (!turn.querySelector('[data-gs-template]')) { return; }
+					if (templateSeen) {
+						turn.classList.add('esm-chat-skip');
+						turn.hidden = true;
+					}
+					templateSeen = true;
+				});
+				// Logo question only once, right after business
+				// name (order array above): skip any later
+				// duplicate logo turn down the flow.
+				var logoSeen = false;
+				panel.querySelectorAll(':scope > .esm-chat-turn').forEach(function (turn) {
+					if (!turn.querySelector('[name=business_logo_file]')) { return; }
+					if (logoSeen) {
+						turn.classList.add('esm-chat-skip');
+						turn.hidden = true;
+					}
+					logoSeen = true;
+				});
 				panel.querySelectorAll('[name=facebook_url],[name=instagram_url],[name=x_url],[name=tiktok_url],[name=youtube_url],[name=linkedin_url]').forEach(function (el) { el.value = ''; });
 				if (!panel.querySelector('input[name=color_pattern]:checked')) {
 					var firstPattern = panel.querySelector('input[name=color_pattern]');
