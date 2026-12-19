@@ -541,6 +541,24 @@ class OwnerAuthService {
 	 * @param array $input Wizard payload (Website/Store Setup/Plan).
 	 * @return array|WP_Error
 	 */
+	/**
+	 * Publish a Draft website live (success-screen Publish Site).
+	 *
+	 * @param int $store_id Store ID.
+	 * @return array|\WP_Error
+	 */
+	public function publish_website( $store_id ) {
+		$result = $this->provisioning->publish_live_store( (int) $store_id );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return array(
+			'published' => true,
+			'store'     => $result,
+			'message'   => __( 'Your ecommerce website is now live!', 'ecommerce-saas-manager' ),
+		);
+	}
+
 	public function create_website( $input ) {
 		$user = wp_get_current_user();
 		if ( ! $user || ! $user->ID ) {

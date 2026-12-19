@@ -103,6 +103,16 @@ class OwnerRestController {
 
 		register_rest_route(
 			'saas/v1',
+			'/owner/websites/(?P<id>\d+)/publish',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'publish_website' ),
+				'permission_callback' => array( $this, 'is_authenticated' ),
+			)
+		);
+
+		register_rest_route(
+			'saas/v1',
 			'/owner/logout',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -199,6 +209,19 @@ class OwnerRestController {
 		$response = rest_ensure_response( $result );
 		$response->set_status( 201 );
 		return $response;
+	}
+
+	/**
+	 * POST /owner/websites/{id}/publish — Publish Site button on
+	 * the build-success screen. Ownership + entitled plan are
+	 * enforced inside publish_live_store().
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function publish_website( $request ) {
+		$result = $this->service->publish_website( (int) $request->get_param( 'id' ) );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 	}
 
 	/**

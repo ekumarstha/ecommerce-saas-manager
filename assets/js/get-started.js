@@ -1648,22 +1648,54 @@
 
 					if (job.status === 'completed') {
 						setProgress(100, 'Your ecommerce website is ready!');
-						$('[data-gs-progress-title]').textContent = 'Your ecommerce website is ready!';
-						var icon = $('[data-gs-success-icon]'); if (icon) { icon.hidden = false; }
 						var storeUrl = (store && store.url) || job.preview_url || '';
 						var dashboardUrl = job.dashboard_url || (store && store.dashboard_url) || '';
+						var storeId = job.store_id || (store && store.id) || 0;
+						var tpl = effectiveTemplate();
+						var shot = tpl ? templatePreviewImage(tpl) : '';
+						var biz = value('business_name') || 'My Online Store';
+						progressPanel.classList.add('esm-gs-success');
+						$('[data-gs-progress-title]').innerHTML = 'Your ecommerce website<br>is ready!';
+						var confetti = '';
+						for (var ci = 0; ci < 28; ci++) { confetti += '<i style="--x:' + ((ci * 37) % 100) + '%;--d:' + ((ci % 7) * 0.12) + 's;--r:' + ((ci * 53) % 360) + 'deg;--c:' + ['#f59e0b','#ec4899','#22c55e','#3b82f6','#a855f7'][ci % 5] + '"></i>'; }
+						var previewInner = shot
+							? '<img src="' + esc(shot) + '" alt="">'
+							: '<span class="esm-gs-success-fallback">' + esc(biz) + '</span>';
 						showResult(
-							'<p>Your ecommerce website <span class="esm-gs-store-url">' + esc(storeUrl) + '</span> ' +
-							'is generated as Draft (not public yet). Add your real products, then click Publish Live in My Websites to make it public.</p>' +
-							(dashboardUrl ? '<p>Taking you to your store admin…</p>' : '') +
-							'<div class="esm-gs-result-actions">' +
-							(dashboardUrl ? '<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(dashboardUrl) + '">Go to my store admin</a>' : '') +
-							(storeUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(storeUrl) + '">View my ecommerce website</a>' : '') +
-							(addMode && config.websitesUrl ? '<a class="esm-gs-btn esm-gs-btn-ghost" href="' + esc(config.websitesUrl) + '">My Websites — Publish Live</a>' : '') +
+							'<div class="esm-gs-confetti" aria-hidden="true">' + confetti + '</div>' +
+							'<div class="esm-gs-devices" aria-hidden="true">' +
+								'<div class="esm-gs-laptop"><div class="esm-gs-laptop-screen">' + previewInner + '</div><div class="esm-gs-laptop-base"></div></div>' +
+								'<div class="esm-gs-phone"><div class="esm-gs-phone-screen">' + previewInner + '</div></div>' +
+							'</div>' +
+							'<div class="esm-gs-ready-bar" aria-hidden="true"><span class="esm-gs-ready-check">✓</span></div>' +
+							'<p class="esm-gs-ready-text">Your ecommerce website ' +
+							(storeUrl ? '<a class="esm-gs-store-url" href="' + esc(storeUrl) + '">' + esc(storeUrl) + '</a>' : '') +
+							' is generated as <span class="esm-gs-draft-badge" data-gs-draft-badge>Draft</span> (not public yet). ' +
+							'Add your real products, then click <span class="esm-gs-publish-pill">Publish Site</span> to make it live.</p>' +
+							'<p class="esm-gs-publish-msg" data-gs-publish-msg aria-live="polite"></p>' +
+							'<div class="esm-gs-success-actions">' +
+							(dashboardUrl ? '<a class="esm-gs-success-btn is-admin" href="' + esc(dashboardUrl) + '"><span aria-hidden="true">⚙</span> Go to my store admin <b aria-hidden="true">›</b></a>' : '') +
+							(dashboardUrl ? '<a class="esm-gs-success-btn is-edit" href="' + esc(dashboardUrl + 'edit.php?post_type=page') + '"><span aria-hidden="true">✎</span> Edit Website <b aria-hidden="true">›</b></a>' : '') +
+							(storeId ? '<button type="button" class="esm-gs-success-btn is-publish" data-gs-publish-site><span aria-hidden="true">☁</span> Publish Site <b aria-hidden="true">›</b></button>' : '') +
+							(storeUrl ? '<a class="esm-gs-success-btn is-view" href="' + esc(storeUrl) + '"><span aria-hidden="true">↗</span> View my ecommerce website <b aria-hidden="true">›</b></a>' : '') +
 							'</div>'
 						);
-						if (dashboardUrl) {
-							setTimeout(function () { window.location.href = dashboardUrl; }, 2500);
+						var pubBtn = $('[data-gs-publish-site]');
+						if (pubBtn) {
+							pubBtn.addEventListener('click', function () {
+								pubBtn.disabled = true;
+								pubBtn.innerHTML = 'Publishing…';
+								api('/owner/websites/' + storeId + '/publish', { method: 'POST', body: {} }).then(function (data) {
+									pubBtn.innerHTML = '<span aria-hidden="true">✓</span> Published — your website is live!';
+									var badge = $('[data-gs-draft-badge]');
+									if (badge) { badge.textContent = 'Live'; badge.classList.add('is-live'); }
+									$('[data-gs-publish-msg]').textContent = data.message || 'Your ecommerce website is now live!';
+								}).catch(function (err) {
+									pubBtn.disabled = false;
+									pubBtn.innerHTML = '<span aria-hidden="true">☁</span> Publish Site <b aria-hidden="true">›</b>';
+									$('[data-gs-publish-msg]').textContent = err.message;
+								});
+							});
 						}
 						return;
 					}
