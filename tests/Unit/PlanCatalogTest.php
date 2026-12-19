@@ -140,4 +140,17 @@ class PlanCatalogTest extends TestCase {
 		$this->assertStringContainsString( 'no permanent free plan', $dash );
 		$this->assertStringContainsString( 'Each product or variant SKU counts as one Product SKU', $dash );
 	}
+
+	/** Every plan clearly includes free SSL, free hosting, custom domain. */
+	public function test_plan_descriptions_include_free_ssl_free_hosting_custom_domain() {
+		foreach ( PlanCatalog::default_plans() as $plan ) {
+			$this->assertStringContainsString( 'Free SSL included', $plan['description'] );
+			$this->assertStringContainsString( 'Free Website Hosting included', $plan['description'] );
+			$this->assertStringContainsString( 'Custom Domain', $plan['description'] );
+			$this->assertStringContainsString( 'Free SSL, free website hosting & custom domain included', $plan['short_description'] );
+			$this->assertContains( 'custom_domain', $plan['features'] );
+			$this->assertContains( 'website_hosting_ssl', $plan['features'] );
+		}
+		$this->assertSame( '2026-12-19-plans-v4', PlanCatalog::CATALOG_VERSION );
+	}
 }
