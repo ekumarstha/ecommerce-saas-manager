@@ -43,6 +43,8 @@ use EcommerceSaasManager\Modules\Support\HelpRequests;
 use EcommerceSaasManager\Modules\Users\ShopManagerInvite;
 use EcommerceSaasManager\Modules\Themes\ThemeDemoButton;
 use EcommerceSaasManager\Modules\Blocks\VideoWidgetBlock;
+use EcommerceSaasManager\Modules\Blocks\TestimonialWidgetBlock;
+use EcommerceSaasManager\Modules\Blocks\ContentGridBlock;
 use EcommerceSaasManager\Modules\Updates\GitHubAutoPull;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
@@ -737,6 +739,12 @@ final class Plugin {
 		// paste YouTube/Vimeo/MP4 link -> video shows, no API key.
 		$video_widget_block = new VideoWidgetBlock();
 		$video_widget_block->register();
+		// Testimonial + Content Grid blocks (v1.20.251): generic
+		// Gutenberg card-grid blocks, owner add/modify items.
+		$testimonial_widget_block = new TestimonialWidgetBlock();
+		$testimonial_widget_block->register();
+		$content_grid_block = new ContentGridBlock();
+		$content_grid_block->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
