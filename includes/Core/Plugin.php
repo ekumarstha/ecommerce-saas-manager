@@ -45,6 +45,7 @@ use EcommerceSaasManager\Modules\Themes\ThemeDemoButton;
 use EcommerceSaasManager\Modules\Blocks\VideoWidgetBlock;
 use EcommerceSaasManager\Modules\Blocks\TestimonialWidgetBlock;
 use EcommerceSaasManager\Modules\Blocks\ContentGridBlock;
+use EcommerceSaasManager\Modules\Blocks\ProductGridCount;
 use EcommerceSaasManager\Modules\Updates\GitHubAutoPull;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
@@ -745,6 +746,11 @@ final class Plugin {
 		$testimonial_widget_block->register();
 		$content_grid_block = new ContentGridBlock();
 		$content_grid_block->register();
+		// Product Grid count (v1.20.252): honour productCount
+		// above the blocks plugin's fixed 8 (e.g. grids set to
+		// 12 show 12) by topping up the rendered grid.
+		$product_grid_count = new ProductGridCount();
+		$product_grid_count->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16

@@ -1,10 +1,11 @@
 /* Shopeyai Video Widget block (shopeyai/video-widget) */
 .esm-video-widget{
-  --esm-video-primary:var(--wp--preset--color--primary,#8E2A3C);
-  --esm-video-deep:var(--wp--preset--color--secondary,#6E1F2E);
-  --esm-video-accent:var(--wp--preset--color--accent,#C9A227);
-  --esm-video-bg:var(--wp--preset--color--base,#F2F2F2);
-  --esm-video-text:var(--wp--preset--color--contrast,#2B2B2B);
+  /* Maroon/gold palette (v1.20.252): fixed brand colours, not theme presets (blue leftovers). */
+  --esm-video-primary:#8E2A3C;
+  --esm-video-deep:#6E1F2E;
+  --esm-video-accent:#C9A227;
+  --esm-video-bg:#F2F2F2;
+  --esm-video-text:#2B2320;
   box-sizing:border-box;margin:0 auto;padding:28px 16px;color:var(--esm-video-text);
 }
 .esm-video-widget *{box-sizing:border-box}
@@ -33,7 +34,7 @@
 .esm-video-widget__arrow{position:absolute;top:38%;z-index:2;width:40px;height:40px;border-radius:50%;border:2px solid var(--esm-video-accent);background:var(--esm-video-primary);color:#fff;font-size:26px;line-height:1;cursor:pointer}
 .esm-video-widget__arrow.is-prev{left:0}.esm-video-widget__arrow.is-next{right:0}
 .esm-video-widget__dots{position:absolute;left:0;right:0;bottom:4px;display:flex;gap:8px;justify-content:center}
-.esm-video-widget__dots button{width:10px;height:10px;padding:0;border-radius:50%;border:0;background:#cbb;cursor:pointer}
+.esm-video-widget__dots button{width:10px;height:10px;padding:0;border-radius:50%;border:0;background:#d8c3c9;cursor:pointer}
 .esm-video-widget__dots button.is-active{background:var(--esm-video-primary)}
 .esm-video-widget__cta{margin:24px 0 0;text-align:center}
 .esm-video-widget__cta-button{display:inline-block;padding:13px 30px;border-radius:999px;background:var(--esm-video-accent);color:var(--esm-video-deep);font-weight:700;text-decoration:none}

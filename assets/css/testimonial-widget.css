@@ -1,10 +1,11 @@
 /* Shopeyai Testimonial Widget block (shopeyai/testimonial-widget) — default nice card GRID */
 .esm-testimonial-widget{
-  --esm-test-primary:var(--wp--preset--color--primary,#8E2A3C);
-  --esm-test-deep:var(--wp--preset--color--secondary,#6E1F2E);
-  --esm-test-accent:var(--wp--preset--color--accent,#C9A227);
-  --esm-test-bg:var(--wp--preset--color--base,#F2F2F2);
-  --esm-test-text:var(--wp--preset--color--contrast,#2B2B2B);
+  /* Maroon/gold palette (v1.20.252): fixed brand colours, not theme presets (blue leftovers). */
+  --esm-test-primary:#8E2A3C;
+  --esm-test-deep:#6E1F2E;
+  --esm-test-accent:#C9A227;
+  --esm-test-bg:#F2F2F2;
+  --esm-test-text:#2B2320;
   box-sizing:border-box;margin:0 auto;padding:32px 16px;color:var(--esm-test-text);
 }
 .esm-testimonial-widget *{box-sizing:border-box}

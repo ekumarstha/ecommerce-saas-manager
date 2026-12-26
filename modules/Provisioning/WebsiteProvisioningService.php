@@ -4247,21 +4247,65 @@ JS;
 	}
 
 	/**
-	 * Block purchases while a store is in preview (section 45).
+	 * Whether this visitor may buy from a non-public store
+	 * (v1.20.252): a Draft/Coming soon store stays hidden from
+	 * the public, but whoever was let in to preview it — the
+	 * share-password cookie, a signed/private preview link,
+	 * owner/staff/Network Admin login — and any logged-in
+	 * visitor (e.g. a customer who logged in at checkout after
+	 * unlocking the preview) can add to cart and check out.
+	 * Public visitors without the password still get Coming
+	 * soon and cannot purchase. Suspended/archived/deleted
+	 * stores stay blocked for everyone.
+	 *
+	 * @param object|null $store Non-public store row (null = public).
+	 * @return bool
+	 */
+	private function visitor_can_purchase( $store ) {
+		if ( ! $store ) {
+			return true;
+		}
+		$status      = strtolower( trim( (string) ( $store->status ?? '' ) ) );
+		$site_status = strtolower( trim( self::option_string( 'ecommerce_saas_manager_store_status' ) ) );
+		$draft       = in_array( $status, array( 'preview', 'draft' ), true )
+			|| in_array( $site_status, array( 'preview', 'draft' ), true );
+		if ( ! $draft ) {
+			return false;
+		}
+		$metadata = json_decode( is_scalar( $store->metadata_json ?? '' ) ? (string) $store->metadata_json : '', true );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		if ( ! empty( $metadata['soft_deleted_at'] ) || ! empty( $metadata['network_deleted_at'] )
+			|| '' !== self::option_string( 'ecommerce_saas_manager_soft_deleted_at' ) ) {
+			return false;
+		}
+		return $this->visitor_can_preview( $store )
+			|| ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() );
+	}
+
+	/**
+	 * Block purchases on a non-public store for visitors who
+	 * may not preview it (section 45, v1.20.252). Preview-
+	 * unlocked and logged-in visitors keep normal WooCommerce
+	 * purchasability, so the add-to-cart button, ?add-to-cart=
+	 * links and product grids work during a Draft preview.
 	 *
 	 * @param bool   $purchasable Current value.
 	 * @param object $product Product.
 	 * @return bool
 	 */
 	public function filter_purchasable( $purchasable, $product ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- filter signature.
-		return $this->safe_non_public_store() ? false : $purchasable;
+		$store = $this->safe_non_public_store();
+		return ( ! $store || $this->visitor_can_purchase( $store ) ) ? $purchasable : false;
 	}
 
 	/**
-	 * Block checkout submission while a store is in preview.
+	 * Block checkout submission on a non-public store for
+	 * visitors who may not preview it; preview-unlocked and
+	 * logged-in visitors can check out (v1.20.252).
 	 */
 	public function block_preview_checkout() {
-		if ( $this->safe_non_public_store() && function_exists( 'wc_add_notice' ) ) {
+		$store = $this->safe_non_public_store();
+		if ( $store && ! $this->visitor_can_purchase( $store ) && function_exists( 'wc_add_notice' ) ) {
 			wc_add_notice(
 				__( 'This store is not published yet, so checkout is unavailable.', 'ecommerce-saas-manager' ),
 				'error'
