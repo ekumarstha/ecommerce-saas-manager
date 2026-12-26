@@ -42,6 +42,7 @@ use EcommerceSaasManager\Modules\Integrations\AiIntegrations;
 use EcommerceSaasManager\Modules\Support\HelpRequests;
 use EcommerceSaasManager\Modules\Users\ShopManagerInvite;
 use EcommerceSaasManager\Modules\Themes\ThemeDemoButton;
+use EcommerceSaasManager\Modules\Blocks\VideoWidgetBlock;
 use EcommerceSaasManager\Modules\Updates\GitHubAutoPull;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
@@ -732,6 +733,10 @@ final class Plugin {
 		// Main site only; kill switch SHOPEYAI_AUTO_PULL.
 		$github_auto_pull = new GitHubAutoPull();
 		$github_auto_pull->register();
+		// Video Widget block (v1.20.250): generic Gutenberg block,
+		// paste YouTube/Vimeo/MP4 link -> video shows, no API key.
+		$video_widget_block = new VideoWidgetBlock();
+		$video_widget_block->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
