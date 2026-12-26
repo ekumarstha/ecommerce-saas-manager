@@ -15,6 +15,20 @@ use PHPUnit\Framework\TestCase;
 
 class StorefrontDesignFixesTest extends TestCase {
 
+	public function test_css_compact_header_no_gap_under_logo() {
+		$css = StorefrontDesignFixes::design_css();
+		$this->assertStringContainsString( '.saas-site-header{padding-top:.5rem!important;padding-bottom:.5rem!important}', $css );
+		$this->assertStringContainsString( '.saas-site-header .saas-header-main{align-items:center!important;row-gap:.5rem!important', $css );
+		$this->assertStringContainsString( '.saas-header-brand .wp-block-site-logo img{max-height:3rem!important', $css );
+		$this->assertStringContainsString( '.saas-header-social:not(:has(a)){display:none!important}', $css );
+		$this->assertStringContainsString( '.saas-site-header .saas-header-menu{margin-top:.5rem!important;padding-top:.5rem!important;padding-bottom:.5rem!important}', $css );
+		// Mobile compact too; sports green menu stays flush (sticky).
+		$this->assertStringContainsString( '.saas-header-brand .wp-block-site-logo img{max-height:2.25rem!important}', $css );
+		$this->assertStringContainsString( 'body.myecommercey-sports .saas-sports-menu{margin-top:0!important}', $css );
+		// Sticky positioning itself is not overridden here.
+		$this->assertStringNotContainsString( '.saas-site-header{position', $css );
+	}
+
 	public function test_css_view_all_posts_bottom_padding() {
 		$css = StorefrontDesignFixes::design_css();
 		$this->assertStringContainsString( 'main .saas-latest-blog{padding-bottom:3rem!important', $css );

@@ -50,6 +50,13 @@
  *    goes directly to the customize builder page — no
  *    View / Buy Blank link on the Team Wear grid cards.
  *    Native Select options / Add to cart buttons stay.
+ * 5. Compact header (v1.20.259): white header row was too
+ *    tall with a big gap under the logo before the menu row
+ *    (1rem top padding, empty social row + block gaps, menu
+ *    margin/padding, tall logo). Header padding, menu
+ *    spacing and logo height are tightened, empty social
+ *    row hidden, brand/search/actions stay center-aligned;
+ *    sticky header behaviour is untouched.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -94,6 +101,18 @@ class StorefrontDesignFixes {
 		return implode(
 			'',
 			array(
+				// 5. Compact header: no big gap under the logo.
+				'.saas-announcement-bar{padding-top:.35rem!important;padding-bottom:.35rem!important}',
+				'.saas-site-header{padding-top:.5rem!important;padding-bottom:.5rem!important}',
+				'.saas-site-header .saas-header-main{align-items:center!important;row-gap:.5rem!important;margin-top:0!important;margin-bottom:0!important}',
+				'.saas-header-brand{align-items:center!important}',
+				'.saas-header-brand .wp-block-site-logo{margin:0!important;line-height:0}',
+				'.saas-header-brand .wp-block-site-logo img{max-height:3rem!important;width:auto!important;display:block}',
+				'.saas-header-brand-text>*{margin:0!important}',
+				'.saas-header-social:not(:has(a)){display:none!important}',
+				'.saas-site-header .saas-header-social{margin-top:.25rem!important;margin-bottom:0!important}',
+				'.saas-site-header .saas-header-menu{margin-top:.5rem!important;padding-top:.5rem!important;padding-bottom:.5rem!important}',
+				'@media(max-width:767.98px){.saas-site-header{padding-top:.4rem!important;padding-bottom:.4rem!important}.saas-header-brand .wp-block-site-logo img{max-height:2.25rem!important}.saas-site-header .saas-header-menu{margin-top:.4rem!important;padding-top:.45rem!important;padding-bottom:.45rem!important}body.myecommercey-sports .saas-sports-menu{margin-top:0!important}}',
 				// 1. View All Posts: never touch the next section.
 				'main .saas-latest-blog{padding-bottom:3rem!important;margin-bottom:0!important}',
 				'main .saas-latest-blog__all{margin-top:1.7rem;margin-bottom:.25rem}',
@@ -147,7 +166,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.258' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.259' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
