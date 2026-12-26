@@ -75,11 +75,7 @@ class WebsiteTypeCatalog {
 			'sports-classic'       => 'shopeyai-sports-classic',
 			'sports-bold'          => 'shopeyai-sports-bold',
 			'sports-modern'          => 'myecommercey-sports',
-			// Custom client template (Kalyanmitra Digital Center):
-			// package in templates/book-kalyanmitra/, deliberately
-			// NOT in templates()/registry.json so it is not offered
-			// in the public catalog; assigned to that site only.
-			'book-kalyanmitra'       => 'shopeyai-book-kalyanmitra',
+			'book-org'              => 'shopeyai-book-org',
 		);
 		return isset( $map[ $template_slug ] ) ? $map[ $template_slug ] : 'saas-storefront';
 	}
@@ -91,9 +87,7 @@ class WebsiteTypeCatalog {
 	 * @return string[]
 	 */
 	public static function owner_theme_slugs() {
-		// Parent + custom client child themes (not in the public
-		// catalog) + every website-type child theme below.
-		$slugs = array( 'saas-storefront', 'shopeyai-book-kalyanmitra' );
+		$slugs = array( 'saas-storefront' );
 		foreach ( self::templates() as $definition ) {
 			$slugs[] = self::child_theme_slug( $definition['slug'] );
 		}
@@ -620,6 +614,15 @@ class WebsiteTypeCatalog {
 				'categories'        => array( 'book', 'general' ),
 				'is_premium'        => 1,
 				'display_order'     => 154,
+			),
+			array(
+				'name'              => 'Book Store Org',
+				'slug'              => 'book-org',
+				'description'       => __( 'Book Store Org: book store / organization storefront with book rows, video thumbs and a Donate box.', 'ecommerce-saas-manager' ),
+				'website_type_slug' => 'book',
+				'categories'        => array( 'book', 'general' ),
+				'is_premium'        => 0,
+				'display_order'     => 156,
 			),
 			array(
 				'name'              => 'Shopeyai Modern Auto Parts',

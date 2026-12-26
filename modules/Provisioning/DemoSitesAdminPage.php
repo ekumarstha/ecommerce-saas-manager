@@ -129,6 +129,7 @@ class DemoSitesAdminPage {
 			'book-modern'          => array( 'classic', 'overlay' ),
 			'book-classic'         => array( 'bold', 'classic' ),
 			'book-bold'            => array( 'fashion', 'stylewear' ),
+			'book-org'             => array( 'classic', 'editorial' ),
 			'auto-modern'          => array( 'fashion', 'pill' ),
 			'auto-classic'         => array( 'luxury', 'circle' ),
 			'auto-bold'            => array( 'minimal', 'market' ),
@@ -145,7 +146,7 @@ class DemoSitesAdminPage {
 	/**
 	 * Per-template FAQ + contact block-style assignment (pure):
 	 * 15 FAQ styles + 15 contact styles (Blocks registry) spread
-	 * over the 45 templates so every template carries a different
+	 * over the templates so every template carries a different
 	 * FAQ/contact layout pair, and the 3 templates of a website
 	 * type each get a different FAQ and a different contact
 	 * design. Catalog type order i=0..14 (general, fashion,
@@ -205,6 +206,7 @@ class DemoSitesAdminPage {
 			'book-modern'           => array( 'faq-pill-rows', 'contact-two-card' ),
 			'book-classic'          => array( 'faq-timeline', 'contact-info-top' ),
 			'book-bold'             => array( 'faq-gradient-cards', 'contact-narrow-centered' ),
+			'book-org'              => array( 'faq-outline-grid', 'contact-two-card' ),
 			'auto-modern'           => array( 'faq-outline-grid', 'contact-stacked-rows' ),
 			'auto-classic'          => array( 'faq-compact', 'contact-info-bottom' ),
 			'auto-bold'             => array( 'faq-qa-badges', 'contact-info-bar-left' ),
@@ -221,7 +223,7 @@ class DemoSitesAdminPage {
 	 * Per-template hero + header + product-grid style assignment
 	 * (pure): 45 hero styles (one per template), 50 header styles
 	 * and 15 product-grid styles (Blocks registry) spread over the
-	 * 45 templates so every template carries a unique hero and a
+	 * templates so every template carries a unique hero and a
 	 * different header/product layout. Catalog type order i=0..14
 	 * (general, fashion, grocery, digital, sports, electronics,
 	 * beauty, jewelry, furniture, pet-supplies, health-wellness,
@@ -279,6 +281,7 @@ class DemoSitesAdminPage {
 			'book-modern'           => array( 'hero-40', 'header-24', 'product-grid-10' ),
 			'book-classic'          => array( 'hero-41', 'header-31', 'product-grid-11' ),
 			'book-bold'             => array( 'hero-42', 'header-38', 'product-grid-12' ),
+			'book-org'              => array( 'hero-46', 'header-16', 'product-grid-01' ),
 			'auto-modern'           => array( 'hero-43', 'header-45', 'product-grid-13' ),
 			'auto-classic'          => array( 'hero-44', 'header-02', 'product-grid-14' ),
 			'auto-bold'             => array( 'hero-45', 'header-09', 'product-grid-15' ),

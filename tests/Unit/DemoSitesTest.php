@@ -46,7 +46,7 @@ class DemoSitesTest extends TestCase {
 			$this->markTestSkipped( 'Plugin dir constant not defined in this harness.' );
 		}
 		$definitions = DemoSitesAdminPage::definitions();
-		$this->assertCount( 45, $definitions );
+		$this->assertCount( 46, $definitions );
 		$subdomains = array_column( $definitions, 'subdomain' );
 		$this->assertSame( $subdomains, array_unique( $subdomains ) );
 		foreach ( $definitions as $definition ) {
@@ -124,7 +124,7 @@ class DemoSitesTest extends TestCase {
 	}
 
 	public function test_block_styles_unique_per_template() {
-		$slugs = array( 'general-modern', 'general-classic', 'general-bold', 'fashion-modern', 'fashion-luxury', 'fashion-minimal', 'grocery-modern', 'grocery-fresh', 'digital-modern', 'digital-creator', 'sports-modern', 'electronics-modern', 'electronics-classic', 'electronics-bold', 'beauty-modern', 'beauty-classic', 'beauty-bold', 'jewelry-modern', 'jewelry-classic', 'jewelry-bold', 'furniture-modern', 'furniture-classic', 'furniture-bold', 'pet-modern', 'pet-classic', 'pet-bold', 'health-modern', 'health-classic', 'health-bold', 'gift-modern', 'gift-classic', 'gift-bold', 'home-modern', 'home-classic', 'home-bold', 'book-modern', 'book-classic', 'book-bold', 'auto-modern', 'auto-classic', 'auto-bold', 'grocery-classic', 'digital-classic', 'sports-classic', 'sports-bold' );
+		$slugs = array( 'general-modern', 'general-classic', 'general-bold', 'fashion-modern', 'fashion-luxury', 'fashion-minimal', 'grocery-modern', 'grocery-fresh', 'digital-modern', 'digital-creator', 'sports-modern', 'electronics-modern', 'electronics-classic', 'electronics-bold', 'beauty-modern', 'beauty-classic', 'beauty-bold', 'jewelry-modern', 'jewelry-classic', 'jewelry-bold', 'furniture-modern', 'furniture-classic', 'furniture-bold', 'pet-modern', 'pet-classic', 'pet-bold', 'health-modern', 'health-classic', 'health-bold', 'gift-modern', 'gift-classic', 'gift-bold', 'home-modern', 'home-classic', 'home-bold', 'book-modern', 'book-classic', 'book-bold', 'book-org', 'auto-modern', 'auto-classic', 'auto-bold', 'grocery-classic', 'digital-classic', 'sports-classic', 'sports-bold' );
 		$combos = array();
 		foreach ( $slugs as $slug ) {
 			$styles   = DemoSitesAdminPage::block_styles_for( $slug );
@@ -188,7 +188,7 @@ class DemoSitesTest extends TestCase {
 	public function test_faq_contact_map_matches_bundled_templates() {
 		$base     = dirname( __DIR__, 2 ) . '/templates/';
 		$registry = json_decode( (string) file_get_contents( $base . 'registry.json' ), true );
-		$this->assertCount( 45, $registry['templates'] );
+		$this->assertCount( 46, $registry['templates'] );
 		foreach ( $registry['templates'] as $entry ) {
 			$slug     = $entry['id'];
 			$styles   = DemoSitesAdminPage::faq_contact_styles_for( $slug );
@@ -296,12 +296,22 @@ class DemoSitesTest extends TestCase {
 			$this->assertSame( 3, $count, $style );
 		}
 		$this->assertNull( DemoSitesAdminPage::hero_header_product_styles_for( 'no-such-template' ) );
+		// Book Store Org extends the formula at t=45 without
+		// shifting any existing template assignment.
+		$this->assertSame(
+			array( 'hero_style' => 'hero-46', 'header_style' => 'header-16', 'product_style' => 'product-grid-01' ),
+			DemoSitesAdminPage::hero_header_product_styles_for( 'book-org' )
+		);
+		$this->assertSame(
+			array( 'faq_style' => 'faq-outline-grid', 'contact_style' => 'contact-two-card' ),
+			DemoSitesAdminPage::faq_contact_styles_for( 'book-org' )
+		);
 	}
 
 	public function test_hero_header_product_map_matches_bundled_templates() {
 		$base     = dirname( __DIR__, 2 ) . '/templates/';
 		$registry = json_decode( (string) file_get_contents( $base . 'registry.json' ), true );
-		$this->assertCount( 45, $registry['templates'] );
+		$this->assertCount( 46, $registry['templates'] );
 		foreach ( $registry['templates'] as $entry ) {
 			$slug     = $entry['id'];
 			$styles   = DemoSitesAdminPage::hero_header_product_styles_for( $slug );

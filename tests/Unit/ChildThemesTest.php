@@ -17,7 +17,7 @@ class ChildThemesTest extends TestCase {
 
 	public function test_every_template_has_child_theme() {
 		$templates = WebsiteTypeCatalog::templates();
-		$this->assertCount( 45, $templates );
+		$this->assertCount( 46, $templates );
 		foreach ( $templates as $definition ) {
 			$theme = WebsiteTypeCatalog::child_theme_slug( $definition['slug'] );
 			$this->assertNotSame( 'saas-storefront', $theme, $definition['slug'] );
@@ -38,11 +38,11 @@ class ChildThemesTest extends TestCase {
 		$this->assertContains( 'myecommercey-sports', $slugs );
 		$this->assertNotContains( 'shopeyai-restaurant-modern', $slugs );
 		$this->assertContains( 'shopeyai-fashion-luxury', $slugs );
-		// Custom client theme (not a public catalog template).
-		$this->assertContains( 'shopeyai-book-kalyanmitra', $slugs );
+		// Book Store Org: public catalog template, generic name.
+		$this->assertContains( 'shopeyai-book-org', $slugs );
 		$this->assertSame(
-			'shopeyai-book-kalyanmitra',
-			WebsiteTypeCatalog::child_theme_slug( 'book-kalyanmitra' )
+			'shopeyai-book-org',
+			WebsiteTypeCatalog::child_theme_slug( 'book-org' )
 		);
 		$this->assertCount( 47, $slugs );
 		$this->assertSame( $slugs, array_unique( $slugs ) );

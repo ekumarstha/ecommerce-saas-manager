@@ -1,19 +1,19 @@
 {
-  "id": "book-kalyanmitra",
-  "name": "Kalyanmitra Book Store",
-  "description": "Custom Kalyanmitra Digital Center eBook store template: light maroon on light grey, Buddhist-flag stripe, book rows with video thumbs, Donate box. Client-specific; not in the public template catalog.",
+  "id": "book-org",
+  "name": "Book Store Org",
+  "description": "Book Store Org template for book stores and organizations: light maroon on light grey, flag stripe, book rows with video thumbs, Donate box.",
   "version": "1.0.0",
   "website_type": "book",
-  "faq_style": "faq-timeline",
-  "contact_style": "contact-info-top",
-  "hero_style": "hero-41",
-  "header_style": "header-31",
-  "product_style": "product-grid-11",
+  "faq_style": "faq-outline-grid",
+  "contact_style": "contact-two-card",
+  "hero_style": "hero-46",
+  "header_style": "header-16",
+  "product_style": "product-grid-01",
   "categories": [
     "book",
     "general"
   ],
-  "theme": "shopeyai-book-kalyanmitra",
+  "theme": "shopeyai-book-org",
   "homepage": "patterns/homepage.html",
   "shop": "patterns/shop.html",
   "category": "patterns/category.html",
@@ -48,7 +48,7 @@
     "saas/testimonials"
   ],
   "supported_api_version": "v1",
-  "status": "custom",
+  "status": "active",
   "plan": {
     "availability": "free",
     "premium": false

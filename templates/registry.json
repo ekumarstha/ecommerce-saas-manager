@@ -860,6 +860,28 @@
       "description": "Shopeyai Bold Book Store template for building an online store with Shopeyai."
     },
     {
+      "id": "book-org",
+      "name": "Book Store Org",
+      "website_type": "book",
+      "faq_style": "faq-outline-grid",
+      "contact_style": "contact-two-card",
+      "hero_style": "hero-46",
+      "header_style": "header-16",
+      "product_style": "product-grid-01",
+      "categories": [
+        "book",
+        "general"
+      ],
+      "version": "1.0.0",
+      "status": "active",
+      "path": "templates/book-org",
+      "plan": {
+        "availability": "free",
+        "premium": false
+      },
+      "description": "Book Store Org template for book stores and organizations, with book rows, video thumbs and a Donate box."
+    },
+    {
       "id": "auto-modern",
       "name": "Shopeyai Modern Auto Parts",
       "website_type": "auto-parts",
