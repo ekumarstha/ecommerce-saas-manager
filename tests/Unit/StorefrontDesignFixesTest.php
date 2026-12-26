@@ -213,6 +213,90 @@ class StorefrontDesignFixesTest extends TestCase {
 		$this->assertStringContainsString( 'main .wp-block-group>.esm-team-orders-grid-wrap{flex:1 1 100%}', $css );
 	}
 
+	public function test_team_orders_chips_only_customize_categories() {
+		$hero = '<section class="saas-cat-hero"><div class="saas-cat-hero__body">'
+			. '<h1 class="saas-cat-hero__title">Team Orders</h1>'
+			. '<nav class="saas-cat-chips" aria-label="Subcategories">'
+			. '<a class="saas-cat-chip" href="https://example.com/shop/">All Products</a>'
+			. '<a class="saas-cat-chip" href="https://example.com/product-category/accessories/">accessories</a>'
+			. '<a class="saas-cat-chip" href="https://example.com/product-category/soccer-balls/">SOCCER BALLS</a>'
+			. '<a class="saas-cat-chip" href="https://example.com/product-category/team-wear/">Team Wear</a>'
+			. '<a class="saas-cat-chip" href="https://example.com/product-category/uncategorized/">Uncategorized</a>'
+			. '</nav></div></section>';
+		$this->assertSame(
+			array( 'shop', 'accessories', 'soccer-balls', 'team-wear', 'uncategorized' ),
+			StorefrontDesignFixes::chip_slugs_from_html( $hero )
+		);
+		$this->assertSame( 'team-wear', StorefrontDesignFixes::chip_slug_from_href( 'https://example.com/product-category/team-wear/' ) );
+		$this->assertSame( 'jerseys', StorefrontDesignFixes::chip_slug_from_href( 'https://example.com/product-category/team-wear/jerseys' ) );
+		$this->assertSame( '', StorefrontDesignFixes::chip_slug_from_href( '' ) );
+
+		// Only Team Wear kept; heading + nav shell stay.
+		$filtered = StorefrontDesignFixes::filter_cat_chips_html( $hero, array( 'team-wear' ) );
+		$this->assertStringContainsString( 'Team Orders</h1>', $filtered );
+		$this->assertStringContainsString( '>Team Wear</a>', $filtered );
+		$this->assertStringNotContainsString( 'All Products', $filtered );
+		$this->assertStringNotContainsString( 'accessories', $filtered );
+		$this->assertStringNotContainsString( 'SOCCER BALLS', $filtered );
+		$this->assertStringNotContainsString( 'Uncategorized', $filtered );
+		// No qualifying chip -> whole nav removed, heading kept.
+		$none = StorefrontDesignFixes::filter_cat_chips_html( $hero, array() );
+		$this->assertStringNotContainsString( 'saas-cat-chips', $none );
+		$this->assertStringContainsString( 'Team Orders</h1>', $none );
+		// No nav -> untouched.
+		$this->assertSame( '<p>x</p>', StorefrontDesignFixes::filter_cat_chips_html( '<p>x</p>', array( 'team-wear' ) ) );
+
+		$q = array( StorefrontDesignFixes::class, 'chip_category_qualifies' );
+		// Team Wear always; All Products/Uncategorized/self never.
+		$this->assertTrue( $q( 'team-wear', array( 7 ), null, false ) );
+		$this->assertFalse( $q( 'shop', array(), array( 9 ), true ) );
+		$this->assertFalse( $q( 'uncategorized', array( 1 ), array( 9 ), true ) );
+		$this->assertFalse( $q( 'team-orders', array( 8 ), array( 9 ), true ) );
+		// Explicit customizable product in category qualifies.
+		$this->assertTrue( $q( 'sportswear', array( 5 ), null, true ) );
+		$this->assertFalse( $q( 'sportswear', array( 5 ), null, false ) );
+		// Curated MPC settings: enabled chain qualifies,
+		// disabled category does not.
+		$this->assertTrue( $q( 'sportswear', array( 5 ), array( 9, 10 ), false ) );
+		$this->assertFalse( $q( 'soccer-balls', array( 6 ), array( 6, 9 ), false ) );
+		// Saved-but-empty disabled list = default-on for all;
+		// must not keep every pill.
+		$this->assertFalse( $q( 'soccer-balls', array( 6 ), array(), false ) );
+
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Blocks/StorefrontDesignFixes.php' );
+		$this->assertStringContainsString( "array( \$this, 'filter_team_orders_chips' )", $src );
+		$this->assertStringContainsString( "'team-orders' !== \$this->current_category_slug()", $src );
+		$this->assertStringContainsString( "'_mpc_enabled_mode', 'value' => 'yes'", $src );
+	}
+
+	public function test_all_card_links_direct_to_customize() {
+		$card = '<li class="wc-block-product post-569 product">'
+			. '<div class="saas-card-media"><div class="wc-block-components-product-image wp-block-woocommerce-product-image">'
+			. '<a href="https://example.com/product/champ-jersey/" data-wp-on--click="woocommerce/product-collection::actions.viewProduct">'
+			. '<img src="https://example.com/champ.jpg" alt="CHAMP JERSEY" /></a></div></div>'
+			. '<h3 class="saas-product-collection-title wp-block-post-title">'
+			. '<a data-wp-on--click="woocommerce/product-collection::actions.viewProduct" href="https://example.com/product/champ-jersey/" target="_self">CHAMP JERSEY</a></h3>'
+			. '<div class="wp-block-woocommerce-product-button"><a href="https://example.com/product/champ-jersey/" class="wp-block-button__link">Select options</a></div>'
+			. '</li>';
+		$builder = 'https://example.com/customize-product/?product_id=569';
+		$out     = StorefrontDesignFixes::rewrite_card_links_to_customize( $card, $builder );
+		// Image + title go directly to the builder, handler dropped.
+		$this->assertSame( 2, substr_count( $out, 'href="' . $builder . '"' ) );
+		$this->assertStringNotContainsString( 'data-wp-on--click', $out );
+		// Native Select options button untouched (product link kept).
+		$this->assertStringContainsString( '<a href="https://example.com/product/champ-jersey/" class="wp-block-button__link">Select options</a>', $out );
+		// Empty builder/card are no-ops.
+		$this->assertSame( $card, StorefrontDesignFixes::rewrite_card_links_to_customize( $card, '' ) );
+
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Blocks/StorefrontDesignFixes.php' );
+		// Grid: image/title use the builder link; View / Buy
+		// Blank only as the non-customizable fallback.
+		$this->assertStringContainsString( "\$link         = '' !== \$builder ? \$builder : \$permalink;", $src );
+		$this->assertStringContainsString( 'self::rewrite_card_links_to_customize( $card, $builder )', $src );
+		$css = StorefrontDesignFixes::design_css();
+		$this->assertStringContainsString( '.esm-team-wear-grid .esm-card-customize{margin-bottom:1.15rem}', $css );
+	}
+
 	public function test_injection_guards_and_registration() {
 		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Blocks/StorefrontDesignFixes.php' );
 		$this->assertStringContainsString( "'woocommerce/catalog-sorting'", $src );

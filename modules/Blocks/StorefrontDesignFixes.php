@@ -41,7 +41,15 @@
  *    first reliably-rendered archive block (breadcrumbs /
  *    query title / term description / catalog sorting),
  *    exactly once per request, shared flag with the
- *    product-collection replacement.
+ *    product-collection replacement. v1.20.258: on Team
+ *    Orders the hero subcategory pills show ONLY customize
+ *    categories (Team Wear / categories with explicitly
+ *    customizable products / curated MPC-enabled categories;
+ *    All Products + Uncategorized removed), and every link
+ *    on a customizable card (image, title, Customize button)
+ *    goes directly to the customize builder page — no
+ *    View / Buy Blank link on the Team Wear grid cards.
+ *    Native Select options / Add to cart buttons stay.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -69,6 +77,9 @@ class StorefrontDesignFixes {
 	public function register() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_design_css' ), 100 );
 		add_filter( 'render_block', array( $this, 'inject_category_filter' ), 20, 2 );
+		// After the storefront hero (priority 15) renders the
+		// subcategory pills, keep only customize categories.
+		add_filter( 'render_block', array( $this, 'filter_team_orders_chips' ), 20, 2 );
 		add_filter( 'render_block', array( $this, 'inject_team_orders_grid' ), 20, 2 );
 		add_filter( 'render_block', array( $this, 'customize_product_list' ), 20, 2 );
 	}
@@ -109,6 +120,7 @@ class StorefrontDesignFixes {
 				'.esm-team-orders-grid-wrap{width:100%;max-width:100%;margin:1.5rem auto 2.5rem;box-sizing:border-box}',
 				'main .wp-block-group>.esm-team-orders-grid-wrap{flex:1 1 100%}',
 				'.esm-team-wear-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.1rem;margin:0;padding:0;list-style:none}',
+				'.esm-team-wear-grid .esm-card-customize{margin-bottom:1.15rem}',
 				'@media(max-width:991.98px){.esm-team-wear-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}',
 				'#esm-customize-builder{scroll-margin-top:7.5rem}',
 				'#esm-customize-builder:target{outline:3px solid var(--wp--preset--color--primary,#0a7a33);outline-offset:4px}',
@@ -135,7 +147,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.257' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.258' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
@@ -566,10 +578,15 @@ class StorefrontDesignFixes {
 					return $card;
 				}
 				$permalink = function_exists( 'get_permalink' ) ? get_permalink( $id ) : '';
-				$button    = self::customize_button_html( $this->product_customize_url( $id, is_string( $permalink ) ? $permalink : '' ) );
+				$builder   = $this->product_customize_url( $id, is_string( $permalink ) ? $permalink : '' );
+				$button    = self::customize_button_html( $builder );
 				if ( '' === $button ) {
 					return $card;
 				}
+				// All card links direct to the customize page:
+				// image + title anchors too (native Select
+				// options / Add to cart buttons stay as-is).
+				$card = self::rewrite_card_links_to_customize( $card, $builder );
 				$pos = strpos( $card, 'wp-block-woocommerce-product-button' );
 				if ( false !== $pos ) {
 					$div = strrpos( substr( $card, 0, $pos ), '<div' );
@@ -585,10 +602,279 @@ class StorefrontDesignFixes {
 	}
 
 	/**
+	 * Point a customizable card's image + title anchors
+	 * directly at the customize builder (pure). Native
+	 * Select options / Add to cart buttons are untouched.
+	 * The Woo interactivity viewProduct click handler is
+	 * dropped from those anchors so the browser follows
+	 * the builder href instead of routing to the product.
+	 *
+	 * @param string $card          Rendered card HTML.
+	 * @param string $customize_url Builder URL.
+	 * @return string
+	 */
+	public static function rewrite_card_links_to_customize( $card, $customize_url ) {
+		if ( ! is_string( $card ) || '' === $card
+			|| ! is_string( $customize_url ) || '' === $customize_url ) {
+			return $card;
+		}
+		$patterns = array(
+			// Product image anchor.
+			'#(<div\b[^>]*class="[^"]*\bwp-block-woocommerce-product-image\b[^"]*"[^>]*>\s*)(<a\b[^>]*>)#i',
+			// Product title anchor (heading or div title block).
+			'#(<h[1-6]\b[^>]*class="[^"]*\bwp-block-post-title\b[^"]*"[^>]*>\s*)(<a\b[^>]*>)#i',
+			'#(<(?:div|h[1-6])\b[^>]*class="[^"]*\bwp-block-woocommerce-product-title\b[^"]*"[^>]*>\s*)(<a\b[^>]*>)#i',
+		);
+		foreach ( $patterns as $pattern ) {
+			$updated = preg_replace_callback(
+				$pattern,
+				function ( $m ) use ( $customize_url ) {
+					$anchor = preg_replace(
+						'#\sdata-wp-on--click=(["\'])[^"\']*\1#i',
+						'',
+						$m[2]
+					);
+					$anchor = preg_replace(
+						'#href=(["\'])[^"\']*\1#i',
+						'href="' . htmlspecialchars( $customize_url, ENT_QUOTES, 'UTF-8' ) . '"',
+						is_string( $anchor ) ? $anchor : $m[2],
+						1
+					);
+					return $m[1] . ( is_string( $anchor ) ? $anchor : $m[2] );
+				},
+				$card,
+				1
+			);
+			if ( is_string( $updated ) ) {
+				$card = $updated;
+			}
+		}
+		return $card;
+	}
+
+	/**
+	 * Category slug from a subcategory chip href (pure):
+	 * last path segment, '' when unusable. The shop link
+	 * yields 'shop', category links their term slug.
+	 *
+	 * @param string $href Chip href.
+	 * @return string
+	 */
+	public static function chip_slug_from_href( $href ) {
+		if ( ! is_string( $href ) || '' === $href ) {
+			return '';
+		}
+		$path = parse_url( $href, PHP_URL_PATH );
+		if ( ! is_string( $path ) || '' === trim( $path, '/' ) ) {
+			return '';
+		}
+		$parts = explode( '/', trim( $path, '/' ) );
+		return rawurldecode( (string) end( $parts ) );
+	}
+
+	/**
+	 * Chip slugs present in rendered hero HTML (pure).
+	 *
+	 * @param string $html Rendered block HTML.
+	 * @return array Slugs in chip order.
+	 */
+	public static function chip_slugs_from_html( $html ) {
+		$slugs = array();
+		if ( ! is_string( $html )
+			|| ! preg_match( '#<nav\b[^>]*class="[^"]*\bsaas-cat-chips\b[^"]*"[^>]*>(.*?)</nav>#is', $html, $nav ) ) {
+			return $slugs;
+		}
+		if ( preg_match_all( '#<a\b[^>]*href=(["\'])(.*?)\1#is', $nav[1], $links ) ) {
+			foreach ( $links[2] as $href ) {
+				$slug = self::chip_slug_from_href( html_entity_decode( $href, ENT_QUOTES, 'UTF-8' ) );
+				if ( '' !== $slug ) {
+					$slugs[] = $slug;
+				}
+			}
+		}
+		return $slugs;
+	}
+
+	/**
+	 * Keep only the given subcategory chips in hero HTML
+	 * (pure, server-side removal — hidden pills are gone,
+	 * not display:none). No qualifying chip removes the
+	 * whole nav; no nav leaves the HTML untouched.
+	 *
+	 * @param string $html       Rendered block HTML.
+	 * @param array  $keep_slugs Category slugs to keep.
+	 * @return string
+	 */
+	public static function filter_cat_chips_html( $html, $keep_slugs ) {
+		if ( ! is_string( $html ) || false === strpos( $html, 'saas-cat-chips' ) ) {
+			return $html;
+		}
+		$keep    = array_map( 'strval', (array) $keep_slugs );
+		$updated = preg_replace_callback(
+			'#<nav\b[^>]*class="[^"]*\bsaas-cat-chips\b[^"]*"[^>]*>.*?</nav>#is',
+			function ( $m ) use ( $keep ) {
+				if ( ! preg_match( '#^(<nav\b[^>]*>)(.*)</nav>$#is', $m[0], $parts ) ) {
+					return $m[0];
+				}
+				$kept = '';
+				if ( preg_match_all( '#<a\b[^>]*href=(["\'])(.*?)\1[^>]*>.*?</a>#is', $parts[2], $links, PREG_SET_ORDER ) ) {
+					foreach ( $links as $link ) {
+						$slug = self::chip_slug_from_href( html_entity_decode( $link[2], ENT_QUOTES, 'UTF-8' ) );
+						if ( in_array( $slug, $keep, true ) ) {
+							$kept .= $link[0];
+						}
+					}
+				}
+				return '' === $kept ? '' : $parts[1] . $kept . '</nav>';
+			},
+			$html
+		);
+		return is_string( $updated ) ? $updated : $html;
+	}
+
+	/**
+	 * Whether a subcategory chip is a customize category
+	 * (pure). Team Wear always stays. All Products (shop),
+	 * Uncategorized and Team Orders itself never qualify.
+	 * Otherwise the category qualifies when it contains an
+	 * explicitly customizable product, or when the owner
+	 * curated MPC category settings (disabled list saved
+	 * and non-empty) and this category chain is enabled
+	 * there. A saved-but-empty disabled list means every
+	 * category defaults on, which would keep every pill,
+	 * so it does not qualify a chip by itself.
+	 *
+	 * @param string     $slug         Chip category slug.
+	 * @param array      $chain_ids    Term id + ancestor ids.
+	 * @param array|null $disabled_cats mpc_disabled_categories
+	 *                                  option, null = never saved.
+	 * @param bool       $has_explicit Category (incl. children)
+	 *                                  has a published product
+	 *                                  with an explicit
+	 *                                  customize flag.
+	 * @return bool
+	 */
+	public static function chip_category_qualifies( $slug, $chain_ids, $disabled_cats, $has_explicit ) {
+		if ( 'team-wear' === $slug ) {
+			return true;
+		}
+		if ( in_array( $slug, array( '', 'shop', 'uncategorized', 'team-orders' ), true ) ) {
+			return false;
+		}
+		if ( $has_explicit ) {
+			return true;
+		}
+		if ( is_array( $disabled_cats ) && ! empty( $disabled_cats ) ) {
+			$disabled = array_map( 'intval', $disabled_cats );
+			foreach ( (array) $chain_ids as $term_id ) {
+				if ( (int) $term_id > 0 && ! in_array( (int) $term_id, $disabled, true ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a category (incl. children) contains a
+	 * published product with an explicit customize flag:
+	 * _mpc_enabled_mode=yes, _mpc_enabled=yes or
+	 * _esm_customizable=yes, and not mode=no. Deliberately
+	 * stricter than is_customizable(): the MPC category
+	 * default-on rule alone must not qualify every pill.
+	 *
+	 * @param int $term_id Category term id.
+	 * @return bool
+	 */
+	private function category_has_explicit_customizable_product( $term_id ) {
+		if ( (int) $term_id <= 0 || ! class_exists( 'WP_Query' ) ) {
+			return false;
+		}
+		$query = new \WP_Query(
+			array(
+				'post_type'      => 'product',
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+					array(
+						'taxonomy'         => 'product_cat',
+						'field'            => 'term_id',
+						'terms'            => (int) $term_id,
+						'include_children' => true,
+					),
+				),
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					'relation' => 'AND',
+					array(
+						'relation' => 'OR',
+						array( 'key' => '_mpc_enabled_mode', 'value' => 'yes' ),
+						array( 'key' => '_mpc_enabled', 'value' => 'yes' ),
+						array( 'key' => '_esm_customizable', 'value' => 'yes' ),
+					),
+					array(
+						'relation' => 'OR',
+						array( 'key' => '_mpc_enabled_mode', 'compare' => 'NOT EXISTS' ),
+						array( 'key' => '_mpc_enabled_mode', 'value' => 'no', 'compare' => '!=' ),
+					),
+				),
+			)
+		);
+		return ! empty( $query->posts );
+	}
+
+	/**
+	 * Team Orders hero pills: show only customize
+	 * categories (user 2026-12-26). Runs after the
+	 * storefront hero renders (priority 15); other
+	 * category pages keep all their chips.
+	 *
+	 * @param string $block_content Rendered block HTML.
+	 * @param array  $block         Parsed block.
+	 * @return string
+	 */
+	public function filter_team_orders_chips( $block_content, $block ) {
+		try {
+			if ( ! is_string( $block_content )
+				|| false === strpos( $block_content, 'saas-cat-chips' )
+				|| is_admin()
+				|| 'team-orders' !== $this->current_category_slug() ) {
+				return $block_content;
+			}
+			$disabled = function_exists( 'get_option' )
+				? get_option( 'mpc_disabled_categories', null ) : null;
+			$keep     = array();
+			foreach ( self::chip_slugs_from_html( $block_content ) as $slug ) {
+				$term = function_exists( 'get_term_by' )
+					? get_term_by( 'slug', $slug, 'product_cat' ) : null;
+				if ( ! $term || ( function_exists( 'is_wp_error' ) && is_wp_error( $term ) ) ) {
+					continue; // All Products / shop link etc.
+				}
+				$chain = array_merge(
+					array( (int) $term->term_id ),
+					function_exists( 'get_ancestors' )
+						? array_map( 'intval', (array) get_ancestors( (int) $term->term_id, 'product_cat', 'taxonomy' ) )
+						: array()
+				);
+				$explicit = ! in_array( $slug, array( 'team-wear', 'uncategorized', 'team-orders' ), true )
+					&& $this->category_has_explicit_customizable_product( (int) $term->term_id );
+				if ( self::chip_category_qualifies( $slug, $chain, $disabled, $explicit ) ) {
+					$keep[] = $slug;
+				}
+			}
+			return self::filter_cat_chips_html( $block_content, $keep );
+		} catch ( \Throwable $e ) {
+			// Never break the archive over subcategory pills.
+			return $block_content;
+		}
+	}
+
+	/**
 	 * Team Wear product grid for the Team Orders page: clean
-	 * premium cards (image, title, price), prominent
-	 * Customize button direct to the builder, secondary
-	 * View / Buy Blank link to the product page.
+	 * premium cards (image, title, price); every link on a
+	 * customizable card (image, title, Customize button)
+	 * goes directly to the builder, no View / Buy Blank.
 	 *
 	 * @return string '' when Team Wear has no products.
 	 */
@@ -637,24 +923,31 @@ class StorefrontDesignFixes {
 			if ( $product && method_exists( $product, 'get_price_html' ) ) {
 				$price = (string) $product->get_price_html();
 			}
+			// All links direct to the customize page for
+			// customizable products: image, title and the
+			// Customize button; no View / Buy Blank link.
+			$customizable = $this->is_customizable( $id );
+			$builder      = $customizable ? $this->product_customize_url( $id, $permalink ) : '';
+			$link         = '' !== $builder ? $builder : $permalink;
 			$cards .= '<li class="wc-block-product post-' . $id . ' product type-product status-publish">'
 				. '<div class="wp-block-woocommerce-product-image"><a href="'
-				. htmlspecialchars( $permalink, ENT_QUOTES, 'UTF-8' ) . '">'
+				. htmlspecialchars( $link, ENT_QUOTES, 'UTF-8' ) . '">'
 				. ( '' !== $img
 					? '<img src="' . htmlspecialchars( $img, ENT_QUOTES, 'UTF-8' )
 						. '" alt="' . htmlspecialchars( $title, ENT_QUOTES, 'UTF-8' ) . '" loading="lazy" />'
 					: '' )
 				. '</a></div>'
 				. '<h3 class="wp-block-post-title saas-product-collection-title"><a href="'
-				. htmlspecialchars( $permalink, ENT_QUOTES, 'UTF-8' ) . '">'
+				. htmlspecialchars( $link, ENT_QUOTES, 'UTF-8' ) . '">'
 				. htmlspecialchars( $title, ENT_QUOTES, 'UTF-8' ) . '</a></h3>'
 				. ( '' !== $price
 					? '<div class="wp-block-woocommerce-product-price"><span class="price">' . $price . '</span></div>'
 					: '' )
-				. ( $this->is_customizable( $id ) ? self::customize_button_html( $this->product_customize_url( $id, $permalink ) ) : '' )
-				. '<a class="esm-card-view" href="'
-				. htmlspecialchars( $permalink, ENT_QUOTES, 'UTF-8' )
-				. '">View / Buy Blank</a>'
+				. ( '' !== $builder
+					? self::customize_button_html( $builder )
+					: '<a class="esm-card-view" href="'
+						. htmlspecialchars( $permalink, ENT_QUOTES, 'UTF-8' )
+						. '">View / Buy Blank</a>' )
 				. '</li>';
 		}
 		wp_reset_postdata();
