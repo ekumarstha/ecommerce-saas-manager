@@ -21,16 +21,20 @@
  *    shop and product-category archives. Selecting a category
  *    navigates to that category; "All Categories" returns to
  *    Shop. Results count stays hidden as before.
- * 4. Team Orders category page (v1.20.255): clicking Team
- *    Orders shows Team Wear products, each card with a
- *    prominent Customize button linking directly to that
- *    product's builder (permalink + #esm-customize-builder).
- *    When the Team Orders category itself is empty, its
- *    product list is replaced with the Team Wear products
- *    (query/display fix only; no products or categories are
- *    moved). Customizable products on shop/category lists
- *    generally get the same Customize button; the existing
- *    view / add-to-cart (Buy Blank) path stays.
+ * 4. Team Orders category page (v1.20.255, fixed v1.20.256):
+ *    clicking Team Orders always shows Team Wear products
+ *    (its native archive only lists subcategories), each
+ *    card with a prominent Customize button linking directly
+ *    to the customize builder page
+ *    (/customize-product/?product_id=ID, the
+ *    myecommercey-product-customizer plugin; permalink +
+ *    #esm-customize-builder only as fallback when no builder
+ *    page exists). Display fix only; no products or
+ *    categories are moved. Customizable products (MPC
+ *    product_enabled logic or _esm_customizable) on
+ *    shop/category lists generally get the same Customize
+ *    button; the existing view / add-to-cart (Buy Blank)
+ *    path stays.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -45,6 +49,9 @@ class StorefrontDesignFixes {
 
 	/** Inject the category filter at most once per request. */
 	private $filter_injected = false;
+
+	/** Cached MPC builder page base URL ('' = none found). */
+	private $builder_base = null;
 
 	public function register() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_design_css' ), 100 );
@@ -112,7 +119,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.255' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.256' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
@@ -294,8 +301,9 @@ class StorefrontDesignFixes {
 	}
 
 	/**
-	 * Direct customize-builder URL for a product permalink
-	 * (pure). The builder section id is esm-customize-builder
+	 * Fallback customize-builder URL on the product page
+	 * (pure), used only when no MPC builder page exists.
+	 * The builder section id is esm-customize-builder
 	 * (modules/Customize/ProductCustomizer.php).
 	 *
 	 * @param string $permalink Product permalink.
@@ -309,14 +317,70 @@ class StorefrontDesignFixes {
 	}
 
 	/**
+	 * Direct MPC builder-page URL for a product (pure):
+	 * builder page base + ?product_id=ID.
+	 *
+	 * @param string $base       Builder page permalink.
+	 * @param int    $product_id Product id.
+	 * @return string '' when base/id unusable.
+	 */
+	public static function builder_url_from_base( $base, $product_id ) {
+		if ( ! is_string( $base ) || '' === $base || (int) $product_id <= 0 ) {
+			return '';
+		}
+		$sep = ( false === strpos( $base, '?' ) ) ? '?' : '&';
+		return $base . $sep . 'product_id=' . (int) $product_id;
+	}
+
+	/**
+	 * MPC enable decision (pure mirror of
+	 * MyEcommerceyProductCustomizer\Customizer::
+	 * product_enabled): _mpc_enabled_mode yes/no wins, then
+	 * legacy _mpc_enabled=yes, then category rule — the
+	 * mpc_disabled_categories option (null = never saved =
+	 * legacy off); an assigned or parent category not in
+	 * the disabled list enables the product.
+	 *
+	 * @param string     $mode          _mpc_enabled_mode meta.
+	 * @param string     $enabled       _mpc_enabled meta.
+	 * @param array|null $disabled_cats Disabled category ids,
+	 *                                  or null when never saved.
+	 * @param array      $term_chains   Per assigned category,
+	 *                                  its id + ancestor ids.
+	 * @return bool
+	 */
+	public static function mpc_enabled_from_meta( $mode, $enabled, $disabled_cats, $term_chains ) {
+		if ( 'yes' === $mode ) {
+			return true;
+		}
+		if ( 'no' === $mode ) {
+			return false;
+		}
+		if ( 'yes' === $enabled ) {
+			return true;
+		}
+		if ( null === $disabled_cats ) {
+			return false;
+		}
+		$disabled = array_map( 'intval', (array) $disabled_cats );
+		foreach ( (array) $term_chains as $chain ) {
+			foreach ( (array) $chain as $term_id ) {
+				if ( ! in_array( (int) $term_id, $disabled, true ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Prominent Customize button HTML (pure, escapes URL).
 	 *
-	 * @param string $permalink Product permalink.
+	 * @param string $url Final builder URL.
 	 * @return string
 	 */
-	public static function customize_button_html( $permalink ) {
-		$url = self::customize_url( $permalink );
-		if ( '' === $url ) {
+	public static function customize_button_html( $url ) {
+		if ( ! is_string( $url ) || '' === $url ) {
 			return '';
 		}
 		return '<a class="esm-card-customize" href="'
@@ -339,15 +403,124 @@ class StorefrontDesignFixes {
 	}
 
 	/**
-	 * Whether a product supports the Customize builder.
+	 * Whether a product supports the Customize builder:
+	 * MPC product_enabled (plugin class when present, else
+	 * the mirrored meta/category logic) OR the Manager
+	 * builder flag. _mpc_enabled_mode=no always hides it.
 	 *
 	 * @param int $product_id Product id.
 	 * @return bool
 	 */
 	private function is_customizable( $product_id ) {
-		return $product_id > 0
-			&& function_exists( 'get_post_meta' )
-			&& 'yes' === get_post_meta( $product_id, '_esm_customizable', true );
+		if ( $product_id <= 0 || ! function_exists( 'get_post_meta' ) ) {
+			return false;
+		}
+		$mode = (string) get_post_meta( $product_id, '_mpc_enabled_mode', true );
+		if ( 'no' === $mode ) {
+			return false;
+		}
+		$mpc = 'MyEcommerceyProductCustomizer\\Customizer';
+		if ( class_exists( $mpc ) && method_exists( $mpc, 'product_enabled' ) ) {
+			if ( $mpc::product_enabled( $product_id ) ) {
+				return true;
+			}
+		} else {
+			$disabled = function_exists( 'get_option' )
+				? get_option( 'mpc_disabled_categories', null ) : null;
+			$chains   = array();
+			if ( null !== $disabled ) {
+				$term_ids = array();
+				if ( function_exists( 'wc_get_product_term_ids' ) ) {
+					$term_ids = wc_get_product_term_ids( $product_id, 'product_cat' );
+				} elseif ( function_exists( 'wp_get_post_terms' ) ) {
+					$term_ids = wp_get_post_terms( $product_id, 'product_cat', array( 'fields' => 'ids' ) );
+				}
+				if ( is_array( $term_ids ) ) {
+					foreach ( $term_ids as $term_id ) {
+						$ancestors = function_exists( 'get_ancestors' )
+							? (array) get_ancestors( (int) $term_id, 'product_cat', 'taxonomy' )
+							: array();
+						$chains[]  = array_merge(
+							array( (int) $term_id ),
+							array_map( 'intval', $ancestors )
+						);
+					}
+				}
+			}
+			if ( self::mpc_enabled_from_meta(
+				$mode,
+				(string) get_post_meta( $product_id, '_mpc_enabled', true ),
+				$disabled,
+				$chains
+			) ) {
+				return true;
+			}
+		}
+		return 'yes' === get_post_meta( $product_id, '_esm_customizable', true );
+	}
+
+	/**
+	 * MPC builder page base URL, '' when no published
+	 * builder page exists (option mpc_builder_page_id,
+	 * else the customize-product page). Cached per request.
+	 *
+	 * @return string
+	 */
+	private function builder_page_base() {
+		if ( null !== $this->builder_base ) {
+			return $this->builder_base;
+		}
+		$this->builder_base = '';
+		if ( function_exists( 'get_option' ) && function_exists( 'get_permalink' ) ) {
+			$page_id = (int) get_option( 'mpc_builder_page_id', 0 );
+			if ( $page_id > 0
+				&& ( ! function_exists( 'get_post_status' )
+					|| 'publish' === get_post_status( $page_id ) ) ) {
+				$link = get_permalink( $page_id );
+				if ( is_string( $link ) && '' !== $link ) {
+					$this->builder_base = $link;
+					return $this->builder_base;
+				}
+			}
+		}
+		if ( function_exists( 'get_page_by_path' ) && function_exists( 'get_permalink' ) ) {
+			$page = get_page_by_path( 'customize-product' );
+			if ( $page && isset( $page->ID )
+				&& ( ! isset( $page->post_status ) || 'publish' === $page->post_status ) ) {
+				$link = get_permalink( (int) $page->ID );
+				if ( is_string( $link ) && '' !== $link ) {
+					$this->builder_base = $link;
+				}
+			}
+		}
+		return $this->builder_base;
+	}
+
+	/**
+	 * Direct Customize link for a product: MPC builder page
+	 * (/customize-product/?product_id=ID) when it exists,
+	 * the MPC plugin's own builder_url() when the plugin is
+	 * present, else the product-page builder anchor.
+	 *
+	 * @param int    $product_id Product id.
+	 * @param string $permalink  Product permalink (fallback).
+	 * @return string
+	 */
+	private function product_customize_url( $product_id, $permalink ) {
+		$url = self::builder_url_from_base( $this->builder_page_base(), $product_id );
+		if ( '' !== $url ) {
+			return $url;
+		}
+		$mpc = 'MyEcommerceyProductCustomizer\\Customizer';
+		if ( class_exists( $mpc ) && method_exists( $mpc, 'builder_url' )
+			&& method_exists( $mpc, 'product_enabled' )
+			&& $mpc::product_enabled( $product_id ) ) {
+			$url = $mpc::builder_url( $product_id );
+			if ( is_string( $url ) && '' !== $url ) {
+				return $url;
+			}
+		}
+		return self::customize_url( is_string( $permalink ) ? $permalink : '' );
 	}
 
 	/**
@@ -377,7 +550,7 @@ class StorefrontDesignFixes {
 					return $card;
 				}
 				$permalink = function_exists( 'get_permalink' ) ? get_permalink( $id ) : '';
-				$button    = self::customize_button_html( is_string( $permalink ) ? $permalink : '' );
+				$button    = self::customize_button_html( $this->product_customize_url( $id, is_string( $permalink ) ? $permalink : '' ) );
 				if ( '' === $button ) {
 					return $card;
 				}
@@ -462,7 +635,7 @@ class StorefrontDesignFixes {
 				. ( '' !== $price
 					? '<div class="wp-block-woocommerce-product-price"><span class="price">' . $price . '</span></div>'
 					: '' )
-				. ( $this->is_customizable( $id ) ? self::customize_button_html( $permalink ) : '' )
+				. ( $this->is_customizable( $id ) ? self::customize_button_html( $this->product_customize_url( $id, $permalink ) ) : '' )
 				. '<a class="esm-card-view" href="'
 				. htmlspecialchars( $permalink, ENT_QUOTES, 'UTF-8' )
 				. '">View / Buy Blank</a>'
@@ -479,9 +652,11 @@ class StorefrontDesignFixes {
 
 	/**
 	 * Product-list render fix: Customize buttons on shop /
-	 * category lists, and on an empty Team Orders category
-	 * page show the Team Wear products instead (display fix
-	 * only; products/categories are never moved).
+	 * category lists, and on the Team Orders category page
+	 * always show the Team Wear products instead of its
+	 * native subcategory-only list (display fix only;
+	 * products/categories are never moved). The native list
+	 * stays only when Team Wear has no products.
 	 *
 	 * @param string $block_content Rendered block HTML.
 	 * @param array  $block         Parsed block.
@@ -489,7 +664,7 @@ class StorefrontDesignFixes {
 	 */
 	public function customize_product_list( $block_content, $block ) {
 		try {
-			if ( ! is_string( $block_content ) || '' === $block_content
+			if ( ! is_string( $block_content )
 				|| ! is_array( $block )
 				|| 'woocommerce/product-collection' !== ( $block['blockName'] ?? '' )
 				|| is_admin() ) {
@@ -500,15 +675,17 @@ class StorefrontDesignFixes {
 				&& function_exists( 'get_queried_object' );
 			if ( $is_team_orders ) {
 				$queried = get_queried_object();
-				if ( $queried && isset( $queried->slug, $queried->taxonomy, $queried->count )
+				if ( $queried && isset( $queried->slug, $queried->taxonomy )
 					&& 'product_cat' === $queried->taxonomy
-					&& 'team-orders' === $queried->slug
-					&& (int) $queried->count <= 0 ) {
+					&& 'team-orders' === $queried->slug ) {
 					$grid = $this->team_wear_grid_html();
 					if ( '' !== $grid ) {
 						return $grid;
 					}
 				}
+			}
+			if ( '' === $block_content ) {
+				return $block_content;
 			}
 			return $this->add_customize_buttons( $block_content );
 		} catch ( \Throwable $e ) {

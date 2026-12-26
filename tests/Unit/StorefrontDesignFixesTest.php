@@ -98,13 +98,26 @@ class StorefrontDesignFixesTest extends TestCase {
 	}
 
 	public function test_customize_button_direct_to_builder() {
+		// Direct MPC builder page link (user: Team Orders ->
+		// Team Wear product -> directly customize page).
+		$this->assertSame(
+			'https://example.com/customize-product/?product_id=569',
+			StorefrontDesignFixes::builder_url_from_base( 'https://example.com/customize-product/', 569 )
+		);
+		$this->assertSame(
+			'https://example.com/customize-product/?lang=en&product_id=569',
+			StorefrontDesignFixes::builder_url_from_base( 'https://example.com/customize-product/?lang=en', 569 )
+		);
+		$this->assertSame( '', StorefrontDesignFixes::builder_url_from_base( '', 569 ) );
+		$this->assertSame( '', StorefrontDesignFixes::builder_url_from_base( 'https://example.com/customize-product/', 0 ) );
+		// Fallback anchor only when no builder page exists.
 		$this->assertSame(
 			'https://example.com/product/jersey/#esm-customize-builder',
 			StorefrontDesignFixes::customize_url( 'https://example.com/product/jersey/' )
 		);
-		$html = StorefrontDesignFixes::customize_button_html( 'https://example.com/product/jersey/' );
+		$html = StorefrontDesignFixes::customize_button_html( 'https://example.com/customize-product/?product_id=569' );
 		$this->assertStringContainsString( 'class="esm-card-customize"', $html );
-		$this->assertStringContainsString( 'href="https://example.com/product/jersey/#esm-customize-builder"', $html );
+		$this->assertStringContainsString( 'href="https://example.com/customize-product/?product_id=569"', $html );
 		$this->assertStringContainsString( '>Customize</a>', $html );
 		$this->assertSame( '', StorefrontDesignFixes::customize_button_html( '' ) );
 		$this->assertSame(
@@ -114,11 +127,38 @@ class StorefrontDesignFixesTest extends TestCase {
 		$this->assertSame( 0, StorefrontDesignFixes::product_id_from_card( '<li class="wc-block-product">x</li>' ) );
 	}
 
+	public function test_mpc_enabled_mirror_logic() {
+		$f = array( StorefrontDesignFixes::class, 'mpc_enabled_from_meta' );
+		// Per-product override wins, including hide.
+		$this->assertTrue( $f( 'yes', '', null, array() ) );
+		$this->assertFalse( $f( 'no', 'yes', array(), array( array( 7 ) ) ) );
+		// Legacy per-product flag.
+		$this->assertTrue( $f( '', 'yes', null, array() ) );
+		$this->assertTrue( $f( 'inherit', 'yes', null, array() ) );
+		// Category option never saved = legacy off.
+		$this->assertFalse( $f( '', '', null, array( array( 7 ) ) ) );
+		// Saved option: assigned/parent category not disabled = on
+		// (ATTACK JERSEY in Team Wear shows Customize).
+		$this->assertTrue( $f( '', '', array( 9 ), array( array( 7, 3 ) ) ) );
+		$this->assertTrue( $f( '', '', array( 7 ), array( array( 7, 3 ) ) ) ); // parent on
+		$this->assertFalse( $f( '', '', array( 7, 3 ), array( array( 7, 3 ) ) ) );
+		$this->assertFalse( $f( '', '', array(), array() ) ); // no category
+	}
+
 	public function test_team_orders_shows_team_wear_guards() {
 		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Blocks/StorefrontDesignFixes.php' );
-		// Empty Team Orders -> Team Wear grid; nothing moved.
+		// Team Orders ALWAYS -> Team Wear grid (native archive
+		// only lists subcategories; count guard removed in
+		// 1.20.256); nothing moved.
 		$this->assertStringContainsString( "'team-orders' === \$queried->slug", $src );
+		$this->assertStringNotContainsString( '$queried->count', $src );
 		$this->assertStringContainsString( "get_term_by( 'slug', 'team-wear', 'product_cat' )", $src );
+		// MPC enable + builder, with Manager flag as OR.
+		$this->assertStringContainsString( "'_mpc_enabled_mode'", $src );
+		$this->assertStringContainsString( "'mpc_disabled_categories'", $src );
+		$this->assertStringContainsString( "'mpc_builder_page_id'", $src );
+		$this->assertStringContainsString( "get_page_by_path( 'customize-product' )", $src );
+		$this->assertStringContainsString( 'MyEcommerceyProductCustomizer', $src );
 		$this->assertStringContainsString( "'_esm_customizable'", $src );
 		$this->assertStringContainsString( 'View / Buy Blank', $src );
 		$this->assertStringContainsString( "'woocommerce/product-collection'", $src );
