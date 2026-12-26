@@ -63,7 +63,10 @@ class StorefrontDesignFixesTest extends TestCase {
 	public function test_css_reviews_separate_band_and_cards() {
 		$css = StorefrontDesignFixes::design_css();
 		// Separate section: own spacing + tinted full-width band.
-		$this->assertStringContainsString( 'main .saas-testimonials{margin-top:2.5rem!important;margin-bottom:2.5rem!important;padding-top:2.75rem!important;padding-bottom:2.75rem!important;background:var(--saas-section-alt-bg,#f4f7fb)!important', $css );
+		$this->assertStringContainsString( 'main .saas-testimonials{margin-top:2.5rem!important;margin-bottom:2.5rem!important;padding:2.75rem clamp(1.5rem,4vw,3rem)!important;background:var(--saas-section-alt-bg,#f4f7fb)!important', $css );
+		// Proper inner padding all sides, mobile too: heading/
+		// cards/dots inset clear of the box edges, not tight.
+		$this->assertStringContainsString( 'main .saas-testimonials{margin-top:1.75rem!important;margin-bottom:1.75rem!important;padding:2rem 1.15rem!important}', $css );
 		$this->assertStringContainsString( 'body.home main .entry-content>.saas-testimonials{border-radius:0!important}', $css );
 		// Each card clearly separate, maroon/gold palette kept.
 		$this->assertStringContainsString( 'main .saas-testimonial-card{background:#fff!important;border:1.5px solid rgba(110,31,46,.28)!important', $css );

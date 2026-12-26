@@ -82,6 +82,11 @@
  *    lines (desktop-size button text/padding + cart icon in
  *    a half-width card). All fixed mobile-only below;
  *    desktop is unchanged.
+ * 8. Customer Reviews box padding (v1.20.262): the tinted
+ *    testimonials band had top/bottom padding only, so the
+ *    "WHAT OUR CUSTOMERS SAY" heading and cards sat tight
+ *    against the left/right edges. The box now carries
+ *    proper inner padding on all sides, desktop + mobile.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -142,7 +147,7 @@ class StorefrontDesignFixes {
 				'main .saas-latest-blog{padding-bottom:3rem!important;margin-bottom:0!important}',
 				'main .saas-latest-blog__all{margin-top:1.7rem;margin-bottom:.25rem}',
 				// 2. Reviews: separate tinted band + distinct cards.
-				'main .saas-testimonials{margin-top:2.5rem!important;margin-bottom:2.5rem!important;padding-top:2.75rem!important;padding-bottom:2.75rem!important;background:var(--saas-section-alt-bg,#f4f7fb)!important;border-top:1px solid rgba(110,31,46,.14);border-bottom:1px solid rgba(110,31,46,.14);border-radius:24px;box-sizing:border-box}',
+				'main .saas-testimonials{margin-top:2.5rem!important;margin-bottom:2.5rem!important;padding:2.75rem clamp(1.5rem,4vw,3rem)!important;background:var(--saas-section-alt-bg,#f4f7fb)!important;border-top:1px solid rgba(110,31,46,.14);border-bottom:1px solid rgba(110,31,46,.14);border-radius:24px;box-sizing:border-box}',
 				'body.home main .entry-content>.saas-testimonials{border-radius:0!important}',
 				'main .saas-testimonials__header{margin-bottom:1.5rem}',
 				'main .saas-testimonials__items{gap:1.5rem!important;padding:.5rem .25rem 1.25rem!important}',
@@ -175,7 +180,7 @@ class StorefrontDesignFixes {
 					. '.esm-card-customize{margin-inline:.8rem;min-height:2.75rem;padding:.65rem .6rem;font-size:.92rem}'
 					. '.esm-card-view{margin-inline:.8rem}'
 					. '.esm-team-wear-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}'
-					. 'main .saas-testimonials{margin-top:1.75rem!important;margin-bottom:1.75rem!important;padding-top:2rem!important;padding-bottom:2rem!important}'
+					. 'main .saas-testimonials{margin-top:1.75rem!important;margin-bottom:1.75rem!important;padding:2rem 1.15rem!important}'
 					. 'main .saas-testimonials__items{gap:1rem!important}'
 					. '.esm-shop-filters{flex:1 1 100%;margin-right:0}'
 					. '.esm-shop-category-filter,.esm-shop-filter{flex:1 1 calc(50% - .25rem)}'
@@ -238,7 +243,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.261' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.262' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
