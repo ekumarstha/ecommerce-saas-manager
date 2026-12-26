@@ -92,6 +92,34 @@ class ProvisioningTest extends TestCase {
 	}
 
 	/**
+	 * A running job whose worker died (stale heartbeat) is
+	 * detected so polling/dashboard can resume it instead of
+	 * showing "Building… 0%" forever; a live worker is not stale.
+	 */
+	public function test_job_lock_is_stale() {
+		$now = 1766700000;
+		$live = (object) array(
+			'status'       => 'running',
+			'lock_token'   => 'abc',
+			'heartbeat_at' => gmdate( 'Y-m-d H:i:s', $now - 30 ),
+			'locked_at'    => gmdate( 'Y-m-d H:i:s', $now - 600 ),
+		);
+		$this->assertFalse( WebsiteProvisioningService::job_lock_is_stale( $live, $now ) );
+		$dead = (object) array(
+			'status'       => 'running',
+			'lock_token'   => 'abc',
+			'heartbeat_at' => gmdate( 'Y-m-d H:i:s', $now - 3600 ),
+			'locked_at'    => gmdate( 'Y-m-d H:i:s', $now - 3600 ),
+		);
+		$this->assertTrue( WebsiteProvisioningService::job_lock_is_stale( $dead, $now ) );
+		$queued = (object) array(
+			'status'     => 'queued',
+			'lock_token' => null,
+		);
+		$this->assertFalse( WebsiteProvisioningService::job_lock_is_stale( $queued, $now ) );
+	}
+
+	/**
 	 * The step list is ordered, unique and complete.
 	 */
 	public function test_steps_list() {

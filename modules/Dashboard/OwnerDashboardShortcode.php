@@ -388,6 +388,9 @@ class OwnerDashboardShortcode {
 		$expired_count = 0;
 		$draft_count   = 0;
 		foreach ( $store_rows as $row ) {
+			// Self-heal a stuck "Building…" store on dashboard load:
+			// kick/resume its job or flip it to Draft/failed.
+			$row   = $this->provisioning->reconcile_store_job( $row );
 			$store = $this->provisioning->format_store( $row );
 			// Admin/network-deleted websites never show to the
 			// user (not in the list, not in the counts). The

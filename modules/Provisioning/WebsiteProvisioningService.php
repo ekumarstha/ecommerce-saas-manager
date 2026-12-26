@@ -491,6 +491,7 @@ class WebsiteProvisioningService {
 		$is_admin = $this->current_user_is_platform_admin();
 		$stores   = array();
 		foreach ( $rows as $row ) {
+			$row   = $this->reconcile_store_job( $row );
 			$store = $this->format_store( $row );
 			// Admin/network-deleted websites never show to the
 			// owner (their own Draft deletes still do, for Restore).
@@ -521,6 +522,10 @@ class WebsiteProvisioningService {
 		if ( ! $this->current_user_can_access_store( $store ) ) {
 			return new \WP_Error( 'esm_job_forbidden', __( 'You cannot view this provisioning job.', 'ecommerce-saas-manager' ), array( 'status' => 403 ) );
 		}
+		// Progress polling doubles as the self-heal trigger: a
+		// queued/stale job is kicked/resumed here instead of
+		// reporting 0% forever.
+		$job = $this->reconcile_job( $job );
 		return $this->format_job( $job, true );
 	}
 
@@ -1244,12 +1249,132 @@ class WebsiteProvisioningService {
 	public function schedule_job( $job_id ) {
 		if ( function_exists( 'as_enqueue_async_action' ) ) {
 			as_enqueue_async_action( self::JOB_HOOK, array( (int) $job_id ), 'ecommerce-saas-manager' );
-			return 'action_scheduler';
+			$scheduler = 'action_scheduler';
+		} else {
+			if ( ! wp_next_scheduled( self::JOB_HOOK, array( (int) $job_id ) ) ) {
+				wp_schedule_single_event( time() + 5, self::JOB_HOOK, array( (int) $job_id ) );
+			}
+			$scheduler = 'wp_cron';
 		}
-		if ( ! wp_next_scheduled( self::JOB_HOOK, array( (int) $job_id ) ) ) {
-			wp_schedule_single_event( time() + 5, self::JOB_HOOK, array( (int) $job_id ) );
+		// Kick cron now: Action Scheduler / WP-Cron otherwise wait
+		// for the next loopback or system-cron hit, which left
+		// creation sitting at 0% ("queued") for minutes while the
+		// owner watched a frozen progress bar (2026-12-26).
+		if ( function_exists( 'spawn_cron' ) ) {
+			spawn_cron();
 		}
-		return 'wp_cron';
+		return $scheduler;
+	}
+
+	/**
+	 * Reconcile a job/store pair whose worker never ran, died
+	 * mid-build, or finished without flipping the store status.
+	 *
+	 * Called from the progress poll and the owner dashboard so a
+	 * store can never sit in "Building…" forever:
+	 * - completed job + provisioning store -> finalize Draft/Live.
+	 * - failed job + provisioning store -> mark setup failed.
+	 * - all steps done but job not completed (worker died after
+	 *   the last step) -> finalize + complete the job at 100%.
+	 * - queued >15s (scheduler never fired) -> re-schedule + kick
+	 *   cron, throttled to once per 30s per job.
+	 * - running with a stale lock (worker killed/timed out) ->
+	 *   clear the lock and retry; completed steps are skipped on
+	 *   resume, so the build continues where it stopped.
+	 *
+	 * @param object|null $job Job row.
+	 * @return object|null Fresh job row.
+	 */
+	public function reconcile_job( $job ) {
+		if ( ! $job ) {
+			return $job;
+		}
+		$store = $this->repository->get_store( (int) $job->store_id );
+		if ( 'completed' === $job->status ) {
+			if ( $store && 'provisioning' === $store->status ) {
+				$this->finalize_built_store_status( $store );
+			}
+			return $this->repository->get_job( (int) $job->id );
+		}
+		if ( 'failed' === $job->status ) {
+			if ( $store && 'provisioning' === $store->status ) {
+				$this->repository->update_store( (int) $store->id, array( 'status' => 'failed' ) );
+			}
+			return $job;
+		}
+		if ( ! in_array( $job->status, array( 'queued', 'running' ), true ) ) {
+			return $job;
+		}
+
+		// Worker died after the final step but before completing
+		// the job row: the website is built, finish the paperwork.
+		$steps = $this->repository->list_steps( (int) $job->id );
+		if ( $steps ) {
+			$all_done = true;
+			foreach ( $steps as $step ) {
+				if ( ! in_array( $step->status, array( 'completed', 'skipped' ), true ) ) {
+					$all_done = false;
+					break;
+				}
+			}
+			if ( $all_done ) {
+				if ( $store ) {
+					$this->finalize_built_store_status( $store );
+				}
+				$this->repository->update_job(
+					(int) $job->id,
+					array(
+						'status'           => 'completed',
+						'current_step'     => null,
+						'completed_steps'  => count( $steps ),
+						'progress_percent' => 100,
+						'completed_at'     => gmdate( 'Y-m-d H:i:s' ),
+						'lock_token'       => null,
+						'locked_at'        => null,
+					)
+				);
+				return $this->repository->get_job( (int) $job->id );
+			}
+		}
+
+		$queued_age = ! empty( $job->queued_at )
+			? time() - (int) strtotime( (string) $job->queued_at . ' UTC' )
+			: PHP_INT_MAX;
+		$needs_kick = ( 'queued' === $job->status && $queued_age > 15 )
+			|| ( 'running' === $job->status && self::job_lock_is_stale( $job ) );
+		if ( $needs_kick ) {
+			$throttle = 'esm_job_kick_' . (int) $job->id;
+			if ( ! get_transient( $throttle ) ) {
+				set_transient( $throttle, 1, 30 );
+				if ( 'running' === $job->status ) {
+					// Stale lock: resume the same job (completed
+					// steps skip). retry_job re-queues + schedules.
+					$this->retry_job( (int) $job->id, false );
+				} else {
+					$this->schedule_job( (int) $job->id );
+				}
+			}
+		}
+		return $this->repository->get_job( (int) $job->id );
+	}
+
+	/**
+	 * Reconcile the latest job of a provisioning store and return
+	 * the fresh store row (dashboard "Building…" self-heal).
+	 *
+	 * @param object|null $store Store row.
+	 * @return object|null Fresh store row.
+	 */
+	public function reconcile_store_job( $store ) {
+		if ( ! $store || 'provisioning' !== $store->status ) {
+			return $store;
+		}
+		$job = $this->repository->get_latest_job_for_store( (int) $store->id );
+		if ( $job ) {
+			$this->reconcile_job( $job );
+		}
+		$fresh = $this->repository->get_store( (int) $store->id );
+		return $fresh ? $fresh : $store;
 	}
 
 	/**
@@ -4486,6 +4611,8 @@ JS;
 			'queued_at'       => $job->queued_at,
 			'started_at'      => $job->started_at,
 			'completed_at'    => $job->completed_at,
+			'heartbeat_at'    => isset( $job->heartbeat_at ) ? $job->heartbeat_at : null,
+			'store_status'    => $store ? $store->status : null,
 		);
 		if ( $with_steps ) {
 			$data['steps'] = array();

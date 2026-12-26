@@ -1650,8 +1650,8 @@
 		}
 
 		// ---- Progress -----------------------------------------------
-		function showProgress(title, label, percent) {
-			clearSavedState();
+		function showProgress(title, label, percent, keepState) {
+			if (!keepState) { clearSavedState(); }
 			registerForm.hidden = true;
 			if (loginForm) { loginForm.hidden = true; }
 			progressPanel.hidden = false;
@@ -1671,12 +1671,29 @@
 
 		function pollJob(jobId, store) {
 			var started = Date.now();
+			var shownPercent = 2; // never move the bar backwards to 0%
+			var lastChange = Date.now();
+			function elapsed() {
+				var s = Math.floor((Date.now() - started) / 1000);
+				return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+			}
 			function tick() {
 				api('/provisioning/' + jobId).then(function (job) {
-					var percent = job.progress_percent != null ? job.progress_percent : job.progress;
-					var label = job.current_step
-						? job.current_step + '… (' + percent + '%)'
-						: 'Building your ecommerce website… (' + percent + '%)';
+					var raw = job.progress_percent != null ? job.progress_percent : job.progress;
+					raw = Math.max(0, Math.min(100, Number(raw) || 0));
+					if (raw > shownPercent) { shownPercent = raw; lastChange = Date.now(); }
+					var percent = shownPercent;
+					var label;
+					if (job.status === 'queued') {
+						label = 'Your website is in the build queue — starting… (' + percent + '%, ' + elapsed() + ' elapsed)';
+					} else if (job.current_step) {
+						label = job.current_step + '… (' + percent + '%, ' + elapsed() + ' elapsed)';
+						if (Date.now() - lastChange > 60 * 1000) {
+							label += ' — still working, please keep this tab open.';
+						}
+					} else {
+						label = 'Building your ecommerce website… (' + percent + '%, ' + elapsed() + ' elapsed)';
+					}
 					setProgress(percent, label);
 
 					if (job.status === 'completed') {
@@ -1727,15 +1744,24 @@
 						return;
 					}
 					if (Date.now() - started > 10 * 60 * 1000) {
-						setProgress(percent, 'This is taking longer than usual. Your store is still building — log in later to check.');
+						setProgress(percent, 'This is taking longer than usual (' + percent + '%). Your website is still building in the background — check My Websites in a few minutes; do not create it again.');
+						showResult(
+							'<div class="esm-gs-result-actions">' +
+							'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc((addMode && config.websitesUrl) || '/dashboard/?section=websites') + '">Go to My Websites</a></div>'
+						);
 						return;
 					}
 					state.pollTimer = setTimeout(tick, 2500);
 				}).catch(function () {
 					if (Date.now() - started > 10 * 60 * 1000) {
-						setProgress(0, 'We lost the progress connection. Please log in to check your store.');
+						setProgress(shownPercent, 'We lost the progress connection at ' + shownPercent + '%. Your website may still be building — check My Websites; do not create it again.');
+						showResult(
+							'<div class="esm-gs-result-actions">' +
+							'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc((addMode && config.websitesUrl) || '/dashboard/?section=websites') + '">Go to My Websites</a></div>'
+						);
 						return;
 					}
+					setProgress(shownPercent, 'Reconnecting to check progress… (' + shownPercent + '%, ' + elapsed() + ' elapsed)');
 					state.pollTimer = setTimeout(tick, 4000);
 				});
 			}
@@ -1754,6 +1780,9 @@
 			var createBtn = $('[data-gs-create]');
 			createBtn.disabled = true;
 			createBtn.textContent = addMode ? 'Creating your website…' : 'Creating your account…';
+			// Show progress from the click, not only after the POST
+			// returns a job id (keep saved state until it succeeds).
+			showProgress('Building your ecommerce website…', 'Starting your build… (2%)', 2, true);
 
 			api(addMode ? '/owner/websites' : '/owner/register', {
 				method: 'POST',
@@ -1859,6 +1888,8 @@
 					'<a class="esm-gs-btn esm-gs-btn-primary" href="' + esc(data.dashboard_url || '/wp-admin/') + '">Go to my store admin</a></div>');
 			}).catch(function (err) {
 				state.submitting = false;
+				progressPanel.hidden = true;
+				registerForm.hidden = false;
 				createBtn.disabled = false;
 				createBtn.textContent = addMode ? 'Create website' : 'Create my ecommerce website';
 				if (err.data && err.data.data && err.data.data.fields) {
