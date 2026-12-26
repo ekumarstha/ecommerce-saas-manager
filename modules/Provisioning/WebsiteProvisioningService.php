@@ -4071,18 +4071,23 @@ JS;
 .esm-coming-password h2{margin:0 0 8px;font-size:22px;color:#09285d}
 .esm-coming-password p{font-size:15px;margin-bottom:18px}
 .esm-coming-error{background:#fdecec;border:1px solid #f3b8b8;color:#8f1d1d;border-radius:10px;padding:11px 14px;font-weight:700;font-size:14px;margin:0 auto 14px;max-width:420px}
-.esm-coming-form{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.esm-coming-input-wrap{position:relative;flex:1 1 240px;max-width:320px}
+.esm-coming-form{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.esm-coming-input-wrap{position:relative;display:block;flex:1 1 240px;max-width:320px}
 .esm-coming-input{width:100%;font-size:17px;font-weight:700;letter-spacing:.08em;text-align:center;padding:14px 46px 14px 16px;border:2px solid #b9cdf2;border-radius:12px;color:#09285d;background:#fff}
 .esm-coming-input:focus{border-color:#0866f5;box-shadow:0 0 0 4px rgba(8,102,245,.18);outline:none}
-.esm-coming-show{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#0866f5;font-weight:800;font-size:13px;cursor:pointer;padding:8px}
+.esm-coming-show{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:38px;height:38px;border:0;border-radius:9px;background:transparent;color:#0866f5;cursor:pointer;padding:0}
+.esm-coming-show:hover{background:#eef5ff}
+.esm-coming-show svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.esm-coming-show .esm-eye-off{display:none}
+.esm-coming-show.is-showing .esm-eye-on{display:none}
+.esm-coming-show.is-showing .esm-eye-off{display:block}
 .esm-coming-submit{border:0;background:#16a34a;color:#fff;font-weight:800;font-size:16px;border-radius:12px;padding:14px 26px;cursor:pointer;box-shadow:0 10px 22px rgba(22,163,74,.32)}
 .esm-coming-submit:hover{background:#128a3e}
 .esm-coming-password .esm-coming-note{font-size:13px;color:#66779a;margin:14px auto 0}
 .esm-coming-owner{margin:16px auto 0!important;font-size:14px}
 .esm-coming-owner a{color:#0866f5;font-weight:700;text-decoration:none}
 .esm-coming-owner a:hover{text-decoration:underline}
-@media(max-width:560px){.esm-coming-card{padding:38px 24px 32px}.esm-coming-card h1{font-size:34px}.esm-coming-banner p{font-size:16px}.esm-coming-form{flex-direction:column;align-items:stretch}.esm-coming-input-wrap{max-width:none}.esm-coming-submit{width:100%}}
+@media(max-width:560px){.esm-coming-card{padding:38px 24px 32px}.esm-coming-card h1{font-size:34px}.esm-coming-banner p{font-size:16px}.esm-coming-form{flex-direction:column;align-items:stretch;gap:14px}.esm-coming-input-wrap{flex:none;width:100%;max-width:none}.esm-coming-submit{width:100%}}
 </style>
 </head>
 <body>
@@ -4111,7 +4116,7 @@ JS;
 <input type="hidden" name="esm_preview_redirect" value="<?php echo esc_attr( $password_target ); ?>">
 <span class="esm-coming-input-wrap">
 <input class="esm-coming-input" type="password" name="esm_preview_password" placeholder="<?php esc_attr_e( 'Password', 'ecommerce-saas-manager' ); ?>" aria-label="<?php esc_attr_e( 'Password', 'ecommerce-saas-manager' ); ?>" autocomplete="off" autocapitalize="characters" spellcheck="false" required<?php echo '' !== $password_error ? ' autofocus' : ''; ?>>
-<button class="esm-coming-show" type="button" aria-label="<?php esc_attr_e( 'Show password', 'ecommerce-saas-manager' ); ?>"><?php esc_html_e( 'Show', 'ecommerce-saas-manager' ); ?></button>
+<button class="esm-coming-show" type="button" aria-label="<?php esc_attr_e( 'Show password', 'ecommerce-saas-manager' ); ?>" aria-pressed="false" title="<?php esc_attr_e( 'Show password', 'ecommerce-saas-manager' ); ?>"><svg class="esm-eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="esm-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.6 6.9C3.4 8.8 2 12 2 12s3.5 7 10 7c1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
 </span>
 <button class="esm-coming-submit" type="submit"><?php esc_html_e( 'View Site', 'ecommerce-saas-manager' ); ?></button>
 </form>
@@ -4119,7 +4124,7 @@ JS;
 <p class="esm-coming-owner"><?php esc_html_e( 'Store owner?', 'ecommerce-saas-manager' ); ?> <a href="<?php echo esc_url( $owner_login_url ); ?>"><?php esc_html_e( 'Log in', 'ecommerce-saas-manager' ); ?></a></p>
 </section>
 <script>
-(function(){var b=document.querySelector('.esm-coming-show'),i=document.querySelector('.esm-coming-input');if(!b||!i)return;b.addEventListener('click',function(){var show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Hide':'Show';i.focus();});})();
+(function(){var b=document.querySelector('.esm-coming-show'),i=document.querySelector('.esm-coming-input');if(!b||!i)return;b.addEventListener('click',function(){var show=i.type==='password';i.type=show?'text':'password';b.classList.toggle('is-showing',show);b.setAttribute('aria-pressed',show?'true':'false');b.setAttribute('aria-label',show?'Hide password':'Show password');b.title=show?'Hide password':'Show password';i.focus();});})();
 </script>
 <?php endif; ?>
 <?php if ( '' !== $email || '' !== $phone || ! empty( $address ) || '' !== $hours ) : ?>

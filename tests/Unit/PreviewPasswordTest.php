@@ -82,6 +82,13 @@ class PreviewPasswordTest extends TestCase {
 		$this->assertStringContainsString( 'esm-coming-lock', $src );
 		$this->assertStringContainsString( 'esm-coming-input', $src );
 		$this->assertStringContainsString( 'esm-coming-show', $src );
+		// Eye icon toggle inside the field, no Show/Hide text link.
+		$this->assertStringContainsString( 'esm-eye-on', $src );
+		$this->assertStringContainsString( 'esm-eye-off', $src );
+		$this->assertStringContainsString( "b.setAttribute('aria-label',show?'Hide password':'Show password')", $src );
+		$this->assertStringNotContainsString( "b.textContent=show?'Hide':'Show'", $src );
+		// Mobile: input wrap must not flex-grow tall (extra space bug).
+		$this->assertStringContainsString( '.esm-coming-input-wrap{flex:none;width:100%;max-width:none}', $src );
 		$this->assertStringContainsString( 'View Site', $src );
 		$this->assertStringContainsString( 'Store owner?', $src );
 		// Entry handling: nonce, rate limit, signed cookie.
