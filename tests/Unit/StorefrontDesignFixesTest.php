@@ -150,7 +150,7 @@ class StorefrontDesignFixesTest extends TestCase {
 		// Team Orders ALWAYS -> Team Wear grid (native archive
 		// only lists subcategories; count guard removed in
 		// 1.20.256); nothing moved.
-		$this->assertStringContainsString( "'team-orders' === \$queried->slug", $src );
+		$this->assertStringContainsString( "'team-orders' === \$this->current_category_slug()", $src );
 		$this->assertStringNotContainsString( '$queried->count', $src );
 		$this->assertStringContainsString( "get_term_by( 'slug', 'team-wear', 'product_cat' )", $src );
 		// MPC enable + builder, with Manager flag as OR.
@@ -167,6 +167,50 @@ class StorefrontDesignFixesTest extends TestCase {
 		$this->assertStringContainsString( '#esm-customize-builder{scroll-margin-top:7.5rem}', $css );
 		$this->assertStringContainsString( '.esm-card-customize{display:flex', $css );
 		$this->assertStringContainsString( '.esm-team-wear-grid{grid-template-columns:repeat(2,minmax(0,1fr))', $css );
+	}
+
+	public function test_team_orders_fallback_anchors_and_once_flag() {
+		// Fallback anchors: blocks that reliably render on the
+		// Team Orders archive even when no product-collection
+		// block exists (subcategory display template).
+		$this->assertSame(
+			array(
+				'woocommerce/breadcrumbs',
+				'core/query-title',
+				'core/term-description',
+				'woocommerce/catalog-sorting',
+			),
+			StorefrontDesignFixes::team_orders_fallback_anchors()
+		);
+		$f = array( StorefrontDesignFixes::class, 'should_inject_team_grid' );
+		// Team Orders + anchor + not yet injected -> inject.
+		$this->assertTrue( $f( 'team-orders', 'woocommerce/breadcrumbs', false ) );
+		$this->assertTrue( $f( 'team-orders', 'core/query-title', false ) );
+		$this->assertTrue( $f( 'team-orders', 'core/term-description', false ) );
+		$this->assertTrue( $f( 'team-orders', 'woocommerce/catalog-sorting', false ) );
+		// Once only: shared flag blocks any second injection.
+		$this->assertFalse( $f( 'team-orders', 'core/query-title', true ) );
+		$this->assertFalse( $f( 'team-orders', 'woocommerce/catalog-sorting', true ) );
+		// Team-orders only: team-wear/shop/other cats untouched.
+		$this->assertFalse( $f( 'team-wear', 'core/query-title', false ) );
+		$this->assertFalse( $f( '', 'core/query-title', false ) );
+		$this->assertFalse( $f( 'soccer-balls', 'woocommerce/breadcrumbs', false ) );
+		// Non-anchor blocks never trigger the fallback; the
+		// product-collection swap stays the other path.
+		$this->assertFalse( $f( 'team-orders', 'woocommerce/product-collection', false ) );
+		$this->assertFalse( $f( 'team-orders', 'core/paragraph', false ) );
+		$this->assertFalse( $f( 'team-orders', '', false ) );
+
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Blocks/StorefrontDesignFixes.php' );
+		// Registered + shared once-flag both directions.
+		$this->assertStringContainsString( "array( \$this, 'inject_team_orders_grid' )", $src );
+		$this->assertStringContainsString( '$this->team_grid_injected = true;', $src );
+		$this->assertStringContainsString( 'if ( $this->team_grid_injected ) {', $src );
+		// Wrapper aligns grid with archive container / toolbar row.
+		$this->assertStringContainsString( 'esm-team-orders-grid-wrap', $src );
+		$css = StorefrontDesignFixes::design_css();
+		$this->assertStringContainsString( '.esm-team-orders-grid-wrap{width:100%;max-width:100%;margin:1.5rem auto 2.5rem', $css );
+		$this->assertStringContainsString( 'main .wp-block-group>.esm-team-orders-grid-wrap{flex:1 1 100%}', $css );
 	}
 
 	public function test_injection_guards_and_registration() {

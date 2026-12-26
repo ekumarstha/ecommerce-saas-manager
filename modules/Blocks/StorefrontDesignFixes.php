@@ -21,7 +21,8 @@
  *    shop and product-category archives. Selecting a category
  *    navigates to that category; "All Categories" returns to
  *    Shop. Results count stays hidden as before.
- * 4. Team Orders category page (v1.20.255, fixed v1.20.256):
+ * 4. Team Orders category page (v1.20.255, fixed v1.20.256,
+ *    fallback injection v1.20.257):
  *    clicking Team Orders always shows Team Wear products
  *    (its native archive only lists subcategories), each
  *    card with a prominent Customize button linking directly
@@ -34,7 +35,13 @@
  *    product_enabled logic or _esm_customizable) on
  *    shop/category lists generally get the same Customize
  *    button; the existing view / add-to-cart (Buy Blank)
- *    path stays.
+ *    path stays. The Arriba archive template renders no
+ *    woocommerce/product-collection block (subcategory
+ *    display), so v1.20.257 also appends the grid after the
+ *    first reliably-rendered archive block (breadcrumbs /
+ *    query title / term description / catalog sorting),
+ *    exactly once per request, shared flag with the
+ *    product-collection replacement.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -50,12 +57,19 @@ class StorefrontDesignFixes {
 	/** Inject the category filter at most once per request. */
 	private $filter_injected = false;
 
+	/** Team Wear grid injected on Team Orders (once only). */
+	private $team_grid_injected = false;
+
+	/** Cached wrapped Team Wear grid ('' = none, null = unbuilt). */
+	private $team_grid_section = null;
+
 	/** Cached MPC builder page base URL ('' = none found). */
 	private $builder_base = null;
 
 	public function register() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_design_css' ), 100 );
 		add_filter( 'render_block', array( $this, 'inject_category_filter' ), 20, 2 );
+		add_filter( 'render_block', array( $this, 'inject_team_orders_grid' ), 20, 2 );
 		add_filter( 'render_block', array( $this, 'customize_product_list' ), 20, 2 );
 	}
 
@@ -92,6 +106,8 @@ class StorefrontDesignFixes {
 				'.esm-card-view:hover{text-decoration:underline!important}',
 				'main .wc-block-product:has(>.esm-card-customize) .wp-block-woocommerce-product-button{margin-bottom:1.15rem!important}',
 				'.esm-team-orders-note{margin:0 0 1.25rem;color:#42526b;font-size:1rem;line-height:1.55}',
+				'.esm-team-orders-grid-wrap{width:100%;max-width:100%;margin:1.5rem auto 2.5rem;box-sizing:border-box}',
+				'main .wp-block-group>.esm-team-orders-grid-wrap{flex:1 1 100%}',
 				'.esm-team-wear-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.1rem;margin:0;padding:0;list-style:none}',
 				'@media(max-width:991.98px){.esm-team-wear-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}',
 				'#esm-customize-builder{scroll-margin-top:7.5rem}',
@@ -119,7 +135,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.256' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.257' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
@@ -651,6 +667,117 @@ class StorefrontDesignFixes {
 	}
 
 	/**
+	 * Archive blocks that reliably render on the Team Orders
+	 * category page, in template order (pure). The native
+	 * template may render no product-collection at all
+	 * (subcategory display), so the grid is appended after
+	 * the first of these that renders: the category hero
+	 * (breadcrumbs / query title, incl. subcategory pills),
+	 * term description, or the sorting toolbar.
+	 *
+	 * @return array Block names.
+	 */
+	public static function team_orders_fallback_anchors() {
+		return array(
+			'woocommerce/breadcrumbs',
+			'core/query-title',
+			'core/term-description',
+			'woocommerce/catalog-sorting',
+		);
+	}
+
+	/**
+	 * Fallback injection decision (pure): only on the
+	 * team-orders category, only after a fallback anchor
+	 * block, and only until the grid has been injected once
+	 * (by this fallback or the product-collection swap).
+	 *
+	 * @param string $slug       Current category slug.
+	 * @param string $block_name Rendered block name.
+	 * @param bool   $injected   Grid already injected.
+	 * @return bool
+	 */
+	public static function should_inject_team_grid( $slug, $block_name, $injected ) {
+		return ! $injected
+			&& 'team-orders' === $slug
+			&& in_array( $block_name, self::team_orders_fallback_anchors(), true );
+	}
+
+	/**
+	 * Current archive category slug, '' when not a
+	 * product-category archive.
+	 *
+	 * @return string
+	 */
+	private function current_category_slug() {
+		if ( ! function_exists( 'is_product_taxonomy' )
+			|| ! is_product_taxonomy( 'product_cat' )
+			|| ! function_exists( 'get_queried_object' ) ) {
+			return '';
+		}
+		$queried = get_queried_object();
+		if ( $queried && isset( $queried->slug, $queried->taxonomy )
+			&& 'product_cat' === $queried->taxonomy ) {
+			return (string) $queried->slug;
+		}
+		return '';
+	}
+
+	/**
+	 * Wrapped Team Wear grid section, built once per
+	 * request. Wrapper keeps the grid aligned with the
+	 * archive container (and full-row inside the toolbar
+	 * group when the sorting anchor fires).
+	 *
+	 * @return string '' when Team Wear has no products.
+	 */
+	private function team_orders_grid_section() {
+		if ( null === $this->team_grid_section ) {
+			$grid = $this->team_wear_grid_html();
+			$this->team_grid_section = ( '' === $grid )
+				? ''
+				: '<section class="esm-team-orders-grid-wrap">' . $grid . '</section>';
+		}
+		return $this->team_grid_section;
+	}
+
+	/**
+	 * Team Orders fallback: append the Team Wear grid after
+	 * the first reliably-rendered archive block, exactly
+	 * once. No-op on every other page (team-wear/shop
+	 * untouched) and when the product-collection swap
+	 * already injected the grid.
+	 *
+	 * @param string $block_content Rendered block HTML.
+	 * @param array  $block         Parsed block.
+	 * @return string
+	 */
+	public function inject_team_orders_grid( $block_content, $block ) {
+		try {
+			if ( ! is_string( $block_content )
+				|| ! is_array( $block )
+				|| is_admin()
+				|| ! self::should_inject_team_grid(
+					$this->current_category_slug(),
+					(string) ( $block['blockName'] ?? '' ),
+					$this->team_grid_injected
+				) ) {
+				return $block_content;
+			}
+			$grid = $this->team_orders_grid_section();
+			if ( '' === $grid ) {
+				// No Team Wear products: native archive stays.
+				return $block_content;
+			}
+			$this->team_grid_injected = true;
+			return $block_content . $grid;
+		} catch ( \Throwable $e ) {
+			// Never break the archive over the grid.
+			return $block_content;
+		}
+	}
+
+	/**
 	 * Product-list render fix: Customize buttons on shop /
 	 * category lists, and on the Team Orders category page
 	 * always show the Team Wear products instead of its
@@ -670,18 +797,16 @@ class StorefrontDesignFixes {
 				|| is_admin() ) {
 				return $block_content;
 			}
-			$is_team_orders = function_exists( 'is_product_taxonomy' )
-				&& is_product_taxonomy( 'product_cat' )
-				&& function_exists( 'get_queried_object' );
-			if ( $is_team_orders ) {
-				$queried = get_queried_object();
-				if ( $queried && isset( $queried->slug, $queried->taxonomy )
-					&& 'product_cat' === $queried->taxonomy
-					&& 'team-orders' === $queried->slug ) {
-					$grid = $this->team_wear_grid_html();
-					if ( '' !== $grid ) {
-						return $grid;
-					}
+			if ( 'team-orders' === $this->current_category_slug() ) {
+				if ( $this->team_grid_injected ) {
+					// Fallback already showed the grid; drop
+					// the native list so it never duplicates.
+					return '';
+				}
+				$grid = $this->team_orders_grid_section();
+				if ( '' !== $grid ) {
+					$this->team_grid_injected = true;
+					return $grid;
 				}
 			}
 			if ( '' === $block_content ) {
