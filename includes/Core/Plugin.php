@@ -46,6 +46,7 @@ use EcommerceSaasManager\Modules\Blocks\VideoWidgetBlock;
 use EcommerceSaasManager\Modules\Blocks\TestimonialWidgetBlock;
 use EcommerceSaasManager\Modules\Blocks\ContentGridBlock;
 use EcommerceSaasManager\Modules\Blocks\ProductGridCount;
+use EcommerceSaasManager\Modules\Blocks\CategoryGridThumbnails;
 use EcommerceSaasManager\Modules\Updates\GitHubAutoPull;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
@@ -751,6 +752,13 @@ final class Plugin {
 		// 12 show 12) by topping up the rendered grid.
 		$product_grid_count = new ProductGridCount();
 		$product_grid_count->register();
+		// Category grid thumbnails + testimonial palette
+		// (v1.20.253): category cards use each term's own
+		// Woo thumbnail_id (product image only as fallback),
+		// and the older testimonials block's blue label/avatars
+		// are forced to the maroon/gold store palette.
+		$category_grid_thumbnails = new CategoryGridThumbnails();
+		$category_grid_thumbnails->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
