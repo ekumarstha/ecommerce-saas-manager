@@ -1,0 +1,56 @@
+{
+  "id": "book-kalyanmitra",
+  "name": "Kalyanmitra Book Store",
+  "description": "Custom Kalyanmitra Digital Center eBook store template: light maroon on light grey, Buddhist-flag stripe, book rows with video thumbs, Donate box. Client-specific; not in the public template catalog.",
+  "version": "1.0.0",
+  "website_type": "book",
+  "faq_style": "faq-timeline",
+  "contact_style": "contact-info-top",
+  "hero_style": "hero-41",
+  "header_style": "header-31",
+  "product_style": "product-grid-11",
+  "categories": [
+    "book",
+    "general"
+  ],
+  "theme": "shopeyai-book-kalyanmitra",
+  "homepage": "patterns/homepage.html",
+  "shop": "patterns/shop.html",
+  "category": "patterns/category.html",
+  "contact": "patterns/contact.html",
+  "about": "patterns/about.html",
+  "header": "parts/header.html",
+  "footer": "parts/footer.html",
+  "global_styles": "styles/global-styles.json",
+  "sample_products": "data/products.json",
+  "sample_categories": "data/categories.json",
+  "sample_dataset": "general-store",
+  "pages": "data/pages.json",
+  "navigation": "data/navigation.json",
+  "settings": "data/settings.json",
+  "screenshot": "assets/screenshots/screenshot.png",
+  "required_plugins": [
+    "woocommerce",
+    "ecommerce-saas-manager",
+    "saas-ecommerce-blocks"
+  ],
+  "required_blocks": [
+    "saas/account-icon",
+    "saas/announcement-bar",
+    "saas/cart-icon",
+    "saas/category-grid",
+    "saas/contact-form",
+    "saas/contact-info",
+    "saas/newsletter",
+    "saas/product-grid",
+    "saas/product-search",
+    "saas/social-links",
+    "saas/testimonials"
+  ],
+  "supported_api_version": "v1",
+  "status": "custom",
+  "plan": {
+    "availability": "free",
+    "premium": false
+  }
+}

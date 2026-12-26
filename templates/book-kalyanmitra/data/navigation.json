@@ -1,0 +1,120 @@
+{
+  "primary": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "About us",
+      "url": "/about/"
+    },
+    {
+      "title": "Tripitaka",
+      "url": "/product-category/tripitaka/"
+    },
+    {
+      "title": "Literature",
+      "url": "/product-category/literature/"
+    },
+    {
+      "title": "Testimonial",
+      "url": "/testimonial/"
+    },
+    {
+      "title": "Project",
+      "url": "/project/"
+    },
+    {
+      "title": "Blog",
+      "url": "/blog/"
+    },
+    {
+      "title": "Privacy Policy",
+      "url": "/privacy-policy/"
+    },
+    {
+      "title": "Contact us",
+      "url": "/contact/"
+    }
+  ],
+  "footer": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "About us",
+      "url": "/about/"
+    },
+    {
+      "title": "Tripitaka",
+      "url": "/product-category/tripitaka/"
+    },
+    {
+      "title": "Literature",
+      "url": "/product-category/literature/"
+    },
+    {
+      "title": "Testimonial",
+      "url": "/testimonial/"
+    },
+    {
+      "title": "Project",
+      "url": "/project/"
+    },
+    {
+      "title": "Blog",
+      "url": "/blog/"
+    },
+    {
+      "title": "Privacy Policy",
+      "url": "/privacy-policy/"
+    },
+    {
+      "title": "Contact us",
+      "url": "/contact/"
+    },
+    {
+      "title": "Donate us",
+      "url": "/donate/"
+    }
+  ],
+  "mobile": [
+    {
+      "title": "Home",
+      "url": "/"
+    },
+    {
+      "title": "About us",
+      "url": "/about/"
+    },
+    {
+      "title": "Tripitaka",
+      "url": "/product-category/tripitaka/"
+    },
+    {
+      "title": "Literature",
+      "url": "/product-category/literature/"
+    },
+    {
+      "title": "Testimonial",
+      "url": "/testimonial/"
+    },
+    {
+      "title": "Project",
+      "url": "/project/"
+    },
+    {
+      "title": "Blog",
+      "url": "/blog/"
+    },
+    {
+      "title": "Privacy Policy",
+      "url": "/privacy-policy/"
+    },
+    {
+      "title": "Contact us",
+      "url": "/contact/"
+    }
+  ]
+}

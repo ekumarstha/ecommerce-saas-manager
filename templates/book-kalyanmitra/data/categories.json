@@ -1,0 +1,16 @@
+{
+  "categories": [
+    {
+      "name": "Tripitaka",
+      "slug": "tripitaka"
+    },
+    {
+      "name": "Literature",
+      "slug": "literature"
+    },
+    {
+      "name": "E-books",
+      "slug": "e-books"
+    }
+  ]
+}

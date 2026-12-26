@@ -38,7 +38,13 @@ class ChildThemesTest extends TestCase {
 		$this->assertContains( 'myecommercey-sports', $slugs );
 		$this->assertNotContains( 'shopeyai-restaurant-modern', $slugs );
 		$this->assertContains( 'shopeyai-fashion-luxury', $slugs );
-		$this->assertCount( 46, $slugs );
+		// Custom client theme (not a public catalog template).
+		$this->assertContains( 'shopeyai-book-kalyanmitra', $slugs );
+		$this->assertSame(
+			'shopeyai-book-kalyanmitra',
+			WebsiteTypeCatalog::child_theme_slug( 'book-kalyanmitra' )
+		);
+		$this->assertCount( 47, $slugs );
 		$this->assertSame( $slugs, array_unique( $slugs ) );
 	}
 

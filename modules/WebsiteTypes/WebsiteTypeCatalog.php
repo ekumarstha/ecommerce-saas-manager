@@ -75,6 +75,11 @@ class WebsiteTypeCatalog {
 			'sports-classic'       => 'shopeyai-sports-classic',
 			'sports-bold'          => 'shopeyai-sports-bold',
 			'sports-modern'          => 'myecommercey-sports',
+			// Custom client template (Kalyanmitra Digital Center):
+			// package in templates/book-kalyanmitra/, deliberately
+			// NOT in templates()/registry.json so it is not offered
+			// in the public catalog; assigned to that site only.
+			'book-kalyanmitra'       => 'shopeyai-book-kalyanmitra',
 		);
 		return isset( $map[ $template_slug ] ) ? $map[ $template_slug ] : 'saas-storefront';
 	}
@@ -86,7 +91,9 @@ class WebsiteTypeCatalog {
 	 * @return string[]
 	 */
 	public static function owner_theme_slugs() {
-		$slugs = array( 'saas-storefront' );
+		// Parent + custom client child themes (not in the public
+		// catalog) + every website-type child theme below.
+		$slugs = array( 'saas-storefront', 'shopeyai-book-kalyanmitra' );
 		foreach ( self::templates() as $definition ) {
 			$slugs[] = self::child_theme_slug( $definition['slug'] );
 		}

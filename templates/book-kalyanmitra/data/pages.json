@@ -1,0 +1,100 @@
+{
+  "pages": [
+    {
+      "title": "Home",
+      "slug": "home",
+      "template": "patterns/homepage.html",
+      "status": "publish"
+    },
+    {
+      "title": "Shop",
+      "slug": "shop",
+      "template": "patterns/shop.html",
+      "status": "publish"
+    },
+    {
+      "title": "Product Categories",
+      "slug": "product-categories",
+      "template": "patterns/category.html",
+      "status": "publish"
+    },
+    {
+      "title": "Shopping Cart",
+      "slug": "cart",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Checkout",
+      "slug": "checkout",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "My Account",
+      "slug": "my-account",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Wishlist",
+      "slug": "wishlist",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Contact Us",
+      "slug": "contact",
+      "template": "patterns/contact.html",
+      "status": "publish"
+    },
+    {
+      "title": "About Us",
+      "slug": "about",
+      "template": "patterns/about.html",
+      "status": "publish"
+    },
+    {
+      "title": "Testimonial",
+      "slug": "testimonial",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Project",
+      "slug": "project",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Blog",
+      "slug": "blog",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Donate",
+      "slug": "donate",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "FAQ",
+      "slug": "faq",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Privacy Policy",
+      "slug": "privacy-policy",
+      "template": null,
+      "status": "publish"
+    },
+    {
+      "title": "Terms and Conditions",
+      "slug": "terms-and-conditions",
+      "template": null,
+      "status": "publish"
+    }
+  ]
+}
