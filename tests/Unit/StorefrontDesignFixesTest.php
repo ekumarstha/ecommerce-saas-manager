@@ -29,6 +29,31 @@ class StorefrontDesignFixesTest extends TestCase {
 		$this->assertStringNotContainsString( '.saas-site-header{position', $css );
 	}
 
+	public function test_css_mobile_storefront_fixes() {
+		$css = StorefrontDesignFixes::design_css();
+		// 1. Store name fits in full on mobile: fluid smaller
+		// size, wrap allowed, no ellipsis truncation.
+		$this->assertStringContainsString( '.saas-header-brand .wp-block-site-title{font-size:clamp(.8rem,4.4vw,1.02rem)!important', $css );
+		$this->assertStringContainsString( 'white-space:normal!important;overflow:visible!important;text-overflow:clip!important', $css );
+		$this->assertStringContainsString( '.saas-header-brand .wp-block-site-logo img{max-height:2rem!important;max-width:2rem!important}', $css );
+		$this->assertStringContainsString( '.saas-header-actions{gap:.55rem!important', $css );
+		// 2. Sticky header/menu: flush top, scroll padding and
+		// section scroll-margin clear the whole sticky header.
+		$this->assertStringContainsString( 'html{scroll-padding-top:9.5rem!important}', $css );
+		$this->assertStringContainsString( '.saas-site-header,body.admin-bar .saas-site-header{top:0!important}', $css );
+		$this->assertStringContainsString( 'scroll-margin-top:9.5rem!important', $css );
+		// 3. Open-menu overlay: dark visible links, vertical
+		// list, full-screen panel, visible close button.
+		$this->assertStringContainsString( '.wp-block-navigation__responsive-container.is-menu-open{display:flex!important;position:fixed!important;inset:0!important', $css );
+		$this->assertStringContainsString( 'height:100dvh!important;max-height:100dvh!important;z-index:100000!important;background:#fff!important;color:#0b2a5b!important', $css );
+		$this->assertStringContainsString( '.is-menu-open .wp-block-navigation__container{display:flex!important;flex-direction:column!important', $css );
+		$this->assertStringContainsString( '.is-menu-open a{display:flex!important;align-items:center;color:#0b2a5b!important', $css );
+		$this->assertStringContainsString( '.is-menu-open .wp-block-navigation__responsive-container-close{display:inline-flex!important;position:fixed!important', $css );
+		// 4. Card Add to cart / Select options one compact line.
+		$this->assertStringContainsString( 'main .wp-block-woocommerce-product-button .wp-block-button__link,main .woocommerce ul.products li.product .button,main .saas-product-card .add_to_cart_button,main .saas-product-card .button,main .esm-card-customize{white-space:nowrap!important;font-size:.82rem!important', $css );
+		$this->assertStringContainsString( 'padding:.62rem .35rem!important;min-height:2.6rem!important;gap:.35rem!important', $css );
+	}
+
 	public function test_css_view_all_posts_bottom_padding() {
 		$css = StorefrontDesignFixes::design_css();
 		$this->assertStringContainsString( 'main .saas-latest-blog{padding-bottom:3rem!important', $css );

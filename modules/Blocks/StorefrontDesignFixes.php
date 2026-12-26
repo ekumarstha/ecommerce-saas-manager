@@ -68,6 +68,20 @@
  *    query_type_<attribute>=or); sorting/search/other
  *    filters are preserved, selected state survives reload,
  *    and Clear filters resets price/attribute filters.
+ * 7. Mobile storefront fixes (v1.20.261, iPhone check):
+ *    store name truncated with an ellipsis ("SPORTS …")
+ *    because the title was nowrap/ellipsis at 1rem+ in a
+ *    squeezed brand column; the sticky header/menu covered
+ *    content tops (scroll padding only allowed for the thin
+ *    menu bar, not the whole sticky header, and a hidden
+ *    admin bar still offset it); tapping Open menu showed a
+ *    blank white panel (menu links are white for the green
+ *    bar, and the overlay background is white, with the
+ *    link row still laid out as a horizontal nowrap strip);
+ *    card Add to cart / Select options wrapped over several
+ *    lines (desktop-size button text/padding + cart icon in
+ *    a half-width card). All fixed mobile-only below;
+ *    desktop is unchanged.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -173,6 +187,49 @@ class StorefrontDesignFixes {
 					. '.esm-shop-category-filter,.esm-shop-filter{flex:1 1 calc(50% - .25rem)}'
 					. 'main .wp-block-group:has(>.esm-shop-filters)>.wp-block-woocommerce-catalog-sorting{flex:1 1 100%}'
 					. '}',
+				// 7. Mobile storefront fixes (see docblock).
+				'@media(max-width:767.98px){'
+					// Store name fits in full: smaller fluid size,
+					// wrap allowed, no ellipsis; tighter logo/icons
+					// so search + cart/account still fit one row.
+					. '.saas-site-header .saas-header-main{column-gap:.5rem!important;padding-left:.85rem!important;padding-right:.85rem!important}'
+					. '.saas-header-brand{gap:.45rem!important;min-width:0!important}'
+					. '.saas-header-brand .wp-block-site-logo img{max-height:2rem!important;max-width:2rem!important}'
+					. '.saas-header-brand-text{flex:1 1 auto;min-width:0}'
+					. '.saas-header-brand .wp-block-site-title{font-size:clamp(.8rem,4.4vw,1.02rem)!important;line-height:1.12!important;letter-spacing:-.02em;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word}'
+					. '.saas-header-brand .wp-block-site-title a{white-space:normal!important;overflow-wrap:break-word}'
+					. '.saas-header-actions{gap:.55rem!important;margin-right:2.55rem!important;flex-wrap:nowrap!important}'
+					. '.saas-header-actions svg{width:1.25rem!important;height:1.25rem!important}'
+					. '.saas-header-search .saas-search-toggle{width:2.3rem!important;height:2.3rem!important;min-width:2.3rem!important}'
+					// Sticky header/menu: pin flush to the top (no
+					// hidden-admin-bar offset), clear separation
+					// shadow, and scroll padding/margin tall enough
+					// for the whole sticky header so hero/product
+					// tops are never covered on anchor/scroll-to.
+					. 'html{scroll-padding-top:9.5rem!important}'
+					. '.saas-site-header,body.admin-bar .saas-site-header{top:0!important}'
+					. '.saas-site-header .saas-header-menu{box-shadow:0 6px 14px -8px rgba(4,61,22,.45)}'
+					. 'main{margin-top:0!important}'
+					. 'main>:first-child{margin-top:0!important}'
+					. 'main :is(section,h1,h2,h3,.saas-hero-banner,.saas-product-grid,.saas-category-grid){scroll-margin-top:9.5rem!important}'
+					// Open-menu overlay: dark tappable links in a
+					// vertical list on the white panel (links were
+					// white-on-white in a horizontal nowrap strip).
+					. '.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open,header.wp-block-template-part .wp-block-navigation__responsive-container.is-menu-open{display:flex!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;z-index:100000!important;background:#fff!important;color:#0b2a5b!important;overflow-y:auto!important;overscroll-behavior:contain;padding:4.5rem 1.25rem 2rem!important;box-sizing:border-box;visibility:visible!important;opacity:1!important}'
+					. '.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation__responsive-dialog,.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation__responsive-container-content{width:100%!important;max-width:100%!important;visibility:visible!important;opacity:1!important}'
+					. '.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation__container{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:0!important;width:100%!important;margin:0!important;padding:0!important;visibility:visible!important;opacity:1!important}'
+					. '.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation-item{display:block!important;width:100%!important;visibility:visible!important;opacity:1!important}'
+					. '.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open a{display:flex!important;align-items:center;color:#0b2a5b!important;background:transparent!important;font-size:1.05rem!important;font-weight:700!important;line-height:1.3;padding:.85rem .25rem!important;border-bottom:1px solid #e6ebf5;white-space:normal!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}'
+					. '.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open .saas-menu-sale a{color:#d92d20!important}'
+					. '.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation__submenu-container{position:static!important;display:block!important;width:100%!important;padding-left:1rem!important;box-shadow:none!important;visibility:visible!important;opacity:1!important}'
+					. '.saas-header-menu .wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation__responsive-container-close{display:inline-flex!important;position:fixed!important;top:.85rem!important;right:.85rem!important;z-index:100001!important;width:2.75rem!important;height:2.75rem!important;align-items:center;justify-content:center;color:#0b2a5b!important;background:#eef3fb!important;border:0!important;border-radius:999px!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}'
+					// Card buttons one line: compact nowrap text,
+					// smaller padding/icon (Add to cart, Select
+					// options, Customize alike).
+					. 'main .wp-block-woocommerce-product-button{margin-inline:.6rem!important}'
+					. 'main .wp-block-woocommerce-product-button .wp-block-button__link,main .woocommerce ul.products li.product .button,main .saas-product-card .add_to_cart_button,main .saas-product-card .button,main .esm-card-customize{white-space:nowrap!important;font-size:.82rem!important;line-height:1.2!important;padding:.62rem .35rem!important;min-height:2.6rem!important;gap:.35rem!important;letter-spacing:0!important;box-sizing:border-box}'
+					. 'main .wp-block-woocommerce-product-button .wp-block-button__link::before,main .woocommerce ul.products li.product .button::before{width:1rem!important;height:1rem!important}'
+					. '}',
 			)
 		);
 	}
@@ -181,7 +238,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.260' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.261' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
