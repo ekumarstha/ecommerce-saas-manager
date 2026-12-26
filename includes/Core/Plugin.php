@@ -42,6 +42,7 @@ use EcommerceSaasManager\Modules\Integrations\AiIntegrations;
 use EcommerceSaasManager\Modules\Support\HelpRequests;
 use EcommerceSaasManager\Modules\Users\ShopManagerInvite;
 use EcommerceSaasManager\Modules\Themes\ThemeDemoButton;
+use EcommerceSaasManager\Modules\Updates\GitHubAutoPull;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
 use EcommerceSaasManager\Modules\Invoices\InvoiceService;
@@ -725,6 +726,12 @@ final class Plugin {
 		// Admin and store Appearance > Themes.
 		$theme_demo_button = new ThemeDemoButton();
 		$theme_demo_button->register();
+		// GitHub auto-pull deploy (v1.20.247): hourly pull of
+		// Manager (newer version only) + shopeyai-* child themes
+		// from GitHub — live follows main, dev follows dev.
+		// Main site only; kill switch SHOPEYAI_AUTO_PULL.
+		$github_auto_pull = new GitHubAutoPull();
+		$github_auto_pull->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
