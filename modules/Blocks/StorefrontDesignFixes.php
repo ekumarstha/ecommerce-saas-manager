@@ -87,6 +87,17 @@
  *    "WHAT OUR CUSTOMERS SAY" heading and cards sat tight
  *    against the left/right edges. The box now carries
  *    proper inner padding on all sides, desktop + mobile.
+ *    v1.20.263 also removes the tinted band background
+ *    (transparent page background; cards keep their
+ *    border/shadow so they stay distinct).
+ * 9. Header content in the content area (v1.20.263): the
+ *    sports header row and green menu ran edge-to-edge
+ *    (logo far left, cart far right on wide screens). The
+ *    top row, social row and menu items now sit in the same
+ *    centered content container as the page body; the
+ *    announcement/green backgrounds stay full width with
+ *    their text/items inside the container. Mobile keeps
+ *    full width with normal padding.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -147,7 +158,7 @@ class StorefrontDesignFixes {
 				'main .saas-latest-blog{padding-bottom:3rem!important;margin-bottom:0!important}',
 				'main .saas-latest-blog__all{margin-top:1.7rem;margin-bottom:.25rem}',
 				// 2. Reviews: separate tinted band + distinct cards.
-				'main .saas-testimonials{margin-top:2.5rem!important;margin-bottom:2.5rem!important;padding:2.75rem clamp(1.5rem,4vw,3rem)!important;background:var(--saas-section-alt-bg,#f4f7fb)!important;border-top:1px solid rgba(110,31,46,.14);border-bottom:1px solid rgba(110,31,46,.14);border-radius:24px;box-sizing:border-box}',
+				'main .saas-testimonials{margin-top:2.5rem!important;margin-bottom:2.5rem!important;padding:2.75rem clamp(1.5rem,4vw,3rem)!important;background:transparent!important;border-radius:24px;box-sizing:border-box}',
 				'body.home main .entry-content>.saas-testimonials{border-radius:0!important}',
 				'main .saas-testimonials__header{margin-bottom:1.5rem}',
 				'main .saas-testimonials__items{gap:1.5rem!important;padding:.5rem .25rem 1.25rem!important}',
@@ -235,6 +246,16 @@ class StorefrontDesignFixes {
 					. 'main .wp-block-woocommerce-product-button .wp-block-button__link,main .woocommerce ul.products li.product .button,main .saas-product-card .add_to_cart_button,main .saas-product-card .button,main .esm-card-customize{white-space:nowrap!important;font-size:.82rem!important;line-height:1.2!important;padding:.62rem .35rem!important;min-height:2.6rem!important;gap:.35rem!important;letter-spacing:0!important;box-sizing:border-box}'
 					. 'main .wp-block-woocommerce-product-button .wp-block-button__link::before,main .woocommerce ul.products li.product .button::before{width:1rem!important;height:1rem!important}'
 					. '}',
+				// 9. Header content in the content area: top row +
+				// social row in the centered page container, menu
+				// items + announcement text inset to the same
+				// container (backgrounds stay full width).
+				'.saas-announcement-bar{padding-left:max(1.25rem,calc((100% - var(--saas-container,1200px))/2 + 1.25rem))!important;padding-right:max(1.25rem,calc((100% - var(--saas-container,1200px))/2 + 1.25rem))!important;box-sizing:border-box}',
+				'@media(min-width:768px){'
+					. '.saas-site-header .saas-header-main,.saas-site-header .saas-header-social{width:100%!important;max-width:calc(var(--saas-container,1200px) + 2.5rem)!important;margin-left:auto!important;margin-right:auto!important;padding-left:1.25rem!important;padding-right:1.25rem!important;box-sizing:border-box}'
+					. '.saas-site-header .saas-header-menu{width:100%!important;max-width:none!important;padding-left:max(1.25rem,calc((100% - var(--saas-container,1200px))/2 + 1.25rem))!important;padding-right:max(1.25rem,calc((100% - var(--saas-container,1200px))/2 + 1.25rem))!important;box-sizing:border-box}'
+					. '.saas-header-menu .wp-block-navigation{max-width:100%}'
+					. '}',
 			)
 		);
 	}
@@ -243,7 +264,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.262' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.263' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}

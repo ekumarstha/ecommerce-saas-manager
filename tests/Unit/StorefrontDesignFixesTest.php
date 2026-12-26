@@ -54,6 +54,16 @@ class StorefrontDesignFixesTest extends TestCase {
 		$this->assertStringContainsString( 'padding:.62rem .35rem!important;min-height:2.6rem!important;gap:.35rem!important', $css );
 	}
 
+	public function test_css_header_content_in_content_area() {
+		$css = StorefrontDesignFixes::design_css();
+		// Top row + social row in the centered page container.
+		$this->assertStringContainsString( '.saas-site-header .saas-header-main,.saas-site-header .saas-header-social{width:100%!important;max-width:calc(var(--saas-container,1200px) + 2.5rem)!important;margin-left:auto!important;margin-right:auto!important;padding-left:1.25rem!important;padding-right:1.25rem!important', $css );
+		// Green menu background full width, items inset to the
+		// same container; announcement text likewise.
+		$this->assertStringContainsString( '.saas-site-header .saas-header-menu{width:100%!important;max-width:none!important;padding-left:max(1.25rem,calc((100% - var(--saas-container,1200px))/2 + 1.25rem))!important', $css );
+		$this->assertStringContainsString( '.saas-announcement-bar{padding-left:max(1.25rem,calc((100% - var(--saas-container,1200px))/2 + 1.25rem))!important', $css );
+	}
+
 	public function test_css_view_all_posts_bottom_padding() {
 		$css = StorefrontDesignFixes::design_css();
 		$this->assertStringContainsString( 'main .saas-latest-blog{padding-bottom:3rem!important', $css );
@@ -63,7 +73,7 @@ class StorefrontDesignFixesTest extends TestCase {
 	public function test_css_reviews_separate_band_and_cards() {
 		$css = StorefrontDesignFixes::design_css();
 		// Separate section: own spacing + tinted full-width band.
-		$this->assertStringContainsString( 'main .saas-testimonials{margin-top:2.5rem!important;margin-bottom:2.5rem!important;padding:2.75rem clamp(1.5rem,4vw,3rem)!important;background:var(--saas-section-alt-bg,#f4f7fb)!important', $css );
+		$this->assertStringContainsString( 'main .saas-testimonials{margin-top:2.5rem!important;margin-bottom:2.5rem!important;padding:2.75rem clamp(1.5rem,4vw,3rem)!important;background:transparent!important', $css );
 		// Proper inner padding all sides, mobile too: heading/
 		// cards/dots inset clear of the box edges, not tight.
 		$this->assertStringContainsString( 'main .saas-testimonials{margin-top:1.75rem!important;margin-bottom:1.75rem!important;padding:2rem 1.15rem!important}', $css );
