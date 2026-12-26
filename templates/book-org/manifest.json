@@ -2,7 +2,7 @@
   "id": "book-org",
   "name": "Book Store Org",
   "description": "Book Store Org template for book stores and organizations: light maroon on light grey, flag stripe, book rows with video thumbs, Donate box.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "website_type": "book",
   "faq_style": "faq-outline-grid",
   "contact_style": "contact-two-card",

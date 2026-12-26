@@ -14,5 +14,7 @@ class CustomColorsOnboardingTest extends TestCase {
 		$prov = file_get_contents( $root . '/modules/Provisioning/StoreSetupTrait.php' );
 		$this->assertStringContainsString( 'custom_palette_entries( $custom_primary, $custom_secondary )', $prov );
 		$this->assertStringContainsString( 'ecommerce_saas_manager_custom_colors', $prov );
+		$this->assertStringContainsString( 'function luminance', $patterns );
+		$this->assertStringContainsString( 'luminance( $secondary ) > 0.65', $patterns );
 	}
 }

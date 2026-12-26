@@ -177,14 +177,41 @@ class ColorPatterns {
 		return $out;
 	}
 
-	/** Exact user primary/secondary + derived supporting palette. */
+	/** Relative luminance 0..1 for a hex color. */
+	private static function luminance( $hex ) {
+		$hex = sanitize_hex_color( (string) $hex );
+		if ( ! $hex ) { return 0.0; }
+		$rgb = array();
+		for ( $i = 1; $i < 7; $i += 2 ) { $rgb[] = hexdec( substr( $hex, $i, 2 ) ) / 255; }
+		return 0.2126 * $rgb[0] + 0.7152 * $rgb[1] + 0.0722 * $rgb[2];
+	}
+
+	/**
+	 * User primary/secondary + derived supporting palette.
+	 *
+	 * Contrast guard (2026-12-26 design audit): owners may pick a
+	 * LIGHT secondary (e.g. light grey #F2F2F2 as the page
+	 * background). Enforcement CSS uses secondary as heading/nav
+	 * color and as footer/announcement background behind white
+	 * text, so a light secondary made menu/headings invisible.
+	 * When secondary is light, keep it as the background and
+	 * derive a deep secondary from primary for text/dark bars.
+	 */
 	public static function custom_palette( $primary, $secondary ) {
 		$primary = sanitize_hex_color( (string) $primary );
 		$secondary = sanitize_hex_color( (string) $secondary );
 		if ( ! $primary || ! $secondary ) { return array(); }
+		$background = '#ffffff';
+		if ( self::luminance( $secondary ) > 0.65 ) {
+			$background = $secondary;
+			$secondary  = self::mix( $primary, '#000000', 0.28 );
+		}
+		if ( self::luminance( $primary ) > 0.8 ) {
+			$primary = self::mix( $primary, '#000000', 0.45 );
+		}
 		return array(
 			'primary' => $primary, 'secondary' => $secondary, 'accent' => $secondary,
-			'background' => '#ffffff', 'surface' => self::mix( $primary, '#ffffff', 0.93 ),
+			'background' => $background, 'surface' => self::mix( $primary, '#ffffff', 0.93 ),
 			'text' => self::mix( $secondary, '#000000', 0.25 ),
 			'muted' => self::mix( $secondary, '#ffffff', 0.35 ),
 			'border' => self::mix( $primary, '#ffffff', 0.82 ),
