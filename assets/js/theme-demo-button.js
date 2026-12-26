@@ -1,5 +1,6 @@
 /**
- * Themes screen: View Template button + category filter + pagination.
+ * Themes screen: View Template button + category dropdown +
+ * inline pagination (top bar and bottom footer bar).
  *
  * Works on Network Admin > Themes and store Appearance > Themes.
  * WP renders the grid/modal with Backbone and re-renders on search
@@ -55,7 +56,7 @@
 		return card.getAttribute('data-slug') || '';
 	}
 
-	/* ---------- toolbar: categories + pagination ---------- */
+	/* ---------- toolbar: category dropdown + inline pagination ---------- */
 
 	function ensureToolbar() {
 		var browser = document.querySelector('.theme-browser');
@@ -63,56 +64,67 @@
 			return null;
 		}
 		var bar = document.querySelector('.esm-theme-toolbar');
-		if (bar) {
-			return bar;
-		}
-		bar = document.createElement('div');
-		bar.className = 'esm-theme-toolbar';
+		if (!bar) {
+			bar = document.createElement('div');
+			bar.className = 'esm-theme-toolbar';
 
-		var cats = document.createElement('div');
-		cats.className = 'esm-theme-cats';
-		var all = [{ key: 'all', label: labels.all || 'All' }];
-		Object.keys(categories).forEach(function (key) {
-			all.push({ key: key, label: categories[key] });
-		});
-		all.forEach(function (cat) {
-			var b = document.createElement('button');
-			b.type = 'button';
-			b.className = 'button esm-cat' + (state.category === cat.key ? ' esm-active' : '');
-			b.setAttribute('data-category', cat.key);
-			b.textContent = cat.label;
-			b.addEventListener('click', function () {
-				state.category = cat.key;
+			// Category dropdown (replaces the button row).
+			var wrap = document.createElement('label');
+			wrap.className = 'esm-theme-catwrap';
+			var label = document.createElement('span');
+			label.className = 'esm-theme-catlabel';
+			label.textContent = labels.category || 'Theme category';
+			wrap.appendChild(label);
+			var select = document.createElement('select');
+			select.className = 'esm-theme-catselect';
+			select.setAttribute('aria-label', labels.category || 'Theme category');
+			var all = [{ key: 'all', label: labels.all || 'All' }];
+			Object.keys(categories).forEach(function (key) {
+				all.push({ key: key, label: categories[key] });
+			});
+			all.forEach(function (cat) {
+				var opt = document.createElement('option');
+				opt.value = cat.key;
+				opt.textContent = cat.label;
+				select.appendChild(opt);
+			});
+			select.value = state.category;
+			select.addEventListener('change', function () {
+				state.category = select.value;
 				state.page = 1;
 				apply();
 			});
-			cats.appendChild(b);
-		});
-		bar.appendChild(cats);
+			wrap.appendChild(select);
+			bar.appendChild(wrap);
 
-		var pager = document.createElement('div');
-		pager.className = 'esm-theme-pager';
-		bar.appendChild(pager);
+			// Inline pagination, same bar as the dropdown.
+			var pager = document.createElement('div');
+			pager.className = 'esm-theme-pager';
+			bar.appendChild(pager);
 
-		browser.parentNode.insertBefore(bar, browser);
+			browser.parentNode.insertBefore(bar, browser);
+		}
+		ensureFooterPager(browser);
 		return bar;
 	}
 
-	function renderPager(total, pages, from, to) {
-		var bar = ensureToolbar();
-		if (!bar) {
+	// Pagination repeated in a footer bar below the theme list,
+	// so users can page from the bottom too.
+	function ensureFooterPager(browser) {
+		if (document.querySelector('.esm-theme-footer')) {
 			return;
 		}
-		// Category active states.
-		Array.prototype.forEach.call(bar.querySelectorAll('.esm-cat'), function (b) {
-			b.classList.toggle('esm-active', b.getAttribute('data-category') === state.category);
-		});
-		var sig = [state.category, state.page, total, pages].join('|');
-		if (sig === pagerSignature) {
-			return;
-		}
-		pagerSignature = sig;
-		var pager = bar.querySelector('.esm-theme-pager');
+		var footer = document.createElement('div');
+		footer.className = 'esm-theme-footer';
+		var pager = document.createElement('div');
+		pager.className = 'esm-theme-pager';
+		footer.appendChild(pager);
+		browser.parentNode.insertBefore(footer, browser.nextSibling);
+		// Force the next renderPager() to fill the new footer.
+		pagerSignature = '';
+	}
+
+	function renderPagerInto(pager, total, pages, from, to, scrollToTop) {
 		pager.innerHTML = '';
 
 		var count = document.createElement('span');
@@ -137,6 +149,12 @@
 			b.addEventListener('click', function () {
 				state.page = page;
 				apply();
+				if (scrollToTop) {
+					var bar = document.querySelector('.esm-theme-toolbar');
+					if (bar && bar.scrollIntoView) {
+						bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+					}
+				}
 			});
 			pager.appendChild(b);
 		}
@@ -145,6 +163,28 @@
 			pageButton(String(p), p, false, p === state.page);
 		}
 		pageButton(labels.next || 'Next', state.page + 1, state.page >= pages, false);
+	}
+
+	function renderPager(total, pages, from, to) {
+		var bar = ensureToolbar();
+		if (!bar) {
+			return;
+		}
+		// Keep the dropdown in sync with state.
+		var select = bar.querySelector('.esm-theme-catselect');
+		if (select && select.value !== state.category) {
+			select.value = state.category;
+		}
+		var sig = [state.category, state.page, total, pages].join('|');
+		if (sig === pagerSignature) {
+			return;
+		}
+		pagerSignature = sig;
+		renderPagerInto(bar.querySelector('.esm-theme-pager'), total, pages, from, to, false);
+		var footer = document.querySelector('.esm-theme-footer .esm-theme-pager');
+		if (footer) {
+			renderPagerInto(footer, total, pages, from, to, true);
+		}
 	}
 
 	/* ---------- grid cards ---------- */

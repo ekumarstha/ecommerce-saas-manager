@@ -7,9 +7,10 @@
  * Appearance > Themes) owners/admins can open a template's live
  * demo store in a new tab: a prominent View Template button in
  * the theme details modal (next to Live Preview / Activate) and
- * on each grid card, plus a category filter (All + the 15
- * website types, wrapping toolbar) and
- * pagination (8 per page) above the grid.
+ * on each grid card, plus a category dropdown (All + the 15
+ * website types) with inline pagination (8 per page) in one
+ * compact bar above the grid, repeated in a footer bar below
+ * the theme list.
  *
  * Demo URL source, in order:
  *  1. The theme's own Theme URI header when it points at a demo
@@ -182,6 +183,7 @@ class ThemeDemoButton {
 				'labels'     => array(
 					'viewTemplate' => __( 'View Template', 'ecommerce-saas-manager' ),
 					'all'          => __( 'All', 'ecommerce-saas-manager' ),
+					'category'     => __( 'Theme category', 'ecommerce-saas-manager' ),
 					'prev'         => __( 'Prev', 'ecommerce-saas-manager' ),
 					'next'         => __( 'Next', 'ecommerce-saas-manager' ),
 					/* translators: 1: first shown, 2: last shown, 3: total themes. */
@@ -196,15 +198,16 @@ class ThemeDemoButton {
 		wp_add_inline_style(
 			'ecommerce-saas-manager-theme-demo',
 			'.esm-theme-hidden{display:none!important}'
-			. '.esm-theme-toolbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:12px 0;padding:10px 12px;background:#fff;border:1px solid #c3c4c7;border-radius:4px}'
-			. '.esm-theme-cats{display:flex;flex-wrap:wrap;gap:6px}'
-			. '.esm-theme-cats .button.esm-active{background:#2271b1;border-color:#2271b1;color:#fff}'
+			. '.esm-theme-toolbar,.esm-theme-footer{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:12px 0;padding:10px 12px;background:#fff;border:1px solid #c3c4c7;border-radius:4px}'
+			. '.esm-theme-catwrap{display:flex;align-items:center;gap:8px}'
+			. '.esm-theme-catlabel{font-weight:600;color:#1d2327}'
+			. '.esm-theme-catselect{min-width:170px;max-width:100%}'
 			. '.esm-theme-pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center}'
 			. '.esm-theme-pager .esm-count{color:#50575e;margin-right:6px}'
 			. '.esm-theme-pager .button.esm-active{background:#2271b1;border-color:#2271b1;color:#fff}'
 			. '.theme .theme-actions .esm-view-template{margin-right:6px}'
 			. '.theme-overlay .theme-actions .esm-view-template{margin-right:8px}'
-			. '@media(max-width:782px){.esm-theme-toolbar{flex-direction:column;align-items:flex-start}}'
+			. '@media(max-width:782px){.esm-theme-toolbar,.esm-theme-footer{flex-direction:column;align-items:flex-start}.esm-theme-catselect{min-width:0;width:100%}}'
 		);
 	}
 }
