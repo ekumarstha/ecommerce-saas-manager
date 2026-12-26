@@ -88,6 +88,26 @@ class StorefrontDesignFixesTest extends TestCase {
 		$this->assertStringNotContainsString( 'avatar--initial', $css );
 	}
 
+	public function test_css_reviews_real_markup_and_archive_content_area() {
+		$css = StorefrontDesignFixes::design_css();
+		// Real block markup: section.saas-testimonials
+		// .saas-section.wp-block-saas-testimonials, direct
+		// .entry-content child. High-specificity rule forces
+		// transparent background + left/right inset over the
+		// theme homepage padding-inline:0 rule.
+		$this->assertStringContainsString( 'body.home main .entry-content>section.saas-testimonials.saas-section,body.home main .entry-content>section.saas-testimonials.wp-block-saas-testimonials,main section.saas-testimonials.saas-section.has-background,main section.saas-testimonials.saas-section-alt{background:transparent!important;background-color:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:2.75rem clamp(1.5rem,4vw,3rem)!important', $css );
+		$this->assertStringContainsString( 'main .wp-block-group:has(>section.saas-testimonials)', $css );
+		$this->assertStringContainsString( 'main section.saas-testimonials.saas-section-alt{padding:2rem 1.15rem!important}', $css );
+		// Archive content in the content container: every
+		// direct main child on shop/category/tag archives.
+		$this->assertStringContainsString( 'body.post-type-archive-product main#wp--skip-link--target.wp-block-group>*,body.tax-product_cat main#wp--skip-link--target.wp-block-group>*,body.tax-product_tag main#wp--skip-link--target.wp-block-group>*{width:min(var(--saas-container,1200px),calc(100% - 2.5rem))!important;max-width:var(--saas-container,1200px)!important;margin-left:auto!important;margin-right:auto!important', $css );
+		// Category hero back from 100vw to container panel.
+		$this->assertStringContainsString( 'body.tax-product_cat main#wp--skip-link--target .saas-cat-hero', $css );
+		$this->assertStringContainsString( 'margin:0 auto 1.25rem!important;padding:1.5rem!important;border-radius:24px!important', $css );
+		// Mobile gutters.
+		$this->assertStringContainsString( 'body.tax-product_tag main#wp--skip-link--target.wp-block-group>*{width:calc(100% - 2rem)!important}', $css );
+	}
+
 	public function test_css_shop_toolbar_same_line() {
 		$css = StorefrontDesignFixes::design_css();
 		$this->assertStringContainsString( 'main .wp-block-group:has(>.esm-shop-filters){justify-content:space-between!important', $css );
