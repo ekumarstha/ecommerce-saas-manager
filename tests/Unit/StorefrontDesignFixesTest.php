@@ -52,13 +52,13 @@ class StorefrontDesignFixesTest extends TestCase {
 
 	public function test_css_shop_toolbar_same_line() {
 		$css = StorefrontDesignFixes::design_css();
-		$this->assertStringContainsString( 'main .wp-block-group:has(>.esm-shop-category-filter){justify-content:space-between!important}', $css );
-		$this->assertStringContainsString( '.esm-shop-category-filter{margin:0 auto 0 0', $css );
+		$this->assertStringContainsString( 'main .wp-block-group:has(>.esm-shop-filters){justify-content:space-between!important', $css );
+		$this->assertStringContainsString( '.esm-shop-filters{display:flex;flex-wrap:wrap', $css );
 		// Select styled like the sorting select.
-		$this->assertStringContainsString( '.esm-shop-category-filter select{appearance:none', $css );
+		$this->assertStringContainsString( '.esm-shop-category-filter select,.esm-shop-filter select{appearance:none', $css );
 		$this->assertStringContainsString( 'border-radius:12px', $css );
 		// Mobile wraps cleanly (half/half, then stacked).
-		$this->assertStringContainsString( '.esm-shop-category-filter{flex:1 1 calc(50% - .375rem)', $css );
+		$this->assertStringContainsString( '.esm-shop-category-filter,.esm-shop-filter{flex:1 1 calc(50% - .25rem)', $css );
 		$this->assertStringContainsString( '@media(max-width:575.98px)', $css );
 	}
 
@@ -309,6 +309,109 @@ class StorefrontDesignFixesTest extends TestCase {
 		$this->assertStringContainsString( 'self::rewrite_card_links_to_customize( $card, $builder )', $src );
 		$css = StorefrontDesignFixes::design_css();
 		$this->assertStringContainsString( '.esm-team-wear-grid .esm-card-customize{margin-bottom:1.15rem}', $css );
+	}
+
+public function test_category_based_price_size_color_filters() {
+		// Preserved params: sorting/search/price/attribute only.
+		$params = StorefrontDesignFixes::preserved_filter_params(
+			array(
+				'orderby'          => 'price',
+				's'                => 'jersey',
+				'min_price'        => '25',
+				'max_price'        => '49.99',
+				'filter_size'      => 'al',
+				'query_type_size'  => 'or',
+				'paged'            => '3',
+				'utm_source'       => 'x',
+				'filter_bad'       => array( 'nested' ),
+			)
+		);
+		$this->assertSame(
+			array( 'orderby', 's', 'min_price', 'max_price', 'filter_size', 'query_type_size' ),
+			array_keys( $params )
+		);
+
+		// Filter URL preserves sorting/search/other filters,
+		// applies changes, removes nulls, resets pagination.
+		$url = StorefrontDesignFixes::filter_url(
+			'https://example.com/product-category/team-wear/',
+			$params,
+			array( 'filter_color' => 'red', 'query_type_color' => 'or', 'min_price' => null, 'max_price' => null )
+		);
+		$this->assertStringContainsString( 'orderby=price', $url );
+		$this->assertStringContainsString( 's=jersey', $url );
+		$this->assertStringContainsString( 'filter_size=al', $url );
+		$this->assertStringContainsString( 'filter_color=red', $url );
+		$this->assertStringContainsString( 'query_type_color=or', $url );
+		$this->assertStringNotContainsString( 'min_price', $url );
+		$this->assertStringNotContainsString( 'paged', $url );
+
+		// Price ranges come from the category span only.
+		$ranges = StorefrontDesignFixes::price_ranges( 18, 85 );
+		$this->assertSame( array( 'Under $25', '$25 – $50', '$50 – $100' ), array_column( $ranges, 'label' ) );
+		$this->assertSame( 24.99, $ranges[0]['max'] );
+		// Bags-like narrow span / single price: no price filter.
+		$this->assertSame( array(), StorefrontDesignFixes::price_ranges( 30, 40 ) );
+		$this->assertSame( array(), StorefrontDesignFixes::price_ranges( 25, 25 ) );
+		$wide = StorefrontDesignFixes::price_ranges( 10, 1500 );
+		$this->assertSame( '$1,000+', $wide[ count( $wide ) - 1 ]['label'] );
+		$this->assertNull( $wide[ count( $wide ) - 1 ]['max'] );
+		// Selected state matches native min/max params.
+		$this->assertTrue( StorefrontDesignFixes::price_range_selected( $ranges[1], $params ) );
+		$this->assertFalse( StorefrontDesignFixes::price_range_selected( $ranges[0], $params ) );
+		$this->assertTrue( StorefrontDesignFixes::price_range_selected( $ranges[0], array( 'max_price' => '24.99' ) ) );
+
+		// Size first, Color second, others after, capped.
+		$specs = StorefrontDesignFixes::sort_attribute_specs(
+			array(
+				array( 'taxonomy' => 'pa_material', 'label' => 'Material', 'terms' => array( array( 'name' => 'Mesh', 'slug' => 'mesh' ) ) ),
+				array( 'taxonomy' => 'pa_color', 'label' => 'Color', 'terms' => array( array( 'name' => 'Red', 'slug' => 'red' ) ) ),
+				array( 'taxonomy' => 'pa_size', 'label' => 'Size', 'terms' => array( array( 'name' => 'AL', 'slug' => 'al' ) ) ),
+				array( 'taxonomy' => 'pa_brand', 'label' => 'Brand', 'terms' => array( array( 'name' => 'X', 'slug' => 'x' ) ) ),
+			)
+		);
+		$this->assertSame( array( 'pa_size', 'pa_color', 'pa_brand' ), array_column( $specs, 'taxonomy' ) );
+
+		// Sizes in wearing order, colors A-Z.
+		$sizes = StorefrontDesignFixes::sort_attribute_terms(
+			'pa_size',
+			array(
+				array( 'name' => 'AXL', 'slug' => 'axl' ),
+				array( 'name' => 'YXS', 'slug' => 'yxs' ),
+				array( 'name' => 'AL', 'slug' => 'al' ),
+				array( 'name' => 'AM', 'slug' => 'am' ),
+			)
+		);
+		$this->assertSame( array( 'YXS', 'AM', 'AL', 'AXL' ), array_column( $sizes, 'name' ) );
+
+		// Dropdown + toolbar wrapper with Clear filters.
+		$select = StorefrontDesignFixes::shop_filter_select_html(
+			'esm-shop-size-select',
+			'Filter by size',
+			array(
+				array( 'url' => 'https://example.com/product-category/team-wear/', 'label' => 'All Sizes', 'selected' => false ),
+				array( 'url' => 'https://example.com/product-category/team-wear/?filter_size=al&query_type_size=or', 'label' => 'AL', 'selected' => true ),
+			)
+		);
+		$this->assertStringContainsString( 'esm-shop-filter', $select );
+		$this->assertStringContainsString( 'filter_size=al', $select );
+		$this->assertStringContainsString( 'selected="selected">AL</option>', $select );
+		$toolbar = StorefrontDesignFixes::toolbar_filters_html( '<div>cat</div>', array( $select ), 'https://example.com/product-category/team-wear/?orderby=price' );
+		$this->assertStringContainsString( 'esm-shop-filters', $toolbar );
+		$this->assertStringContainsString( 'Clear filters', $toolbar );
+		$this->assertSame( '', StorefrontDesignFixes::toolbar_filters_html( '', array(), '' ) );
+
+		// Runtime wiring: category scope, native Woo params,
+		// empty filters hidden (2+ terms / 2+ ranges only).
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Blocks/StorefrontDesignFixes.php' );
+		$this->assertStringContainsString( "'object_ids' => \$product_ids", $src );
+		$this->assertStringContainsString( "'filter_' . \$attr_name", $src );
+		$this->assertStringContainsString( "'query_type_' . \$attr_name => 'or'", $src );
+		$this->assertStringContainsString( "count( \$rows ) < 2 && ! \$active", $src );
+		$this->assertStringContainsString( 'get_term_children', $src );
+		$css = StorefrontDesignFixes::design_css();
+		$this->assertStringContainsString( '.esm-shop-filters{display:flex;flex-wrap:wrap', $css );
+		$this->assertStringContainsString( '.esm-shop-clear-filters{', $css );
 	}
 
 	public function test_injection_guards_and_registration() {

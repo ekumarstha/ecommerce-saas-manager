@@ -57,6 +57,17 @@
  *    spacing and logo height are tightened, empty social
  *    row hidden, brand/search/actions stay center-aligned;
  *    sticky header behaviour is untouched.
+ * 6. Category-based shop filters (v1.20.260): beside the
+ *    category dropdown, Price / Size / Color (and other
+ *    product attributes actually present) dropdowns whose
+ *    options come from the CURRENT category's products only
+ *    (Shop = all products). A filter with nothing useful to
+ *    offer in that category (e.g. Bags with no size/color)
+ *    is hidden. Native WooCommerce params drive the query
+ *    (min_price/max_price, filter_<attribute> +
+ *    query_type_<attribute>=or); sorting/search/other
+ *    filters are preserved, selected state survives reload,
+ *    and Clear filters resets price/attribute filters.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -124,11 +135,13 @@ class StorefrontDesignFixes {
 				'main .saas-testimonial-card{background:#fff!important;border:1.5px solid rgba(110,31,46,.28)!important;box-shadow:0 14px 34px -12px rgba(16,35,68,.22)!important}',
 				'@media(min-width:992px){main .saas-testimonials__items>.saas-testimonial-card{flex-basis:calc((100% - 3rem)/var(--saas-cols-desktop,3))!important;max-width:calc((100% - 3rem)/var(--saas-cols-desktop,3))!important}}',
 				'@media(min-width:768px) and (max-width:991.98px){main .saas-testimonials__items>.saas-testimonial-card{flex-basis:calc((100% - 1.5rem)/var(--saas-cols-tablet,2))!important;max-width:calc((100% - 1.5rem)/var(--saas-cols-tablet,2))!important}}',
-				// 3. Shop toolbar: category filter left, sorting right, same line.
-				'main .wp-block-group:has(>.esm-shop-category-filter){justify-content:space-between!important}',
-				'.esm-shop-category-filter{margin:0 auto 0 0;flex:0 1 auto;max-width:100%}',
-				'.esm-shop-category-filter select{appearance:none;-webkit-appearance:none;border:1.5px solid #dbe4f2;border-radius:12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%230b2a5b\' stroke-width=\'2.4\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E") right .8rem center/1rem no-repeat;color:#0b2a5b;font-weight:700;font-size:.92rem;min-height:2.75rem;padding:.55rem 2.4rem .55rem 1rem;cursor:pointer;max-width:100%}',
-				'.esm-shop-category-filter select:focus{outline:2px solid rgba(23,78,166,.35);border-color:#174ea6}',
+				// 3+6. Shop toolbar: filters left, sorting right, same line.
+				'main .wp-block-group:has(>.esm-shop-filters){justify-content:space-between!important;align-items:center;gap:.75rem}',
+				'.esm-shop-filters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0 auto 0 0;flex:1 1 auto;min-width:0;max-width:100%}',
+				'.esm-shop-category-filter,.esm-shop-filter{flex:0 1 auto;max-width:100%}',
+				'.esm-shop-category-filter select,.esm-shop-filter select{appearance:none;-webkit-appearance:none;border:1.5px solid #dbe4f2;border-radius:12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%230b2a5b\' stroke-width=\'2.4\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E") right .8rem center/1rem no-repeat;color:#0b2a5b;font-weight:700;font-size:.92rem;min-height:2.75rem;padding:.55rem 2.4rem .55rem 1rem;cursor:pointer;max-width:100%}',
+				'.esm-shop-category-filter select:focus,.esm-shop-filter select:focus{outline:2px solid rgba(23,78,166,.35);border-color:#174ea6}',
+				'.esm-shop-clear-filters{font-weight:700;font-size:.92rem;color:#174ea6!important;text-decoration:underline!important;white-space:nowrap;padding:.55rem .25rem}',
 				// 4. Product list cards + Customize action.
 				'.esm-card-customize{display:flex;align-items:center;justify-content:center;gap:.5rem;margin:0 1.1rem .6rem;min-height:3rem;padding:.75rem 1rem;border-radius:12px;background:var(--wp--preset--color--primary,#0a7a33);color:#fff!important;font-size:.98rem;font-weight:800;text-decoration:none!important;box-sizing:border-box;transition:filter .15s ease,transform .15s ease}',
 				'.esm-card-customize:hover,.esm-card-customize:focus-visible{filter:brightness(.92);transform:translateY(-1px)}',
@@ -150,13 +163,15 @@ class StorefrontDesignFixes {
 					. '.esm-team-wear-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}'
 					. 'main .saas-testimonials{margin-top:1.75rem!important;margin-bottom:1.75rem!important;padding-top:2rem!important;padding-bottom:2rem!important}'
 					. 'main .saas-testimonials__items{gap:1rem!important}'
-					. '.esm-shop-category-filter{flex:1 1 calc(50% - .375rem);margin-right:0}'
-					. '.esm-shop-category-filter select{width:100%}'
-					. 'main .wp-block-group:has(>.esm-shop-category-filter)>.wp-block-woocommerce-catalog-sorting{flex:1 1 calc(50% - .375rem)}'
-					. 'main .wp-block-group:has(>.esm-shop-category-filter)>.wp-block-woocommerce-catalog-sorting select{width:100%}'
+					. '.esm-shop-filters{flex:1 1 100%;margin-right:0}'
+					. '.esm-shop-category-filter,.esm-shop-filter{flex:1 1 calc(50% - .25rem)}'
+					. '.esm-shop-category-filter select,.esm-shop-filter select{width:100%}'
+					. 'main .wp-block-group:has(>.esm-shop-filters)>.wp-block-woocommerce-catalog-sorting{flex:1 1 calc(50% - .375rem);margin-left:auto}'
+					. 'main .wp-block-group:has(>.esm-shop-filters)>.wp-block-woocommerce-catalog-sorting select{width:100%}'
 					. '}',
 				'@media(max-width:575.98px){'
-					. '.esm-shop-category-filter,main .wp-block-group:has(>.esm-shop-category-filter)>.wp-block-woocommerce-catalog-sorting{flex:1 1 100%}'
+					. '.esm-shop-category-filter,.esm-shop-filter{flex:1 1 calc(50% - .25rem)}'
+					. 'main .wp-block-group:has(>.esm-shop-filters)>.wp-block-woocommerce-catalog-sorting{flex:1 1 100%}'
 					. '}',
 			)
 		);
@@ -166,7 +181,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.259' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.260' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
@@ -279,7 +294,552 @@ class StorefrontDesignFixes {
 	}
 
 	/**
-	 * Inject the category filter immediately before the catalog
+	 * Query params worth preserving across filter changes
+	 * (pure): sorting, search, price and WooCommerce layered
+	 * nav attribute filters. Everything else (pagination,
+	 * tracking, nonces) is dropped.
+	 *
+	 * @param array $get Raw query params.
+	 * @return array string=>string
+	 */
+	public static function preserved_filter_params( $get ) {
+		$out = array();
+		foreach ( (array) $get as $key => $value ) {
+			if ( ! is_string( $key ) || ! is_scalar( $value ) ) {
+				continue;
+			}
+			$keep = in_array( $key, array( 'orderby', 's', 'post_type', 'min_price', 'max_price', 'rating_filter' ), true )
+				|| 0 === strpos( $key, 'filter_' )
+				|| 0 === strpos( $key, 'query_type_' );
+			if ( ! $keep ) {
+				continue;
+			}
+			$value = trim( (string) $value );
+			if ( '' !== $value && strlen( $value ) <= 200 ) {
+				$out[ $key ] = $value;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Build a filter URL (pure): base archive URL + preserved
+	 * params with $changes applied (null removes a param).
+	 * Pagination always resets.
+	 *
+	 * @param string $base    Archive URL (shop / category).
+	 * @param array  $params  Preserved params.
+	 * @param array  $changes key=>value|null.
+	 * @return string
+	 */
+	public static function filter_url( $base, $params, $changes = array() ) {
+		$parts = parse_url( (string) $base );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return (string) $base;
+		}
+		$query = array();
+		if ( ! empty( $parts['query'] ) ) {
+			parse_str( $parts['query'], $query );
+		}
+		$query = array_merge( $query, (array) $params );
+		foreach ( (array) $changes as $key => $value ) {
+			if ( null === $value || '' === $value ) {
+				unset( $query[ $key ] );
+			} else {
+				$query[ $key ] = (string) $value;
+			}
+		}
+		unset( $query['paged'] );
+		$url = ( $parts['scheme'] ?? 'https' ) . '://' . $parts['host']
+			. ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' )
+			. ( $parts['path'] ?? '/' );
+		if ( ! empty( $query ) ) {
+			$url .= '?' . http_build_query( $query );
+		}
+		return $url;
+	}
+
+	/**
+	 * Price range buckets overlapping a category's actual
+	 * price span (pure). Returns [] when a price filter
+	 * would be useless (single price / single bucket).
+	 * Each range: label, min (float), max (float|null open).
+	 * max is the exclusive bucket top minus 0.01 so a $50
+	 * product is not in both $25-$50 and $50-$100.
+	 *
+	 * @param float  $min    Lowest price in scope.
+	 * @param float  $max    Highest price in scope.
+	 * @param string $symbol Currency symbol.
+	 * @return array
+	 */
+	public static function price_ranges( $min, $max, $symbol = '$' ) {
+		$min = (float) $min;
+		$max = (float) $max;
+		if ( $max <= $min || $max <= 0 ) {
+			return array();
+		}
+		$fmt = static function ( $n ) use ( $symbol ) {
+			return $symbol . number_format( (float) $n, 0, '.', ',' );
+		};
+		$tops   = array( 25, 50, 100, 200, 500, 1000 );
+		$ranges = array();
+		$low    = 0.0;
+		foreach ( $tops as $top ) {
+			if ( $low <= $max && $top > $min ) {
+				$ranges[] = array(
+					'label' => 0.0 === $low
+						? 'Under ' . $fmt( $top )
+						: $fmt( $low ) . ' – ' . $fmt( $top ),
+					'min'   => $low,
+					'max'   => $top - 0.01,
+				);
+			}
+			$low = (float) $top;
+		}
+		if ( $max >= $low ) {
+			$ranges[] = array(
+				'label' => $fmt( $low ) . '+',
+				'min'   => $low,
+				'max'   => null,
+			);
+		}
+		return count( $ranges ) >= 2 ? $ranges : array();
+	}
+
+	/**
+	 * Is a price range the currently selected one (pure)?
+	 * Absent min_price = 0, absent max_price = open-ended.
+	 *
+	 * @param array $range  Range from price_ranges().
+	 * @param array $params Preserved params.
+	 * @return bool
+	 */
+	public static function price_range_selected( $range, $params ) {
+		$cur_min = isset( $params['min_price'] ) ? (float) $params['min_price'] : 0.0;
+		$cur_max = isset( $params['max_price'] ) ? (float) $params['max_price'] : null;
+		if ( abs( $cur_min - (float) $range['min'] ) > 0.011 ) {
+			return false;
+		}
+		if ( null === $range['max'] || null === $cur_max ) {
+			return null === $range['max'] && null === $cur_max;
+		}
+		return abs( $cur_max - (float) $range['max'] ) <= 0.011;
+	}
+
+	/**
+	 * Order attribute filter specs (pure): Size first, then
+	 * Color/Colour, then any other attribute A-Z; capped so
+	 * the toolbar stays compact.
+	 *
+	 * @param array $specs Each: taxonomy, label, terms.
+	 * @param int   $cap   Max attribute dropdowns.
+	 * @return array
+	 */
+	public static function sort_attribute_specs( $specs, $cap = 3 ) {
+		$rank = static function ( $taxonomy ) {
+			$name = preg_replace( '/^pa_/', '', strtolower( (string) $taxonomy ) );
+			if ( 'size' === $name ) {
+				return 0;
+			}
+			if ( 'color' === $name || 'colour' === $name ) {
+				return 1;
+			}
+			return 2;
+		};
+		$specs = array_values( array_filter( (array) $specs, static function ( $s ) {
+			return ! empty( $s['taxonomy'] ) && ! empty( $s['terms'] );
+		} ) );
+		usort(
+			$specs,
+			static function ( $a, $b ) use ( $rank ) {
+				$diff = $rank( $a['taxonomy'] ) - $rank( $b['taxonomy'] );
+				return 0 !== $diff ? $diff : strcasecmp( (string) $a['label'], (string) $b['label'] );
+			}
+		);
+		return array_slice( $specs, 0, max( 0, (int) $cap ) );
+	}
+
+	/**
+	 * Order attribute terms (pure): sizes in wearing order
+	 * (YXXS..AXL, XS..3XL, numeric), everything else A-Z.
+	 *
+	 * @param string $taxonomy Attribute taxonomy.
+	 * @param array  $terms    Rows with name/slug.
+	 * @return array
+	 */
+	public static function sort_attribute_terms( $taxonomy, $terms ) {
+		$terms = array_values( (array) $terms );
+		$name  = preg_replace( '/^pa_/', '', strtolower( (string) $taxonomy ) );
+		if ( 'size' !== $name ) {
+			usort( $terms, static function ( $a, $b ) {
+				return strcasecmp( (string) $a['name'], (string) $b['name'] );
+			} );
+			return $terms;
+		}
+		$scale = array(
+			'yxxs', 'yxs', 'ys', 'ym', 'yl', 'yxl',
+			'axs', 'as', 'am', 'al', 'axl', 'a2xl', 'a3xl',
+			'xxs', 'xs', 's', 'm', 'l', 'xl', 'xxl', '2xl', '3xl', '4xl', '5xl',
+		);
+		$rank = static function ( $term ) use ( $scale ) {
+			$key = strtolower( str_replace( array( ' ', '-' ), '', (string) ( $term['slug'] ?? $term['name'] ?? '' ) ) );
+			$pos = array_search( $key, $scale, true );
+			if ( false !== $pos ) {
+				return $pos;
+			}
+			return is_numeric( $key ) ? 100 + (float) $key : 1000;
+		};
+		usort(
+			$terms,
+			static function ( $a, $b ) use ( $rank ) {
+				$diff = $rank( $a ) <=> $rank( $b );
+				return 0 !== $diff ? $diff : strcasecmp( (string) $a['name'], (string) $b['name'] );
+			}
+		);
+		return $terms;
+	}
+
+	/**
+	 * One filter dropdown (pure, escapes everything). Option
+	 * values are full URLs, like the category dropdown.
+	 *
+	 * @param string $id      Select id.
+	 * @param string $label   Accessible label.
+	 * @param array  $options Rows: url, label, selected.
+	 * @return string
+	 */
+	public static function shop_filter_select_html( $id, $label, $options ) {
+		if ( empty( $options ) ) {
+			return '';
+		}
+		$html = '';
+		foreach ( (array) $options as $option ) {
+			if ( empty( $option['url'] ) || ! isset( $option['label'] ) ) {
+				continue;
+			}
+			$html .= '<option value="' . htmlspecialchars( (string) $option['url'], ENT_QUOTES, 'UTF-8' ) . '"'
+				. ( ! empty( $option['selected'] ) ? ' selected="selected"' : '' )
+				. '>' . htmlspecialchars( (string) $option['label'], ENT_QUOTES, 'UTF-8' ) . '</option>';
+		}
+		if ( '' === $html ) {
+			return '';
+		}
+		$id = preg_replace( '/[^a-z0-9_-]/i', '-', (string) $id );
+		return '<div class="esm-shop-filter">'
+			. '<label class="screen-reader-text" for="' . htmlspecialchars( $id, ENT_QUOTES, 'UTF-8' ) . '">'
+			. htmlspecialchars( (string) $label, ENT_QUOTES, 'UTF-8' ) . '</label>'
+			. '<select id="' . htmlspecialchars( $id, ENT_QUOTES, 'UTF-8' ) . '" aria-label="'
+			. htmlspecialchars( (string) $label, ENT_QUOTES, 'UTF-8' ) . '" '
+			. 'onchange="if(this.value){window.location.href=this.value;}">'
+			. $html . '</select></div>';
+	}
+
+	/**
+	 * Toolbar filter group wrapper (pure): category + price /
+	 * attribute dropdowns + optional Clear filters link, as
+	 * one left-hand group opposite Default sorting.
+	 *
+	 * @param string $category_html Category dropdown HTML.
+	 * @param array  $filter_htmls  Extra dropdown HTML strings.
+	 * @param string $clear_url     '' hides Clear filters.
+	 * @return string
+	 */
+	public static function toolbar_filters_html( $category_html, $filter_htmls = array(), $clear_url = '' ) {
+		$inner = (string) $category_html . implode( '', array_filter( (array) $filter_htmls ) );
+		if ( '' === trim( $inner ) ) {
+			return '';
+		}
+		if ( is_string( $clear_url ) && '' !== $clear_url ) {
+			$inner .= '<a class="esm-shop-clear-filters" href="'
+				. htmlspecialchars( $clear_url, ENT_QUOTES, 'UTF-8' ) . '">Clear filters</a>';
+		}
+		return '<div class="esm-shop-filters">' . $inner . '</div>';
+	}
+
+	/** Current preserved filter params from the request. */
+	private function current_filter_params() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter state.
+		$get = isset( $_GET ) && is_array( $_GET ) ? $_GET : array();
+		if ( function_exists( 'wp_unslash' ) ) {
+			$get = wp_unslash( $get );
+		}
+		$clean = array();
+		foreach ( $get as $key => $value ) {
+			if ( is_scalar( $value ) ) {
+				$clean[ $key ] = function_exists( 'sanitize_text_field' )
+					? sanitize_text_field( (string) $value ) : (string) $value;
+			}
+		}
+		return self::preserved_filter_params( $clean );
+	}
+
+	/**
+	 * Published product IDs in scope: the current category
+	 * (including subcategories), or every product on Shop.
+	 * Filter options are based on this scope only, never on
+	 * the already-filtered result set, so options stay
+	 * stable while filtering.
+	 *
+	 * @param int $category_id 0 = Shop (all products).
+	 * @return int[]
+	 */
+	private function scope_product_ids( $category_id ) {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return array();
+		}
+		if ( $category_id > 0 ) {
+			$term_ids   = array( (int) $category_id );
+			$children   = function_exists( 'get_term_children' )
+				? get_term_children( (int) $category_id, 'product_cat' ) : array();
+			if ( is_array( $children ) ) {
+				$term_ids = array_merge( $term_ids, array_map( 'intval', $children ) );
+			}
+			$placeholders = implode( ',', array_fill( 0, count( $term_ids ), '%d' ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %d placeholders only.
+			$sql = $wpdb->prepare(
+				"SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+				INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+				WHERE p.post_type = 'product' AND p.post_status = 'publish'
+				AND tt.taxonomy = 'product_cat' AND tt.term_id IN ({$placeholders})",
+				$term_ids
+			);
+		} else {
+			$sql = "SELECT ID FROM {$wpdb->posts}
+				WHERE post_type = 'product' AND post_status = 'publish'";
+		}
+		$ids = $wpdb->get_col( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above / static.
+		return is_array( $ids ) ? array_map( 'intval', $ids ) : array();
+	}
+
+	/**
+	 * Min/max _price across scope products and their
+	 * variations. Returns [null, null] when unknown.
+	 *
+	 * @param int[] $product_ids Scope product IDs.
+	 * @return array [float|null, float|null]
+	 */
+	private function scope_price_span( $product_ids ) {
+		global $wpdb;
+		if ( empty( $product_ids ) || ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return array( null, null );
+		}
+		$placeholders = implode( ',', array_fill( 0, count( $product_ids ), '%d' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- %d placeholders only.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT MIN(CAST(pm.meta_value AS DECIMAL(12,2))) AS lo,
+					MAX(CAST(pm.meta_value AS DECIMAL(12,2))) AS hi
+				FROM {$wpdb->postmeta} pm
+				WHERE pm.meta_key = '_price' AND pm.meta_value <> ''
+				AND ( pm.post_id IN ({$placeholders})
+					OR pm.post_id IN (
+						SELECT ID FROM {$wpdb->posts}
+						WHERE post_type = 'product_variation'
+						AND post_parent IN ({$placeholders})
+					) )",
+				array_merge( $product_ids, $product_ids )
+			)
+		);
+		if ( ! $row || null === $row->lo || null === $row->hi ) {
+			return array( null, null );
+		}
+		return array( (float) $row->lo, (float) $row->hi );
+	}
+
+	/**
+	 * Attribute filter specs whose terms actually occur on
+	 * scope products. A spec is kept when it offers a real
+	 * choice (2+ terms) or its filter is currently active.
+	 *
+	 * @param int[] $product_ids Scope product IDs.
+	 * @param array $params      Preserved params.
+	 * @return array Specs: taxonomy, label, terms[{name,slug}].
+	 */
+	private function attribute_specs_in_scope( $product_ids, $params ) {
+		if ( empty( $product_ids ) || ! function_exists( 'get_terms' ) ) {
+			return array();
+		}
+		$taxonomies = array();
+		if ( function_exists( 'wc_get_attribute_taxonomies' ) ) {
+			foreach ( (array) wc_get_attribute_taxonomies() as $attribute ) {
+				if ( empty( $attribute->attribute_name ) ) {
+					continue;
+				}
+				$taxonomy = function_exists( 'wc_attribute_taxonomy_name' )
+					? wc_attribute_taxonomy_name( $attribute->attribute_name )
+					: 'pa_' . $attribute->attribute_name;
+				$taxonomies[ $taxonomy ] = ! empty( $attribute->attribute_label )
+					? (string) $attribute->attribute_label
+					: ucwords( str_replace( array( '-', '_' ), ' ', $attribute->attribute_name ) );
+			}
+		}
+		if ( empty( $taxonomies ) && function_exists( 'get_object_taxonomies' ) ) {
+			foreach ( (array) get_object_taxonomies( 'product' ) as $taxonomy ) {
+				if ( 0 === strpos( $taxonomy, 'pa_' ) ) {
+					$taxonomies[ $taxonomy ] = ucwords( str_replace( array( '-', '_' ), ' ', substr( $taxonomy, 3 ) ) );
+				}
+			}
+		}
+		$specs = array();
+		foreach ( $taxonomies as $taxonomy => $label ) {
+			if ( function_exists( 'taxonomy_exists' ) && ! taxonomy_exists( $taxonomy ) ) {
+				continue;
+			}
+			$terms = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'object_ids' => $product_ids,
+					'orderby'    => 'name',
+					'order'      => 'ASC',
+				)
+			);
+			if ( ! is_array( $terms ) || empty( $terms ) ) {
+				continue;
+			}
+			$rows = array();
+			foreach ( $terms as $term ) {
+				if ( isset( $term->name, $term->slug ) ) {
+					$rows[] = array( 'name' => (string) $term->name, 'slug' => (string) $term->slug );
+				}
+			}
+			$attr_name = preg_replace( '/^pa_/', '', $taxonomy );
+			$active    = ! empty( $params[ 'filter_' . $attr_name ] );
+			if ( count( $rows ) < 2 && ! $active ) {
+				continue;
+			}
+			$specs[] = array(
+				'taxonomy' => $taxonomy,
+				'label'    => $label,
+				'terms'    => self::sort_attribute_terms( $taxonomy, $rows ),
+			);
+		}
+		return self::sort_attribute_specs( $specs );
+	}
+
+	/**
+	 * Price + attribute dropdowns and Clear filters URL for
+	 * the current archive scope.
+	 *
+	 * @param string $base_url    Current archive URL.
+	 * @param array  $params      Preserved params.
+	 * @param int    $category_id 0 = Shop.
+	 * @return array [string[] dropdown HTML, string clear URL]
+	 */
+	private function extra_filters( $base_url, $params, $category_id ) {
+		$product_ids = $this->scope_product_ids( $category_id );
+		if ( empty( $product_ids ) ) {
+			return array( array(), '' );
+		}
+		$htmls        = array();
+		$price_active = isset( $params['min_price'] ) || isset( $params['max_price'] );
+		$attr_active  = false;
+		foreach ( array_keys( $params ) as $key ) {
+			if ( 0 === strpos( $key, 'filter_' ) ) {
+				$attr_active = true;
+				break;
+			}
+		}
+
+		// Price filter, ranges from this category's prices.
+		list( $lo, $hi ) = $this->scope_price_span( $product_ids );
+		$symbol = '$';
+		if ( function_exists( 'get_woocommerce_currency_symbol' ) ) {
+			$symbol = html_entity_decode( (string) get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' );
+		}
+		$ranges = ( null !== $lo && null !== $hi ) ? self::price_ranges( $lo, $hi, $symbol ) : array();
+		if ( ! empty( $ranges ) ) {
+			$options   = array(
+				array(
+					'url'      => self::filter_url( $base_url, $params, array( 'min_price' => null, 'max_price' => null ) ),
+					'label'    => 'All Prices',
+					'selected' => ! $price_active,
+				),
+			);
+			$any_match = false;
+			foreach ( $ranges as $range ) {
+				$selected  = $price_active && self::price_range_selected( $range, $params );
+				$any_match = $any_match || $selected;
+				$options[] = array(
+					'url'      => self::filter_url(
+						$base_url,
+						$params,
+						array(
+							'min_price' => $range['min'] > 0 ? rtrim( rtrim( number_format( $range['min'], 2, '.', '' ), '0' ), '.' ) : null,
+							'max_price' => null === $range['max'] ? null : number_format( $range['max'], 2, '.', '' ),
+						)
+					),
+					'label'    => $range['label'],
+					'selected' => $selected,
+				);
+			}
+			if ( $price_active && ! $any_match ) {
+				$custom    = ( isset( $params['min_price'] ) ? $symbol . $params['min_price'] : $symbol . '0' )
+					. ' – ' . ( isset( $params['max_price'] ) ? $symbol . $params['max_price'] : '+' );
+				$options[] = array(
+					'url'      => self::filter_url( $base_url, $params ),
+					'label'    => $custom,
+					'selected' => true,
+				);
+			}
+			$htmls[] = self::shop_filter_select_html( 'esm-shop-price-select', 'Filter by price', $options );
+		}
+
+		// Size / Color / other attribute filters present here.
+		$all_labels = array( 'size' => 'All Sizes', 'color' => 'All Colors', 'colour' => 'All Colours' );
+		foreach ( $this->attribute_specs_in_scope( $product_ids, $params ) as $spec ) {
+			$attr_name = preg_replace( '/^pa_/', '', $spec['taxonomy'] );
+			$current   = isset( $params[ 'filter_' . $attr_name ] )
+				? array_map( 'trim', explode( ',', $params[ 'filter_' . $attr_name ] ) ) : array();
+			$options   = array(
+				array(
+					'url'      => self::filter_url(
+						$base_url,
+						$params,
+						array( 'filter_' . $attr_name => null, 'query_type_' . $attr_name => null )
+					),
+					'label'    => $all_labels[ $attr_name ] ?? ( 'All ' . $spec['label'] ),
+					'selected' => empty( $current ),
+				),
+			);
+			foreach ( $spec['terms'] as $term ) {
+				$options[] = array(
+					'url'      => self::filter_url(
+						$base_url,
+						$params,
+						array(
+							'filter_' . $attr_name     => $term['slug'],
+							'query_type_' . $attr_name => 'or',
+						)
+					),
+					'label'    => $term['name'],
+					'selected' => in_array( $term['slug'], $current, true ),
+				);
+			}
+			$htmls[] = self::shop_filter_select_html(
+				'esm-shop-' . $attr_name . '-select',
+				'Filter by ' . strtolower( $spec['label'] ),
+				$options
+			);
+		}
+
+		$clear_url = '';
+		if ( $price_active || $attr_active ) {
+			$changes = array( 'min_price' => null, 'max_price' => null );
+			foreach ( array_keys( $params ) as $key ) {
+				if ( 0 === strpos( $key, 'filter_' ) || 0 === strpos( $key, 'query_type_' ) ) {
+					$changes[ $key ] = null;
+				}
+			}
+			$clear_url = self::filter_url( $base_url, $params, $changes );
+		}
+		return array( array_filter( $htmls ), $clear_url );
+	}
+
+	/**
+	 * Inject the category + price/attribute filters before the catalog
 	 * sorting block, only on Shop / product-category archives.
 	 *
 	 * @param string $block_content Rendered block HTML.
@@ -312,10 +872,6 @@ class StorefrontDesignFixes {
 			if ( ! is_array( $terms ) || empty( $terms ) ) {
 				return $block_content;
 			}
-			foreach ( $terms as $term ) {
-				$link      = function_exists( 'get_term_link' ) ? get_term_link( $term ) : '';
-				$term->url = ( is_string( $link ) && '' !== $link ) ? $link : '';
-			}
 			$shop_url = '';
 			if ( function_exists( 'wc_get_page_permalink' ) ) {
 				$shop_url = (string) wc_get_page_permalink( 'shop' );
@@ -323,19 +879,43 @@ class StorefrontDesignFixes {
 			if ( '' === $shop_url && function_exists( 'home_url' ) ) {
 				$shop_url = home_url( '/shop/' );
 			}
-			$current_id = 0;
+			$current_id  = 0;
+			$current_url = $shop_url;
 			if ( $is_cat && function_exists( 'get_queried_object' ) ) {
 				$queried = get_queried_object();
 				if ( $queried && isset( $queried->term_id, $queried->taxonomy )
 					&& 'product_cat' === $queried->taxonomy ) {
 					$current_id = (int) $queried->term_id;
+					$link       = function_exists( 'get_term_link' ) ? get_term_link( $queried ) : '';
+					if ( is_string( $link ) && '' !== $link ) {
+						$current_url = $link;
+					}
 				}
 			}
-			$filter = self::category_filter_html(
+			$params = $this->current_filter_params();
+			// Switching category keeps sorting/search/price but
+			// drops attribute filters: size/color options are
+			// category-based, so a Team Wear size must not empty
+			// the Bags archive.
+			$category_params = array_filter(
+				$params,
+				static function ( $key ) {
+					return 0 !== strpos( $key, 'filter_' ) && 0 !== strpos( $key, 'query_type_' );
+				},
+				ARRAY_FILTER_USE_KEY
+			);
+			foreach ( $terms as $term ) {
+				$link      = function_exists( 'get_term_link' ) ? get_term_link( $term ) : '';
+				$term->url = ( is_string( $link ) && '' !== $link )
+					? self::filter_url( $link, $category_params ) : '';
+			}
+			$category_html = self::category_filter_html(
 				self::flatten_categories( $terms ),
-				$shop_url,
+				self::filter_url( $shop_url, $category_params ),
 				$current_id
 			);
+			list( $extra_htmls, $clear_url ) = $this->extra_filters( $current_url, $params, $current_id );
+			$filter = self::toolbar_filters_html( $category_html, $extra_htmls, $clear_url );
 			if ( '' === $filter ) {
 				return $block_content;
 			}
