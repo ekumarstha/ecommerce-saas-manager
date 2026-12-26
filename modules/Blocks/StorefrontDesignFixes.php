@@ -21,6 +21,16 @@
  *    shop and product-category archives. Selecting a category
  *    navigates to that category; "All Categories" returns to
  *    Shop. Results count stays hidden as before.
+ * 4. Team Orders category page (v1.20.255): clicking Team
+ *    Orders shows Team Wear products, each card with a
+ *    prominent Customize button linking directly to that
+ *    product's builder (permalink + #esm-customize-builder).
+ *    When the Team Orders category itself is empty, its
+ *    product list is replaced with the Team Wear products
+ *    (query/display fix only; no products or categories are
+ *    moved). Customizable products on shop/category lists
+ *    generally get the same Customize button; the existing
+ *    view / add-to-cart (Buy Blank) path stays.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -39,6 +49,7 @@ class StorefrontDesignFixes {
 	public function register() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_design_css' ), 100 );
 		add_filter( 'render_block', array( $this, 'inject_category_filter' ), 20, 2 );
+		add_filter( 'render_block', array( $this, 'customize_product_list' ), 20, 2 );
 	}
 
 	/**
@@ -67,8 +78,22 @@ class StorefrontDesignFixes {
 				'.esm-shop-category-filter{margin:0 auto 0 0;flex:0 1 auto;max-width:100%}',
 				'.esm-shop-category-filter select{appearance:none;-webkit-appearance:none;border:1.5px solid #dbe4f2;border-radius:12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%230b2a5b\' stroke-width=\'2.4\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E") right .8rem center/1rem no-repeat;color:#0b2a5b;font-weight:700;font-size:.92rem;min-height:2.75rem;padding:.55rem 2.4rem .55rem 1rem;cursor:pointer;max-width:100%}',
 				'.esm-shop-category-filter select:focus{outline:2px solid rgba(23,78,166,.35);border-color:#174ea6}',
+				// 4. Product list cards + Customize action.
+				'.esm-card-customize{display:flex;align-items:center;justify-content:center;gap:.5rem;margin:0 1.1rem .6rem;min-height:3rem;padding:.75rem 1rem;border-radius:12px;background:var(--wp--preset--color--primary,#0a7a33);color:#fff!important;font-size:.98rem;font-weight:800;text-decoration:none!important;box-sizing:border-box;transition:filter .15s ease,transform .15s ease}',
+				'.esm-card-customize:hover,.esm-card-customize:focus-visible{filter:brightness(.92);transform:translateY(-1px)}',
+				'.esm-card-view{display:flex;align-items:center;justify-content:center;margin:0 1.1rem 1.15rem;padding:.45rem 1rem;color:#0b2a5b!important;font-size:.92rem;font-weight:700;text-decoration:none!important}',
+				'.esm-card-view:hover{text-decoration:underline!important}',
+				'main .wc-block-product:has(>.esm-card-customize) .wp-block-woocommerce-product-button{margin-bottom:1.15rem!important}',
+				'.esm-team-orders-note{margin:0 0 1.25rem;color:#42526b;font-size:1rem;line-height:1.55}',
+				'.esm-team-wear-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.1rem;margin:0;padding:0;list-style:none}',
+				'@media(max-width:991.98px){.esm-team-wear-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}',
+				'#esm-customize-builder{scroll-margin-top:7.5rem}',
+				'#esm-customize-builder:target{outline:3px solid var(--wp--preset--color--primary,#0a7a33);outline-offset:4px}',
 				'@media(max-width:767.98px){'
 					. 'main .saas-latest-blog{padding-bottom:2.25rem!important}'
+					. '.esm-card-customize{margin-inline:.8rem;min-height:2.75rem;padding:.65rem .6rem;font-size:.92rem}'
+					. '.esm-card-view{margin-inline:.8rem}'
+					. '.esm-team-wear-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}'
 					. 'main .saas-testimonials{margin-top:1.75rem!important;margin-bottom:1.75rem!important;padding-top:2rem!important;padding-bottom:2rem!important}'
 					. 'main .saas-testimonials__items{gap:1rem!important}'
 					. '.esm-shop-category-filter{flex:1 1 calc(50% - .375rem);margin-right:0}'
@@ -87,7 +112,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.254' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.255' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
@@ -264,6 +289,230 @@ class StorefrontDesignFixes {
 			return $filter . $block_content;
 		} catch ( \Throwable $e ) {
 			// Never break the shop over a filter dropdown.
+			return $block_content;
+		}
+	}
+
+	/**
+	 * Direct customize-builder URL for a product permalink
+	 * (pure). The builder section id is esm-customize-builder
+	 * (modules/Customize/ProductCustomizer.php).
+	 *
+	 * @param string $permalink Product permalink.
+	 * @return string
+	 */
+	public static function customize_url( $permalink ) {
+		if ( ! is_string( $permalink ) || '' === $permalink ) {
+			return '';
+		}
+		return rtrim( $permalink, '#' ) . '#esm-customize-builder';
+	}
+
+	/**
+	 * Prominent Customize button HTML (pure, escapes URL).
+	 *
+	 * @param string $permalink Product permalink.
+	 * @return string
+	 */
+	public static function customize_button_html( $permalink ) {
+		$url = self::customize_url( $permalink );
+		if ( '' === $url ) {
+			return '';
+		}
+		return '<a class="esm-card-customize" href="'
+			. htmlspecialchars( $url, ENT_QUOTES, 'UTF-8' )
+			. '">Customize</a>';
+	}
+
+	/**
+	 * Product id from a rendered card (pure): post-{id} class
+	 * on the card, else 0 (caller falls back to the slug).
+	 *
+	 * @param string $card Card HTML.
+	 * @return int
+	 */
+	public static function product_id_from_card( $card ) {
+		if ( is_string( $card ) && preg_match( '/\bpost-(\d+)\b/', $card, $m ) ) {
+			return (int) $m[1];
+		}
+		return 0;
+	}
+
+	/**
+	 * Whether a product supports the Customize builder.
+	 *
+	 * @param int $product_id Product id.
+	 * @return bool
+	 */
+	private function is_customizable( $product_id ) {
+		return $product_id > 0
+			&& function_exists( 'get_post_meta' )
+			&& 'yes' === get_post_meta( $product_id, '_esm_customizable', true );
+	}
+
+	/**
+	 * Inject a Customize button into every customizable card
+	 * of a rendered product list, before the normal
+	 * add-to-cart / select-options button (which stays as the
+	 * view / Buy Blank path, with title + image links).
+	 *
+	 * @param string $html Rendered product-collection HTML.
+	 * @return string
+	 */
+	public function add_customize_buttons( $html ) {
+		$updated = preg_replace_callback(
+			'#<li\b[^>]*\bwc-block-product\b[^>]*>.*?</li>#is',
+			function ( $m ) {
+				$card = $m[0];
+				if ( false !== strpos( $card, 'esm-card-customize' ) ) {
+					return $card;
+				}
+				$id = self::product_id_from_card( $card );
+				if ( $id <= 0 && preg_match( '#href=["\'][^"\']*/product/([^/"\'?#]+)#i', $card, $sm )
+					&& function_exists( 'get_page_by_path' ) ) {
+					$post = get_page_by_path( rawurldecode( $sm[1] ), OBJECT, 'product' );
+					$id   = $post ? (int) $post->ID : 0;
+				}
+				if ( ! $this->is_customizable( $id ) ) {
+					return $card;
+				}
+				$permalink = function_exists( 'get_permalink' ) ? get_permalink( $id ) : '';
+				$button    = self::customize_button_html( is_string( $permalink ) ? $permalink : '' );
+				if ( '' === $button ) {
+					return $card;
+				}
+				$pos = strpos( $card, 'wp-block-woocommerce-product-button' );
+				if ( false !== $pos ) {
+					$div = strrpos( substr( $card, 0, $pos ), '<div' );
+					if ( false !== $div ) {
+						return substr( $card, 0, $div ) . $button . substr( $card, $div );
+					}
+				}
+				return substr( $card, 0, -5 ) . $button . '</li>';
+			},
+			$html
+		);
+		return is_string( $updated ) ? $updated : $html;
+	}
+
+	/**
+	 * Team Wear product grid for the Team Orders page: clean
+	 * premium cards (image, title, price), prominent
+	 * Customize button direct to the builder, secondary
+	 * View / Buy Blank link to the product page.
+	 *
+	 * @return string '' when Team Wear has no products.
+	 */
+	public function team_wear_grid_html() {
+		if ( ! function_exists( 'get_term_by' ) || ! class_exists( 'WP_Query' ) ) {
+			return '';
+		}
+		$term = get_term_by( 'slug', 'team-wear', 'product_cat' );
+		if ( ! $term || ( function_exists( 'is_wp_error' ) && is_wp_error( $term ) ) ) {
+			return '';
+		}
+		$query = new \WP_Query(
+			array(
+				'post_type'      => 'product',
+				'post_status'    => 'publish',
+				'posts_per_page' => 24,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+				'no_found_rows'  => true,
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+					array(
+						'taxonomy'         => 'product_cat',
+						'field'            => 'term_id',
+						'terms'            => (int) $term->term_id,
+						'include_children' => true,
+					),
+				),
+			)
+		);
+		if ( ! $query->have_posts() ) {
+			return '';
+		}
+		$cards = '';
+		while ( $query->have_posts() ) {
+			$query->the_post();
+			$id        = (int) get_the_ID();
+			$permalink = (string) get_permalink( $id );
+			$title     = (string) get_the_title( $id );
+			$img       = function_exists( 'get_the_post_thumbnail_url' )
+				? (string) get_the_post_thumbnail_url( $id, 'medium_large' ) : '';
+			if ( '' === $img && function_exists( 'wc_placeholder_img_src' ) ) {
+				$img = (string) wc_placeholder_img_src( 'medium_large' );
+			}
+			$price   = '';
+			$product = function_exists( 'wc_get_product' ) ? wc_get_product( $id ) : null;
+			if ( $product && method_exists( $product, 'get_price_html' ) ) {
+				$price = (string) $product->get_price_html();
+			}
+			$cards .= '<li class="wc-block-product post-' . $id . ' product type-product status-publish">'
+				. '<div class="wp-block-woocommerce-product-image"><a href="'
+				. htmlspecialchars( $permalink, ENT_QUOTES, 'UTF-8' ) . '">'
+				. ( '' !== $img
+					? '<img src="' . htmlspecialchars( $img, ENT_QUOTES, 'UTF-8' )
+						. '" alt="' . htmlspecialchars( $title, ENT_QUOTES, 'UTF-8' ) . '" loading="lazy" />'
+					: '' )
+				. '</a></div>'
+				. '<h3 class="wp-block-post-title saas-product-collection-title"><a href="'
+				. htmlspecialchars( $permalink, ENT_QUOTES, 'UTF-8' ) . '">'
+				. htmlspecialchars( $title, ENT_QUOTES, 'UTF-8' ) . '</a></h3>'
+				. ( '' !== $price
+					? '<div class="wp-block-woocommerce-product-price"><span class="price">' . $price . '</span></div>'
+					: '' )
+				. ( $this->is_customizable( $id ) ? self::customize_button_html( $permalink ) : '' )
+				. '<a class="esm-card-view" href="'
+				. htmlspecialchars( $permalink, ENT_QUOTES, 'UTF-8' )
+				. '">View / Buy Blank</a>'
+				. '</li>';
+		}
+		wp_reset_postdata();
+		if ( '' === $cards ) {
+			return '';
+		}
+		return '<p class="esm-team-orders-note">Choose a Team Wear product and customize it for your team.</p>'
+			. '<div class="wp-block-woocommerce-product-collection">'
+			. '<ul class="wc-block-product-template esm-team-wear-grid">' . $cards . '</ul></div>';
+	}
+
+	/**
+	 * Product-list render fix: Customize buttons on shop /
+	 * category lists, and on an empty Team Orders category
+	 * page show the Team Wear products instead (display fix
+	 * only; products/categories are never moved).
+	 *
+	 * @param string $block_content Rendered block HTML.
+	 * @param array  $block         Parsed block.
+	 * @return string
+	 */
+	public function customize_product_list( $block_content, $block ) {
+		try {
+			if ( ! is_string( $block_content ) || '' === $block_content
+				|| ! is_array( $block )
+				|| 'woocommerce/product-collection' !== ( $block['blockName'] ?? '' )
+				|| is_admin() ) {
+				return $block_content;
+			}
+			$is_team_orders = function_exists( 'is_product_taxonomy' )
+				&& is_product_taxonomy( 'product_cat' )
+				&& function_exists( 'get_queried_object' );
+			if ( $is_team_orders ) {
+				$queried = get_queried_object();
+				if ( $queried && isset( $queried->slug, $queried->taxonomy, $queried->count )
+					&& 'product_cat' === $queried->taxonomy
+					&& 'team-orders' === $queried->slug
+					&& (int) $queried->count <= 0 ) {
+					$grid = $this->team_wear_grid_html();
+					if ( '' !== $grid ) {
+						return $grid;
+					}
+				}
+			}
+			return $this->add_customize_buttons( $block_content );
+		} catch ( \Throwable $e ) {
+			// Never break the product list over a button.
 			return $block_content;
 		}
 	}

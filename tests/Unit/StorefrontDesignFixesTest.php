@@ -97,6 +97,38 @@ class StorefrontDesignFixesTest extends TestCase {
 		$this->assertSame( '', StorefrontDesignFixes::category_filter_html( array(), 'https://example.com/shop/', 0 ) );
 	}
 
+	public function test_customize_button_direct_to_builder() {
+		$this->assertSame(
+			'https://example.com/product/jersey/#esm-customize-builder',
+			StorefrontDesignFixes::customize_url( 'https://example.com/product/jersey/' )
+		);
+		$html = StorefrontDesignFixes::customize_button_html( 'https://example.com/product/jersey/' );
+		$this->assertStringContainsString( 'class="esm-card-customize"', $html );
+		$this->assertStringContainsString( 'href="https://example.com/product/jersey/#esm-customize-builder"', $html );
+		$this->assertStringContainsString( '>Customize</a>', $html );
+		$this->assertSame( '', StorefrontDesignFixes::customize_button_html( '' ) );
+		$this->assertSame(
+			123,
+			StorefrontDesignFixes::product_id_from_card( '<li class="wc-block-product post-123 product">x</li>' )
+		);
+		$this->assertSame( 0, StorefrontDesignFixes::product_id_from_card( '<li class="wc-block-product">x</li>' ) );
+	}
+
+	public function test_team_orders_shows_team_wear_guards() {
+		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Blocks/StorefrontDesignFixes.php' );
+		// Empty Team Orders -> Team Wear grid; nothing moved.
+		$this->assertStringContainsString( "'team-orders' === \$queried->slug", $src );
+		$this->assertStringContainsString( "get_term_by( 'slug', 'team-wear', 'product_cat' )", $src );
+		$this->assertStringContainsString( "'_esm_customizable'", $src );
+		$this->assertStringContainsString( 'View / Buy Blank', $src );
+		$this->assertStringContainsString( "'woocommerce/product-collection'", $src );
+		// Builder anchor lands visibly below the sticky header.
+		$css = StorefrontDesignFixes::design_css();
+		$this->assertStringContainsString( '#esm-customize-builder{scroll-margin-top:7.5rem}', $css );
+		$this->assertStringContainsString( '.esm-card-customize{display:flex', $css );
+		$this->assertStringContainsString( '.esm-team-wear-grid{grid-template-columns:repeat(2,minmax(0,1fr))', $css );
+	}
+
 	public function test_injection_guards_and_registration() {
 		$src = file_get_contents( dirname( __DIR__, 2 ) . '/modules/Blocks/StorefrontDesignFixes.php' );
 		$this->assertStringContainsString( "'woocommerce/catalog-sorting'", $src );
