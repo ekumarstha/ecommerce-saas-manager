@@ -47,6 +47,7 @@ use EcommerceSaasManager\Modules\Blocks\TestimonialWidgetBlock;
 use EcommerceSaasManager\Modules\Blocks\ContentGridBlock;
 use EcommerceSaasManager\Modules\Blocks\ProductGridCount;
 use EcommerceSaasManager\Modules\Blocks\CategoryGridThumbnails;
+use EcommerceSaasManager\Modules\Blocks\StorefrontDesignFixes;
 use EcommerceSaasManager\Modules\Updates\GitHubAutoPull;
 use EcommerceSaasManager\Modules\Features\FeatureLimitEngine;
 use EcommerceSaasManager\Modules\Invoices\InvoiceRepository;
@@ -759,6 +760,14 @@ final class Plugin {
 		// are forced to the maroon/gold store palette.
 		$category_grid_thumbnails = new CategoryGridThumbnails();
 		$category_grid_thumbnails->register();
+		// Storefront design fixes (v1.20.254, Arriba): View All
+		// Posts bottom padding, testimonials as a separate
+		// tinted band with distinct cards, and a category
+		// filter dropdown beside Default sorting on Shop /
+		// category archives. Ships from Manager because the
+		// parent theme is not auto-pulled.
+		$storefront_design_fixes = new StorefrontDesignFixes();
+		$storefront_design_fixes->register();
 		$demo_sites_admin = new DemoSitesAdminPage( $this->provisioning );
 		add_action( 'admin_init', array( $demo_sites_admin, 'handle_actions' ), 20 );
 		// Public catalog for the main site /templates/ page: all 16
