@@ -44,6 +44,7 @@ use EcommerceSaasManager\Modules\Users\ShopManagerInvite;
 use EcommerceSaasManager\Modules\Themes\ThemeDemoButton;
 use EcommerceSaasManager\Modules\Blocks\VideoWidgetBlock;
 use EcommerceSaasManager\Modules\Blocks\TestimonialWidgetBlock;
+use EcommerceSaasManager\Modules\Blocks\ReviewCardsBlock;
 use EcommerceSaasManager\Modules\Blocks\ContentGridBlock;
 use EcommerceSaasManager\Modules\Blocks\ProductGridCount;
 use EcommerceSaasManager\Modules\Blocks\CategoryGridThumbnails;
@@ -746,6 +747,8 @@ final class Plugin {
 		// Gutenberg card-grid blocks, owner add/modify items.
 		$testimonial_widget_block = new TestimonialWidgetBlock();
 		$testimonial_widget_block->register();
+		$review_cards_block = new ReviewCardsBlock();
+		$review_cards_block->register();
 		$content_grid_block = new ContentGridBlock();
 		$content_grid_block->register();
 		// Product Grid count (v1.20.252): honour productCount
