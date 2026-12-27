@@ -125,7 +125,7 @@
  *    their text/content stays padded inside the same
  *    centered content container. Archive grid/filters and
  *    the reviews section (background removed) unchanged.
- *    v1.20.268: shop band still contained — the 10b archive
+ *    v1.20.269: shop band still contained — the 10b archive
  *    container rule uses main#wp--skip-link--target (ID
  *    specificity) and out-ranked the plain main.wp-block-group
  *    title selectors despite coming first. The real shop
@@ -181,12 +181,12 @@ class StorefrontDesignFixes {
 			array(
 				// 5. Compact header: no big gap under the logo.
 				'.saas-announcement-bar{padding-top:.35rem!important;padding-bottom:.35rem!important}',
-				'body.shopeyai-book-org .esm-testimonial-widget__card>*{flex:0 0 auto!important;height:auto!important;min-height:0!important;display:block!important;background:transparent!important}',
-				'body.shopeyai-book-org .esm-testimonial-widget__person{display:flex!important;align-items:center!important}',
-				'body.shopeyai-book-org .esm-testimonial-widget__avatar{flex:0 0 56px!important;width:56px!important;height:56px!important;border-radius:50%!important}',
-				'body.shopeyai-book-org [class*="account-dropdown"],body.shopeyai-book-org [class*="profile-dropdown"]{display:none!important}',
-				'body.shopeyai-book-org .saas-header-actions:hover [class*="account-dropdown"],body.shopeyai-book-org .saas-header-actions:hover [class*="profile-dropdown"]{display:block!important;position:absolute!important;top:100%!important;right:0!important;z-index:1005!important}',
-				'body.shopeyai-book-org .saas-header-brand .wp-block-site-logo img{max-height:5rem!important}',
+				'.esm-testimonial-widget__card>*{flex:0 0 auto!important;height:auto!important;min-height:0!important;display:block!important;background:transparent!important}',
+				'.esm-testimonial-widget__person{display:flex!important;align-items:center!important}',
+				'.esm-testimonial-widget__avatar{flex:0 0 56px!important;width:56px!important;height:56px!important;border-radius:50%!important}',
+				'[class*="account-dropdown"],[class*="profile-dropdown"]{display:none!important}',
+				'.saas-header-actions:hover [class*="account-dropdown"],.saas-header-actions:hover [class*="profile-dropdown"]{display:block!important;position:absolute!important;top:100%!important;right:0!important;z-index:1005!important}',
+				'.saas-header-brand .wp-block-site-logo img{max-height:5rem!important}',
 				'.saas-site-header{padding-top:.5rem!important;padding-bottom:.5rem!important}',
 				'.saas-site-header .saas-header-main{align-items:center!important;row-gap:.5rem!important;margin-top:0!important;margin-bottom:0!important}',
 				'.saas-header-brand{align-items:center!important}',
@@ -350,7 +350,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.268' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.269' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}

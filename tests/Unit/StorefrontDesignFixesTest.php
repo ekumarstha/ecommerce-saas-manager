@@ -115,7 +115,7 @@ class StorefrontDesignFixesTest extends TestCase {
 		// product title bar: same full-width background,
 		// container-aligned text, square edges.
 		$this->assertStringContainsString( 'body:not(.home) main.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main.wp-block-group>h1.wp-block-query-title,body:not(.home) main#wp--skip-link--target.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main#wp--skip-link--target.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main#wp--skip-link--target.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main#wp--skip-link--target.wp-block-group>h1.wp-block-query-title,body.single-product main .saas-product-title-bar{width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding-left:max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important', $css );
-		// v1.20.268: shop band real markup is main.alignwide >
+		// v1.20.269: shop band real markup is main.alignwide >
 		// h1.wp-block-query-title; the 10b container rule's ID
 		// selector out-ranked the plain title rule, so ID
 		// variants must be present (also covers account/cart/
