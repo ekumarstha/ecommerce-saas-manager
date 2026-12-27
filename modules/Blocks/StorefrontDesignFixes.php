@@ -125,7 +125,7 @@
  *    their text/content stays padded inside the same
  *    centered content container. Archive grid/filters and
  *    the reviews section (background removed) unchanged.
- *    v1.20.275: shop band still contained — the 10b archive
+ *    v1.20.276: shop band still contained — the 10b archive
  *    container rule uses main#wp--skip-link--target (ID
  *    specificity) and out-ranked the plain main.wp-block-group
  *    title selectors despite coming first. The real shop
@@ -347,13 +347,13 @@ class StorefrontDesignFixes {
 		);
 	}
 
-	public function print_footer_fix() { echo '<style id="esm-book-fix">.esm-testimonial-widget__card>*{flex:0 0 auto!important;height:auto!important;min-height:0!important;display:block!important;background:transparent!important}.esm-testimonial-widget__person{display:flex!important;align-items:center!important}.esm-testimonial-widget__avatar{flex:0 0 56px!important;width:56px!important;height:56px!important;border-radius:50%!important}[class*="account-dropdown"],[class*="profile-dropdown"]{display:none!important}</style>'; }
+	public function print_footer_fix() { echo '<style id="esm-book-fix">.esm-testimonial-widget__card>*{flex:0 0 auto!important;height:auto!important;min-height:0!important;display:block!important;background:transparent!important}.esm-testimonial-widget__person{display:flex!important;align-items:center!important}.esm-testimonial-widget__avatar{flex:0 0 56px!important;width:56px!important;height:56px!important;border-radius:50%!important}[class*="account-dropdown"],[class*="profile-dropdown"]{display:none!important}</style><script>document.querySelectorAll('a[href*=\"my-account\"]').forEach(function(a){if(/admin/i.test(a.textContent))a.style.setProperty('display','none','important')});</script>'; }
 
 	public function enqueue_design_css() {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.275' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.276' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
