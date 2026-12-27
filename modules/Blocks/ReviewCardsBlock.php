@@ -7,7 +7,7 @@ class ReviewCardsBlock {
  public function register_block(){
   if(!function_exists('register_block_type'))return;
   $base=defined('ECOMMERCE_SAAS_MANAGER_PLUGIN_URL')?ECOMMERCE_SAAS_MANAGER_PLUGIN_URL:'';
-  $ver=defined('ECOMMERCE_SAAS_MANAGER_VERSION')?ECOMMERCE_SAAS_MANAGER_VERSION:'1.20.276';
+  $ver=defined('ECOMMERCE_SAAS_MANAGER_VERSION')?ECOMMERCE_SAAS_MANAGER_VERSION:'1.20.277';
   wp_register_script('esm-review-cards-editor',$base.'assets/js/review-cards-block.js',array('wp-blocks','wp-element','wp-components','wp-block-editor'),$ver,true);
   register_block_type(self::BLOCK_NAME,array('api_version'=>3,'title'=>'Shopeyai Review Cards','category'=>'shopeyai','icon'=>'star-filled','editor_script'=>'esm-review-cards-editor','render_callback'=>array($this,'render'),'attributes'=>array('heading'=>array('type'=>'string','default'=>'What Our Readers Say'),'items'=>array('type'=>'array','default'=>array()))));
  }
