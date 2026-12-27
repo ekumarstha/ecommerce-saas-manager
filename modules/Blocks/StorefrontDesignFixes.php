@@ -98,7 +98,7 @@
  *    announcement/green backgrounds stay full width with
  *    their text/items inside the container. Mobile keeps
  *    full width with normal padding.
- * 10. Reviews + archive content area (v1.20.265): the
+ * 10. Reviews + archive content area (v1.20.264): the
  *    v1.20.262/263 reviews rules lost live — the block is
  *    section.saas-testimonials.saas-section (pattern
  *    className) as a direct .entry-content child, and the
@@ -116,6 +116,15 @@
  *    child (hero, description, filter toolbar, product
  *    grid incl. the injected Team Orders grid) is kept in
  *    the same centered content container as the header.
+ * 11. Page header background full width (v1.20.266): the
+ *    Team Orders hero then showed as a light rounded panel
+ *    inside the container. User: "make all page header
+ *    background color full width" — category hero, shop/
+ *    page breadcrumb + title band and the product title
+ *    bar now bleed edge-to-edge with square edges, while
+ *    their text/content stays padded inside the same
+ *    centered content container. Archive grid/filters and
+ *    the reviews section (background removed) unchanged.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -295,18 +304,33 @@ class StorefrontDesignFixes {
 				'body.home main .entry-content>section.saas-testimonials .saas-testimonials__header,body.home main .entry-content>section.saas-testimonials .saas-testimonials__dots{padding-left:0!important;padding-right:0!important;box-sizing:border-box}',
 				'@media(max-width:767.98px){body.home main .entry-content>section.saas-testimonials.saas-section,body.home main .entry-content>section.saas-testimonials.wp-block-saas-testimonials,main section.saas-testimonials.saas-section.has-background,main section.saas-testimonials.saas-section-alt{padding:2rem 1.15rem!important}}',
 				// 10b. Shop/category archives in the content
-				// area: hero, term description, filter toolbar
-				// and product grid (incl. injected Team Orders
+				// area: term description, filter toolbar and
+				// product grid (incl. injected Team Orders
 				// grid) in the same centered container as the
-				// header/homepage, never edge-to-edge. The
-				// category hero's 100vw full-bleed is overridden
-				// back to a container panel.
+				// header/homepage, never edge-to-edge. (The
+				// page-header hero/title background itself
+				// goes full width again in 11 below.)
 				'body.post-type-archive-product main#wp--skip-link--target.wp-block-group>*,body.tax-product_cat main#wp--skip-link--target.wp-block-group>*,body.tax-product_tag main#wp--skip-link--target.wp-block-group>*{width:min(var(--saas-container,1200px),calc(100% - 2.5rem))!important;max-width:var(--saas-container,1200px)!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}',
-				'body.tax-product_cat main#wp--skip-link--target .saas-cat-hero,body.tax-product_tag main#wp--skip-link--target .saas-cat-hero{width:min(var(--saas-container,1200px),calc(100% - 2.5rem))!important;max-width:var(--saas-container,1200px)!important;margin:0 auto 1.25rem!important;padding:1.5rem!important;border-radius:24px!important;box-sizing:border-box}',
 				'body.post-type-archive-product main .esm-team-orders-grid-wrap,body.tax-product_cat main .esm-team-orders-grid-wrap{width:100%!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}',
 				'@media(max-width:767.98px){'
 					. 'body.post-type-archive-product main#wp--skip-link--target.wp-block-group>*,body.tax-product_cat main#wp--skip-link--target.wp-block-group>*,body.tax-product_tag main#wp--skip-link--target.wp-block-group>*{width:calc(100% - 2rem)!important}'
-					. 'body.tax-product_cat main#wp--skip-link--target .saas-cat-hero,body.tax-product_tag main#wp--skip-link--target .saas-cat-hero{width:calc(100% - 2rem)!important;padding:1rem!important;border-radius:18px!important}'
+					. '}',
+				// 11. Page header background full width on all
+				// pages: category hero (Team Orders light-green
+				// panel), shop/page/archive breadcrumb + title
+				// band and product title bar bleed edge-to-edge
+				// with square edges; text/content stays inside
+				// the centered content container via inline
+				// padding aligned to the archive grid edge.
+				// Last in the cascade so it beats the 10b
+				// archive container rule. Reviews untouched
+				// (background stays removed, 10a).
+				'body{overflow-x:clip}',
+				'body.saas-category-page main .saas-cat-hero,body.tax-product_cat main#wp--skip-link--target .saas-cat-hero,body.tax-product_tag main#wp--skip-link--target .saas-cat-hero{width:100vw!important;max-width:none!important;margin:0 calc(50% - 50vw) 1.25rem!important;padding:1.5rem max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;border-left:0!important;border-right:0!important;border-top:0!important;border-radius:0!important;box-sizing:border-box!important}',
+				'body:not(.home) main.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main.wp-block-group>h1.wp-block-query-title,body.single-product main .saas-product-title-bar{width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding-left:max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;padding-right:max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;border-radius:0!important;box-sizing:border-box!important}',
+				'@media(max-width:767.98px){'
+					. 'body.saas-category-page main .saas-cat-hero,body.tax-product_cat main#wp--skip-link--target .saas-cat-hero,body.tax-product_tag main#wp--skip-link--target .saas-cat-hero{padding:1rem!important;margin-bottom:1rem!important;border-radius:0!important}'
+					. 'body:not(.home) main.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main.wp-block-group>h1.wp-block-query-title,body.single-product main .saas-product-title-bar{padding-left:1rem!important;padding-right:1rem!important;border-radius:0!important}'
 					. '}',
 			)
 		);
@@ -316,7 +340,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.265' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.266' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}

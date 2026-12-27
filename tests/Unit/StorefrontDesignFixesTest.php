@@ -101,11 +101,32 @@ class StorefrontDesignFixesTest extends TestCase {
 		// Archive content in the content container: every
 		// direct main child on shop/category/tag archives.
 		$this->assertStringContainsString( 'body.post-type-archive-product main#wp--skip-link--target.wp-block-group>*,body.tax-product_cat main#wp--skip-link--target.wp-block-group>*,body.tax-product_tag main#wp--skip-link--target.wp-block-group>*{width:min(var(--saas-container,1200px),calc(100% - 2.5rem))!important;max-width:var(--saas-container,1200px)!important;margin-left:auto!important;margin-right:auto!important', $css );
-		// Category hero back from 100vw to container panel.
-		$this->assertStringContainsString( 'body.tax-product_cat main#wp--skip-link--target .saas-cat-hero', $css );
-		$this->assertStringContainsString( 'margin:0 auto 1.25rem!important;padding:1.5rem!important;border-radius:24px!important', $css );
 		// Mobile gutters.
 		$this->assertStringContainsString( 'body.tax-product_tag main#wp--skip-link--target.wp-block-group>*{width:calc(100% - 2rem)!important}', $css );
+	}
+
+	public function test_css_page_header_background_full_width() {
+		$css = StorefrontDesignFixes::design_css();
+		// Category hero (Team Orders panel): background bleeds
+		// edge-to-edge, square edges, content padded inside
+		// the centered container aligned to the grid edge.
+		$this->assertStringContainsString( 'body.saas-category-page main .saas-cat-hero,body.tax-product_cat main#wp--skip-link--target .saas-cat-hero,body.tax-product_tag main#wp--skip-link--target .saas-cat-hero{width:100vw!important;max-width:none!important;margin:0 calc(50% - 50vw) 1.25rem!important;padding:1.5rem max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;border-left:0!important;border-right:0!important;border-top:0!important;border-radius:0!important', $css );
+		// Shop/page/archive breadcrumb + title band and the
+		// product title bar: same full-width background,
+		// container-aligned text, square edges.
+		$this->assertStringContainsString( 'body:not(.home) main.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main.wp-block-group>h1.wp-block-query-title,body.single-product main .saas-product-title-bar{width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding-left:max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important', $css );
+		// Full-bleed must come after the archive container
+		// rule in the cascade so it wins on shop/category.
+		$this->assertGreaterThan(
+			strpos( $css, 'body.tax-product_tag main#wp--skip-link--target.wp-block-group>*{width:min(var(--saas-container,1200px)' ),
+			strpos( $css, 'body.saas-category-page main .saas-cat-hero' )
+		);
+		// No horizontal scrollbar from 100vw; mobile padding.
+		$this->assertStringContainsString( 'body{overflow-x:clip}', $css );
+		$this->assertStringContainsString( 'body.tax-product_tag main#wp--skip-link--target .saas-cat-hero{padding:1rem!important;margin-bottom:1rem!important;border-radius:0!important}', $css );
+		// Reviews background stays removed (not full-bleed).
+		$this->assertStringContainsString( 'section.saas-testimonials.saas-section.has-background,main section.saas-testimonials.saas-section-alt{background:transparent!important', $css );
+		$this->assertStringNotContainsString( '.saas-testimonials{width:100vw', $css );
 	}
 
 	public function test_css_shop_toolbar_same_line() {
