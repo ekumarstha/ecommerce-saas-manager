@@ -125,7 +125,7 @@
  *    their text/content stays padded inside the same
  *    centered content container. Archive grid/filters and
  *    the reviews section (background removed) unchanged.
- *    v1.20.270: shop band still contained — the 10b archive
+ *    v1.20.271: shop band still contained — the 10b archive
  *    container rule uses main#wp--skip-link--target (ID
  *    specificity) and out-ranked the plain main.wp-block-group
  *    title selectors despite coming first. The real shop
@@ -353,7 +353,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.270' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.271' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
