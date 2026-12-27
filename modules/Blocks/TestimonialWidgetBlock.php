@@ -218,6 +218,7 @@ class TestimonialWidgetBlock {
 
 		ob_start();
 		?>
+		<style>.esm-testimonial-widget__card>*{flex:0 0 auto!important;height:auto!important;min-height:0!important}.esm-testimonial-widget__quote{flex:none!important}.esm-testimonial-widget__avatar{width:56px!important;height:56px!important;aspect-ratio:1!important;border-radius:50%!important}.esm-testimonial-widget__person{display:flex!important;align-items:center!important}</style>
 		<section <?php echo $wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core-generated wrapper attributes. ?> data-esm-testimonial-widget data-layout="<?php echo self::ea( $layout ); ?>" data-autoplay="<?php echo $autoplay ? '1' : '0'; ?>">
 			<?php if ( '' !== $heading ) : ?>
 				<h2 class="esm-testimonial-widget__heading"><?php echo self::e( $heading ); ?></h2>
