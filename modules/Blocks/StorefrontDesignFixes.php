@@ -125,6 +125,16 @@
  *    their text/content stays padded inside the same
  *    centered content container. Archive grid/filters and
  *    the reviews section (background removed) unchanged.
+ *    v1.20.267: shop band still contained — the 10b archive
+ *    container rule uses main#wp--skip-link--target (ID
+ *    specificity) and out-ranked the plain main.wp-block-group
+ *    title selectors despite coming first. The real shop
+ *    markup is archive-product.html: main.wp-block-group.
+ *    alignwide > breadcrumbs + h1.wp-block-query-title (the
+ *    tinted band is those elements' own background, theme
+ *    custom.css section 21). ID variants added so shop (and
+ *    account/cart/checkout page titles, same markup) bleed
+ *    full width; filters/grid stay in the container.
  *
  * @package EcommerceSaasManager\Modules\Blocks
  */
@@ -327,10 +337,10 @@ class StorefrontDesignFixes {
 				// (background stays removed, 10a).
 				'body{overflow-x:clip}',
 				'body.saas-category-page main .saas-cat-hero,body.tax-product_cat main#wp--skip-link--target .saas-cat-hero,body.tax-product_tag main#wp--skip-link--target .saas-cat-hero{width:100vw!important;max-width:none!important;margin:0 calc(50% - 50vw) 1.25rem!important;padding:1.5rem max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;border-left:0!important;border-right:0!important;border-top:0!important;border-radius:0!important;box-sizing:border-box!important}',
-				'body:not(.home) main.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main.wp-block-group>h1.wp-block-query-title,body.single-product main .saas-product-title-bar{width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding-left:max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;padding-right:max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;border-radius:0!important;box-sizing:border-box!important}',
+				'body:not(.home) main.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main.wp-block-group>h1.wp-block-query-title,body:not(.home) main#wp--skip-link--target.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main#wp--skip-link--target.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main#wp--skip-link--target.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main#wp--skip-link--target.wp-block-group>h1.wp-block-query-title,body.single-product main .saas-product-title-bar{width:100vw!important;max-width:none!important;margin-left:calc(50% - 50vw)!important;margin-right:calc(50% - 50vw)!important;padding-left:max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;padding-right:max(1.25rem,calc((100vw - var(--saas-container,1200px))/2))!important;border-radius:0!important;box-sizing:border-box!important}',
 				'@media(max-width:767.98px){'
 					. 'body.saas-category-page main .saas-cat-hero,body.tax-product_cat main#wp--skip-link--target .saas-cat-hero,body.tax-product_tag main#wp--skip-link--target .saas-cat-hero{padding:1rem!important;margin-bottom:1rem!important;border-radius:0!important}'
-					. 'body:not(.home) main.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main.wp-block-group>h1.wp-block-query-title,body.single-product main .saas-product-title-bar{padding-left:1rem!important;padding-right:1rem!important;border-radius:0!important}'
+					. 'body:not(.home) main.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main.wp-block-group>h1.wp-block-query-title,body:not(.home) main#wp--skip-link--target.wp-block-group>.woocommerce-breadcrumb,body:not(.home) main#wp--skip-link--target.wp-block-group>.wp-block-woocommerce-breadcrumbs,body:not(.home) main#wp--skip-link--target.wp-block-group>h1.wp-block-post-title:not(.saas-article__title),body:not(.home) main#wp--skip-link--target.wp-block-group>h1.wp-block-query-title,body.single-product main .saas-product-title-bar{padding-left:1rem!important;padding-right:1rem!important;border-radius:0!important}'
 					. '}',
 			)
 		);
@@ -340,7 +350,7 @@ class StorefrontDesignFixes {
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.266' );
+		wp_register_style( 'esm-storefront-design-fixes', false, array(), defined( 'ECOMMERCE_SAAS_MANAGER_VERSION' ) ? ECOMMERCE_SAAS_MANAGER_VERSION : '1.20.267' );
 		wp_enqueue_style( 'esm-storefront-design-fixes' );
 		wp_add_inline_style( 'esm-storefront-design-fixes', self::design_css() );
 	}
